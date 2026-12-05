@@ -795,3 +795,68 @@ textarea.input { min-height: 84px; resize: vertical; }
 .toast.is-out { animation: fade-out .24s var(--ease) forwards; }
 @keyframes fade-out { to { opacity: 0; transform: translateY(8px); } }
 .modal-overlay[hidden] { display: none; }
+
+/* ---------- waitlist ---------- */
+.badge-info { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .stats-3 { grid-template-columns: 1fr; } }
+.row-handoff {
+  margin-top: 4px; font-size: 12px; color: var(--brand-2);
+  background: var(--brand-soft); border-radius: 999px; padding: 2px 8px; display: inline-block;
+}
+.waitlist-note { color: var(--muted); font-size: 12.5px; }
+
+/* ---------- handoff card ---------- */
+.handoff-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.handoff-head strong { font-size: 14px; }
+.handoff-head .muted { font-size: 12px; }
+.handoff-form { margin-bottom: 6px; }
+.handoff-form .field { min-width: 190px; }
+.handoff-quote {
+  margin: 6px 0 0; font-size: 13px; color: var(--ink-2);
+  border-inline-start: 3px solid var(--line); padding-inline-start: 10px;
+}
+
+/* ---------- decisions ---------- */
+.stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.decision-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow);
+}
+.decision-card h3 { margin: 0; font-size: 15px; line-height: 1.5; }
+.decision-number { font-size: 26px; font-weight: 800; color: var(--brand-2); letter-spacing: -.4px; }
+.decision-sub { font-size: 12px; color: var(--muted); }
+.decision-why { margin: 6px 0 0; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.decision-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.decision-facts span {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 4px 9px; font-size: 11.5px; color: var(--muted);
+}
+.decision-facts b { color: var(--ink); font-weight: 600; margin-inline-end: 5px; }
+.decision-actions { margin-top: auto; padding-top: 12px; }
+.decision-card.is-thin { background: var(--panel-2); box-shadow: none; }
+.decision-card.is-thin .decision-number { font-size: 15px; font-weight: 700; color: var(--muted); }
+.decision-card.is-compact .decision-number { font-size: 22px; }
+
+/* live refresh: a number that changed just now */
+.live-stamp { font-size: 12px; color: var(--muted); margin-inline-end: 10px; align-self: center; }
+.stat-value.is-changed { animation: live-pop .9s var(--ease); }
+@keyframes live-pop { 0% { color: var(--teal-700, #0d7a63); transform: translateY(-2px); } 100% { color: inherit; transform: none; } }
+
+/* KPI cards: value, unit, change against the previous period, sparkline */
+.kpi { align-items: stretch; }
+.kpi-unit { font-size: 11px; font-weight: 500; color: var(--muted); margin-inline-start: 6px; }
+.kpi-meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-top: 2px; }
+.kpi-delta { font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-delta.is-good { color: var(--ok); }
+.kpi-delta.is-bad { color: var(--danger); }
+.kpi-delta.is-flat { color: var(--muted); }
+.kpi-prev { color: var(--muted); }
+.kpi-prev-value { font-variant-numeric: tabular-nums; color: var(--ink); }
+.kpi-spark { color: var(--brand); opacity: .75; margin-top: 6px; display: block; }
+.kpi-spark.is-empty { display: block; height: 26px; }
+.kpi-tier { margin: 4px 0 10px; }
+.kpi-tier h2 { font-size: 14px; margin: 0; }
+.kpi-tier p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }

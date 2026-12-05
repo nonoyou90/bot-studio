@@ -53,17 +53,31 @@ function customerFor(db, businessId, phone) {
   return db.prepare('SELECT * FROM customers WHERE business_id = ? AND phone_key = ?').get(businessId, key) || null;
 }
 
-function visitsOf(db, businessId, phone) {
-  const key = phoneKey(phone);
-  if (!businessId || !key) return [];
-  return db.prepare(
+// One query for every visit in the clinic. The list page needs this for all of
+// its patients, so asking per patient turned one page into a hundred queries.
+function visitsByPhone(db, businessId) {
+  const rows = db.prepare(
     `SELECT bk.*, s.name AS service_name, d.name AS doctor_name
        FROM bookings bk
        JOIN services s ON s.id = bk.service_id
        JOIN doctors d ON d.id = bk.doctor_id
       WHERE bk.business_id = ?
       ORDER BY bk.start_at DESC`
-  ).all(businessId).filter((row) => phoneKey(row.patient_phone) === key);
+  ).all(businessId);
+  const map = new Map();
+  for (const row of rows) {
+    const key = phoneKey(row.patient_phone);
+    if (!key) continue;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(row);
+  }
+  return map;
+}
+
+function visitsOf(db, businessId, phone) {
+  const key = phoneKey(phone);
+  if (!businessId || !key) return [];
+  return visitsByPhone(db, businessId).get(key) || [];
 }
 
 function conversationsOfPhone(db, businessId, phone) {
@@ -90,8 +104,16 @@ function listCustomers(db, businessId, options) {
     return false;
   });
 
+  // one grouped read per clinic instead of one query per patient
+  const byBusiness = new Map();
+  const visitsFor = (row) => {
+    const id = row.business_id;
+    if (!byBusiness.has(id)) byBusiness.set(id, visitsByPhone(db, id));
+    return byBusiness.get(id).get(phoneKey(row.phone)) || [];
+  };
+
   return filtered.map((row) => {
-    const visits = visitsOf(db, row.business_id, row.phone);
+    const visits = visitsFor(row);
     return Object.assign({}, row, {
       visits_count: visits.length,
       last_visit: visits.length ? visits[0].start_at : null,
@@ -142,7 +164,10 @@ function lastMessages(db, businessId) {
             b.name AS clinic_name, b.slug AS clinic_slug,
             m.role AS last_role, m.body AS last_body, m.created_at AS last_at,
             (SELECT COUNT(*) FROM chat_messages c WHERE c.session_id = s.id) AS msg_count,
-            (SELECT h.id FROM handoffs h WHERE h.session_id = s.id AND h.status = 'open' ORDER BY h.id DESC LIMIT 1) AS open_handoff_id
+            (SELECT h.id FROM handoffs h WHERE h.session_id = s.id AND h.status = 'open' ORDER BY h.id DESC LIMIT 1) AS open_handoff_id,
+            (SELECT TRIM(COALESCE(h.service_name, '') || CASE WHEN h.followup IS NOT NULL AND h.followup <> '' THEN ' · ' || h.followup ELSE '' END)
+               FROM handoffs h WHERE h.session_id = s.id ORDER BY h.id DESC LIMIT 1) AS handoff_summary,
+            (SELECT h.status FROM handoffs h WHERE h.session_id = s.id ORDER BY h.id DESC LIMIT 1) AS handoff_status
        FROM chat_sessions s
        JOIN businesses b ON b.id = s.business_id
        LEFT JOIN chat_messages m ON m.id = (SELECT MAX(c2.id) FROM chat_messages c2 WHERE c2.session_id = s.id)

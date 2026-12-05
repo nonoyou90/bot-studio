@@ -174,21 +174,47 @@ async function runModelTurn(db, biz, state, text, provider) {
   return replies.filter((r) => String(r || '').trim());
 }
 
+// A live waitlist offer owns the next yes or no from that patient: the answer
+// books the freed slot (or declines it) instead of going to the model.
+async function waitlistReply(db, session, biz, text, deps) {
+  if (!session || !session.customer_phone) return null;
+  const waitlist = require('./waitlist');
+  const result = waitlist.handleReply(db, biz.id, session.customer_phone, String(text), {});
+  if (!result.handled) return null;
+
+  bot.addMessage(db, session.id, 'user', String(text).slice(0, 2000));
+  for (const reply of result.replies) bot.addMessage(db, session.id, 'bot', reply);
+  db.prepare("UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?").run(session.id);
+
+  // Whoever else was holding the same offer hears that it is gone.
+  const losers = (result.result && result.result.losers) || [];
+  for (const loser of losers) {
+    await waitlist.deliverNotice(db, biz.id, loser.patient_phone,
+      'الموعد اللي عرضناه عليك انحجز قبلك. بنعرض عليك موعد ثاني قريب إن شاء الله.', loser.patient_name, deps);
+  }
+  return { ok: true, replies: result.replies, engine: 'waitlist', waitlist: result.kind };
+}
+
 async function handleMessageWithAI(db, sessionId, text, deps) {
   const options = deps || {};
   const provider = Object.prototype.hasOwnProperty.call(options, 'provider')
     ? options.provider
     : llm.getProvider();
 
+  const session = bot.getSession(db, sessionId);
+  if (!session) return { ok: false, error: 'session_not_found', engine: 'llm' };
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(session.business_id);
+  if (!biz) return { ok: false, error: 'business_not_found', engine: 'llm' };
+
+  // The waitlist answers its own offers, whichever engine would have replied.
+  const offered = await waitlistReply(db, session, biz, text, options.deps);
+  if (offered) return offered;
+
   if (!provider) {
     const ruled = bot.handleMessage(db, sessionId, text);
     return Object.assign({ engine: 'rules' }, ruled);
   }
 
-  const session = bot.getSession(db, sessionId);
-  if (!session) return { ok: false, error: 'session_not_found', engine: 'llm' };
-  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(session.business_id);
-  if (!biz) return { ok: false, error: 'business_not_found', engine: 'llm' };
   if (!biz.bot_enabled) {
     return { ok: false, error: 'bot_disabled', messages: ['البوت متوقف حاليًا لهذا النشاط.'], engine: 'llm' };
   }
@@ -274,4 +300,4 @@ function silenceSweep(db, options) {
   return out;
 }
 
-module.exports = { handleMessageWithAI, runModelTurn, factsFor, buildSystemPrompt, contactsText, silenceSweep };
+module.exports = { handleMessageWithAI, runModelTurn, factsFor, buildSystemPrompt, contactsText, silenceSweep, waitlistReply };

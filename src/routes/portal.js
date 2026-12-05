@@ -283,11 +283,18 @@ router.post('/staff/:id/delete', (req, res) => {
   res.redirect('/portal?ok=' + encodeURIComponent('تم الحذف'));
 });
 
-router.post('/bookings/:id/cancel', (req, res) => {
+router.post('/bookings/:id/cancel', async (req, res) => {
   const db = getDb();
-  const b = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(req.params.id, req.session.portalBusinessId);
-  if (b) db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(b.id);
-  res.redirect('/portal?ok=' + encodeURIComponent('تم إلغاء الحجز'));
+  const booking = require('../lib/booking');
+  const waitlist = require('../lib/waitlist');
+  const result = booking.cancelBooking(db, req.params.id, req.session.portalBusinessId);
+  if (!result.ok) return res.redirect('/portal?err=' + encodeURIComponent('ما قدرنا نلغي هذا الحجز'));
+  const offers = (result.recovery && result.recovery.offers) || [];
+  if (offers.length) await waitlist.deliver(db, offers);
+  const note = offers.length
+    ? 'تم إلغاء الحجز، وانعرض الموعد على ' + offers.length + ' من قائمة الانتظار'
+    : 'تم إلغاء الحجز';
+  res.redirect('/portal?ok=' + encodeURIComponent(note));
 });
 
 router.post('/settings', (req, res) => {

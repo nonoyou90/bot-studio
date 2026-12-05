@@ -27,6 +27,23 @@ app.use(session({
   saveUninitialized: false,
   cookie: { maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax' },
 }));
+if (process.env.QUERY_STATS) {
+  const { getDb } = require('./src/store');
+  app.use((req, res, next) => {
+    const db = getDb();
+    if (db.__stats) db.__stats.count = 0;
+    const started = process.hrtime.bigint();
+    const end = res.end.bind(res);
+    res.end = function (...args) {
+      if (!res.headersSent) {
+        res.setHeader('X-Queries', String(db.__stats ? db.__stats.count : -1));
+        res.setHeader('X-Ms', (Number(process.hrtime.bigint() - started) / 1e6).toFixed(1));
+      }
+      return end(...args);
+    };
+    next();
+  });
+}
 app.use('/assets', express.static(path.join(__dirname, 'public')));
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
@@ -204,6 +221,7 @@ app.post('/api/sessions/:id/messages', async (req, res) => {
 
 /* ---------------- admin & portal ---------------- */
 
+app.use('/api', require('./src/routes/api'));
 app.use('/admin', require('./src/routes/admin'));
 app.use('/dashboard', require('./src/routes/dashboard'));
 app.use('/onboarding', require('./src/routes/onboarding'));
@@ -220,6 +238,7 @@ app.use('/reports', require('./src/routes/reports'));
 app.use('/assistant', require('./src/routes/assistant'));
 app.use('/search', require('./src/routes/search'));
 app.use('/pages', require('./src/routes/pages'));
+app.use('/waitlist', require('./src/routes/waitlist'));
 app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
 
@@ -250,6 +269,17 @@ if (require.main === module) {
       if (ok.length) console.log('[automations] أرسلنا ' + ok.length + ' رسالة');
     } catch (err) {
       console.error('[automations] failed:', err.message);
+    }
+  }, 60 * 1000);
+  // Smart waitlist: an offer that ran out moves to the next patient in line.
+  setInterval(async () => {
+    try {
+      const waitlist = require('./src/lib/waitlist');
+      const result = waitlist.expireDue(getDb());
+      if (result.offers.length) await waitlist.deliver(getDb(), result.offers);
+      if (result.expired.length) console.log('[waitlist] ' + result.expired.length + ' عرض انتهى، ' + result.offers.length + ' عرض جديد');
+    } catch (err) {
+      console.error('[waitlist] failed:', err.message);
     }
   }, 60 * 1000);
   // Follow up once with a customer who went quiet (قاعدة الصمت).

@@ -504,11 +504,16 @@ router.post('/staff/:id/delete', (req, res) => {
   res.redirect(`/admin/clinics/${row ? row.business_id : ''}?ok=` + encodeURIComponent('تم الحذف'));
 });
 
-router.post('/bookings/:id/cancel', (req, res) => {
+router.post('/bookings/:id/cancel', async (req, res) => {
   const db = getDb();
-  const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
-  if (b) db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(b.id);
-  res.redirect(`/admin/clinics/${b ? b.business_id : ''}?ok=` + encodeURIComponent('تم إلغاء الحجز'));
+  const booking = require('../lib/booking');
+  const waitlist = require('../lib/waitlist');
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+  const result = row ? booking.cancelBooking(db, row.id, row.business_id) : { ok: false };
+  const offers = (result.recovery && result.recovery.offers) || [];
+  if (offers.length) await waitlist.deliver(db, offers);
+  const note = offers.length ? 'تم إلغاء الحجز وعرضه على قائمة الانتظار' : 'تم إلغاء الحجز';
+  res.redirect(`/admin/clinics/${row ? row.business_id : ''}?ok=` + encodeURIComponent(note));
 });
 
 module.exports = router;

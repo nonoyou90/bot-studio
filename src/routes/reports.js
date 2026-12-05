@@ -5,10 +5,14 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, table, flash } = require('../views/layout');
+const { e, shell, card, stat, kpi, badge, field, input, table, flash } = require('../views/layout');
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
 const pages = require('../lib/botpages');
+const decisions = require('../lib/decisions');
+const metrics = require('../lib/metrics');
+const automations = require('../lib/automations');
+const campaigns = require('../lib/campaigns');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -76,6 +80,14 @@ function serviceChart(items) {
   return `<div class="hbars">${rows}</div>`;
 }
 
+function reportTabs(scope, range, active) {
+  const url = (tab) => pages.link('/reports', scope, { from: range.from, to: range.to, tab });
+  return [
+    { label: 'التقارير', href: url(''), active: active === 'reports' },
+    { label: 'القرارات', href: url('decisions'), active: active === 'decisions' },
+  ];
+}
+
 function rangeForm(scope, range) {
   return `<form class="inbox-filters" method="get" action="/reports">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
@@ -86,6 +98,106 @@ function rangeForm(scope, range) {
       <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">تصدير CSV</a>
     </div>
   </form>`;
+}
+
+/* ---------------- the decisions tab ---------------- */
+
+function actUrl(scope) {
+  return pages.link('/reports/decisions/act', scope);
+}
+
+function factsHtml(card) {
+  return `<div class="decision-facts">${(card.evidence || []).map((item) =>
+    `<span><b>${e(item.label)}</b>${e(item.value)}</span>`).join('')}</div>`;
+}
+
+function actionHtml(card, scope, baseId) {
+  const action = card.action;
+  if (!action) return '';
+  if (action.type === 'link') {
+    const href = baseId
+      ? pages.link('/knowledge/' + baseId, scope, { newq: action.topic || '' })
+      : pages.link('/knowledge', scope);
+    return `<a class="btn btn-sm" href="${e(href)}">${e(action.label)}</a>`;
+  }
+  return `<form method="post" action="${e(actUrl(scope))}">
+    <input type="hidden" name="key" value="${e(action.key || card.key)}">
+    <input type="hidden" name="act" value="${e(action.act)}">
+    <input type="hidden" name="name" value="${e(action.name || '')}">
+    <input type="hidden" name="hour" value="${e(action.hour == null ? '' : String(action.hour))}">
+    <button class="btn btn-sm" type="submit">${e(action.label)}</button>
+  </form>`;
+}
+
+function doneHtml(card, scope) {
+  return `<form method="post" action="${e(actUrl(scope))}">
+    <input type="hidden" name="key" value="${e(card.key)}">
+    <input type="hidden" name="act" value="mark_done">
+    <button class="btn btn-sm btn-ghost" type="submit">تم</button>
+  </form>`;
+}
+
+function decisionCard(card, scope, baseId) {
+  return `<article class="decision-card${card.thin ? ' is-thin' : ''}">
+    <h3>${e(card.title)}</h3>
+    <div class="decision-number">${e(card.number)}</div>
+    <div class="decision-sub">${e(card.numberLabel)}${card.thin ? '' : ' · ' + e(card.period)}</div>
+    <p class="decision-why">${e(card.why)}</p>
+    ${factsHtml(card)}
+    <div class="btn-row decision-actions">${actionHtml(card, scope, baseId)}${card.thin ? '' : doneHtml(card, scope)}</div>
+  </article>`;
+}
+
+function sendDecisions(req, res, db, scope, range) {
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
+  const model = decisions.build(db, scope.businessId, { from: range.from, to: range.to });
+  const base = db.prepare('SELECT id FROM knowledge_bases WHERE business_id = ? ORDER BY id LIMIT 1').get(scope.businessId);
+  const baseId = base ? base.id : null;
+  const doneCount = model.done.length;
+
+  const summary = `<div class="stats stats-4">
+    ${stat('حجزوا', String(model.summary.booked), 'كل الحجوزات في الفترة', 'booked')}
+    ${stat('مواعيد عدّت', String(model.summary.completed), 'مؤكدة ووقتها فات', 'passed')}
+    ${stat('ألغوا أو غابوا', String(model.summary.cancelled), 'إلغاء أو عدم حضور', 'canceled_pair')}
+    ${stat('متوسط سعر الخدمة', metrics.money(model.avgPrice, biz.currency), 'الأساس اللي نحسب عليه القيمة', 'avg_price')}
+  </div>`;
+
+  const empty = model.empty
+    ? `<div class="notice notice-warn"><strong>ما فيه بيانات كافية بعد.</strong>
+        <p>أول ما يبدأ البوت يستقبل محادثات وتحجيزات، الصفحة بتطلع لك قرارات مبنية على أرقامك — وش الخدمة اللي تتلغي، وأي ساعة فاضية، ووش يسألون عنه وما هو موجود.</p>
+        <p><a class="btn btn-sm" href="${e(pages.link('/channels', scope))}">وصّل قناة واتساب</a>
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/chat', scope))}">جرّب البوت</a></p></div>`
+    : '';
+
+  const activeCards = model.cards.length
+    ? `<div class="decision-grid">${model.cards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`
+    : (model.empty ? '' : `<div class="empty">ما فيه قرار يحتاج تدخلك في هذي الفترة. الأرقام تحت المراقبة.</div>`);
+
+  const thinCards = model.thin.length
+    ? `<section class="stack">
+        <div class="section-head"><div><h2>محتاج بيانات أكتر</h2>
+          <p class="muted">قواعد ما نقدر نحكم فيها من البيانات الحالية، فما نطلع لك توصية على الفاضي.</p></div></div>
+        <div class="decision-grid">${model.thin.map((card) => decisionCard(card, scope, baseId)).join('')}</div>
+      </section>`
+    : '';
+
+  res.send(shell({
+    title: 'القرارات',
+    subtitle: biz ? biz.name + ' · ' + model.period : '',
+    active: 'reports',
+    nav: pages.nav(scope, 'reports'),
+    tabs: reportTabs(scope, range, 'decisions'),
+    userName: scope.name,
+    live: { from: range.from, to: range.to },
+    body: `${flash(req)}
+    ${pages.switcher(scope, '/reports')}
+    ${rangeForm(scope, range)}
+    ${summary}
+    ${empty}
+    ${activeCards}
+    ${thinCards}
+    ${doneCount ? `<p class="muted">تم تنفيذ ${e(String(doneCount))} قرار في هذي العيادة.</p>` : ''}`,
+  }));
 }
 
 router.get('/', (req, res) => {
@@ -125,6 +237,7 @@ router.get('/', (req, res) => {
   }
 
   if (!scope.businessId) return res.redirect('/admin');
+  if (String(req.query.tab) === 'decisions') return sendDecisions(req, res, db, scope, range);
   const report = reports.collect(db, scope.businessId, range.from, range.to);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
 
@@ -132,33 +245,70 @@ router.get('/', (req, res) => {
     ? `<div class="flash flash-warn">البيانات قليلة في هذي الفترة (${e(String(report.conversations))} محادثة، ${e(String(report.bookings.confirmed))} حجز مؤكد). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.</div>`
     : '';
 
-  const dayTable = (days) => table(['اليوم', 'المحادثات'], days.map((day) => `<tr>
-    <td class="mono">${e(day.date)}</td>
-    <td class="mono">${e(String(day.conversations))}</td>
-  </tr>`), 'ما فيه أيام في الفترة.');
-  const lastWeek = report.days.slice(-7);
-  const allDays = report.days.length > 7
-    ? `<details class="more-days"><summary>عرض كل الأيام (${e(String(report.days.length))})</summary>${dayTable(report.days)}</details>`
-    : '';
+  const shown = metrics.display(report);
+  const k = report.kpis;
+  const pctOf = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 + '%' : '—');
+  const kpiCard = (key, label, opts) => {
+    const options = opts || {};
+    return kpi({
+      label,
+      unit: options.unit || metrics.UNITS[key],
+      value: shown[key],
+      liveKey: key,
+      delta: shown[key + '_delta'],
+      deltaKey: key + '_delta',
+      prev: shown[key + '_prev'],
+      prevKey: key + '_prev',
+      series: report.series ? report.series[options.seriesKey || key] : null,
+      goodWhen: metrics.BAD_WHEN_UP.indexOf(key) >= 0 ? 'down' : 'up',
+      hint: options.hint,
+    });
+  };
+
+  // 1. the three numbers a clinic owner acts on
+  const tierOne = `<div class="kpi-tier"><div><h2>الأرقام اللي تبني عليها قرار</h2>
+      <p>المال اللي دخل من الشات، والمواعيد اللي رجعت، ونسبة اللي تحوّل من استفسار لحجز.</p></div></div>
+    <div class="stats stats-3">
+      ${kpiCard('chat_bookings', 'حجوزات من المحادثة', {
+        hint: 'من ' + String(k.conversations) + ' محادثة في الفترة · ' + pctOf(k.chat_bookings, k.conversations) + ' من المحادثات',
+      })}
+      ${kpiCard('recovered_value', 'قيمة المواعيد اللي رجعت', {
+        hint: 'تقدير بأسعار الخدمات · ' + String(k.recovered) + ' موعد رجع من ' + String(k.canceled + k.no_show) + ' موعد ضاع',
+        seriesKey: 'recovered_value',
+      })}
+      ${kpiCard('conversion', 'استفسارات تحولت لحجز', {
+        hint: 'من ' + String(k.enquiries) + ' محادثة في الفترة · ' + String(k.enquiries_booked) + ' انحجزوا',
+      })}
+    </div>`;
+
+  // 2. how the bot and the team are running
+  const tierTwo = `<div class="kpi-tier"><div><h2>التشغيل اليومي</h2>
+      <p>حجم الشغل، وسرعة الرد، وكيف انقفلت المحادثات، وحالة المواعيد.</p></div></div>
+    <div class="stats stats-6">
+      ${kpiCard('conversations', 'المحادثات', { hint: report.from + ' → ' + report.to })}
+      ${kpiCard('first_reply', 'متوسط أول رد', { hint: 'دقائق · من أول رسالة لأول رد · على ' + String(k.conversations) + ' محادثة' })}
+      ${kpiCard('needed_human', 'احتاجت موظف', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.needed_human, k.conversations) })}
+      ${kpiCard('bot_closed', 'قفلها البوت', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.bot_closed, k.conversations) })}
+      ${kpiCard('confirmed', 'حجوزات مؤكدة', { hint: 'من ' + String(k.booked) + ' حجز في الفترة · ' + pctOf(k.confirmed, k.booked) })}
+      ${kpiCard('canceled_total', 'ملغاة أو غياب', { hint: 'من ' + String(k.booked) + ' حجز في الفترة · ' + pctOf(k.canceled_total, k.booked) })}
+    </div>`;
+
 
   res.send(shell({
     title: 'التقارير',
     subtitle: biz ? biz.name : '',
     active: 'reports',
     nav: pages.nav(scope, 'reports'),
+    tabs: reportTabs(scope, range, 'reports'),
     userName: scope.name,
+    live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
     ${rangeForm(scope, range)}
     ${thinNote}
-    <div class="stats stats-6">
-      ${stat('المحادثات', String(report.conversations), report.from + ' → ' + report.to)}
-      ${stat('متوسط أول رد', report.avgFirstReplyMinutes == null ? '—' : String(report.avgFirstReplyMinutes) + ' دقيقة', 'من أول رسالة لأول رد')}
-      ${stat('احتاجت موظف', String(report.neededHuman), 'تحويل أو رد بشري')}
-      ${stat('قفلها البوت', String(report.botClosed), 'بدون تدخل')}
-      ${stat('حجوزات مؤكدة', String(report.bookings.confirmed), 'في نفس الفترة')}
-      ${stat('ملغاة / عدم حضور', String(report.bookings.canceled) + ' / ' + String(report.bookings.noShow), 'على مواعيد الفترة')}
-    </div>
+    ${tierOne}
+    ${tierTwo}
+    <div class="kpi-tier"><div><h2>التفاصيل</h2><p>من وين جات الأرقام: الأيام والساعات والخدمات والقنوات.</p></div></div>
     ${card({ title: 'المحادثات يوم بيوم', desc: 'عدد المحادثات الجديدة اللي بدأت في كل يوم.', body: lineChart(report.days) })}
     ${card({ title: 'أكثر الساعات', desc: 'الساعات اللي تجيك فيها رسائل العملاء (بتوقيت العيادة).', body: hourChart(report.hours) })}
     ${card({ title: 'أكثر الخدمات', desc: 'من الحجوزات المؤكدة في الفترة.', body: serviceChart(report.topServices) })}
@@ -170,11 +320,7 @@ router.get('/', (req, res) => {
         <td class="mono">${e(String(row.count))}</td>
       </tr>`), 'ما فيه محادثات.'),
     })}
-    ${card({
-      title: 'الجدول',
-      desc: 'نفس أرقام الرسوم، بدون رسوم. آخر ٧ أيام هنا، والباقي من «عرض كل الأيام». التصدير يشمل الفترة كاملة.',
-      body: `${dayTable(lastWeek)}${allDays}`,
-    })}`,
+`,
   }));
 });
 
@@ -200,6 +346,57 @@ router.get('/export.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="report-clinic-' + report.business.id + '-' + range.from + '_' + range.to + '.csv"');
   res.send('\ufeff' + reports.csv(report));
+});
+
+// One button per card: do the thing, or mark it as a decision already taken.
+router.post('/decisions/act', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const bizId = scope.businessId;
+  const key = String(req.body.key || '').slice(0, 120);
+  const act = String(req.body.act || 'mark_done');
+  const done = (note, action) => {
+    const url = pages.link('/reports', scope, { tab: 'decisions', ok: note });
+    return res.redirect(url);
+  };
+  const fail = (note) => res.redirect(pages.link('/reports', scope, { tab: 'decisions', err: note }));
+
+  if (act === 'enable_reminder') {
+    automations.save(db, bizId, 'reminder', { enabled: '1' });
+    decisions.markDone(db, bizId, key, 'تذكير قبل ٢٤ ساعة شغّال', 'enabled_reminder');
+    return done('شغّلنا تذكير قبل الموعد بـ٢٤ ساعة. يطلع مع أول دورة أتمتة.');
+  }
+
+  if (act === 'add_service') {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    if (!name) return fail('اسم الخدمة ناقص');
+    const exists = db.prepare('SELECT id FROM services WHERE business_id = ? AND name = ?').get(bizId, name);
+    if (exists) {
+      decisions.markDone(db, bizId, key, 'الخدمة موجودة', 'add_service');
+      return done('الخدمة «' + name + '» مسجلة عندكم خلاص.');
+    }
+    db.prepare(
+      'INSERT INTO services (business_id, name, price, duration_minutes, description, active, sort) VALUES (?, ?, 0, 30, ?, 1, 99)'
+    ).run(bizId, name, 'أضفناها من صفحة القرارات — حدّد السعر والمدة من بوابة العيادة.');
+    decisions.markDone(db, bizId, key, 'أضفنا خدمة ' + name, 'add_service');
+    return done('أضفنا «' + name + '» للخدمات بسعر ٠ — حدّد السعر من بوابة العيادة عشان البوت يقوله.');
+  }
+
+  if (act === 'create_campaign') {
+    const hour = String(req.body.hour || '').slice(0, 2);
+    const label = hour ? decisions.hourLabel(Number(hour)) : 'الساعات الفاضية';
+    const campaign = campaigns.create(db, bizId, {
+      name: 'ملء ساعة ' + label,
+      message: 'هلا {{name}}، عندنا مواعيد فاضية الساعة ' + label + ' في {{clinic}}. تحب نحجز لك؟ رد على هذي الرسالة.',
+    }, scope.name);
+    if (!campaign) return fail('ما قدرنا ننشئ الحملة');
+    decisions.markDone(db, bizId, key, 'حملة مسودة ' + label, 'create_campaign');
+    return res.redirect(pages.link('/campaigns/' + campaign.id, scope, { ok: 'جهّزنا حملة مسودة لساعة ' + label + '. راجع الرسالة والعدد قبل الإرسال.' }));
+  }
+
+  decisions.markDone(db, bizId, key, '', 'done');
+  return done('تم تسجيل القرار. الكارت ما راح يظهر مرة ثانية.');
 });
 
 module.exports = router;

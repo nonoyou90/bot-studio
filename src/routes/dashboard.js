@@ -9,6 +9,8 @@ const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const reports = require('../lib/reports');
 const pages = require('../lib/botpages');
+const decisions = require('../lib/decisions');
+const metrics = require('../lib/metrics');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -29,11 +31,10 @@ router.get('/', (req, res) => {
 
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
   const today = todayIn(biz.timezone);
-  const report = reports.collect(db, scope.businessId, today, today);
+  const report = reports.collect(db, scope.businessId, today, today, { compare: false });
   const state = plans.state(db, scope.businessId);
 
-  const needs = db.prepare("SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND status = 'needs'").get(scope.businessId).c;
-  const open = db.prepare("SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND status = 'open'").get(scope.businessId).c;
+  const live = metrics.now(db, scope.businessId);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(scope.businessId);
   const connected = channel && channel.status === 'connected';
 
@@ -69,17 +70,34 @@ router.get('/', (req, res) => {
       ${state.status === 'active' ? '' : `<a class="btn btn-ghost" href="${e(pages.link('/billing', scope))}">اختر خطة</a>`}
       <a class="btn btn-ghost" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>
     </div>
-    <div class="hero-steps">
-      <div class="hero-steps-col">
-        <div class="hero-steps-label">تم</div>
-        <div class="hero-chips">${setupSteps.filter((s) => s.done).map((s) => `<span class="hero-chip is-done">${e(s.label)}</span>`).join('') || '<span class="hero-chip">ما فيه شي بعد</span>'}</div>
-      </div>
-      <div class="hero-steps-col">
-        <div class="hero-steps-label">الباقي</div>
-        <div class="hero-chips">${left.map((s, i) => `<span class="hero-chip">${e(String(i + 1))} ${e(s.label)}</span>`).join('') || '<span class="hero-chip is-done">خلصنا</span>'}</div>
-      </div>
-    </div>
   </section>`;
+
+  // The two decisions worth the most right now, straight on the home screen.
+  const decisionModel = decisions.build(db, scope.businessId, {});
+  const topCards = decisionModel.cards.slice(0, 2);
+  const decisionBlock = topCards.length ? `<section class="stack">
+    <div class="section-head">
+      <div><h2>قرارات تستاهل انتباهك</h2>
+        <p class="muted">محسوبة من أرقام آخر ٣٠ يوم — كل واحدة فيها الرقم والسبب والحل.</p></div>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">كل القرارات</a>
+    </div>
+    <div class="decision-grid">${topCards.map((card) => `<article class="decision-card is-compact">
+      <h3>${e(card.title)}</h3>
+      <div class="decision-number">${e(card.number)}</div>
+      <div class="decision-sub">${e(card.numberLabel)}</div>
+      <p class="decision-why">${e(card.why)}</p>
+      <div class="btn-row decision-actions">
+        ${card.action ? `<form method="post" action="${e(pages.link('/reports/decisions/act', scope))}">
+          <input type="hidden" name="key" value="${e(card.action.key || card.key)}">
+          <input type="hidden" name="act" value="${e(card.action.act)}">
+          <input type="hidden" name="name" value="${e(card.action.name || '')}">
+          <input type="hidden" name="hour" value="${e(card.action.hour == null ? '' : String(card.action.hour))}">
+          <button class="btn btn-sm" type="submit">${e(card.action.label)}</button>
+        </form>` : ''}
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">التفاصيل</a>
+      </div>
+    </article>`).join('')}</div>
+  </section>` : '';
 
   const recentRows = recent.map((row) => `<tr>
     <td>${e(row.customer_name || 'بدون اسم')}</td>
@@ -96,6 +114,7 @@ router.get('/', (req, res) => {
     active: 'dashboard',
     nav: pages.nav(scope, 'dashboard'),
     userName: scope.name,
+    live: { from: today, to: today },
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
@@ -104,13 +123,14 @@ router.get('/', (req, res) => {
       ? `<div class="flash flash-info">ما فيه محادثات اليوم بعد. أول ما يراسل عميل، اللي يحتاج تدخلك يطلع هنا.</div>`
       : ''}
     <div class="stats">
-      ${stat('محادثات اليوم', String(report.conversations), today)}
-      ${stat('يحتاج تدخلك', String(needs), 'محادثة محوّلة للاستقبال')}
-      ${stat('مفتوحة', String(open), 'البوت يرد عليها')}
-      ${stat('حجوزات اليوم', String(report.bookings.confirmed), 'مؤكدة')}
+      ${stat('محادثات اليوم', String(report.conversations), today, 'conversations')}
+      ${stat('يحتاج تدخلك', String(live.needs), 'محادثة محوّلة للاستقبال', 'needs')}
+      ${stat('مفتوحة الآن', String(live.open_sessions), 'البوت يرد عليها', 'open_sessions')}
+      ${stat('حجوزات اليوم', String(report.bookings.confirmed), 'مؤكدة', 'confirmed')}
     </div>
+    ${decisionBlock}
     ${card({
-      title: 'خطتك اليوم',
+      title: 'الاشتراك والاستخدام',
       desc: 'الخطة: ' + state.plan.name + ' — ' + state.label,
       body: `<div class="usage-line">
         <div class="usage-bar"><span style="width:${usedPct}%"></span></div>

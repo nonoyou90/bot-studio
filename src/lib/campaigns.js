@@ -25,10 +25,22 @@ function segment(db, businessId, filters) {
   const rows = db.prepare('SELECT * FROM customers WHERE business_id = ? ORDER BY id').all(businessId);
   const out = [];
 
+  // Two reads for the whole clinic instead of two per patient: the page asks
+  // for this count several times, and each patient used to cost its own query.
+  const visitsByKey = new Map();
+  const visitRows = db.prepare(
+    'SELECT start_at, service_id, status, patient_phone FROM bookings WHERE business_id = ? ORDER BY start_at DESC'
+  ).all(businessId);
+  for (const visit of visitRows) {
+    const k = phoneKey(visit.patient_phone);
+    if (!k) continue;
+    if (!visitsByKey.has(k)) visitsByKey.set(k, []);
+    visitsByKey.get(k).push(visit);
+  }
+  const optedOutKeys = new Set(optOuts(db, businessId).map((row) => row.phone));
+
   for (const row of rows) {
-    const visits = db.prepare(
-      "SELECT start_at, service_id, status FROM bookings WHERE business_id = ? AND REPLACE(REPLACE(patient_phone,'+',''),' ','') = ? ORDER BY start_at DESC"
-    ).all(businessId, digits(row.phone));
+    const visits = visitsByKey.get(phoneKey(row.phone)) || [];
 
     if (f.tag) {
       const tags = String(row.tags || '').toLowerCase();
@@ -38,7 +50,7 @@ function segment(db, businessId, filters) {
       if (!visits.some((v) => Number(v.service_id) === Number(f.serviceId))) continue;
     }
     if (f.noShow) {
-      if (!visits.some((v) => v.status === 'canceled')) continue;
+      if (!visits.some((v) => v.status === 'canceled' || v.status === 'cancelled' || v.status === 'no_show')) continue;
     }
     if (f.noVisitDays) {
       const days = Number(f.noVisitDays);
@@ -54,7 +66,7 @@ function segment(db, businessId, filters) {
       phone: row.phone,
       tags: row.tags,
       lastVisit: visits.length ? visits[0].start_at : null,
-      optedOut: isOptedOut(db, businessId, row.phone),
+      optedOut: optedOutKeys.has(phoneKey(row.phone)),
     });
   }
 

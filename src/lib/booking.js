@@ -105,11 +105,40 @@ function createBooking(db, opts) {
   }
 }
 
-function cancelBooking(db, bookingId, businessId) {
-  const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
-  if (!row) return { ok: false, error: 'not_found' };
-  db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
-  return { ok: true };
+// The patient's own upcoming confirmed appointment, matched on the phone number
+// whatever shape it was saved in.
+function upcomingForPhone(db, businessId, phone) {
+  const key = crm.phoneKey(phone);
+  if (!key) return [];
+  return db.prepare(
+    `SELECT bk.*, s.name AS service_name, d.name AS doctor_name
+       FROM bookings bk
+       JOIN services s ON s.id = bk.service_id
+       JOIN doctors d ON d.id = bk.doctor_id
+      WHERE bk.business_id = ? AND bk.status = 'confirmed'
+      ORDER BY bk.start_at`
+  ).all(businessId).filter((row) => crm.phoneKey(row.patient_phone) === key);
 }
 
-module.exports = { getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, isDayOff };
+function cancelBooking(db, bookingId, businessId, options) {
+  const opts = options || {};
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
+  if (!row) return { ok: false, error: 'not_found' };
+  if (row.status !== 'confirmed') return { ok: false, error: 'not_confirmed', status: row.status };
+  db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
+
+  // The freed slot goes to the waitlist, unless the caller is a bulk cleanup.
+  let recovery = null;
+  if (!opts.noWaitlist) {
+    try {
+      const waitlist = require('./waitlist');
+      recovery = waitlist.recoverSlot(db, row.business_id, row, opts);
+    } catch (err) {
+      console.error('[waitlist] recovery failed:', err.message);
+      recovery = { ok: false, error: err.message };
+    }
+  }
+  return { ok: true, booking: row, recovery };
+}
+
+module.exports = { getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, isDayOff, upcomingForPhone };

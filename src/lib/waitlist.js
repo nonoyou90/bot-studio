@@ -1,0 +1,574 @@
+'use strict';
+// Smart waitlist: when an appointment is cancelled, the freed slot is offered
+// to the patients who are already waiting for it, oldest first. The first to
+// confirm takes it, inside one transaction, so two patients can never take the
+// same slot. If nobody confirms before the offer expires it moves on to the
+// next patient and the slot goes back to normal availability.
+
+const crm = require('./crm');
+const optout = require('./optout');
+const booking = require('./booking');
+const { formatDateAr, formatTimeAr, normalizeArabic, AR_WEEKDAYS } = require('./time');
+
+const DEFAULT_OFFER_MINUTES = 30;
+const BATCH = 3; // offers sent per freed slot at a time
+const MAX_DECLINES = 2;
+const STATE_LABEL = {
+  waiting: 'بانتظار موعد',
+  offered: 'عرضنا عليه',
+  booked: 'انحجز',
+  expired: 'انتهى',
+  declined: 'ما يبغى',
+};
+const OFFER_LABEL = {
+  sent: 'بانتظار رده',
+  confirmed: 'أكد وحجز',
+  expired: 'انتهى وقتها',
+  superseded: 'انحجزت لغيره',
+  declined: 'رفض',
+};
+
+const YES_WORDS = ['1', '١', 'نعم', 'اي', 'ايوه', 'أي', 'أكيد', 'اكيد', 'تأكيد', 'احجزه', 'احجزي', 'تم', 'موافق', 'ابغى', 'أبغى', 'يلا', 'ok', 'yes'];
+const NO_WORDS = ['2', '٢', 'لا', 'مو', 'ما ابغى', 'ما أبي', 'ما يناسبني', 'ما يناسب', 'بعدين', 'الغ', 'الغي', 'إلغاء', 'الغاء', 'no'];
+
+function utcStamp(ms) {
+  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function nowUtc() {
+  return utcStamp(Date.now());
+}
+
+function minutesFrom(biz) {
+  const value = Number(biz && biz.waitlist_offer_minutes);
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : DEFAULT_OFFER_MINUTES;
+}
+
+function money(biz, amount) {
+  const labels = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
+  const label = labels[biz && biz.currency] || (biz && biz.currency) || 'ريال';
+  return Number(amount || 0).toLocaleString('en-US') + ' ' + label;
+}
+
+function serviceOf(db, id) {
+  return id ? db.prepare('SELECT * FROM services WHERE id = ?').get(id) : null;
+}
+
+function doctorOf(db, id) {
+  return id ? db.prepare('SELECT * FROM doctors WHERE id = ?').get(id) : null;
+}
+
+function slotLabel(startAt) {
+  const text = String(startAt || '');
+  if (text.length < 16) return text;
+  return formatDateAr(text.slice(0, 10)) + ' — ' + formatTimeAr(text.slice(11, 16));
+}
+
+function weekdayLabel(date) {
+  const ms = Date.parse(String(date) + 'T00:00:00Z');
+  if (!Number.isFinite(ms)) return '';
+  return AR_WEEKDAYS[new Date(ms).getUTCDay()];
+}
+
+/* ---------------- the entries ---------------- */
+
+function addEntry(db, businessId, data) {
+  const input = data || {};
+  const name = String(input.name || input.patient_name || '').trim().slice(0, 120);
+  const phone = String(input.phone || input.patient_phone || '').trim().slice(0, 40);
+  if (!name) return { ok: false, error: 'name_required' };
+  const key = crm.phoneKey(phone);
+  if (!key || key.length < 6) return { ok: false, error: 'phone_required' };
+
+  let serviceId = input.serviceId ? Number(input.serviceId) : null;
+  if (serviceId) {
+    const service = db.prepare('SELECT id FROM services WHERE id = ? AND business_id = ?').get(serviceId, businessId);
+    if (!service) serviceId = null;
+  }
+  let doctorId = input.doctorId ? Number(input.doctorId) : null;
+  if (doctorId) {
+    const doctor = db.prepare('SELECT id FROM doctors WHERE id = ? AND business_id = ?').get(doctorId, businessId);
+    if (!doctor) doctorId = null;
+  }
+
+  const days = String(input.preferredDays || input.days || '').trim().slice(0, 200) || null;
+  const times = String(input.preferredTimes || input.times || '').trim().slice(0, 200) || null;
+  const notes = String(input.notes || '').trim().slice(0, 400) || null;
+  const source = input.source === 'chat' ? 'chat' : 'staff';
+
+  const info = db.prepare(
+    `INSERT INTO waitlist (business_id, patient_name, patient_phone, phone_key, service_id, doctor_id,
+       preferred_days, preferred_times, notes, source, state)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`
+  ).run(businessId, name, phone, key, serviceId, doctorId, days, times, notes, source);
+
+  crm.ensureCustomer(db, businessId, { name, phone });
+  return { ok: true, entry: db.prepare('SELECT * FROM waitlist WHERE id = ?').get(info.lastInsertRowid) };
+}
+
+function entryFor(db, id, businessId) {
+  const row = db.prepare('SELECT * FROM waitlist WHERE id = ?').get(id);
+  if (!row) return null;
+  if (businessId && row.business_id !== businessId) return null;
+  return row;
+}
+
+function removeEntry(db, id, businessId) {
+  const row = entryFor(db, id, businessId);
+  if (!row) return { ok: false, error: 'not_found' };
+  db.prepare('DELETE FROM waitlist WHERE id = ?').run(row.id);
+  return { ok: true };
+}
+
+function listEntries(db, businessId, options) {
+  const opts = options || {};
+  const rows = db.prepare('SELECT * FROM waitlist WHERE business_id = ? ORDER BY id').all(businessId);
+  const filtered = opts.state ? rows.filter((row) => row.state === opts.state) : rows;
+  const services = db.prepare('SELECT id, name, price FROM services WHERE business_id = ?').all(businessId);
+  const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ?').all(businessId);
+  const byService = new Map(services.map((s) => [s.id, s]));
+  const byDoctor = new Map(doctors.map((d) => [d.id, d]));
+  return filtered.map((row) => Object.assign({}, row, {
+    service_name: (byService.get(row.service_id) || {}).name || 'أي خدمة',
+    doctor_name: (byDoctor.get(row.doctor_id) || {}).name || '',
+    state_label: STATE_LABEL[row.state] || row.state,
+  }));
+}
+
+function listOffers(db, businessId, options) {
+  const opts = options || {};
+  const rows = db.prepare('SELECT * FROM waitlist_offers WHERE business_id = ? ORDER BY id DESC').all(businessId);
+  const filtered = opts.state ? rows.filter((row) => row.state === opts.state) : rows;
+  return filtered.map((row) => Object.assign({}, row, {
+    slot_label: slotLabel(row.slot_start_at),
+    state_label: OFFER_LABEL[row.state] || row.state,
+    minutes_left: Math.max(0, Math.round((Date.parse(row.expires_at.replace(' ', 'T') + 'Z') - Date.now()) / 60000)),
+  }));
+}
+
+function stats(db, businessId) {
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  const entries = db.prepare('SELECT * FROM waitlist WHERE business_id = ?').all(businessId);
+  const offers = db.prepare('SELECT * FROM waitlist_offers WHERE business_id = ?').all(businessId);
+  const services = new Map(db.prepare('SELECT id, price FROM services WHERE business_id = ?').all(businessId).map((s) => [s.id, s]));
+  const recovered = offers.filter((row) => row.state === 'confirmed');
+  const value = recovered.reduce((sum, row) => sum + Number((services.get(row.slot_service_id) || {}).price || 0), 0);
+  return {
+    waiting: entries.filter((row) => row.state === 'waiting').length,
+    onList: entries.filter((row) => row.state === 'waiting' || row.state === 'offered').length,
+    offered: entries.filter((row) => row.state === 'offered').length,
+    liveOffers: offers.filter((row) => row.state === 'sent').length,
+    offersSent: offers.length,
+    recovered: recovered.length,
+    recoveredValue: value,
+    declined: entries.filter((row) => row.state === 'declined' || row.declines >= MAX_DECLINES).length,
+    booked: entries.filter((row) => row.state === 'booked').length,
+    currency: (biz && biz.currency) || 'SAR',
+    offerMinutes: minutesFrom(biz),
+  };
+}
+
+/* ---------------- matching ---------------- */
+
+function offeredToday(db, businessId, phoneKey) {
+  const row = db.prepare(
+    `SELECT COUNT(*) c FROM waitlist_offers
+      WHERE business_id = ? AND phone_key = ? AND date(created_at) = date('now')`
+  ).get(businessId, phoneKey);
+  return (row ? row.c : 0) > 0;
+}
+
+function offeredThisSlot(db, doctorId, startAt) {
+  const rows = db.prepare('SELECT phone_key FROM waitlist_offers WHERE slot_doctor_id = ? AND slot_start_at = ?').all(doctorId, startAt);
+  return new Set(rows.map((row) => row.phone_key));
+}
+
+// Who could take this slot: waiting, not opted out, not offered anything today,
+// has not declined twice, and (when the entry names a service or doctor) it is
+// the same one.
+function candidatesFor(db, businessId, slot, options) {
+  const opts = options || {};
+  const alreadyOffered = offeredThisSlot(db, slot.doctorId, slot.startAt);
+  const rows = db.prepare(
+    `SELECT * FROM waitlist WHERE business_id = ? AND state = 'waiting' AND declines < ? ORDER BY created_at, id`
+  ).all(businessId, MAX_DECLINES);
+
+  return rows.filter((row) => {
+    if (row.service_id && slot.serviceId && row.service_id !== slot.serviceId) return false;
+    if (row.doctor_id && slot.doctorId && row.doctor_id !== slot.doctorId) return false;
+    if (alreadyOffered.has(row.phone_key)) return false;
+    if (opts.excludePhoneKey && row.phone_key === opts.excludePhoneKey) return false;
+    if (optout.isOptedOut(db, businessId, row.patient_phone)) return false;
+    if (offeredToday(db, businessId, row.phone_key)) return false;
+    return true;
+  });
+}
+
+// The Arabic message the patient receives. Natural Gulf Arabic, the service,
+// the day and time, how to confirm, and when the offer ends.
+function buildOfferMessage(biz, entry, slot, minutes) {
+  const service = slot.serviceName || 'موعد';
+  const doctor = slot.doctorName ? ' مع ' + slot.doctorName : '';
+  const lines = [
+    `هلا ${entry.patient_name}،`,
+    `صار عندنا موعد فاضي في ${biz.name}:`,
+    `${service}${doctor} — ${slotLabel(slot.startAt)}`,
+    `العرض لك ${minutes} دقيقة، وأول واحد يأكد ياخذه.`,
+    'رد بـ "1" للتأكيد، أو "2" لو ما يناسبك.',
+  ];
+  return lines.join('\n');
+}
+
+function createOffer(db, biz, entry, slot, options) {
+  const opts = options || {};
+  const minutes = minutesFrom(biz);
+  const message = buildOfferMessage(biz, entry, slot, minutes);
+  const expiresAt = utcStamp(Date.now() + minutes * 60000);
+  const info = db.prepare(
+    `INSERT INTO waitlist_offers (business_id, waitlist_id, patient_name, patient_phone, phone_key,
+       freed_booking_id, slot_doctor_id, slot_service_id, slot_start_at, slot_end_at, expires_at, state, message)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)`
+  ).run(
+    biz.id, entry.id, entry.patient_name, entry.patient_phone, entry.phone_key,
+    opts.freedBookingId || null, slot.doctorId, slot.serviceId, slot.startAt, slot.endAt, expiresAt, message
+  );
+  db.prepare("UPDATE waitlist SET state = 'offered', updated_at = datetime('now') WHERE id = ?").run(entry.id);
+  const offer = db.prepare('SELECT * FROM waitlist_offers WHERE id = ?').get(info.lastInsertRowid);
+  return Object.assign({}, offer, {
+    business_id: biz.id,
+    patient_name: entry.patient_name,
+    message,
+    slot_label: slotLabel(slot.startAt),
+    minutes,
+  });
+}
+
+function slotFromBooking(db, row) {
+  const service = serviceOf(db, row.service_id);
+  const doctor = doctorOf(db, row.doctor_id);
+  return {
+    doctorId: row.doctor_id,
+    serviceId: row.service_id,
+    startAt: row.start_at,
+    endAt: row.end_at,
+    serviceName: service ? service.name : '',
+    doctorName: doctor ? doctor.name : '',
+  };
+}
+
+// A booking was cancelled: offer the freed slot to the waitlist.
+function recoverSlot(db, businessId, cancelled, options) {
+  const opts = options || {};
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  if (!biz) return { ok: false, error: 'business_not_found' };
+  if (!biz.waitlist_enabled) return { ok: true, offers: [], skipped: 'disabled' };
+
+  const slot = cancelled.start_at
+    ? slotFromBooking(db, cancelled)
+    : Object.assign({}, cancelled, { startAt: cancelled.start_at, endAt: cancelled.end_at });
+  if (!slot.startAt || !slot.doctorId || !slot.serviceId) return { ok: false, error: 'slot_incomplete' };
+
+  // A slot in the past is not worth offering.
+  const today = new Date().toISOString().slice(0, 10);
+  if (String(slot.startAt).slice(0, 10) < today) return { ok: true, offers: [], skipped: 'past' };
+
+  const excludePhoneKey = opts.excludePhoneKey != null
+    ? opts.excludePhoneKey
+    : crm.phoneKey(cancelled.patient_phone || '');
+  const candidates = candidatesFor(db, businessId, slot, { excludePhoneKey });
+  const batch = candidates.slice(0, opts.batch || BATCH);
+  const offers = batch.map((entry) => createOffer(db, biz, entry, slot, { freedBookingId: cancelled.id }));
+  return { ok: true, offers, slot };
+}
+
+/* ---------------- answering the offer ---------------- */
+
+function liveOfferFor(db, businessId, phone) {
+  const key = crm.phoneKey(phone);
+  if (!key) return null;
+  return db.prepare(
+    `SELECT * FROM waitlist_offers WHERE business_id = ? AND phone_key = ? AND state = 'sent'
+       ORDER BY id DESC LIMIT 1`
+  ).get(businessId, key) || null;
+}
+
+function isExpired(offer, now) {
+  const stamp = Date.parse(String(offer.expires_at).replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(stamp)) return false;
+  return stamp <= (now == null ? Date.now() : now);
+}
+
+function slotStillFree(db, doctorId, startAt) {
+  return !db.prepare("SELECT 1 FROM bookings WHERE doctor_id = ? AND start_at = ? AND status = 'confirmed'").get(doctorId, startAt);
+}
+
+function supersedeOthers(db, offer) {
+  const others = db.prepare(
+    `SELECT * FROM waitlist_offers WHERE slot_doctor_id = ? AND slot_start_at = ? AND state = 'sent' AND id <> ?`
+  ).all(offer.slot_doctor_id, offer.slot_start_at, offer.id);
+  for (const other of others) {
+    db.prepare("UPDATE waitlist_offers SET state = 'superseded', resolved_at = datetime('now') WHERE id = ?").run(other.id);
+    db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(other.waitlist_id);
+  }
+  return others;
+}
+
+function confirmOffer(db, businessId, offerId, options) {
+  const opts = options || {};
+  const run = db.transaction(() => {
+    const offer = db.prepare('SELECT * FROM waitlist_offers WHERE id = ? AND business_id = ?').get(offerId, businessId);
+    if (!offer) return { ok: false, error: 'offer_not_found' };
+    if (offer.state !== 'sent') return { ok: false, error: 'offer_closed', state: offer.state };
+    if (isExpired(offer, opts.now)) {
+      db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+      db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
+      return { ok: false, error: 'offer_expired' };
+    }
+    if (!slotStillFree(db, offer.slot_doctor_id, offer.slot_start_at)) {
+      db.prepare("UPDATE waitlist_offers SET state = 'superseded', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+      db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
+      return { ok: false, error: 'slot_taken' };
+    }
+
+    const entry = db.prepare('SELECT * FROM waitlist WHERE id = ?').get(offer.waitlist_id);
+    const date = String(offer.slot_start_at).slice(0, 10);
+    const time = String(offer.slot_start_at).slice(11, 16);
+    const created = booking.createBooking(db, {
+      businessId,
+      doctorId: offer.slot_doctor_id,
+      serviceId: offer.slot_service_id,
+      patientName: (entry && entry.patient_name) || offer.patient_name || 'مريض',
+      patientPhone: (entry && entry.patient_phone) || offer.patient_phone,
+      date,
+      time,
+      source: 'waitlist',
+      notes: 'من قائمة الانتظار',
+      nowOverride: opts.nowOverride,
+    });
+    if (!created.ok) {
+      db.prepare("UPDATE waitlist_offers SET state = 'superseded', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+      db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
+      return { ok: false, error: created.error || 'booking_failed' };
+    }
+
+    db.prepare(
+      "UPDATE waitlist_offers SET state = 'confirmed', booking_id = ?, resolved_at = datetime('now') WHERE id = ?"
+    ).run(created.booking.id, offer.id);
+    db.prepare("UPDATE waitlist SET state = 'booked', updated_at = datetime('now') WHERE id = ?").run(offer.waitlist_id);
+    const losers = supersedeOthers(db, offer);
+    return { ok: true, offer, booking: created.booking, service: created.service, doctor: created.doctor, losers };
+  });
+  return run();
+}
+
+function declineOffer(db, businessId, offerId, options) {
+  const opts = options || {};
+  const run = db.transaction(() => {
+    const offer = db.prepare('SELECT * FROM waitlist_offers WHERE id = ? AND business_id = ?').get(offerId, businessId);
+    if (!offer) return { ok: false, error: 'offer_not_found' };
+    if (offer.state !== 'sent') return { ok: false, error: 'offer_closed', state: offer.state };
+    db.prepare("UPDATE waitlist_offers SET state = 'declined', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+    db.prepare("UPDATE waitlist SET declines = declines + 1, updated_at = datetime('now') WHERE id = ?").run(offer.waitlist_id);
+    const entry = db.prepare('SELECT * FROM waitlist WHERE id = ?').get(offer.waitlist_id);
+    const state = entry && entry.declines >= MAX_DECLINES ? 'declined' : 'waiting';
+    db.prepare('UPDATE waitlist SET state = ?, updated_at = datetime(\'now\') WHERE id = ?').run(state, offer.waitlist_id);
+    return { ok: true, offer, entry, state };
+  });
+  const result = run();
+  // The slot is free again: the next patient in line gets a shot at it.
+  if (result.ok && !opts.noNext) {
+    result.next = offerNext(db, businessId, {
+      doctorId: result.offer.slot_doctor_id,
+      serviceId: result.offer.slot_service_id,
+      startAt: result.offer.slot_start_at,
+      endAt: result.offer.slot_end_at,
+    }, opts);
+  }
+  return result;
+}
+
+// Offer a specific slot to the next patient who has not seen it yet.
+function offerNext(db, businessId, slot, options) {
+  const opts = options || {};
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  if (!biz || !biz.waitlist_enabled) return [];
+  if (!slotStillFree(db, slot.doctorId, slot.startAt)) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  if (String(slot.startAt).slice(0, 10) < today) return [];
+  const enriched = Object.assign({}, slot, {
+    serviceName: slot.serviceName || (serviceOf(db, slot.serviceId) || {}).name || '',
+    doctorName: slot.doctorName || (doctorOf(db, slot.doctorId) || {}).name || '',
+  });
+  const candidates = candidatesFor(db, businessId, enriched, opts);
+  const batch = candidates.slice(0, opts.batch || 1);
+  return batch.map((entry) => createOffer(db, biz, entry, enriched, {}));
+}
+
+// Expire every offer whose clock ran out, then hand the slot to the next one.
+function expireDue(db, options) {
+  const opts = options || {};
+  const now = opts.now == null ? Date.now() : opts.now;
+  const rows = db.prepare("SELECT * FROM waitlist_offers WHERE state = 'sent' ORDER BY id").all();
+  const expired = [];
+  const offers = [];
+  for (const offer of rows) {
+    if (!isExpired(offer, now)) continue;
+    db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+    db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
+    expired.push(offer);
+    const next = offerNext(db, offer.business_id, {
+      doctorId: offer.slot_doctor_id,
+      serviceId: offer.slot_service_id,
+      startAt: offer.slot_start_at,
+      endAt: offer.slot_end_at,
+    }, opts);
+    offers.push(...next);
+  }
+  return { expired, offers };
+}
+
+// Staff action: offer this waiting patient the soonest free slot for their service.
+function offerNow(db, businessId, entryId, options) {
+  const opts = options || {};
+  const entry = entryFor(db, entryId, businessId);
+  if (!entry) return { ok: false, error: 'entry_not_found' };
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  const service = entry.service_id
+    ? serviceOf(db, entry.service_id)
+    : db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id LIMIT 1').get(businessId);
+  if (!service) return { ok: false, error: 'no_service' };
+  const doctors = entry.doctor_id
+    ? [doctorOf(db, entry.doctor_id)].filter(Boolean)
+    : db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(businessId);
+  if (!doctors.length) return { ok: false, error: 'no_doctor' };
+
+  const days = booking.nextOpenDays(db, {
+    businessId, doctorId: doctors[0].id, durationMinutes: service.duration_minutes, count: 1, nowOverride: opts.nowOverride,
+  });
+  const day = days[0];
+  if (!day || !day.slots.length) return { ok: false, error: 'no_slots' };
+  const slotTime = day.slots[0];
+  const slot = {
+    doctorId: doctors[0].id,
+    serviceId: service.id,
+    startAt: day.date + ' ' + slotTime.time,
+    endAt: day.date + ' ' + slotTime.end,
+    serviceName: service.name,
+    doctorName: doctors[0].name,
+  };
+  if (!slotStillFree(db, slot.doctorId, slot.startAt)) return { ok: false, error: 'slot_taken' };
+  const offer = createOffer(db, biz, entry, slot, {});
+  return { ok: true, offer };
+}
+
+/* ---------------- the patient's reply ---------------- */
+
+function isYes(text) {
+  const clean = normalizeArabic(text).trim();
+  if (!clean) return false;
+  return YES_WORDS.some((word) => clean === normalizeArabic(word));
+}
+
+function isNo(text) {
+  const clean = normalizeArabic(text).trim();
+  if (!clean) return false;
+  return NO_WORDS.some((word) => clean === normalizeArabic(word) || clean.startsWith(normalizeArabic(word) + ' '));
+}
+
+// Called before the bot answers: if this patient has a live offer and the
+// message is a yes or a no, the waitlist handles it instead.
+function handleReply(db, businessId, phone, text, options) {
+  const offer = liveOfferFor(db, businessId, phone);
+  if (!offer) return { handled: false };
+  const opts = options || {};
+
+  if (isExpired(offer)) {
+    db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+    db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
+    return { handled: false, expired: true };
+  }
+  if (isNo(text)) {
+    const result = declineOffer(db, businessId, offer.id, opts);
+    const replies = ['تمام، ما عاد نعرض عليك هذا الموعد. لو تبغى موعد ثاني كلمنا في أي وقت.'];
+    return { handled: true, kind: 'declined', replies, result, next: result.next || [] };
+  }
+  if (!isYes(text)) return { handled: false };
+
+  const result = confirmOffer(db, businessId, offer.id, opts);
+  if (!result.ok) {
+    if (result.error === 'offer_expired') return { handled: true, kind: 'expired', replies: ['انتهى وقت العرض قبل ما يوصلنا ردك. لو تبغى، اكتب "أبغى موعد" ونساعدك.'] };
+    return { handled: true, kind: 'failed', replies: ['الموعد انحجز قبلنا. بنعرض عليك موعد ثاني قريب إن شاء الله.'], result };
+  }
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  const replies = [
+    'تم حجز الموعد ✓\n' +
+    'الخدمة: ' + result.service.name + '\n' +
+    'الدكتور: ' + result.doctor.name + '\n' +
+    'الموعد: ' + slotLabel(result.booking.start_at) + '\n' +
+    'السعر: ' + money(biz, result.service.price) + '\n' +
+    'رقم الحجز: ' + result.booking.id,
+    'ننتظرك في ' + biz.name + '.',
+  ];
+  return { handled: true, kind: 'confirmed', replies, result };
+}
+
+// Best effort: put the offer in the patient's thread and send it on WhatsApp
+// when the clinic has a connected channel.
+async function deliver(db, offers, options) {
+  const out = [];
+  const bot = require('./bot');
+  const whatsapp = require('./whatsapp');
+  for (const offer of offers || []) {
+    try {
+      const thread = whatsapp.sessionForPhone(db, offer.business_id, offer.patient_phone, offer.patient_name);
+      bot.addMessage(db, thread.id, 'bot', offer.message);
+      const sent = await whatsapp.sendToCustomer(db, offer.business_id, offer.patient_phone, offer.message, options);
+      out.push({ offerId: offer.id, sessionId: thread.id, sent });
+    } catch (err) {
+      out.push({ offerId: offer.id, error: err.message });
+    }
+  }
+  return out;
+}
+
+async function deliverNotice(db, businessId, phone, body, name, options) {
+  const bot = require('./bot');
+  const whatsapp = require('./whatsapp');
+  try {
+    const thread = whatsapp.sessionForPhone(db, businessId, phone, name);
+    bot.addMessage(db, thread.id, 'bot', body);
+    const sent = await whatsapp.sendToCustomer(db, businessId, phone, body, options);
+    return { ok: true, sessionId: thread.id, sent };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+module.exports = {
+  STATE_LABEL,
+  OFFER_LABEL,
+  MAX_DECLINES,
+  DEFAULT_OFFER_MINUTES,
+  addEntry,
+  entryFor,
+  removeEntry,
+  listEntries,
+  listOffers,
+  stats,
+  candidatesFor,
+  buildOfferMessage,
+  recoverSlot,
+  confirmOffer,
+  declineOffer,
+  offerNext,
+  offerNow,
+  expireDue,
+  handleReply,
+  liveOfferFor,
+  slotLabel,
+  slotStillFree,
+  weekdayLabel,
+  deliver,
+  deliverNotice,
+  minutesFrom,
+};

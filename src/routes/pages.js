@@ -30,6 +30,7 @@ router.get('/', (req, res) => {
   const n = {
     sessions: count(db, 'SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ?', biz),
     needs: count(db, "SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND status = 'needs'", biz),
+    waiting: count(db, "SELECT COUNT(*) c FROM waitlist WHERE business_id = ? AND state = 'waiting'", biz),
     customers: count(db, 'SELECT COUNT(*) c FROM customers WHERE business_id = ?', biz),
     bases: count(db, 'SELECT COUNT(*) c FROM knowledge_bases WHERE business_id = ?', biz),
     entries: count(db, 'SELECT COUNT(*) c FROM knowledge_entries k JOIN knowledge_bases b ON b.id = k.knowledge_base_id WHERE b.business_id = ?', biz),
@@ -58,6 +59,7 @@ router.get('/', (req, res) => {
     ${group('التشغيل اليومي', 'اللي تشوفه كل صباح.', [
       { title: 'لوحة التحكم', desc: 'ملخص اليوم وخطتك', href: '/dashboard', icon: 'home' },
       { title: 'المحادثات', desc: 'صندوق الوارد وكل رسالة', href: '/inbox', icon: 'inbox', count: n.sessions },
+      { title: 'قائمة الانتظار', desc: 'المواعيد الملغاة ترجع حجز', href: '/waitlist', icon: 'bolt', count: n.waiting },
       { title: 'المرضى', desc: 'ملفات المرضى وسجل الزيارات', href: '/customers', icon: 'users', count: n.customers },
       { title: 'التقارير', desc: 'أرقام الفترة والتصدير', href: '/reports', icon: 'chart' },
     ])}

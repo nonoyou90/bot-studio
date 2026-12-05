@@ -324,6 +324,74 @@ CREATE TABLE IF NOT EXISTS handoffs (
   status TEXT NOT NULL DEFAULT 'open',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Smart waitlist: a cancelled slot is offered to the people already waiting
+-- for it, oldest first, and the first to confirm takes it.
+CREATE TABLE IF NOT EXISTS waitlist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  patient_name TEXT NOT NULL,
+  patient_phone TEXT NOT NULL,
+  phone_key TEXT NOT NULL,
+  service_id INTEGER REFERENCES services(id),
+  doctor_id INTEGER REFERENCES doctors(id),
+  preferred_days TEXT,
+  preferred_times TEXT,
+  notes TEXT,
+  source TEXT NOT NULL DEFAULT 'staff',
+  state TEXT NOT NULL DEFAULT 'waiting',
+  declines INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_waitlist_business ON waitlist(business_id, state, id);
+CREATE INDEX IF NOT EXISTS ix_waitlist_phone ON waitlist(business_id, phone_key);
+
+CREATE TABLE IF NOT EXISTS waitlist_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  waitlist_id INTEGER NOT NULL REFERENCES waitlist(id) ON DELETE CASCADE,
+  patient_name TEXT,
+  patient_phone TEXT NOT NULL,
+  phone_key TEXT NOT NULL,
+  freed_booking_id INTEGER,
+  slot_doctor_id INTEGER NOT NULL,
+  slot_service_id INTEGER NOT NULL,
+  slot_start_at TEXT NOT NULL,
+  slot_end_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'sent',
+  message TEXT,
+  booking_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_offers_business ON waitlist_offers(business_id, state, id);
+CREATE INDEX IF NOT EXISTS ix_offers_slot ON waitlist_offers(slot_doctor_id, slot_start_at);
+
+-- What patients asked for and did not get, and the decisions the clinic took
+-- on the cards built from it.
+CREATE TABLE IF NOT EXISTS insight_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  topic TEXT,
+  topic_key TEXT,
+  detail TEXT,
+  session_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_insight_events ON insight_events(business_id, kind, id);
+
+CREATE TABLE IF NOT EXISTS insight_decisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  action TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, key)
+);
 `;
 
 // Small migrations for databases created by an earlier version.
@@ -354,6 +422,19 @@ function migrate(db) {
   add('businesses', 'review_link', 'review_link TEXT');
   add('subscriptions', 'chosen_at', 'chosen_at TEXT');
   add('campaign_targets', 'phone_key', 'phone_key TEXT');
+
+  // the smart waitlist: how long an offer stays open
+  add('businesses', 'waitlist_offer_minutes', 'waitlist_offer_minutes INTEGER NOT NULL DEFAULT 30');
+  add('businesses', 'waitlist_enabled', 'waitlist_enabled INTEGER NOT NULL DEFAULT 1');
+
+  // the structured handoff card the staff reads at the top of a conversation
+  add('handoffs', 'service_name', 'service_name TEXT');
+  add('handoffs', 'suggested_times', 'suggested_times TEXT');
+  add('handoffs', 'patient_choice', 'patient_choice TEXT');
+  add('handoffs', 'followup', 'followup TEXT');
+  add('handoffs', 'handled_by', 'handled_by TEXT');
+  add('handoffs', 'handled_at', 'handled_at TEXT');
+  add('handoffs', 'updated_at', 'updated_at TEXT');
 }
 
 function open(dbPath) {
@@ -364,6 +445,24 @@ function open(dbPath) {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   migrate(db);
+  // Indexes go on after the migrations: some of them cover columns an older
+  // database only gets from migrate().
+  db.exec(`CREATE INDEX IF NOT EXISTS ix_sessions_business ON chat_sessions(business_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_sessions_status ON chat_sessions(business_id, status);
+CREATE INDEX IF NOT EXISTS ix_messages_session ON chat_messages(session_id, id);
+CREATE INDEX IF NOT EXISTS ix_bookings_created ON bookings(business_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_handoffs_business ON handoffs(business_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_insight_events_created ON insight_events(business_id, created_at);`);
+  // One increment per prepared statement: the query count a page costs.
+  if (process.env.QUERY_STATS) {
+    const stats = { count: 0 };
+    const prepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      stats.count += 1;
+      return prepare(sql);
+    };
+    db.__stats = stats;
+  }
   return db;
 }
 

@@ -179,7 +179,7 @@ router.get('/:id', (req, res) => {
         </div>
         ${field('النص', textarea('body', '', { rows: 6, placeholder: 'الصق هنا كل اللي لازم البوت يعرفه.' }))}
         <div class="form-grid">
-          ${field('السؤال (لنوع سؤال وجواب)', input('question', '', { placeholder: 'هل تقبلون تأمين بوبا؟' }))}
+          ${field('السؤال (لنوع سؤال وجواب)', input('question', String(req.query.newq || ''), { placeholder: 'هل تقبلون تأمين بوبا؟' }))}
           ${field('الجواب', textarea('answer', '', { rows: 2, placeholder: 'نعم، نقبل بوبا وفروعها.' }))}
         </div>
         <div class="field">

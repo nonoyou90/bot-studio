@@ -50,6 +50,7 @@ const RAIL = [
 const ACTIVE_TO_RAIL = {
   dashboard: 'dashboard', home: 'dashboard',
   inbox: 'inbox', customers: 'customers', assistant: 'assistant',
+  waitlist: 'inbox',
   search: 'search', pages: 'pages',
   bot: 'agents', agents: 'agents', knowledge: 'agents', personas: 'agents', automations: 'agents',
   channels: 'connections', connections: 'connections',
@@ -82,7 +83,7 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, body, active, nav, userName, actions, tabs, eyebrow, plain }) {
+function shell({ title, subtitle, body, active, nav, userName, actions, tabs, eyebrow, plain, live }) {
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
   const q = clinic ? '?' + clinic[0] : '';
@@ -100,7 +101,7 @@ function shell({ title, subtitle, body, active, nav, userName, actions, tabs, ey
 <link rel="stylesheet" href="/assets/style.css">
 ${THEME_SCRIPT}
 </head>
-<body>
+<body${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
 <div class="app${plain ? ' app-plain' : ''}">
   ${plain ? '' : `<aside class="rail">
     <a class="rail-brand" href="/dashboard" aria-label="Bot Studio"><span class="rail-mark">BS</span></a>
@@ -123,12 +124,13 @@ ${THEME_SCRIPT}
           ${subtitle ? `<p class="page-sub">${e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${actions || ''}</div>
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${actions || ''}</div>
     </header>
     <div class="content">${body}</div>
   </main>
 </div>
 <script src="/assets/app.js"></script>
+${live ? '<script src="/assets/live.js"></script>' : ''}
 </body>
 </html>`;
 }
@@ -165,11 +167,59 @@ function card({ title, desc, body, className, actions }) {
   </section>`;
 }
 
-function stat(label, value, hint) {
+// key ties the number to the metrics layer so the live refresh can update it
+function stat(label, value, hint, key) {
   return `<div class="stat">
     <div class="stat-label">${e(label)}</div>
-    <div class="stat-value">${e(value)}</div>
+    <div class="stat-value"${key ? ` data-live="${e(key)}"` : ''}>${e(value)}</div>
     ${hint ? `<div class="stat-hint">${e(hint)}</div>` : ''}
+  </div>`;
+}
+
+// A trend line for one metric across the period, drawn from the same series the
+// number came from. No script: it is part of the page.
+function sparkline(values, opts) {
+  const options = opts || {};
+  const nums = (values || []).map((v) => (v == null ? null : Number(v)));
+  const real = nums.filter((v) => v != null);
+  if (real.length < 2) return '<span class="kpi-spark is-empty" aria-hidden="true"></span>';
+  const w = options.width || 104;
+  const h = options.height || 26;
+  const pad = 2;
+  const max = Math.max.apply(null, real);
+  const min = Math.min.apply(null, real);
+  const span = max - min || 1;
+  const step = (w - pad * 2) / Math.max(1, nums.length - 1);
+  const points = nums.map((value, i) => {
+    const v = value == null ? min : value;
+    const x = pad + i * step;
+    const y = h - pad - ((v - min) / span) * (h - pad * 2);
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  });
+  return '<svg class="kpi-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h +
+    '" aria-hidden="true"><polyline points="' + points.join(' ') +
+    '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+
+// One number, its unit, how it moved against the previous period, and its shape
+// across the period. Every figure on the reports tab is one of these.
+function kpi(spec) {
+  const delta = spec.delta || '';
+  const dir = delta.indexOf('▲') === 0 ? 'up' : delta.indexOf('▼') === 0 ? 'down' : 'flat';
+  const goodWhenDown = spec.goodWhen === 'down';
+  const tone = dir === 'flat' ? 'flat' : ((dir === 'up') !== goodWhenDown ? 'good' : 'bad');
+  const live = (key, text, cls) => (key
+    ? '<span class="' + cls + '" data-live="' + e(key) + '">' + e(text) + '</span>'
+    : '<span class="' + cls + '">' + e(text) + '</span>');
+  return `<div class="stat kpi">
+    <div class="stat-label">${e(spec.label)}${spec.unit ? `<span class="kpi-unit">${e(spec.unit)}</span>` : ''}</div>
+    <div class="stat-value"${spec.liveKey ? ` data-live="${e(spec.liveKey)}"` : ''}>${e(spec.value)}</div>
+    <div class="kpi-meta">
+      ${delta ? live(spec.deltaKey, delta, 'kpi-delta is-' + tone) : '<span class="kpi-delta is-flat">—</span>'}
+      ${spec.prev != null ? `<span class="kpi-prev">عن الفترة السابقة ${live(spec.prevKey, spec.prev, 'kpi-prev-value')}</span>` : ''}
+    </div>
+    ${spec.series ? sparkline(spec.series) : ''}
+    ${spec.hint ? `<div class="stat-hint">${e(spec.hint)}</div>` : ''}
   </div>`;
 }
 
@@ -242,4 +292,4 @@ function flash(req) {
   </div>`;
 }
 
-module.exports = { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, card, stat, kpi, sparkline, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, stamp, RAIL, tabsBar };

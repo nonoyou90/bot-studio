@@ -7,6 +7,7 @@ const {
   toMinutes, AR_WEEKDAYS,
 } = require('./time');
 const booking = require('./booking');
+const insights = require('./insights');
 
 const MAX_SLOTS_SHOWN = 8;
 
@@ -23,6 +24,7 @@ const RE_YES = /^(ايوه|اي|ايه|نعم|تمام|اكيد|اوكي|اوك|
 const RE_NO = /^(لا|لأ|كلا|مو الحين|مو الان|بعدين|no)/;
 const RE_RESET = /(الغاء|الغي|ابدا من جديد|من جديد|رجوع|تغيير|غير رايي)/;
 const RE_ANY = /(اي وقت|اي دكتور|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
+const RE_CANCEL_APPOINTMENT = /(الغ|الغي|إلغاء|الغاء|ألغ|الغ موعدي|ما اقدر اجي|ما أقدر أجي|ما راح اجي|ما بحضر|ماراح اجي|مو جاي)/;
 
 const SERVICE_KEYWORDS = [
   ['تنظيف', ['تنظيف', 'تنظيفه', 'جير', 'تلميع', 'سكيلينج']],
@@ -128,10 +130,22 @@ function handoff(db, biz, state, text, ctx) {
     'SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 6'
   ).all(state.sessionId).reverse();
   const contextText = recent.map((m) => `${m.role === 'user' ? 'العميل' : 'البوت'}: ${m.body}`).join('\n');
+
+  // The structured card the reception reads: what was asked, what the bot
+  // offered, and what the patient actually picked.
+  const b = state.booking || {};
+  const wanted = b.serviceId ? ctx.services.find((s) => s.id === b.serviceId) : null;
+  const suggested = (b.slots || []).slice(0, 4).map((t) => formatTimeAr(t)).join(' · ');
+  const choice = b.time ? `${formatDateAr(b.date)} — ${formatTimeAr(b.time)}` : (b.date ? formatDateAr(b.date) : '');
+
   db.prepare(
-    `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(biz.id, state.sessionId, text, contextText, state.customer_name || null, state.customer_phone || null);
+    `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone,
+        service_name, suggested_times, patient_choice, followup)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    biz.id, state.sessionId, text, contextText, state.customer_name || null, state.customer_phone || null,
+    wanted ? wanted.name : null, suggested || null, choice || null, String(text || '').slice(0, 200)
+  );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
 
   const lines = [
@@ -187,6 +201,7 @@ function showSlotsFor(db, biz, state, ctx, date) {
     durationMinutes: service.duration_minutes,
   });
   if (!slots.length) {
+    insights.logEvent(db, biz.id, 'no_availability', service.name, { detail: date, sessionId: state.sessionId });
     return [
       `ما فيه مواعيد فاضية ${formatDateAr(date)} مع ${doctor.name}.`,
       'تبغى يوم ثاني؟ اكتب التاريخ أو "بكرة".',
@@ -338,6 +353,23 @@ function runIntent(db, biz, state, rawText, ctx) {
 
   if (RE_THANKS.test(text)) return ['العفو، حياك الله في أي وقت.'];
 
+  // Cancelling an appointment frees the slot, and the waitlist takes it from there.
+  if (RE_CANCEL_APPOINTMENT.test(text)) {
+    const phone = state.customer_phone || '';
+    if (!phone) return ['اكتب لي رقم الجوال اللي محجوز فيه الموعد عشان ألغيه لك.'];
+    const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+    if (!upcoming.length) return ['ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.'];
+    const one = upcoming[0];
+    const result = booking.cancelBooking(db, one.id, biz.id);
+    if (!result.ok) return ['ما قدرنا نلغي الموعد. حوّلتك للاستقبال.'];
+    state.step = 'idle';
+    state.booking = {};
+    return [
+      `تم إلغاء موعدك: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+      'لو تبغى موعد ثاني اكتب "أبغى موعد"، ونساعدك تختار.',
+    ];
+  }
+
   if (RE_BOOKING.test(text)) {
     const service = findService(ctx.services, text);
     return startBooking(db, biz, state, ctx, service);
@@ -349,6 +381,7 @@ function runIntent(db, biz, state, rawText, ctx) {
       return [`سعر ${service.name} ${money(biz, service.price)}، ومدة الجلسة ${service.duration_minutes} دقيقة.`, 'تبغى تحجز؟'];
     }
     if (!ctx.services.length) return ['ما عندنا قائمة أسعار حاليًا، حولتك للاستقبال.'];
+    insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId });
     return [listServicesText(biz, ctx.services), 'تبغى تحجز أي خدمة؟'];
   }
 
@@ -385,6 +418,7 @@ function runIntent(db, biz, state, rawText, ctx) {
   state.misses = (state.misses || 0) + 1;
   if (state.misses >= 2) {
     state.misses = 0;
+    insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId });
     return handoff(db, biz, state, rawText, ctx);
   }
   return ['ما فهمت عليك تمام. تقدر تسألني عن الأسعار أو الدوام، أو اكتب "أبغى موعد".'];

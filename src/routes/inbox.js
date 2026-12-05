@@ -8,6 +8,8 @@ const { getDb } = require('../store');
 const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
+const booking = require('../lib/booking');
+const waitlist = require('../lib/waitlist');
 
 const router = express.Router();
 
@@ -90,12 +92,15 @@ router.get('/', (req, res) => {
     const phone = row.customer_phone ? `<span class="mono">${e(row.customer_phone)}</span>` : '';
     const last = String(row.last_body || '').replace(/\s+/g, ' ').slice(0, 90);
     const speaker = row.last_role === 'user' ? 'العميل' : row.last_role === 'staff' ? 'الاستقبال' : 'البوت';
+    const handoffLine = row.handoff_summary
+      ? `<div class="row-handoff">${e(row.handoff_summary)}</div>`
+      : '';
     return `<tr>
       <td>
         <a class="row-link" href="/inbox/c/${e(row.session_id)}">${e(who)}</a>
         <div class="muted">${phone}</div>
       </td>
-      <td>${e(last)}<div class="muted">${e(speaker)} · ${e(staff.agoLabel(row.last_at))}</div></td>
+      <td>${e(last)}<div class="muted">${e(speaker)} · ${e(staff.agoLabel(row.last_at))}</div>${handoffLine}</td>
       ${scope.isAdmin ? `<td>${e(row.clinic_name)}</td>` : ''}
       <td>${channelBadge(row.channel)}</td>
       <td>${row.needs ? badge('يحتاج تدخلك', 'danger') : badge('تم', 'ok')}${row.open_handoff_id ? ' ' + badge('تحويل', 'warn') : ''}</td>
@@ -192,16 +197,40 @@ router.get('/c/:id', (req, res) => {
   }
 
   const openHandoff = data.handoffs.find((h) => h.status === 'open') || null;
-  const handoffCard = openHandoff ? `<div class="handoff-card">
-      <strong>طلب تحويل من البوت</strong>
-      <p>${e(openHandoff.question || 'العميل طلب موظف')}</p>
-      ${data.contacts.length ? `<p>${data.contacts.map((c) => `${e(c.name)}: <a href="https://wa.me/${crm.digits(c.phone)}" target="_blank" rel="noopener">واتساب</a> · <a href="tel:${crm.digits(c.phone)}">اتصال</a>`).join(' · ')}</p>` : ''}
-      <p class="muted">${e(openHandoff.context || '')}</p>
-    </div>` : '';
+  const latestHandoff = data.handoffs[0] || null;
+  const handoffCard = latestHandoff ? `<section class="handoff-card">
+      <div class="handoff-head">
+        <strong>ملخص التحويل</strong>
+        ${openHandoff ? badge('مفتوح', 'warn') : badge('مقفول', 'muted')}
+        <span class="muted">${e(staff.agoLabel(latestHandoff.created_at))}${latestHandoff.handled_by ? ' · آخره ' + e(latestHandoff.handled_by) : ''}</span>
+      </div>
+      <form method="post" action="/inbox/c/${e(data.session.id)}/handoff" class="form-grid handoff-form">
+        ${field('الخدمة المطلوبة', input('service_name', latestHandoff.service_name || '', { placeholder: 'تنظيف الأسنان' }))}
+        ${field('الأوقات اللي اقترحها البوت', input('suggested_times', latestHandoff.suggested_times || '', { placeholder: '9:00 ص · 10:30 ص' }))}
+        ${field('اللي اختاره المريض', input('patient_choice', latestHandoff.patient_choice || '', { placeholder: 'الأحد — 10:30 ص' }))}
+        ${field('اللي باقي نتابعه', input('followup', latestHandoff.followup || '', { placeholder: 'يبي تأكيد على الواتساب قبل الموعد' }))}
+        <div class="btn-row"><button class="btn btn-sm" type="submit">حفظ الملخص</button></div>
+      </form>
+      ${latestHandoff.question ? `<p class="handoff-quote">«${e(latestHandoff.question)}»</p>` : ''}
+      ${data.contacts.length ? `<p class="muted">${data.contacts.map((c) => `${e(c.name)}: <a href="https://wa.me/${crm.digits(c.phone)}" target="_blank" rel="noopener">واتساب</a> · <a href="tel:${crm.digits(c.phone)}">اتصال</a>`).join(' · ')}</p>` : ''}
+    </section>` : '';
 
   const patientPhone = data.session.customer_phone || '';
+  const upcoming = patientPhone ? booking.upcomingForPhone(db, data.session.business_id, patientPhone) : [];
+  const bookingsCard = upcoming.length ? card({
+    title: 'مواعيد المريض القادمة',
+    desc: 'لو ألغيت موعد، الموعد يروح تلقائيًا لقائمة الانتظار قبل ما يضيع.',
+    body: table(['الخدمة', 'الدكتور', 'الموعد', ''], upcoming.slice(0, 5).map((row) => `<tr>
+      <td>${e(row.service_name)}</td>
+      <td>${e(row.doctor_name)}</td>
+      <td class="mono">${e(row.start_at)}</td>
+      <td><form method="post" action="/inbox/c/${e(data.session.id)}/bookings/${row.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">إلغاء</button></form></td>
+    </tr>`)),
+  }) : '';
+
   const actions = `<div class="btn-row">
     ${data.customer ? `<a class="btn btn-sm btn-ghost" href="/customers/${data.customer.id}">ملف المريض</a>` : ''}
+    ${patientPhone ? `<form method="post" action="/inbox/c/${e(data.session.id)}/waitlist"><button class="btn btn-sm btn-ghost" type="submit">أضف لقائمة الانتظار</button></form>` : ''}
     ${patientPhone ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${crm.digits(patientPhone)}" target="_blank" rel="noopener">واتساب المريض</a>` : ''}
     <a class="btn btn-sm btn-ghost" href="/inbox">رجوع</a>
   </div>`;
@@ -220,6 +249,7 @@ router.get('/c/:id', (req, res) => {
       desc: '',
       body: `<div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
     })}
+    ${bookingsCard}
     ${card({
       title: 'ردّك على المريض',
       desc: 'الرد ينزل في نفس محادثة المريض على الموقع، ويتقفل طلب التحويل.',
@@ -276,6 +306,67 @@ router.post('/c/:id/bot', (req, res) => {
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!result) return res.redirect('/inbox?err=' + encodeURIComponent('ما قدرنا نرجّع المحادثة للبوت.'));
   res.redirect(back + '?ok=' + encodeURIComponent('رجعت المحادثة للبوت.'));
+});
+
+// Staff edit the handoff summary before they close it.
+router.post('/c/:id/handoff', (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
+  if (!session) return res.redirect('/inbox');
+  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
+  const handoff = db.prepare('SELECT * FROM handoffs WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(session.id);
+  if (!handoff) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه تحويل في هذي المحادثة'));
+
+  const clean = (value, size) => String(value || '').trim().slice(0, size) || null;
+  db.prepare(
+    `UPDATE handoffs SET service_name = ?, suggested_times = ?, patient_choice = ?, followup = ?,
+        handled_by = ?, handled_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+  ).run(
+    clean(req.body.service_name, 120), clean(req.body.suggested_times, 200),
+    clean(req.body.patient_choice, 120), clean(req.body.followup, 300),
+    scope.staffName || scope.name || 'الاستقبال', handoff.id
+  );
+  res.redirect(back + '?ok=' + encodeURIComponent('انحفظ ملخص التحويل'));
+});
+
+// One click from the conversation: put this patient on the waitlist.
+router.post('/c/:id/waitlist', (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
+  if (!session) return res.redirect('/inbox');
+  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
+  if (!session.customer_phone) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه رقم جوال لهذا المريض'));
+
+  const added = waitlist.addEntry(db, session.business_id, {
+    name: session.customer_name || session.customer_phone,
+    phone: session.customer_phone,
+    source: 'chat',
+  });
+  if (!added.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نضيفه للقائمة'));
+  res.redirect(back + '?ok=' + encodeURIComponent('انضاف لقائمة الانتظار. أول موعد يفضى بنعرضه عليه.'));
+});
+
+// Staff cancel a booking from the thread: the slot goes to the waitlist.
+router.post('/c/:id/bookings/:bid/cancel', async (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
+  if (!session) return res.redirect('/inbox');
+  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
+
+  const result = booking.cancelBooking(db, req.params.bid, session.business_id);
+  if (!result.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نلغي هذا الموعد'));
+  const offers = (result.recovery && result.recovery.offers) || [];
+  if (offers.length) await waitlist.deliver(db, offers);
+  const note = offers.length
+    ? 'انلغى الموعد، وانعرض على ' + offers.length + ' من قائمة الانتظار'
+    : 'انلغى الموعد';
+  res.redirect(back + '?ok=' + encodeURIComponent(note));
 });
 
 module.exports = router;

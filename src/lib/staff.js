@@ -46,6 +46,7 @@ function staffNav(scope, active) {
   const cq = scope && scope.isAdmin && scope.businessId ? '?clinic=' + scope.businessId : '';
   const items = [
     navLink('/inbox', 'المحادثات', active === 'inbox', ICON.chat),
+    navLink('/waitlist' + cq, 'قائمة الانتظار', active === 'waitlist', ICON.bolt),
     navLink('/customers', 'المرضى', active === 'customers', ICON.grid),
     navLink('/bot' + cq, 'محرر البوت', active === 'bot', ICON.bot),
     navLink('/knowledge' + cq, 'قواعد المعرفة', active === 'knowledge', ICON.book),

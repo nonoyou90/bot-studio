@@ -4,6 +4,7 @@ const crm = require('./crm');
 // price, a slot, a doctor or the clinic comes from here (i.e. from SQLite).
 const booking = require('./booking');
 const bot = require('./bot');
+const insights = require('./insights');
 const { nowParts, parseDate, parseTime, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('./time');
 
 const TOOL_DEFS = [
@@ -70,6 +71,29 @@ const TOOL_DEFS = [
         question: { type: 'string', description: 'What the customer wants, in their own words if possible' },
       },
       required: ['reason'],
+    },
+  },
+  {
+    name: 'cancel_appointment',
+    description: 'Cancel the customer next confirmed appointment. Call it only after the customer clearly asks to cancel.',
+    parameters: {
+      type: 'object',
+      properties: { patient_phone: { type: 'string', description: 'The phone number the appointment is booked with' } },
+      required: ['patient_phone'],
+    },
+  },
+  {
+    name: 'join_waitlist',
+    description: 'Put the customer on the waitlist when no available slot suits them. The clinic offers them the first freed slot that matches.',
+    parameters: {
+      type: 'object',
+      properties: {
+        service: { type: 'string', description: 'Service they want' },
+        preferred_days: { type: 'string', description: 'Days or times they said, in their own words' },
+        patient_name: { type: 'string' },
+        patient_phone: { type: 'string' },
+      },
+      required: ['patient_name', 'patient_phone'],
     },
   },
   {
@@ -150,14 +174,37 @@ function recordHandoff(db, biz, state, args) {
     'SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 6'
   ).all(state.sessionId).reverse();
   const contextText = recent.map((m) => `${m.role === 'user' ? 'العميل' : 'البوت'}: ${m.body}`).join('\n');
+  const fields = handoffFields(db, biz, state, args);
   db.prepare(
-    `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone,
+        service_name, suggested_times, patient_choice, followup)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     biz.id, state.sessionId, args.question || args.reason || 'طلب موظف',
-    contextText, state.customer_name || null, state.customer_phone || null
+    contextText, state.customer_name || null, state.customer_phone || null,
+    fields.service, fields.suggested, fields.choice, fields.followup
   );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
+}
+
+// What the handoff card says: the service, the times the bot suggested, what
+// the patient picked, and the one line the reception still has to do.
+function handoffFields(db, biz, state, args) {
+  const input = args || {};
+  const services = servicesOf(db, biz.id);
+  const b = state.booking || {};
+  const wanted = b.serviceId ? services.find((s) => s.id === b.serviceId) : null;
+  const suggested = (b.slots || []).slice(0, 4).map((t) => formatTimeAr(t)).join(' · ')
+    || String(input.suggested_times || '').trim();
+  const choice = b.time
+    ? `${formatDateAr(b.date)} — ${formatTimeAr(b.time)}`
+    : String(input.patient_choice || '').trim();
+  return {
+    service: (wanted && wanted.name) || String(input.service || '').trim() || null,
+    suggested: suggested || null,
+    choice: choice || null,
+    followup: String(input.reason || input.question || '').trim().slice(0, 200) || null,
+  };
 }
 
 function runTool(db, biz, state, name, args) {
@@ -173,6 +220,7 @@ function runTool(db, biz, state, name, args) {
     case 'get_price': {
       const service = resolveService(db, biz, input.service);
       if (!service) {
+        insights.logEvent(db, biz.id, 'unmet_service', input.service, { sessionId: state.sessionId });
         return {
           found: false,
           message: 'هذه الخدمة غير مسجلة في العيادة. اعرض قائمة الخدمات المتاحة ولا تخترع سعرًا.',
@@ -198,13 +246,17 @@ function runTool(db, biz, state, name, args) {
         doctor: d.name,
         slots: slotsFor(db, biz, d.id, date, duration).map((s) => s.time),
       }));
+      const anySlots = out.some((d) => d.slots.length > 0);
+      if (!anySlots) {
+        insights.logEvent(db, biz.id, 'no_availability', service ? service.name : 'أي خدمة', { detail: date, sessionId: state.sessionId });
+      }
       return {
         date,
         date_label: formatDateAr(date),
         service: service ? service.name : null,
         duration_minutes: duration,
         doctors: out,
-        any_slots: out.some((d) => d.slots.length > 0),
+        any_slots: anySlots,
       };
     }
     case 'book_slot': {
@@ -272,8 +324,57 @@ function runTool(db, biz, state, name, args) {
         contacts: contactsPayload(db, biz.id),
       };
     }
+    case 'cancel_appointment': {
+      const phone = String(input.patient_phone || state.customer_phone || '').replace(/[^\d+]/g, '');
+      if (!phone) return { ok: false, error: 'no_phone', message: 'اطلب رقم الجوال المحجوز فيه الموعد.' };
+      const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+      if (!upcoming.length) return { ok: false, error: 'no_booking', message: 'ما فيه موعد مؤكد بهذا الرقم. اعتذر للعميل واعرض عليه يحجز موعد جديد.' };
+      const one = upcoming[0];
+      const result = booking.cancelBooking(db, one.id, biz.id);
+      if (!result.ok) return { ok: false, error: result.error };
+      const offers = (result.recovery && result.recovery.offers) || [];
+      if (offers.length) {
+        require('./waitlist').deliver(db, offers).catch(() => {});
+      }
+      state.step = 'idle';
+      state.booking = {};
+      return {
+        ok: true,
+        cancelled: one.service_name,
+        date: one.start_at.slice(0, 10),
+        date_label: formatDateAr(one.start_at.slice(0, 10)),
+        time_label: formatTimeAr(one.start_at.slice(11, 16)),
+        waitlist_offers: offers.length,
+        message: 'تم الإلغاء. قل للعميل إن الموعد انلغى، وإنه يقدر يكتب "أبغى موعد" لأي وقت ثاني.',
+      };
+    }
+    case 'join_waitlist': {
+      const waitlist = require('./waitlist');
+      const service = resolveService(db, biz, input.service);
+      const added = waitlist.addEntry(db, biz.id, {
+        name: input.patient_name || state.customer_name,
+        phone: input.patient_phone || state.customer_phone,
+        serviceId: service ? service.id : null,
+        preferredDays: input.preferred_days || '',
+        source: 'chat',
+      });
+      if (!added.ok) return { ok: false, error: added.error };
+      if (input.patient_name) {
+        state.customer_name = input.patient_name;
+        state.customer_phone = input.patient_phone;
+      }
+      return {
+        ok: true,
+        message: 'تمت إضافته لقائمة الانتظار. قل له إننا بنعرض عليه أول موعد يفضى يناسبه، ويأكد من نفس المحادثة.',
+        service: service ? service.name : null,
+      };
+    }
     case 'not_sure': {
       state.unsure = (state.unsure || 0) + 1;
+      const lastUser = db.prepare(
+        "SELECT body FROM chat_messages WHERE session_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1"
+      ).get(state.sessionId);
+      insights.logEvent(db, biz.id, 'unsure', (lastUser && lastUser.body) || input.reason || '', { sessionId: state.sessionId });
       return {
         ok: true,
         unsure_count: state.unsure,
@@ -287,4 +388,4 @@ function runTool(db, biz, state, name, args) {
   }
 }
 
-module.exports = { TOOL_DEFS, runTool, contactsPayload, servicesOf, doctorsOf, staffOf, weeklyHours, recordHandoff };
+module.exports = { TOOL_DEFS, runTool, contactsPayload, servicesOf, doctorsOf, staffOf, weeklyHours, recordHandoff, handoffFields };
