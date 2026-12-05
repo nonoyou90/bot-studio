@@ -359,7 +359,7 @@ function confirmOffer(db, businessId, offerId, options) {
       entityId: offer.id,
       href: '/waitlist',
       patientName: (entry && entry.patient_name) || offer.patient_name || null,
-    }, { dedupeKey: 'waitlist:' + offer.id });
+    }, { dedupeKey: 'waitlist:' + offer.id, actorStaffId: opts.actorStaffId });
 
     db.prepare(
       "UPDATE waitlist_offers SET state = 'confirmed', booking_id = ?, resolved_at = datetime('now') WHERE id = ?"

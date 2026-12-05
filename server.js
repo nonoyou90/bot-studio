@@ -45,6 +45,14 @@ if (process.env.QUERY_STATS) {
   });
 }
 app.use('/assets', express.static(path.join(__dirname, 'public')));
+// The service worker has to sit at the root to control the whole app, so it is
+// served on its own path rather than under /assets.
+app.get('/sw.js', (req, res) => {
+  res.set('Service-Worker-Allowed', '/');
+  res.set('Cache-Control', 'no-cache');
+  res.type('application/javascript');
+  res.sendFile(path.join(__dirname, 'public', 'sw.js'));
+});
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 /* ---------------- landing ---------------- */

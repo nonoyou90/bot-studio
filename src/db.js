@@ -458,6 +458,57 @@ CREATE TABLE IF NOT EXISTS notification_log (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_notification_log ON notification_log(business_id, id);
+
+-- One row per device that agreed to receive push. The endpoint is the device's
+-- address at its push service; p256dh and auth are the keys it handed us.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  staff_id INTEGER,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  ua TEXT,
+  failures INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_push_subs_staff ON push_subscriptions(business_id, staff_id);
+
+-- A conversation someone asked to stop hearing about, for one staff member or
+-- for the whole clinic. until_at NULL means until they turn it back on.
+CREATE TABLE IF NOT EXISTS notification_mutes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL,
+  staff_id INTEGER,
+  until_at TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_notif_mute ON notification_mutes(business_id, session_id, IFNULL(staff_id, 0));
+
+-- Every handoff that sat unanswered past the window and went up to the owner.
+CREATE TABLE IF NOT EXISTS notification_escalations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  notification_id INTEGER NOT NULL,
+  session_id TEXT,
+  to_name TEXT,
+  to_phone TEXT,
+  reason TEXT,
+  status TEXT,
+  at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_notif_escalations ON notification_escalations(business_id, id);
+
+-- Keys the app mints for itself on first boot (the VAPID pair), so they live in
+-- the clinic's own database and never in the repo.
+CREATE TABLE IF NOT EXISTS app_keys (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 function migrate(db) {
@@ -498,6 +549,24 @@ function migrate(db) {
   add('handoffs', 'patient_choice', 'patient_choice TEXT');
   add('handoffs', 'followup', 'followup TEXT');
   add('handoffs', 'handled_by', 'handled_by TEXT');
+
+  // notifications v2: who owns a conversation, who acted, what was muted,
+  // what escalated, and the device push channel
+  add('chat_sessions', 'assigned_staff_id', 'assigned_staff_id INTEGER');
+  add('chat_sessions', 'assigned_at', 'assigned_at TEXT');
+  add('staff_contacts', 'role', "role TEXT DEFAULT 'staff'");
+  add('notifications', 'session_id', 'session_id TEXT');
+  add('notifications', 'assignee_staff_id', 'assignee_staff_id INTEGER');
+  add('notifications', 'assignee_name', 'assignee_name TEXT');
+  add('notifications', 'ack_at', 'ack_at TEXT');
+  add('notifications', 'escalated_at', 'escalated_at TEXT');
+  add('notifications', 'escalated_to', 'escalated_to TEXT');
+  add('notifications', 'muted', 'muted INTEGER NOT NULL DEFAULT 0');
+  add('notifications', 'mute_until', 'mute_until TEXT');
+  add('notifications', 'actor_staff_id', 'actor_staff_id INTEGER');
+  add('notification_prefs', 'push', 'push INTEGER NOT NULL DEFAULT 1');
+  add('notification_settings', 'base_url', 'base_url TEXT');
+  add('notification_settings', 'escalate_minutes', 'escalate_minutes INTEGER NOT NULL DEFAULT 5');
   add('handoffs', 'handled_at', 'handled_at TEXT');
   add('handoffs', 'updated_at', 'updated_at TEXT');
 }

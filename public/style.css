@@ -958,11 +958,55 @@ tr.row-ok td { background: var(--panel-2); }
 }
 .notif-row:hover .notif-go { background: var(--brand-soft); border-color: #b9dcd3; }
 /* The events table: one compact line per event so the whole page fits a screen. */
-.notif-prefs .table td { padding: 6px 12px; }
-.notif-prefs .table td .muted { font-size: 11px; line-height: 1.35; }
+.notif-prefs .table td { padding: 5px 12px; }
+.notif-prefs .table td .muted { font-size: 10.5px; line-height: 1.25; }
 .notif-prefs .table td strong { font-size: 12.5px; }
 .notif-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .notif-main strong { font-size: 13px; }
 .notif-main .muted { font-size: 12px; line-height: 1.6; }
 .notif-meta { font-size: 11px; color: var(--muted); }
 .notif-empty { padding: 30px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* ---- notifications v2: mute, escalation, assignment, device push ---- */
+.notif-item { position: relative; }
+.notif-item.is-muted .notif-row { opacity: .74; }
+.notif-flag {
+  display: inline-block; margin-inline-start: 6px; font-size: 10.5px; font-weight: 700;
+  padding: 1px 7px; border-radius: 999px; background: #f1f2f4; color: #52525b; vertical-align: 1px;
+}
+.notif-flag.is-alert { background: #fde8e8; color: #b91c1c; }
+.notif-flag.is-soft { background: #eef4ff; color: #2563eb; }
+.mute-menu { position: absolute; inset-inline-start: 10px; bottom: 10px; }
+.mute-menu summary {
+  list-style: none; cursor: pointer; width: 24px; height: 24px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1;
+  color: var(--muted); background: #fff; border: 1px solid var(--line);
+}
+.mute-menu summary::-webkit-details-marker { display: none; }
+.mute-menu[open] summary { background: var(--brand-soft); color: var(--brand); }
+.mute-opts {
+  position: absolute; z-index: 6; bottom: 30px; inset-inline-start: 0; min-width: 148px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(20, 18, 26, .13); padding: 6px; display: flex; flex-direction: column;
+}
+.mute-opts button {
+  border: 0; background: transparent; text-align: start; font: inherit; font-size: 12.5px;
+  padding: 7px 10px; border-radius: 8px; cursor: pointer; color: var(--ink);
+}
+.mute-opts button:hover { background: var(--panel); }
+.notif-flash { margin: 6px 8px 2px; font-size: 12px; background: var(--brand-soft); color: var(--brand); border-radius: 10px; padding: 7px 10px; }
+.push-state { font-size: 12.5px; color: var(--muted); background: var(--panel); border-radius: 10px; padding: 9px 11px; }
+.push-state.is-ok { background: #e8f6f1; color: #0f766e; }
+.push-state.is-warn { background: #fdf2c7; color: #a16207; }
+.conv-flags { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* compact forms for the settings column */
+.form-grid.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.checks-row { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0; }
+.cap-row { display: flex; align-items: flex-end; gap: 10px; }
+.cap-row .field { flex: 1 1 auto; }
+.muted.tiny, .tiny { font-size: 11px; line-height: 1.5; }
+
+.push-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.push-off { border: 0; background: transparent; padding: 6px 0 0; font: inherit; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
+.panel-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 8px; }

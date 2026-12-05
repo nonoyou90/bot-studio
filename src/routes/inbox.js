@@ -5,11 +5,12 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON, band, cols, panel, topTable, stamp } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 const booking = require('../lib/booking');
 const waitlist = require('../lib/waitlist');
+const notifications = require('../lib/notifications');
 
 const router = express.Router();
 
@@ -37,12 +38,16 @@ router.post('/login', (req, res) => {
   }
   req.session.staffBusinessId = result.business.id;
   req.session.staffName = result.staffName;
+  req.session.staffId = result.staffId == null ? null : result.staffId;
+  req.session.staffOwner = Boolean(result.isOwner);
   res.redirect('/inbox');
 });
 
 router.post('/logout', (req, res) => {
   delete req.session.staffBusinessId;
   delete req.session.staffName;
+  delete req.session.staffId;
+  delete req.session.staffOwner;
   res.redirect('/inbox/login');
 });
 
@@ -255,6 +260,38 @@ router.get('/c/:id', (req, res) => {
     </tr>`)),
   }) : '';
 
+  // Who owns this conversation, and whether it is muted: both decide whether a
+  // notification is even created, so they sit on the conversation itself.
+  const viewer = staff.viewerOf(scope);
+  const convRow = db.prepare('SELECT assigned_staff_id FROM chat_sessions WHERE id = ?').get(data.session.id) || {};
+  const assignee = convRow.assigned_staff_id ? notifications.staffRow(db, data.session.business_id, convRow.assigned_staff_id) : null;
+  const muted = notifications.isMuted(db, data.session.business_id, data.session.id, viewer.staffId, new Date());
+  const convTz = notifications.timezoneOf(db, data.session.business_id);
+  const muteUntilLabel = muted.until_at
+    ? (() => {
+      const shown = stamp(muted.until_at, convTz);
+      return shown.slice(0, 10) === notifications.local(new Date(), convTz).day ? shown.slice(11, 16) : shown.slice(0, 10) + ' ' + shown.slice(11, 16);
+    })()
+    : '';
+  const convHref = '/inbox/c/' + data.session.id;
+  const muteForm = (until, label) => `<form method="post" action="/notifications/mute">
+      <input type="hidden" name="session_id" value="${e(String(data.session.id))}">
+      <input type="hidden" name="back" value="${e(convHref)}">
+      <input type="hidden" name="until" value="${until}">
+      <button class="btn btn-sm btn-ghost" type="submit">${e(label)}</button>
+    </form>`;
+  const convFlags = `<div class="conv-flags">
+    ${assignee ? `<span class="notif-flag is-soft">مسندة إلى ${e(assignee.name)}</span>` : '<span class="notif-flag">مو مسندة لأحد</span>'}
+    <form method="post" action="/notifications/assign">
+      <input type="hidden" name="session_id" value="${e(String(data.session.id))}">
+      <input type="hidden" name="back" value="${e(convHref)}">
+      <button class="btn btn-sm btn-ghost" type="submit">تعيين لي</button>
+    </form>
+    ${muted.muted ? `<span class="notif-flag is-alert">مكتومة${muteUntilLabel ? ' حتى ' + e(muteUntilLabel) : ''}</span>` : ''}
+    ${muted.muted ? muteForm('off', 'إلغاء الكتم') : muteForm('hour', 'كتم ساعة')}
+    ${muteForm('tomorrow', 'كتم لبكرة')}
+  </div>`;
+
   const actions = `<div class="btn-row">
     ${data.customer ? `<a class="btn btn-sm btn-ghost" href="/customers/${data.customer.id}">ملف المريض</a>` : ''}
     ${patientPhone ? `<form method="post" action="/inbox/c/${e(data.session.id)}/waitlist"><button class="btn btn-sm btn-ghost" type="submit">أضف لقائمة الانتظار</button></form>` : ''}
@@ -276,6 +313,7 @@ router.get('/c/:id', (req, res) => {
       { label: 'مواعيد قادمة', value: String(upcoming.length) },
       { label: 'آخر تحويل', value: latestHandoff ? staff.agoLabel(latestHandoff.created_at) : '—' },
     ])}
+    ${convFlags}
     ${cols(
       `${card({
         title: 'المحادثة',
@@ -399,7 +437,7 @@ router.post('/c/:id/bookings/:bid/cancel', async (req, res) => {
   if (!session) return res.redirect('/inbox');
   if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
 
-  const result = booking.cancelBooking(db, req.params.bid, session.business_id);
+  const result = booking.cancelBooking(db, req.params.bid, session.business_id, { actorStaffId: staff.viewerOf(scope).staffId });
   if (!result.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نلغي هذا الموعد'));
   const offers = (result.recovery && result.recovery.offers) || [];
   if (offers.length) await waitlist.deliver(db, offers);

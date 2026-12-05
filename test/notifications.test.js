@@ -124,7 +124,8 @@ test('a channel the clinic turned off is blocked before it leaves', () => {
   assert.equal(second.sent[0].status, 'sent');
   const log = db.prepare('SELECT * FROM notification_log WHERE business_id = ? ORDER BY id').all(a.id);
   assert.equal(log.filter((row) => row.status === 'sent').length, 1);
-  assert.equal(log.filter((row) => row.reason === 'pref_off').length, 3);
+  // whatsapp and email only: the device channel has its own column in the table
+  assert.equal(log.filter((row) => row.reason === 'pref_off' && row.channel !== 'push').length, 3);
 });
 
 test('without an opt-in, the channel stays blocked even when the event wants it', () => {

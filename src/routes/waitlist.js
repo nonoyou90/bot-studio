@@ -189,7 +189,7 @@ router.post('/offers/:id/confirm', async (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
-  const result = waitlist.confirmOffer(db, scope.businessId, req.params.id);
+  const result = waitlist.confirmOffer(db, scope.businessId, req.params.id, { actorStaffId: staff.viewerOf(scope).staffId });
   if (!result.ok) {
     const map = {
       offer_expired: 'انتهى وقت العرض', offer_closed: 'العرض مقفول خلاص', slot_taken: 'الموعد انحجز لغيره',

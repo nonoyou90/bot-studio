@@ -1,8 +1,9 @@
 'use strict';
 // Notifications: one row per event worth a human's attention, an in-app feed,
-// and outbound WhatsApp or email that obey the clinic's preferences. The rules
-// live here, not in the screen: an opt-in, quiet hours, a daily cap and the
-// daily digest all block a send in code, and every attempt is logged.
+// and outbound WhatsApp, email or device push that obey the clinic's
+// preferences. The rules live here, not in the screen: an opt-in, quiet hours,
+// a daily cap, a mute and the daily digest all block a send in code, every
+// attempt is logged, and a handoff nobody picks up goes up to the owner.
 
 const KINDS = [
   { key: 'handoff', label: 'مريض يحتاج تدخل', hint: 'البوت حوّل المحادثة للاستقبال' },
@@ -13,7 +14,7 @@ const KINDS = [
   { key: 'limit', label: 'قربت من حد الخطة', hint: 'المحادثات وصلت ٨٠٪ أو الحد كامل' },
 ];
 const KIND_KEYS = KINDS.map((k) => k.key);
-const CHANNELS = ['inapp', 'whatsapp', 'email'];
+const CHANNELS = ['inapp', 'whatsapp', 'email', 'push'];
 
 function local(now, timezone) {
   const date = now instanceof Date ? now : new Date(now || Date.now());
@@ -30,9 +31,27 @@ function local(now, timezone) {
   return { day, time, hour: Number(time.slice(0, 2)), minute: Number(time.slice(3, 5)) };
 }
 
+// Stored stamps are UTC, the way sqlite writes them.
+const utc = (date) => (date instanceof Date ? date : new Date(date || Date.now())).toISOString().replace('T', ' ').slice(0, 19);
+
 function timezoneOf(db, businessId) {
   const row = db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(businessId);
   return (row && row.timezone) || 'Asia/Riyadh';
+}
+
+// How far the clinic's clock is from UTC at this moment, in minutes.
+function tzOffset(date, tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(date).reduce((out, part) => Object.assign(out, { [part.type]: part.value }), {});
+    const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
+    return Math.round((asUtc - date.getTime()) / 60000);
+  } catch (err) {
+    return 0;
+  }
 }
 
 /* ---------------- settings and preferences ---------------- */
@@ -57,9 +76,12 @@ function saveSettings(db, businessId, body) {
   const current = settings(db, businessId);
   const cap = Number(b.daily_cap);
   const hour = String(b.digest_hour == null ? '' : b.digest_hour).trim();
+  const escalate = Number(b.escalate_minutes);
+  const base = String(b.base_url || '').trim().replace(/\/+$/, '').slice(0, 200);
   db.prepare(
     `UPDATE notification_settings SET quiet_from = ?, quiet_to = ?, digest_hour = ?, daily_cap = ?,
-        whatsapp_optin = ?, email_optin = ?, notify_phone = ?, notify_email = ?, updated_at = datetime('now')
+        whatsapp_optin = ?, email_optin = ?, notify_phone = ?, notify_email = ?,
+        base_url = ?, escalate_minutes = ?, updated_at = datetime('now')
       WHERE business_id = ?`
   ).run(
     clock(b.quiet_from), clock(b.quiet_to),
@@ -69,6 +91,8 @@ function saveSettings(db, businessId, body) {
     b.email_optin === '1' || b.email_optin === 1 || b.email_optin === true ? 1 : 0,
     String(b.notify_phone || '').trim().slice(0, 30) || null,
     String(b.notify_email || '').trim().slice(0, 120) || null,
+    /^https?:\/\/[^\s]+$/.test(base) ? base : (current.base_url || null),
+    Number.isFinite(escalate) && escalate >= 1 && escalate <= 120 ? Math.round(escalate) : current.escalate_minutes,
     businessId
   );
   return settings(db, businessId);
@@ -80,8 +104,8 @@ function prefs(db, businessId) {
   for (const kind of KIND_KEYS) {
     const row = rows.find((r) => r.kind === kind);
     map[kind] = row
-      ? { inapp: Boolean(row.inapp), whatsapp: Boolean(row.whatsapp), email: Boolean(row.email) }
-      : { inapp: true, whatsapp: false, email: false };
+      ? { inapp: Boolean(row.inapp), whatsapp: Boolean(row.whatsapp), email: Boolean(row.email), push: row.push == null ? true : Boolean(row.push) }
+      : { inapp: true, whatsapp: false, email: false, push: true };
   }
   return map;
 }
@@ -91,18 +115,114 @@ function prefs(db, businessId) {
 function savePrefs(db, businessId, body) {
   const b = body || {};
   const write = db.prepare(
-    `INSERT INTO notification_prefs (business_id, kind, inapp, whatsapp, email) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(business_id, kind) DO UPDATE SET inapp = excluded.inapp, whatsapp = excluded.whatsapp, email = excluded.email`
+    `INSERT INTO notification_prefs (business_id, kind, inapp, whatsapp, email, push) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(business_id, kind) DO UPDATE SET inapp = excluded.inapp, whatsapp = excluded.whatsapp,
+        email = excluded.email, push = excluded.push`
   );
   for (const kind of KIND_KEYS) {
     write.run(
       businessId, kind,
       b['inapp_' + kind] === '1' ? 1 : 0,
       b['whatsapp_' + kind] === '1' ? 1 : 0,
-      b['email_' + kind] === '1' ? 1 : 0
+      b['email_' + kind] === '1' ? 1 : 0,
+      b['push_' + kind] === '1' ? 1 : 0
     );
   }
   return prefs(db, businessId);
+}
+
+/* ---------------- who owns the conversation ---------------- */
+
+function staffRow(db, businessId, staffId) {
+  if (staffId == null) return null;
+  return db.prepare('SELECT id, name, phone, role FROM staff_contacts WHERE id = ? AND business_id = ?').get(Number(staffId), businessId) || null;
+}
+
+function ownerOf(db, businessId) {
+  const contacts = db.prepare('SELECT id, name, phone, role FROM staff_contacts WHERE business_id = ? ORDER BY id').all(businessId);
+  const biz = db.prepare('SELECT phone, whatsapp FROM businesses WHERE id = ?').get(businessId) || {};
+  const digits = (value) => String(value || '').replace(/\D/g, '');
+  const byRole = contacts.find((c) => String(c.role || '') === 'owner');
+  if (byRole) return byRole;
+  const byPhone = contacts.find((c) => {
+    const phone = digits(c.phone);
+    return phone && (phone === digits(biz.whatsapp) || phone === digits(biz.phone) || phone.slice(-9) === digits(biz.phone).slice(-9));
+  });
+  return byPhone || contacts[0] || null;
+}
+
+// The staff member who should hear about this conversation: whoever owns it,
+// or nobody specific (the whole clinic) when it is unassigned.
+function recipientFor(db, businessId, sessionId, staffId) {
+  if (staffId != null) return staffRow(db, businessId, staffId);
+  if (!sessionId) return null;
+  const session = db.prepare('SELECT assigned_staff_id FROM chat_sessions WHERE id = ? AND business_id = ?').get(String(sessionId), businessId);
+  return session ? staffRow(db, businessId, session.assigned_staff_id) : null;
+}
+
+function assign(db, businessId, sessionId, staffId) {
+  const staff = staffRow(db, businessId, staffId);
+  if (!staff) return { ok: false, error: 'no_staff' };
+  db.prepare("UPDATE chat_sessions SET assigned_staff_id = ?, assigned_at = datetime('now') WHERE id = ? AND business_id = ?")
+    .run(staff.id, String(sessionId), businessId);
+  return { ok: true, staff };
+}
+
+/* ---------------- mutes ---------------- */
+
+function muteUntil(kind, now, tz) {
+  const at = now instanceof Date ? now : new Date(now || Date.now());
+  if (kind === 'off') return null;
+  if (kind === 'hour') return new Date(at.getTime() + 60 * 60000);
+  if (kind === 'tomorrow') {
+    const day = local(at, tz).day;
+    const parts = day.split('-').map(Number);
+    const midnightUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]) + 24 * 3600 * 1000;
+    return new Date(midnightUtc - tzOffset(at, tz) * 60000);
+  }
+  return null;
+}
+
+function mute(db, businessId, sessionId, staffId, kind, by, now) {
+  const at = now instanceof Date ? now : new Date(now || Date.now());
+  const tz = timezoneOf(db, businessId);
+  if (kind === 'off') return unmute(db, businessId, sessionId, staffId);
+  const until = muteUntil(kind, at, tz);
+  const key = staffId == null ? null : Number(staffId);
+  db.prepare(
+    `INSERT INTO notification_mutes (business_id, session_id, staff_id, until_at, created_by)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(business_id, session_id, IFNULL(staff_id, 0)) DO UPDATE SET
+       until_at = excluded.until_at, created_by = excluded.created_by, created_at = datetime('now')`
+  ).run(businessId, String(sessionId), key, until ? utc(until) : null, String(by || '').slice(0, 80) || null);
+  return { ok: true, muted: true, until_at: until ? utc(until) : null, kind };
+}
+
+function unmute(db, businessId, sessionId, staffId) {
+  const key = staffId == null ? null : Number(staffId);
+  const info = db.prepare('DELETE FROM notification_mutes WHERE business_id = ? AND session_id = ? AND IFNULL(staff_id, 0) = IFNULL(?, 0)')
+    .run(businessId, String(sessionId), key);
+  return { ok: true, muted: false, removed: info.changes };
+}
+
+function mutes(db, businessId, staffId) {
+  const stamp = utc(new Date());
+  return db.prepare(
+    `SELECT * FROM notification_mutes WHERE business_id = ? AND (staff_id IS NULL OR staff_id = ?)
+      AND (until_at IS NULL OR until_at > ?) ORDER BY id DESC`
+  ).all(businessId, staffId == null ? -1 : Number(staffId), stamp);
+}
+
+function isMuted(db, businessId, sessionId, staffId, now) {
+  if (!sessionId) return { muted: false };
+  const stamp = utc(now || new Date());
+  const rows = db.prepare('SELECT * FROM notification_mutes WHERE business_id = ? AND session_id = ?').all(businessId, String(sessionId));
+  const live = rows.filter((row) => !row.until_at || row.until_at > stamp);
+  const mine = live.find((row) => row.staff_id != null && Number(row.staff_id) === Number(staffId));
+  const whole = live.find((row) => row.staff_id == null);
+  const hit = mine || whole;
+  if (!hit) return { muted: false };
+  return { muted: true, until_at: hit.until_at, scope: hit.staff_id == null ? 'clinic' : 'staff' };
 }
 
 /* ---------------- the rules that block a send ---------------- */
@@ -145,28 +265,49 @@ const defaultTransport = {
   },
 };
 
+// The link that turns a message into a door: the conversation itself, not the
+// home page.
+function linkFor(st, row) {
+  if (!row || !row.href) return null;
+  const base = String(st.base_url || process.env.APP_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  return base + row.href;
+}
+
+function linkLabel(href) {
+  const text = String(href || '');
+  if (text.startsWith('/inbox/c/')) return 'افتح المحادثة';
+  if (text.startsWith('/waitlist')) return 'افتح قائمة الانتظار';
+  if (text.startsWith('/customers')) return 'افتح ملف المريض';
+  if (text.startsWith('/billing')) return 'افتح الاشتراك';
+  return 'افتح المنصة';
+}
+
 function messageText(row, st) {
   const lines = [row.title];
   if (row.body) lines.push(row.body);
-  lines.push('— ' + 'منصة العيادة');
+  const link = linkFor(st, row);
+  if (link) lines.push(linkLabel(row.href) + ': ' + link);
+  lines.push('— منصة العيادة');
   return lines.join('\n');
 }
 
-function deliver(db, businessId, row, channel, allowed, st, now, transport, tz) {
+function deliver(db, businessId, row, channel, allowed, st, now, transport, tz, options) {
+  const opts = options || {};
   const at = local(now, tz);
+  if (opts.muted) return log(db, businessId, row.id, channel, 'blocked', 'muted', null, at.day);
   if (!allowed) return log(db, businessId, row.id, channel, 'blocked', 'pref_off', null, at.day);
   if (channel === 'whatsapp' && !st.whatsapp_optin) return log(db, businessId, row.id, channel, 'blocked', 'no_optin', null, at.day);
   if (channel === 'email' && !st.email_optin) return log(db, businessId, row.id, channel, 'blocked', 'no_optin', null, at.day);
-  const to = channel === 'whatsapp' ? st.notify_phone : st.notify_email;
+  const to = opts.to || (channel === 'whatsapp' ? st.notify_phone : st.notify_email);
   if (!to) return log(db, businessId, row.id, channel, 'blocked', 'no_recipient', null, at.day);
   if (inQuietHours(st, now, tz)) return log(db, businessId, row.id, channel, 'blocked', 'quiet_hours', null, at.day);
-  if (st.digest_hour) return log(db, businessId, row.id, channel, 'blocked', 'digest_mode', null, at.day);
+  if (!opts.escalation && st.digest_hour) return log(db, businessId, row.id, channel, 'blocked', 'digest_mode', null, at.day);
   if (outboundToday(db, businessId, at.day) >= st.daily_cap) return log(db, businessId, row.id, channel, 'blocked', 'daily_cap', null, at.day);
 
   const text = messageText(row, st);
   const result = channel === 'whatsapp'
     ? transport.whatsapp(db, businessId, to, text)
-    : transport.email(to, 'إشعار: ' + row.title, text);
+    : transport.email(to, (opts.subject || 'إشعار: ') + row.title, text);
 
   if (result && typeof result.then === 'function') {
     const pending = log(db, businessId, row.id, channel, 'sending', null, to, at.day);
@@ -183,6 +324,43 @@ function deliver(db, businessId, row, channel, allowed, st, now, transport, tz) 
   return log(db, businessId, row.id, channel, ok ? 'sent' : 'failed', ok ? null : String((result && result.error) || 'error').slice(0, 60), to, at.day);
 }
 
+// Push: the phone itself. Permission is the opt-in, so the only rules left are
+// the clinic's own switch for this kind, the mute, and quiet hours.
+function deliverPush(db, businessId, row, pref, st, now, tz, muted, recipient, options) {
+  const opts = options || {};
+  const at = local(now, tz);
+  if (opts.push === false) return null;
+  if (!pref || !pref.push) { log(db, businessId, row.id, 'push', 'blocked', 'pref_off', null, at.day); return null; }
+  if (muted) { log(db, businessId, row.id, 'push', 'blocked', 'muted', null, at.day); return null; }
+  if (inQuietHours(st, now, tz)) { log(db, businessId, row.id, 'push', 'blocked', 'quiet_hours', null, at.day); return null; }
+  const staffId = recipient ? recipient.id : null;
+  const list = require('./push').devices(db, businessId, staffId);
+  if (!list.length) { log(db, businessId, row.id, 'push', 'blocked', 'no_devices', null, at.day); return null; }
+
+  const pending = log(db, businessId, row.id, 'push', 'sending', null, (recipient && recipient.name) || 'كل الفريق', at.day);
+  const payload = {
+    title: row.title,
+    body: row.body || '',
+    url: linkFor(st, row) || '/notifications',
+    tag: 'notif-' + row.id,
+    kind: row.kind,
+  };
+  return require('./push').send(db, businessId, staffId, payload, { subscriptions: list })
+    .then((out) => {
+      db.prepare('UPDATE notification_log SET status = ?, reason = ?, detail = ? WHERE id = ?').run(
+        out && out.sent ? 'sent' : 'failed',
+        out && out.sent ? null : String((out && out.reason) || (out && out.failed ? 'push_failed' : 'no_devices')).slice(0, 60),
+        (out ? out.sent + '/' + (out.sent + out.failed) + ' جهاز' : null),
+        pending.id
+      );
+      return db.prepare('SELECT * FROM notification_log WHERE id = ?').get(pending.id);
+    })
+    .catch((err) => {
+      db.prepare('UPDATE notification_log SET status = ?, reason = ? WHERE id = ?').run('failed', String(err.message || 'push_failed').slice(0, 60), pending.id);
+      return null;
+    });
+}
+
 /* ---------------- the event ---------------- */
 
 function emit(db, businessId, event, options) {
@@ -195,42 +373,133 @@ function emit(db, businessId, event, options) {
   const st = settings(db, businessId);
   const pref = prefs(db, businessId)[kind];
   const dedupe = opts.dedupeKey ? String(opts.dedupeKey).slice(0, 120) : null;
+  // Conversation ids are text in this app, so they travel as they are.
+  const sessionId = event.sessionId != null ? String(event.sessionId)
+    : (event.entityType === 'session' && event.entityId != null ? String(event.entityId) : null);
+  const actor = opts.actorStaffId == null ? null : Number(opts.actorStaffId);
+  const recipient = recipientFor(db, businessId, sessionId, opts.staffId);
+
+  // Nobody is told about their own work: the staff member who cancelled the
+  // appointment, or answered the patient, does not get a notification for it.
+  if (actor && recipient && Number(recipient.id) === actor) {
+    return { ok: true, skipped: 'self', recipient, sent: [] };
+  }
 
   if (dedupe) {
     const dup = db.prepare('SELECT id FROM notifications WHERE business_id = ? AND dedupe_key = ?').get(businessId, dedupe);
     if (dup) return { ok: true, duplicate: true, id: dup.id, sent: [] };
   }
 
+  // A mute counts for the person the event is addressed to, and also for the
+  // clinic owner when nobody owns the conversation - they are the one whose
+  // phone would ring.
+  const owner = sessionId ? ownerOf(db, businessId) : null;
+  const targets = [recipient ? recipient.id : null, owner ? owner.id : null];
+  let muted = { muted: false };
+  for (const target of targets) {
+    const hit = isMuted(db, businessId, sessionId, target, now);
+    if (hit.muted) { muted = hit; break; }
+  }
+
   const info = db.prepare(
-    `INSERT INTO notifications (business_id, kind, title, body, entity_type, entity_id, href, patient_name, service_name, inapp, dedupe_key, day, at_local)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO notifications (business_id, kind, title, body, entity_type, entity_id, href, patient_name, service_name,
+        inapp, dedupe_key, day, at_local, session_id, assignee_staff_id, assignee_name, muted, mute_until, actor_staff_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     businessId, kind, String(event.title || '').slice(0, 160), event.body ? String(event.body).slice(0, 400) : null,
     event.entityType || null, event.entityId == null ? null : String(event.entityId), event.href || null,
-    event.patientName || null, event.serviceName || null, pref.inapp ? 1 : 0, dedupe, at.day, at.time
+    event.patientName || null, event.serviceName || null, pref.inapp ? 1 : 0, dedupe, at.day, at.time,
+    sessionId, recipient ? recipient.id : null, recipient ? recipient.name : null,
+    muted.muted ? 1 : 0, muted.muted ? (muted.until_at || null) : null, actor
   );
   const row = db.prepare('SELECT * FROM notifications WHERE id = ?').get(info.lastInsertRowid);
   const transport = opts.transport || defaultTransport;
   const sent = [
-    deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz),
-    deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz),
+    deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz, { muted: muted.muted }),
+    deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz, { muted: muted.muted }),
   ];
-  return { ok: true, notification: row, sent };
+  const push = deliverPush(db, businessId, row, pref, st, now, tz, muted.muted, recipient, opts);
+  return { ok: true, notification: row, sent, push, recipient, muted };
+}
+
+/* ---------------- escalation ---------------- */
+
+// A handoff that nobody acknowledged inside the window goes up to the owner,
+// and both the escalation and the send are on the record.
+function escalate(db, businessId, options) {
+  const opts = options || {};
+  const now = opts.now ? new Date(opts.now) : new Date();
+  const tz = opts.timezone || timezoneOf(db, businessId);
+  const st = settings(db, businessId);
+  const minutes = Math.max(1, Number(st.escalate_minutes) || 5);
+  const cutoff = utc(new Date(now.getTime() - minutes * 60000));
+  const rows = db.prepare(
+    `SELECT * FROM notifications WHERE business_id = ? AND kind = 'handoff' AND read_at IS NULL AND ack_at IS NULL
+      AND escalated_at IS NULL AND created_at <= ? ORDER BY id`
+  ).all(businessId, cutoff);
+  if (!rows.length) return { ok: true, escalated: [] };
+
+  const owner = ownerOf(db, businessId);
+  const pref = prefs(db, businessId).handoff;
+  const transport = opts.transport || defaultTransport;
+  const out = [];
+  for (const row of rows) {
+    const to = owner ? owner.name : 'المالك';
+    db.prepare("UPDATE notifications SET escalated_at = datetime('now'), escalated_to = ? WHERE id = ?").run(to, row.id);
+    const delivered = [
+      deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz, {
+        to: (owner && owner.phone) || st.notify_phone, escalation: true, subject: 'تصعيد: ',
+      }),
+      deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz, {
+        to: st.notify_email, escalation: true, subject: 'تصعيد: ',
+      }),
+    ];
+    const status = delivered.some((entry) => entry && entry.status === 'sent') ? 'sent'
+      : delivered.some((entry) => entry && entry.status === 'sending') ? 'sending' : 'blocked';
+    const esc = db.prepare(
+      'INSERT INTO notification_escalations (business_id, notification_id, session_id, to_name, to_phone, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(businessId, row.id, row.session_id || null, to, (owner && owner.phone) || st.notify_phone || null,
+      'no_ack_' + minutes + 'm', status);
+    if (owner && owner.id) {
+      deliverPush(db, businessId, row, pref, st, now, tz, false, owner, { push: opts.push });
+    }
+    out.push({ notification: row.id, escalation: esc.lastInsertRowid, to, status });
+  }
+  return { ok: true, escalated: out };
+}
+
+function escalations(db, businessId, limit) {
+  return db.prepare('SELECT * FROM notification_escalations WHERE business_id = ? ORDER BY id DESC LIMIT ?')
+    .all(businessId, Math.min(50, Number(limit) || 10));
 }
 
 /* ---------------- the feed ---------------- */
 
+// One viewer's feed: the whole clinic's broadcasts, plus what is assigned to
+// them, minus what they did themselves.
+function viewerClause(viewer) {
+  if (!viewer || viewer.isAdmin) return { sql: '', params: [] };
+  const staffId = viewer.staffId == null ? -1 : Number(viewer.staffId);
+  return {
+    sql: ' AND (assignee_staff_id IS NULL OR assignee_staff_id = ?) AND (actor_staff_id IS NULL OR actor_staff_id <> ?)',
+    params: [staffId, staffId],
+  };
+}
+
 function list(db, businessId, opts) {
   const options = opts || {};
   const limit = Math.min(100, Number(options.limit) || 40);
-  const rows = db.prepare(
-    'SELECT * FROM notifications WHERE business_id = ? AND inapp = 1 ORDER BY id DESC LIMIT ?'
-  ).all(businessId, limit);
-  return rows;
+  const viewer = viewerClause(options.viewer);
+  return db.prepare(
+    'SELECT * FROM notifications WHERE business_id = ? AND inapp = 1' + viewer.sql + ' ORDER BY id DESC LIMIT ?'
+  ).all(businessId, ...viewer.params, limit);
 }
 
-function unread(db, businessId) {
-  const row = db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE business_id = ? AND inapp = 1 AND read_at IS NULL').get(businessId);
+function unread(db, businessId, viewer) {
+  const scope = viewerClause(viewer);
+  const row = db.prepare(
+    'SELECT COUNT(*) AS c FROM notifications WHERE business_id = ? AND inapp = 1 AND read_at IS NULL' + scope.sql
+  ).get(businessId, ...scope.params);
   return row ? row.c : 0;
 }
 
@@ -238,14 +507,17 @@ function markRead(db, businessId, id, by) {
   const row = db.prepare('SELECT * FROM notifications WHERE id = ? AND business_id = ?').get(id, businessId);
   if (!row) return null;
   if (!row.read_at) {
-    db.prepare("UPDATE notifications SET read_at = datetime('now'), read_by = ? WHERE id = ?").run(String(by || '').slice(0, 80) || null, id);
+    db.prepare("UPDATE notifications SET read_at = datetime('now'), ack_at = COALESCE(ack_at, datetime('now')), read_by = ? WHERE id = ?")
+      .run(String(by || '').slice(0, 80) || null, id);
   }
   return db.prepare('SELECT * FROM notifications WHERE id = ?').get(id);
 }
 
-function markAllRead(db, businessId, by) {
-  const info = db.prepare("UPDATE notifications SET read_at = datetime('now'), read_by = ? WHERE business_id = ? AND read_at IS NULL")
-    .run(String(by || '').slice(0, 80) || null, businessId);
+function markAllRead(db, businessId, by, viewer) {
+  const scope = viewerClause(viewer);
+  const info = db.prepare(
+    "UPDATE notifications SET read_at = datetime('now'), ack_at = COALESCE(ack_at, datetime('now')), read_by = ? WHERE business_id = ? AND read_at IS NULL" + scope.sql
+  ).run(String(by || '').slice(0, 80) || null, businessId, ...scope.params);
   return info.changes;
 }
 
@@ -295,7 +567,6 @@ function maybeDigest(db, businessId, options) {
     return anyKind;
   });
   for (const channel of wants) {
-    const row = { id: null, title: 'ملخص إشعارات اليوم', body: null, kind: 'digest' };
     const target = channel === 'whatsapp' ? st.notify_phone : st.notify_email;
     const optin = channel === 'whatsapp' ? st.whatsapp_optin : st.email_optin;
     if (!optin) { sent.push(log(db, businessId, null, 'digest', 'blocked', 'no_optin', channel, at.day)); continue; }
@@ -362,7 +633,8 @@ function tick(db, businessId, options) {
   const opts = options || {};
   const digest = maybeDigest(db, businessId, opts);
   const limits = checkLimits(db, businessId, opts);
-  return { digest, limits };
+  const escalation = escalate(db, businessId, opts);
+  return { digest, limits, escalation };
 }
 
 module.exports = {
@@ -370,5 +642,9 @@ module.exports = {
   settings, saveSettings, prefs, savePrefs,
   emit, list, groups, unread, markRead, markAllRead,
   maybeDigest, checkLimits, tick, inQuietHours, outboundToday, log, local, timezoneOf, digestText,
-  defaultTransport,
+  defaultTransport, linkFor, linkLabel, messageText,
+  recipientFor, assign, ownerOf, staffRow,
+  mute, unmute, mutes, isMuted, muteUntil,
+  escalate, escalations,
+  viewerClause, utc,
 };

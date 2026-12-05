@@ -108,7 +108,7 @@ function createBooking(db, opts) {
       href: customer && customer.id ? '/customers/' + customer.id : '/waitlist',
       patientName,
       serviceName: service.name,
-    }, { dedupeKey: 'booking:' + booking.id });
+    }, { dedupeKey: 'booking:' + booking.id, actorStaffId: opts.actorStaffId });
     return { ok: true, booking, service, doctor, customer };
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
@@ -145,7 +145,7 @@ function cancelBooking(db, bookingId, businessId, options) {
     entityId: bookingId,
     href: '/waitlist',
     patientName: row.patient_name,
-  }, { dedupeKey: 'cancellation:' + bookingId });
+  }, { dedupeKey: 'cancellation:' + bookingId, actorStaffId: opts.actorStaffId });
 
   // The freed slot goes to the waitlist, unless the caller is a bulk cleanup.
   let recovery = null;

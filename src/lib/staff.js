@@ -8,16 +8,26 @@ const { digits } = require('./crm');
 
 function sessionScope(req) {
   const session = (req && req.session) || {};
-  if (session.admin) return { isAdmin: true, businessId: null, name: 'مالك المنصة', staffName: null };
+  if (session.admin) return { isAdmin: true, businessId: null, name: 'مالك المنصة', staffName: null, staffId: null, isOwner: true };
   if (session.staffBusinessId) {
     return {
       isAdmin: false,
       businessId: session.staffBusinessId,
       name: session.staffName || 'فريق الاستقبال',
       staffName: session.staffName || 'فريق الاستقبال',
+      // Who exactly is looking: notifications are addressed to a person, not
+      // to the clinic, so the session has to know which staff row it is.
+      staffId: session.staffId == null ? null : Number(session.staffId),
+      isOwner: Boolean(session.staffOwner),
     };
   }
   return null;
+}
+
+// What the notification rules need to know about the person reading.
+function viewerOf(scope) {
+  if (!scope) return null;
+  return { staffId: scope.staffId == null ? null : Number(scope.staffId), isAdmin: Boolean(scope.isAdmin), isOwner: Boolean(scope.isOwner) };
 }
 
 function requireStaff(req, res, next) {
@@ -80,7 +90,20 @@ function loginStaff(db, serial, phone) {
   });
   if (!match) return { ok: false, error: 'الرقم هذا مو مسجل للعيادة. استخدم رقم العيادة أو رقم الاستقبال.' };
 
-  return { ok: true, business: biz, staffName: 'فريق ' + biz.name };
+  // The phone identifies a person when it matches a staff contact; otherwise the
+  // clinic's own number still gets in, as the clinic's shared login.
+  const contact = db.prepare('SELECT * FROM staff_contacts WHERE business_id = ? ORDER BY id').all(biz.id).find((row) => {
+    const have = digits(row.phone);
+    return have && (have === wanted || have.slice(-9) === wanted.slice(-9));
+  });
+  const owner = contact ? String(contact.role || '') === 'owner' || digits(contact.phone) === digits(biz.whatsapp) || digits(contact.phone) === digits(biz.phone) : false;
+  return {
+    ok: true,
+    business: biz,
+    staffName: contact ? contact.name : 'فريق ' + biz.name,
+    staffId: contact ? contact.id : null,
+    isOwner: Boolean(owner),
+  };
 }
 
 function agoLabel(value) {
@@ -97,4 +120,4 @@ function agoLabel(value) {
   return `قبل ${days} يوم`;
 }
 
-module.exports = { sessionScope, requireStaff, effectiveScope, staffNav, loginStaff, agoLabel };
+module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, staffNav, loginStaff, agoLabel };
