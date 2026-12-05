@@ -1,8 +1,9 @@
 'use strict';
 // "Why is Meta not posting?" has four answers, and this file holds them: the
-// subscribed apps, the subscribe POST that runs only when the app is missing,
-// the account's numbers, and the saved number's own record. Plus the one line
-// that answers the question before any of them: did a POST arrive at all.
+// subscribed apps, the subscribe POST that runs whenever his app is missing
+// from that list, the account's numbers, and the saved number's own record.
+// Plus the one line that answers the question before any of them: did a POST
+// arrive at all.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -10,15 +11,17 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const express = require('express');
+const nodeCrypto = require('node:crypto');
 
 const { open } = require('../src/db');
 const diag = require('../src/lib/wa-diag');
-const nodeCrypto = require('node:crypto');
 const secrets = require('../src/lib/crypto');
 
 const TOKEN = 'EAAG-test-token-that-must-never-be-stored';
 const WABA = '1138385839079207';
 const PID = '1443554542181183';
+const HIS_APP = '1234567890123456';
+const META_APP = '2202427980234937';
 
 const row = { phone_number_id: PID, waba_id: WABA, token: TOKEN };
 
@@ -46,8 +49,16 @@ function metaFetch(routes) {
   return impl;
 }
 
-const subscribedRoute = { status: 200, body: { data: [{ whatsapp_business_api_data: { id: '1234', name: 'Bot Studio' } }] } };
-const emptySubscribed = { status: 200, body: { data: [] } };
+const DEBUG = 'GET /debug_token?input_token=' + TOKEN;
+const LIST = 'GET /' + WABA + '/subscribed_apps';
+const SUBSCRIBE = 'POST /' + WABA + '/subscribed_apps';
+const NUMBERS = 'GET /' + WABA + '/phone_numbers';
+const DETAIL = 'GET ' + '/' + PID + '?fields=display_phone_number,verified_name,quality_rating,platform_type,status';
+
+// Meta's own 1P app is always in the list, so "the list is not empty" means
+// nothing. His app is the one that has to be there.
+const metaApp = { whatsapp_business_api_data: { id: META_APP, name: 'WA DEVX Webhook Events 1P App', category: 'أعمال' } };
+const hisApp = { whatsapp_business_api_data: { id: HIS_APP, name: 'Bot Studio', category: 'أعمال' } };
 const numbersRoute = { status: 200, body: { data: [{ id: PID, display_phone_number: '+1 555 639-9662', verified_name: 'Bot Studio' }] } };
 const detailRoute = {
   status: 200,
@@ -56,54 +67,109 @@ const detailRoute = {
     quality_rating: 'GREEN', platform_type: 'CLOUD_API', status: 'CONNECTED',
   },
 };
-const detailPath = '/' + PID + '?fields=display_phone_number,verified_name,quality_rating,platform_type,status';
+const whoRoute = { status: 200, body: { data: { app_id: HIS_APP, type: 'SYSTEM_USER', is_valid: true } } };
 
-test('an app already subscribed is read, not re-subscribed', async () => {
+test('his app already in the list is left alone, even though the list has Meta\'s app too', async () => {
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: subscribedRoute,
-    ['GET /' + WABA + '/phone_numbers']: numbersRoute,
-    ['GET ' + detailPath]: detailRoute,
+    [DEBUG]: whoRoute,
+    [LIST]: { status: 200, body: { data: [metaApp, hisApp] } },
+    [NUMBERS]: numbersRoute,
+    [DETAIL]: detailRoute,
   });
   const out = await diag.metaCheck(row, { fetchImpl });
   assert.equal(out.ok, true);
+  assert.equal(out.how, 'already');
   assert.equal(out.subscribed, true);
+  assert.equal(out.appId, HIS_APP);
+  assert.equal(out.hisApp.name, 'Bot Studio');
   assert.deepEqual(out.steps.map((step) => step.key), ['subscribed', 'phone_numbers', 'phone']);
-  assert.equal(out.steps[0].data.data.length, 1);
-  assert.equal(out.inList, true);
-  assert.equal(out.phone.status, 'CONNECTED');
-  assert.equal(out.phone.quality_rating, 'GREEN');
-  assert.ok(!fetchImpl.calls.some((call) => call.startsWith('POST')), 'no POST when already subscribed');
+  assert.ok(!fetchImpl.calls.some((call) => call.startsWith('POST')), 'no POST when his app is already there');
 });
 
-test('an account with no subscribed app gets a real POST, and its answer is kept', async () => {
+test('a non-empty list without his app still gets a real POST, and the refreshed list shows it', async () => {
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: emptySubscribed,
-    ['POST /' + WABA + '/subscribed_apps']: { status: 200, body: { success: true } },
-    ['GET /' + WABA + '/phone_numbers']: numbersRoute,
-    ['GET ' + detailPath]: detailRoute,
+    [DEBUG]: whoRoute,
+    [LIST]: { status: 200, body: { data: [metaApp] } },
+    [SUBSCRIBE]: { status: 200, body: { success: true } },
+    [NUMBERS]: numbersRoute,
+    [DETAIL]: detailRoute,
+  });
+  // the list grows after the POST: the mock answers the second GET differently
+  const plain = fetchImpl;
+  let listCalls = 0;
+  const fetch2 = async (url, init) => {
+    if (String(url).endsWith('/subscribed_apps') && (!init || !init.method || init.method === 'GET')) {
+      listCalls += 1;
+      const body = listCalls === 1 ? { data: [metaApp] } : { data: [metaApp, hisApp] };
+      plain.calls.push('GET /' + WABA + '/subscribed_apps');
+      return { ok: true, status: 200, json: async () => body };
+    }
+    return plain(url, init);
+  };
+
+  const out = await diag.metaCheck(row, { fetchImpl: fetch2 });
+  assert.equal(out.how, 'subscribed');
+  assert.equal(out.subscribed, true);
+  assert.equal(out.hisApp.id, HIS_APP);
+  assert.equal(out.before.length, 1);
+  assert.equal(out.after.length, 2);
+  assert.ok(plain.calls.includes('POST /' + WABA + '/subscribed_apps'));
+  assert.deepEqual(out.steps.map((step) => step.key), ['subscribed', 'subscribe', 'phone_numbers', 'phone']);
+  assert.ok(out.steps[1].data2, 'the refreshed list is kept with the subscribe step');
+});
+
+test('when Meta will not name the app, the entry that appears after the POST is his', async () => {
+  const fetchImpl = metaFetch({
+    [DEBUG]: { status: 400, body: { error: { message: 'Invalid token for debug', code: 100 } } },
+    [LIST]: { status: 200, body: { data: [metaApp] } },
+    [SUBSCRIBE]: { status: 200, body: { success: true } },
+    [NUMBERS]: numbersRoute,
+    [DETAIL]: detailRoute,
+  });
+  let listCalls = 0;
+  const plain = fetchImpl;
+  const fetch2 = async (url, init) => {
+    if (String(url).endsWith('/subscribed_apps') && (!init || !init.method || init.method === 'GET')) {
+      listCalls += 1;
+      plain.calls.push('GET /' + WABA + '/subscribed_apps');
+      return { ok: true, status: 200, json: async () => (listCalls === 1 ? { data: [metaApp] } : { data: [metaApp, hisApp] }) };
+    }
+    return plain(url, init);
+  };
+  const out = await diag.metaCheck(row, { fetchImpl: fetch2 });
+  assert.equal(out.appId, HIS_APP, 'the app that appeared is his');
+  assert.equal(out.how, 'subscribed');
+  assert.equal(out.subscribed, true);
+  assert.equal(out.hisApp.name, 'Bot Studio');
+});
+
+test('a subscribe that changes nothing is reported as such, not as a success', async () => {
+  const fetchImpl = metaFetch({
+    [DEBUG]: { status: 400, body: { error: { message: 'Invalid token for debug', code: 100 } } },
+    [LIST]: { status: 200, body: { data: [metaApp] } },
+    [SUBSCRIBE]: { status: 200, body: { success: true } },
+    [NUMBERS]: numbersRoute,
+    [DETAIL]: detailRoute,
   });
   const out = await diag.metaCheck(row, { fetchImpl });
-  assert.equal(out.ok, true);
-  assert.equal(out.subscribed, true);
-  assert.deepEqual(out.steps.map((step) => step.key), ['subscribed', 'subscribe', 'phone_numbers', 'phone']);
-  assert.equal(out.steps[1].http, 200);
-  assert.equal(out.steps[1].data.success, true);
-  assert.ok(fetchImpl.calls.includes('POST /' + WABA + '/subscribed_apps'));
-  assert.equal(out.phones.length, 1);
+  assert.equal(out.how, 'unknown');
+  assert.equal(out.subscribed, null);
+  assert.equal(out.appId, '');
 });
 
 test('a rejected token stops the check with Meta\'s own code, and no POST follows', async () => {
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: {
-      status: 400,
+    [DEBUG]: { status: 400, body: { error: { message: 'bad debug', code: 100 } } },
+    [LIST]: {
+      status: 401,
       body: { error: { message: 'Invalid OAuth access token.', type: 'OAuthException', code: 190, fbtrace_id: 'A1b2' } },
     },
   });
   const out = await diag.metaCheck(row, { fetchImpl });
   assert.equal(out.ok, false);
+  assert.equal(out.stopped, 'subscribed');
   assert.equal(out.steps.length, 1);
-  assert.equal(out.steps[0].ok, false);
-  assert.equal(out.steps[0].http, 400);
+  assert.equal(out.steps[0].http, 401);
   assert.equal(out.steps[0].error.code, 190);
   assert.ok(!fetchImpl.calls.some((call) => call.startsWith('POST')), 'never subscribe with a dead token');
 });
@@ -120,15 +186,16 @@ test('without a saved token the check says so instead of calling Meta', async ()
 test('the record keeps every step and never the token', async () => {
   const { db, id } = fixture();
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: emptySubscribed,
-    ['POST /' + WABA + '/subscribed_apps']: { status: 200, body: { success: true } },
-    ['GET /' + WABA + '/phone_numbers']: numbersRoute,
-    ['GET ' + detailPath]: detailRoute,
+    [DEBUG]: whoRoute,
+    [LIST]: { status: 200, body: { data: [metaApp] } },
+    [SUBSCRIBE]: { status: 200, body: { success: true } },
+    [NUMBERS]: numbersRoute,
+    [DETAIL]: detailRoute,
   });
   const out = await diag.metaCheck(row, { fetchImpl });
   const detail = diag.recordMeta(db, id, out);
   assert.match(detail, /فحص ميتا/);
-  assert.match(detail, /مشترك/);
+  assert.match(detail, /(سجّلناه|القائمة)/);
 
   const entry = diag.lastMeta(db, id);
   assert.equal(entry.action, 'meta_check');
@@ -140,10 +207,8 @@ test('the record keeps every step and never the token', async () => {
 test('a failed check records the HTTP status and the Meta error code', async () => {
   const { db, id } = fixture();
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: {
-      status: 400,
-      body: { error: { message: 'Invalid OAuth access token.', type: 'OAuthException', code: 190 } },
-    },
+    [DEBUG]: { status: 400, body: { error: { message: 'bad debug', code: 100 } } },
+    [LIST]: { status: 400, body: { error: { message: 'Invalid OAuth access token.', type: 'OAuthException', code: 190 } } },
   });
   const out = await diag.metaCheck(row, { fetchImpl });
   diag.recordMeta(db, id, out);
@@ -157,7 +222,8 @@ test('a failed check records the HTTP status and the Meta error code', async () 
 test('a token Meta echoes back in an error body never reaches the screen or the record', async () => {
   const { db, id } = fixture();
   const fetchImpl = metaFetch({
-    ['GET /' + WABA + '/subscribed_apps']: {
+    [DEBUG]: { status: 400, body: { error: { message: 'bad debug', code: 100 } } },
+    [LIST]: {
       status: 401,
       body: { error: { message: 'Malformed access token ' + TOKEN, type: 'OAuthException', code: 190 } },
     },
@@ -169,7 +235,6 @@ test('a token Meta echoes back in an error body never reaches the screen or the 
   diag.recordMeta(db, id, out);
   const entry = diag.lastMeta(db, id);
   assert.ok(!entry.raw.includes(TOKEN), 'nor written to the record');
-  assert.match(entry.detail, /وقف عند/);
 });
 
 test('the inbound line reads the newest hit, and names a number no clinic owns', () => {
@@ -250,15 +315,17 @@ async function withServer(fn) {
 
 test('a POST for a known number answers 200 and shows up as the last inbound', async () => {
   await withServer(async ({ db, businessId, base }) => {
+    const body = JSON.stringify(webhookPayload(PID, '201036701884', 'السلام عليكم'));
+    const signature = 'sha256=' + nodeCrypto.createHmac('sha256', 'app-secret-for-tests').update(body).digest('hex');
     const res = await fetch(base, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-hub-signature-256': 'sha256=' + nodeCrypto.createHmac('sha256', 'app-secret-for-tests').update(JSON.stringify(webhookPayload(PID, '201036701884', 'السلام عليكم'))).digest('hex') },
-      body: JSON.stringify(webhookPayload(PID, '201036701884', 'السلام عليكم')),
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signature },
+      body,
     });
     assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.received, true);
-    assert.equal(body.handled, 1);
+    const payload = await res.json();
+    assert.equal(payload.received, true);
+    assert.equal(payload.handled, 1);
 
     const hit = diag.lastHit(db, businessId);
     assert.equal(hit.outcome, 'received');

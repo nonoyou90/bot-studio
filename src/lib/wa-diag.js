@@ -183,6 +183,24 @@ function scrub(value, secret) {
   }
 }
 
+function appIds(list) {
+  return (Array.isArray(list) ? list : []).map((entry) => {
+    const inner = (entry && entry.whatsapp_business_api_data) || {};
+    return String(inner.id || (entry && entry.id) || '');
+  }).filter(Boolean);
+}
+
+function appOf(list, id) {
+  if (!id) return null;
+  const entry = (Array.isArray(list) ? list : []).find((item) => {
+    const inner = (item && item.whatsapp_business_api_data) || {};
+    return String(inner.id || (item && item.id) || '') === String(id);
+  });
+  if (!entry) return null;
+  const inner = entry.whatsapp_business_api_data || {};
+  return { id: String(id), name: String(inner.name || entry.name || '') };
+}
+
 async function metaCheck(row, options) {
   const opts = options || {};
   const fetchImpl = opts.fetchImpl;
@@ -209,26 +227,64 @@ async function metaCheck(row, options) {
   // A failed call stops the chain: the same token would fail the next one too,
   // and one clear error beats four that all say the same thing.
   const stop = (key, res) => ({
-    ok: false, steps, stopped: key, subscribed: false, subscribe: null,
-    apps: [], phones: [], phone: {}, inList: false,
+    ok: false, steps, stopped: key, subscribed: null, wasSubscribed: false, how: 'stopped',
+    appId: '', hisApp: null, apps: [], refreshed: [], before: [], after: [],
+    phones: [], phone: {}, inList: false,
     note: (res && res.error) || 'الفحص وقف عند خطوة ' + (STEP_LABEL[key] || key),
   });
 
+  // Who owns this token. Not a step and never shown raw: it only tells us which
+  // entry in the list is his app. Meta answers this for some token types only,
+  // so a refusal is normal and the check carries on without it.
+  let appId = '';
+  const who = await whatsapp.graph('/debug_token?input_token=' + encodeURIComponent(row.token), { token: row.token, fetchImpl });
+  const whoData = (who.data && who.data.data) || {};
+  if (who.ok && whoData.app_id) appId = String(whoData.app_id);
+  console.log('[meta-check] app-id -> ' + (appId || 'unresolved'));
+
   const first = await whatsapp.graph('/' + encodeURIComponent(waba) + '/subscribed_apps', { token: row.token, fetchImpl });
   const apps = first.data && Array.isArray(first.data.data) ? first.data.data : [];
-  step('subscribed', 'GET', '/' + waba + '/subscribed_apps', first, { log: 'apps=' + apps.length });
+  const before = appIds(apps);
+  const wasSubscribed = appId ? before.includes(appId) : false;
+  step('subscribed', 'GET', '/' + waba + '/subscribed_apps', first, {
+    log: 'apps=' + apps.length + ' app_in_list=' + (appId ? wasSubscribed : 'unknown'),
+  });
   if (!first.ok) return stop('subscribed', first);
-  let subscribed = apps.length > 0;
+
   let subscribe = null;
-  if (!subscribed) {
+  let refreshed = apps;
+  let after = before;
+  let subscribed = wasSubscribed;
+  let how = wasSubscribed ? 'already' : '';
+
+  // Subscribe whenever his app is missing, which is the normal case: Meta's 1P
+  // app is always there, so the list is never empty.
+  if (!wasSubscribed) {
     const post = await whatsapp.graph('/' + encodeURIComponent(waba) + '/subscribed_apps', {
       method: 'POST', token: row.token, fetchImpl, body: {},
     });
+    if (!post.ok) {
+      step('subscribe', 'POST', '/' + waba + '/subscribed_apps', post, { log: 'success=false' });
+      return stop('subscribe', post);
+    }
+    // Read the list again: the refreshed list is the proof, and when Meta would
+    // not name the app, the entry that just appeared is his.
+    const again = await whatsapp.graph('/' + encodeURIComponent(waba) + '/subscribed_apps', { token: row.token, fetchImpl });
+    refreshed = again.data && Array.isArray(again.data.data) ? again.data.data : apps;
+    after = appIds(refreshed);
+    const added = after.filter((id) => !before.includes(id));
+    if (!appId && added.length === 1) appId = added[0];
+    if (appId) {
+      subscribed = after.includes(appId);
+      how = subscribed ? 'subscribed' : 'unknown';
+    } else {
+      subscribed = added.length ? true : null;
+      how = added.length ? 'subscribed' : 'unknown';
+    }
     subscribe = step('subscribe', 'POST', '/' + waba + '/subscribed_apps', post, {
-      log: 'success=' + Boolean(post.data && post.data.success),
+      data2: scrub(again.data || null, secret),
+      log: 'success=' + Boolean(post.data && post.data.success) + ' apps_after=' + after.length + ' added=' + added.length,
     });
-    if (!post.ok) return stop('subscribe', post);
-    subscribed = Boolean(post.data && post.data.success);
   }
 
   const phones = await whatsapp.graph('/' + encodeURIComponent(waba) + '/phone_numbers', { token: row.token, fetchImpl });
@@ -246,8 +302,10 @@ async function metaCheck(row, options) {
 
   return {
     ok: steps.every((entry) => entry.ok),
-    steps, subscribed, subscribe,
-    apps, phones: list, phone,
+    steps, subscribe, appId, how,
+    hisApp: appOf(refreshed, appId),
+    subscribed, wasSubscribed, apps, refreshed, before, after,
+    phones: list, phone,
     inList: list.some((entry) => String(entry.id) === pid),
   };
 }
@@ -255,14 +313,24 @@ async function metaCheck(row, options) {
 function recordMeta(db, businessId, result) {
   const bad = result.steps.find((entry) => !entry.ok);
   const info = bad ? errorInfo(bad.data) : null;
+  const who = result.hisApp ? result.hisApp.name + ' (' + result.hisApp.id + ')' : (result.appId || 'بدون معرّف');
   const detail = bad
     ? 'فحص ميتا: وقف عند «' + (STEP_LABEL[bad.key] || bad.key) + '» — HTTP ' + bad.http
       + (info && info.code ? ' (خطأ ' + info.code + ')' : '')
-    : 'فحص ميتا: ' + result.steps.length + ' خطوة · '
-      + (result.subscribed ? 'التطبيق مشترك' : 'التطبيق مو مشترك') + ' · كله تمام';
-  const raw = JSON.stringify(result.steps.map((entry) => ({
-    key: entry.key, method: entry.method, path: entry.path, http: entry.http, ok: entry.ok, data: entry.data,
-  }))).slice(0, 6000);
+    : result.how === 'already'
+      ? 'فحص ميتا: تطبيقك مشترك أصلًا — ' + who
+      : result.how === 'subscribed'
+        ? 'فحص ميتا: التطبيق كان مو مشترك، سجّلناه وصار في القائمة — ' + who
+        : 'فحص ميتا: التسجيل رجع نجاح والقائمة ما تغيرت — ' + who;
+  const raw = JSON.stringify({
+    steps: result.steps.map((entry) => ({
+      key: entry.key, method: entry.method, path: entry.path, http: entry.http, ok: entry.ok,
+      data: entry.data, data2: entry.data2,
+    })),
+    appId: result.appId, hisApp: result.hisApp, how: result.how,
+    subscribed: result.subscribed, wasSubscribed: result.wasSubscribed,
+    before: result.before, after: result.after,
+  }).slice(0, 8000);
   db.prepare(
     'INSERT INTO channel_events (business_id, kind, detail, action, http_status, error_code, error_message, raw) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   ).run(businessId, 'whatsapp', detail.slice(0, 500), 'meta_check', bad ? bad.http : 200,

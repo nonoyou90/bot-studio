@@ -74,42 +74,50 @@ function whatsappCard(db, scope, row, req) {
 
 
 // The fourth diagnostic: the four calls that answer "why is Meta not posting".
-// Step two runs only when the account has no subscribed app, and it is a real
-// POST to Meta, not a note saying we should do it one day.
+// The subscribed list always carries Meta's own 1P app, so the check asks the
+// token who it belongs to and subscribes whenever that app is missing.
 function metaCard(db, scope, row) {
   const entry = diag.lastMeta(db, scope.businessId);
   const parsed = entry ? diag.parseRaw(entry) : null;
-  const steps = Array.isArray(parsed) ? parsed : [];
+  const steps = parsed && Array.isArray(parsed.steps) ? parsed.steps : (Array.isArray(parsed) ? parsed : []);
+  const meta = parsed && !Array.isArray(parsed) ? parsed : {};
   const bad = steps.find((step) => !step.ok);
-  const verdict = !entry
-    ? badge('ما انفحص', 'muted')
-    : (bad ? badge('HTTP ' + (bad.http || '—') + (bad.data && bad.data.error && bad.data.error.code ? ' · ' + bad.data.error.code : ''), 'danger') : badge('كله تمام', 'ok'));
+  const tone = !entry ? 'muted' : bad ? 'danger' : (meta.how === 'unknown' ? 'gold' : 'ok');
+  const label = !entry ? 'ما انفحص'
+    : bad ? 'HTTP ' + (bad.http || '—') + (bad.data && bad.data.error && bad.data.error.code ? ' · ' + bad.data.error.code : '')
+      : meta.how === 'subscribed' ? 'انضم للقائمة'
+        : meta.how === 'already' ? 'مشترك' : 'سجّل، بلا تغيير';
+  const verdict = badge(label, tone);
+
+  const rawBlock = (data, caption) => (data
+    ? `<details class="diag-raw"><summary>${e(caption)}</summary><pre class="raw" dir="ltr">${e(JSON.stringify(data, null, 2))}</pre></details>`
+    : '<div class="muted tiny">ما فيه رد محفوظ.</div>');
 
   const stepBlock = (step) => `<div class="meta-step">
       <div class="meta-step-head"><strong>${e(diag.STEP_LABEL[step.key] || step.key)}</strong>
         ${badge('HTTP ' + (step.http || '—'), step.ok ? 'ok' : 'danger')}
         <span class="mono" dir="ltr">${e(step.method + ' ' + step.path)}</span></div>
-      ${step.data
-        ? `<details class="diag-raw"><summary>الرد الخام من Meta</summary><pre class="raw" dir="ltr">${e(JSON.stringify(step.data, null, 2))}</pre></details>`
-        : '<div class="muted tiny">ما فيه رد محفوظ.</div>'}
+      ${rawBlock(step.data, 'الرد الخام من Meta')}
+      ${step.data2 ? rawBlock(step.data2, 'القائمة بعد التسجيل') : ''}
     </div>`;
 
-  const subscribeStep = steps.find((step) => step.key === 'subscribe');
-  const subscribedStep = steps.find((step) => step.key === 'subscribed');
   let conclusion = '';
   if (entry) {
-    if (subscribeStep && subscribeStep.data && subscribeStep.data.success) {
-      conclusion = '<div class="meta-verdict is-warn">التطبيق كان مو مشترك في حساب واتساب، وسجّلناه الآن. جرّب ترسل رسالة من جوالك بعد دقيقة، وشوف سطر «آخر رسالة واردة» فوق.</div>';
-    } else if (bad) {
+    const his = meta.hisApp ? e(meta.hisApp.name) + ' <span class="mono" dir="ltr">' + e(meta.hisApp.id) + '</span>' : '';
+    if (bad) {
       conclusion = '<div class="meta-verdict is-danger">الخطوة «' + e(diag.STEP_LABEL[bad.key] || bad.key) + '» رجعت HTTP ' + e(String(bad.http || '—')) + '. شوف الرد الخام تحتها — غالبًا التوكن أو صلاحياته.</div>';
-    } else if (subscribedStep) {
-      conclusion = '<div class="meta-verdict is-ok">التطبيق مشترك في الحساب وأرقامه ترجع. المشكلة مو هنا: راجع في Meta → WhatsApp → Configuration إن حقل messages مفعّل، وإن الرابط هو نفس رابط الويب هوك اللي فوق.</div>';
+    } else if (meta.how === 'subscribed') {
+      conclusion = '<div class="meta-verdict is-warn">تطبيقك كان مو مشترك في حساب واتساب، وسجّلناه الآن وصار في القائمة' + (his ? ': ' + his : '') + '. جرّب ترسل رسالة من جوالك بعد دقيقة، وشوف سطر «آخر رسالة واردة» فوق.</div>';
+    } else if (meta.how === 'already') {
+      conclusion = '<div class="meta-verdict is-ok">تطبيقك مشترك في الحساب أصلًا' + (his ? ': ' + his : '') + '. المشكلة مو هنا: راجع في Meta → WhatsApp → Configuration إن حقل messages مفعّل، وإن الرابط هو نفس رابط الويب هوك اللي فوق.</div>';
+    } else {
+      conclusion = '<div class="meta-verdict is-warn">Meta قبلت التسجيل والقائمة ما تغيرت، يعني التطبيق كان مشترك أصلًا. القائمة الحالية فيها ' + e(String((meta.after || []).length)) + ' تطبيق — راجع حقل messages في Configuration.</div>';
     }
   }
 
   return `<div class="diag-block">
     <div class="diag-head"><strong>٤) فحص ميتا</strong>${verdict}</div>
-    <div class="muted tiny">أربع خطوات على حساب واتساب نفسه: هل التطبيق مشترك؟ وإذا لا نسجّله فعليًا. ثم أرقام الحساب، وبيانات الرقم المحفوظ.</div>
+    <div class="muted tiny">أربع خطوات على حساب واتساب نفسه: هل تطبيقك مشترك؟ وإذا لا نسجّله فعليًا ونقرأ القائمة من جديد. ثم أرقام الحساب، وبيانات الرقم المحفوظ.</div>
     <form method="post" action="${e(pages.link('/channels/whatsapp/meta-check', scope))}" style="margin-top:8px">
       <button class="btn btn-sm" type="submit"${row && row.hasToken ? '' : ' disabled'}>افحص ميتا</button>
       ${row && row.hasToken ? '' : '<span class="muted tiny">لازم تحفظ التوكن أول.</span>'}
@@ -353,13 +361,19 @@ router.post('/whatsapp/meta-check', async (req, res) => {
         + (bad.error && bad.error.code ? ' · خطأ ' + bad.error.code : ''),
     }));
   }
-  if (result.subscribe && result.subscribe.data && result.subscribe.data.success) {
+  const who = result.hisApp ? result.hisApp.name + ' (' + result.hisApp.id + ')' : '';
+  if (result.how === 'subscribed') {
     return res.redirect(pages.link('/channels', scope, {
-      ok: 'التطبيق كان مو مشترك في حساب واتساب — سجّلناه الآن. جرّب ترسل رسالة من جوالك بعد دقيقة.',
+      ok: 'التطبيق كان مو مشترك — سجّلناه وصار في القائمة' + (who ? ': ' + who : '') + '. جرّب ترسل رسالة من جوالك بعد دقيقة.',
+    }));
+  }
+  if (result.how === 'already') {
+    return res.redirect(pages.link('/channels', scope, {
+      ok: 'تطبيقك مشترك في الحساب أصلًا' + (who ? ': ' + who : '') + '. راجع حقل messages في Meta → WhatsApp → Configuration.',
     }));
   }
   return res.redirect(pages.link('/channels', scope, {
-    ok: 'فحص ميتا: التطبيق مشترك في الحساب، وأرقام الحساب رجعت ' + result.phones.length + ' رقم.',
+    ok: 'Meta قبلت التسجيل والقائمة ما تغيرت — يعني التطبيق مشترك أصلًا. راجع حقل messages في Configuration.',
   }));
 });
 
