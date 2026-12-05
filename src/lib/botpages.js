@@ -1,0 +1,72 @@
+'use strict';
+// Shared bits for the bot editor, knowledge bases and personas pages: who is
+// looking (owner or one clinic), the clinic switcher, links that keep the
+// chosen clinic, and the tab strip.
+
+const { e } = require('../views/layout');
+const staff = require('./staff');
+
+// The owner may open any clinic; staff are pinned to theirs. With no clinic
+// chosen the owner lands on the first one so the editor always has a target.
+function resolveScope(db, req) {
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return null;
+  if (scope.businessId) return scope;
+  if (!scope.isAdmin) return scope;
+  const first = db.prepare('SELECT id, name, slug, serial FROM businesses ORDER BY id LIMIT 1').get();
+  if (!first) return scope;
+  return Object.assign({}, scope, { businessId: first.id, business: first });
+}
+
+function query(scope, params) {
+  const p = new URLSearchParams();
+  if (scope && scope.isAdmin && scope.businessId) p.set('clinic', scope.businessId);
+  const extra = params || {};
+  for (const key of Object.keys(extra)) {
+    const value = extra[key];
+    if (value === null || value === undefined || value === '') continue;
+    p.set(key, value);
+  }
+  const text = p.toString();
+  return text ? '?' + text : '';
+}
+
+function link(path, scope, params) {
+  return path + query(scope, params);
+}
+
+function switcher(scope, action) {
+  if (!scope || !scope.isAdmin || !scope.clinics.length) return '';
+  const options = scope.clinics
+    .map((c) => `<option value="${c.id}"${scope.businessId === c.id ? ' selected' : ''}>${e(c.name)}</option>`)
+    .join('');
+  return `<form class="inbox-filters" method="get" action="${e(action)}">
+    <label class="field" style="min-width:210px"><span class="field-label">العيادة</span>
+      <select class="input" name="clinic" onchange="this.form.submit()">${options}</select></label>
+    <noscript><button class="btn btn-sm" type="submit">تغيير</button></noscript>
+  </form>`;
+}
+
+function tabs(scope, active, items) {
+  const parts = items.map((item) => `<a class="inbox-tab${item.key === active ? ' is-active' : ''}"
+    href="${e(link('/' + item.base, scope, { tab: item.key }))}"><span>${e(item.label)}</span></a>`).join('');
+  return `<div class="inbox-tabs">${parts}</div>`;
+}
+
+function nav(scope, active) {
+  return staff.staffNav(scope, active);
+}
+
+// The four screens that make up the bot: the editor, its voices, what it knows,
+// and what it does on its own. They share one pill bar, like the reference app.
+function agentTabs(scope, active) {
+  const items = [
+    { key: 'bot', label: 'محرر البوت', href: '/bot' },
+    { key: 'personas', label: 'الشخصيات', href: '/personas' },
+    { key: 'knowledge', label: 'قاعدة المعرفة', href: '/knowledge' },
+    { key: 'automations', label: 'الأتمتة', href: '/automations' },
+  ];
+  return items.map((item) => ({ label: item.label, href: link(item.href, scope), active: item.key === active }));
+}
+
+module.exports = { resolveScope, query, link, switcher, tabs, nav, agentTabs };

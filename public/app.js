@@ -1,9 +1,40 @@
 (function () {
-  var btn = document.querySelector('[data-theme-toggle]');
-  if (!btn) return;
-  btn.addEventListener('click', function () {
-    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', cur);
-    try { localStorage.setItem('bs-theme', cur); } catch (e) {}
+  // modal: open from any [data-modal-open="id"], close on the overlay, the X or Esc
+  document.addEventListener('click', function (ev) {
+    var opener = ev.target.closest('[data-modal-open]');
+    if (opener) {
+      var box = document.getElementById(opener.getAttribute('data-modal-open'));
+      if (box) {
+        box.hidden = false;
+        var focusable = box.querySelector('input, textarea, select, button');
+        if (focusable) setTimeout(function () { focusable.focus(); }, 60);
+      }
+      return;
+    }
+    if (ev.target.closest('[data-modal-close]') || ev.target.classList.contains('modal-overlay')) {
+      var overlay = ev.target.closest('.modal-overlay');
+      if (overlay) overlay.hidden = true;
+    }
   });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-overlay:not([hidden])'), function (el) { el.hidden = true; });
+  });
+
+  // toasts leave on their own after a few seconds
+  Array.prototype.forEach.call(document.querySelectorAll('.toasts .toast'), function (toast, i) {
+    setTimeout(function () {
+      toast.classList.add('is-out');
+      setTimeout(function () { toast.remove(); }, 260);
+    }, 4200 + i * 200);
+  });
+
+  var btn = document.querySelector('[data-theme-toggle]');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      try { localStorage.setItem('bs-theme', cur); } catch (e) {}
+    });
+  }
 })();

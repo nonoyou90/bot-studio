@@ -124,11 +124,185 @@ function bookNextFree(doctorId, serviceId, dayOffset, name, phone) {
 const b1 = bookNextFree(d1, s1, 0, 'سعد الحربي', '0551112233');
 const b2 = bookNextFree(d1, s3, 0, 'منال الدوسري', '0554445566');
 
-console.log('');
-console.log('تم تجهيز البيانات التجريبية:');
+// Patient records for the demo bookings, so the patients page isn't empty on
+// the first run.
+const crm = require('./src/lib/crm');
+for (const row of db.prepare('SELECT business_id, patient_name, patient_phone FROM bookings').all()) {
+  crm.ensureCustomer(db, row.business_id, { name: row.patient_name, phone: row.patient_phone });
+}
+
+/* ----- phase 2: knowledge bases, a persona, and version history ----- */
+const knowledge = require('./src/lib/knowledge');
+const personas = require('./src/lib/personas');
+const botconfig = require('./src/lib/botconfig');
+
+const kb1 = knowledge.createBase(db, c1, { name: 'سياسات العيادة', description: 'التأمين، الإلغاء، وكل اللي يتكرر على الاستقبال' });
+knowledge.addEntry(db, kb1.id, c1, { kind: 'qa', question: 'هل تقبلون تأمين بوبا؟', answer: 'نعم، نقبل بوبا وفروعها، وتحتاج بطاقة التأمين قبل الموعد.' });
+knowledge.addEntry(db, kb1.id, c1, { kind: 'qa', question: 'كم مدة جلسة التقويم؟', answer: 'جلسة التقويم 45 دقيقة، والمراجعة كل شهر.' });
+knowledge.addEntry(db, kb1.id, c1, {
+  kind: 'note', title: 'سياسة الإلغاء',
+  body: 'الإلغاء قبل الموعد 4 ساعات مجاني. الإلغاء المتأخر أو عدم الحضور يتكرر مرتين، وبعدها نطلب تأكيد قبل كل موعد.',
+});
+knowledge.addEntry(db, kb1.id, c1, {
+  kind: 'text', title: 'تعليمات ما بعد التنظيف',
+  body: 'بعد التنظيف: تجنب الأكل الصلب ساعتين، استخدم فرشاة ناعمة، وإذا استمر الحساسية أكثر من يومين كلمنا.',
+});
+knowledge.setLinked(db, kb1.id, c1, true);
+
+const kb2 = knowledge.createBase(db, c1, { name: 'أسئلة عن التقويم الشفاف', description: 'تفاصيل تخص التقويم فقط' });
+knowledge.addEntry(db, kb2.id, c1, { kind: 'note', title: 'الدفع', body: 'التقويم الشفاف يُدفع على 3 دفعات، أول دفعة عند التركيب.' });
+
+// A base for the second clinic, to show the two clinics never mix.
+const kbOther = knowledge.createBase(db, c2, { name: 'سياسات الليزر', description: 'خاص بعيادة لمسة' });
+knowledge.addEntry(db, kbOther.id, c2, { kind: 'note', title: 'قبل الليزر', body: 'ما نعمل ليزر على بشرة متهيجة، ونطلب صورة حديثة قبل الجلسة.' });
+knowledge.setLinked(db, kbOther.id, c2, true);
+
+personas.create(db, c1, {
+  name: 'سارة الودودة', bot_name: 'سارة', tone: 'ودود', dialect: 'خليجي',
+  greeting: 'حياك الله في عيادة الابتسامة، أنا سارة. كيف أقدر أساعدك؟', reply_length: 'قصير', use_emoji: '1',
+});
+personas.create(db, c1, {
+  name: 'نورة الرسمية', bot_name: 'نورة', tone: 'رسمي', dialect: 'فصحى',
+  greeting: 'السلام عليكم ورحمة الله، عيادة الابتسامة ترحب بكم. كيف نخدمكم؟', reply_length: 'متوسط', use_emoji: '0', shared: '1',
+});
+personas.create(db, c2, {
+  name: 'لمى المرحة', bot_name: 'لمى', tone: 'مرح', dialect: 'إماراتي',
+  greeting: 'هلا والله، أنا لمى من عيادة لمسة. شو تحب تحجز اليوم؟', reply_length: 'قصير', use_emoji: '1',
+});
+
+// Two saved versions so the history page has something real to restore.
+botconfig.saveConfig(db, c1, { tone: 'مرح', reply_length: 'متوسط', handoff_after: 2 }, 'فريق العيادة');
+botconfig.saveConfig(db, c1, { tone: 'ودود', reply_length: 'قصير', bot_notes: 'ما نحجز لأطفال أقل من 6 سنوات بدون موافقة ولي الأمر. التأمين ما نتعامل معه في المحادثة، الاستقبال يتحقق.' }, 'فريق العيادة');
+
+/* ----- phase 3: WhatsApp channel, a WhatsApp conversation, automations ----- */
+const channels = require('./src/lib/channels');
+const botLib = require('./src/lib/bot');
+
+channels.save(db, c1, 'whatsapp', {
+  phone_number_id: '109876543210123',
+  waba_id: '998877665544332',
+  access_token: 'EAAG-SEED-DEMO-TOKEN-NOT-REAL',
+  verify_token: 'bot-studio-verify',
+  status: 'off',
+});
+
+// A WhatsApp conversation, so the inbox shows the channel and its filter works.
+const wa = botLib.createSession(db, c1);
+db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = '966555000111', customer_name = 'محمد العتيبي' WHERE id = ?").run(wa);
+botLib.addMessage(db, wa, 'user', 'السلام عليكم، أبغى موعد تنظيف بكرة الصباح');
+botLib.addMessage(db, wa, 'bot', 'وعليكم السلام ورحمة الله، حياك الله في عيادة الابتسامة. عندنا بكرة 9:00 ص و9:30 ص و10:00 ص، أي وقت يناسبك؟');
+botLib.addMessage(db, wa, 'user', 'خذ لي 10:00 ص');
+botLib.addMessage(db, wa, 'bot', 'تم حجز تنظيف الأسنان بكرة 10:00 ص. ننتظرك، ولو احتجت تغيير الموعد كلمنا.');
+db.prepare("UPDATE chat_sessions SET status = 'done', handled_at = datetime('now', '-3 hours') WHERE id = ?").run(wa);
+// Backdate the customer's messages so they sit before the conversation closed.
+db.prepare("UPDATE chat_messages SET created_at = datetime('now', '-4 hours') WHERE session_id = ? AND role = 'user'").run(wa);
+
+// A visit from two days ago, so the review request has a real target.
+const pastDay = addDays(today, -2);
+db.prepare(
+  `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+   VALUES (?, ?, ?, 'ريم الشهري', '966555000444', ?, ?, 'confirmed', 'chat')`
+).run(c1, d1, s1, pastDay + ' 11:00', pastDay + ' 11:30');
+require('./src/lib/crm').ensureCustomer(db, c1, { name: 'ريم الشهري', phone: '966555000444' });
+
+// A second WhatsApp thread that still needs a human.
+const wa2 = botLib.createSession(db, c1);
+db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = '966555000222', customer_name = 'نورة الدوسري' WHERE id = ?").run(wa2);
+botLib.addMessage(db, wa2, 'user', 'حوّلني لموظف، موعدي تأخر أمس');
+botLib.addMessage(db, wa2, 'bot', 'أعتذر منك، حوّلت طلبك لفريق الاستقبال وهم بيكلمونك في أقرب وقت.');
+
+// Automations: a follow-up ready to fire, a review request, and quiet hours.
+const automationsLib = require('./src/lib/automations');
+automationsLib.ensureDefaults(db, c1);
+automationsLib.save(db, c1, 'followup', { enabled: '1', delay_minutes: 60, template: automationsLib.KIND_MAP.followup.template });
+automationsLib.save(db, c1, 'review', { enabled: '1', delay_minutes: 120, template: automationsLib.KIND_MAP.review.template });
+db.prepare("UPDATE businesses SET quiet_start = '22:00', quiet_end = '07:00', review_link = 'https://g.page/r/alibtisama/review' WHERE id = ?").run(c1);
+
+/* ----- phase 4: subscriptions, invoices, and campaigns ----- */
+const plansLib = require('./src/lib/plans');
+const campaignsLib = require('./src/lib/campaigns');
+const crmLib = require('./src/lib/crm');
+
+// عيادة الابتسامة: خطة النمو، نشطة، فاتورة مدفوعة وأخرى مستحقة.
+plansLib.setPlan(db, c1, 'growth', 'المالك');
+const firstDue = plansLib.invoices(db, c1).find((row) => row.status === 'due');
+if (firstDue) plansLib.markPaid(db, c1, firstDue.id, 'تحويل بنكي 8842 — الراجحي', 'المالك');
+plansLib.createInvoice(db, c1, { planKey: 'growth' });
+
+// عيادة لمسة: تبقى على التجربة (١٤ يوم بدون بطاقة).
+plansLib.get(db, c2);
+
+// مرضى بوسم "أطفال" حتى تكون شرائح الحملة حقيقية، وواحد طالب إلغاء.
+const kids = [
+  ['سارة القرني', '0557000111', 'أطفال'],
+  ['عبدالله الحربي', '0557000222', 'أطفال'],
+  ['لمى الشهري', '0557000333', 'أطفال'],
+  ['فيصل الدوسري', '0557000444', 'أطفال, تقويم'],
+  ['نوف العنزي', '0557000555', 'تقويم'],
+];
+for (const [name, phone, tags] of kids) {
+  const row = crmLib.ensureCustomer(db, c1, { name, phone });
+  if (row && row.id) db.prepare('UPDATE customers SET tags = ? WHERE id = ?').run(tags, row.id);
+}
+campaignsLib.optOut(db, c1, '0557000333', 'كتب "إلغاء" على واتساب');
+
+// حملة حقيقية أُرسلت، وحملة مسودة جاهزة للتعديل.
+const sentCampaign = campaignsLib.create(db, c1, {
+  name: 'تذكير بتنظيف الأسنان',
+  message: 'هلا {{name}}، عندنا مواعيد فاضية هذا الأسبوع لتنظيف الأسنان في {{clinic}}. تحب نحجز لك؟',
+  tag: 'أطفال',
+}, 'أم عبدالله');
+campaignsLib.create(db, c1, {
+  name: 'مرضى التقويم — مراجعة',
+  message: 'هلا {{name}}، مراجعة التقويم حقك قربت. نحجز لك في {{clinic}}؟',
+  tag: 'تقويم',
+}, 'أم عبدالله');
+
+/* ----- phase 5: two weeks of activity so the reports have something real ----- */
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const names = ['سارة', 'عبدالله', 'لمى', 'فيصل', 'نوف', 'ريم', 'محمد', 'هند', 'سعد', 'منال'];
+const servicesAll = db.prepare('SELECT id, name, price FROM services WHERE business_id = ? ORDER BY id').all(c1);
+const addSess = db.prepare('INSERT INTO chat_sessions (id, business_id, customer_phone, customer_name, channel, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+const addMsg = db.prepare('INSERT INTO chat_messages (session_id, role, body, created_at) VALUES (?, ?, ?, ?)');
+const addHandoff = db.prepare("INSERT INTO handoffs (business_id, session_id, question, status, created_at) VALUES (?, ?, 'سؤال عن التأمين', 'closed', ?)");
+const addBooking = db.prepare(
+  `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+);
+
+for (let d = 13; d >= 0; d--) {
+  const day = addDays(today, -d);
+  const count = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < count; i++) {
+    const hour = 9 + Math.floor(Math.random() * 9);
+    const minute = Math.floor(Math.random() * 60);
+    const at = day + ' ' + String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0') + ':00';
+    const id = 'seed-s-' + d + '-' + i;
+    const phone = '9665550' + String(10000 + Math.floor(Math.random() * 89999));
+    addSess.run(id, c1, phone, pick(names), i % 4 === 0 ? 'whatsapp' : 'chat', i % 3 === 0 ? 'done' : 'open', at);
+    addMsg.run(id, 'user', 'السلام عليكم، أبغى موعد', at);
+    addMsg.run(id, 'bot', 'وعليكم السلام، حياك الله. أي خدمة تحتاج؟', day + ' ' + String(hour).padStart(2, '0') + ':' + String(Math.min(59, minute + 2)).padStart(2, '0') + ':00');
+    if (i === 1 && d % 3 === 0) addHandoff.run(c1, id, at);
+  }
+  const visits = d % 2 === 0 ? 2 : 1;
+  for (let v = 0; v < visits; v++) {
+    const service = pick(servicesAll);
+    const hour = 8 + v;
+    const start = day + ' ' + String(hour).padStart(2, '0') + ':00';
+    const status = d === 3 && v === 0 ? 'canceled' : d === 6 && v === 0 ? 'no_show' : 'confirmed';
+    addBooking.run(c1, d2, service.id, pick(names), '9665550' + String(10000 + Math.floor(Math.random() * 89999)), start, day + ' ' + String(hour).padStart(2, '0') + ':30', status, start);
+  }
+}
+
+(async () => {
+  const out = await campaignsLib.send(db, c1, sentCampaign.id, {});
+  console.log('');
+  console.log('تم تجهيز البيانات التجريبية:');
 console.log('  عيادة الابتسامة (الرياض)  — الرقم التسلسلي BS-100001 — جوال 0112345678');
 console.log('  عيادة لمسة للجلدية (جدة)  — الرقم التسلسلي BS-100002 — جوال 0122345678');
 if (b1) console.log('  حجز تجريبي: ' + b1);
 if (b2) console.log('  حجز تجريبي: ' + b2);
 console.log('  إجازة مسجلة: ' + holiday + ' (د. خالد الشمري)');
+console.log('  حملة أُرسلت: ' + (out && out.ok ? out.sent + ' مريض، تخطّينا ' + out.skipped : 'لم تُرسل') );
 console.log('');
+})();

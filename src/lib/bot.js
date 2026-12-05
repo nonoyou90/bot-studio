@@ -1,4 +1,6 @@
 'use strict';
+const plans = require('./plans');
+const crm = require('./crm');
 const crypto = require('crypto');
 const {
   normalizeArabic, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
@@ -130,6 +132,7 @@ function handoff(db, biz, state, text, ctx) {
     `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run(biz.id, state.sessionId, text, contextText, state.customer_name || null, state.customer_phone || null);
+  crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
 
   const lines = [
     'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.',
@@ -434,6 +437,14 @@ function handleMessage(db, sessionId, rawText) {
   if (!biz) return { ok: false, error: 'business_not_found' };
   if (!biz.bot_enabled) {
     return { ok: false, error: 'bot_disabled', messages: ['البوت متوقف حاليًا لهذا النشاط.'] };
+  }
+  // Same plan gate as the AI path: a clinic over its limit, out of trial or
+  // suspended gets one polite message and no answer.
+  const gate = plans.canRespond(db, biz.id);
+  if (!gate.ok) {
+    addMessage(db, sessionId, 'user', String(rawText).slice(0, 2000));
+    addMessage(db, sessionId, 'bot', gate.message);
+    return { ok: true, replies: [gate.message], blocked: true, reason: gate.reason };
   }
   const state = JSON.parse(session.state || '{}');
   state.sessionId = sessionId;

@@ -25,10 +25,16 @@
 
   function scroll() { log.scrollTop = log.scrollHeight; }
 
-  function bubble(role, text) {
+  function bubble(role, text, who) {
     var el = document.createElement('div');
-    el.className = 'msg ' + (role === 'user' ? 'msg-user' : 'msg-bot');
-    el.innerHTML = linkify(text);
+    el.className = 'msg ' + (role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot');
+    if (who) {
+      var label = document.createElement('span');
+      label.className = 'msg-who';
+      label.textContent = who;
+      el.appendChild(label);
+    }
+    el.insertAdjacentHTML('beforeend', linkify(text));
     var time = document.createElement('span');
     time.className = 'msg-time';
     var d = new Date();
@@ -56,7 +62,18 @@
   }
 
   function renderAll(messages) {
-    (messages || []).forEach(function (m) { bubble(m.role === 'user' ? 'user' : 'bot', m.body); });
+    (messages || []).forEach(function (m) {
+      if (m.role === 'system') {
+        var note = document.createElement('div');
+        note.className = 'msg-system';
+        note.textContent = m.body;
+        log.appendChild(note);
+        return;
+      }
+      if (m.role === 'user') return bubble('user', m.body);
+      if (m.role === 'staff') return bubble('staff', m.body, 'الاستقبال');
+      return bubble('bot', m.body);
+    });
   }
 
   function startNew() {

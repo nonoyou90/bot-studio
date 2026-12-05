@@ -1,4 +1,5 @@
 'use strict';
+const crm = require('./crm');
 const { nowParts, weekdayOf, toMinutes, fromMinutes } = require('./time');
 
 function getBusiness(db, businessId) {
@@ -96,7 +97,8 @@ function createBooking(db, opts) {
        VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`
     ).run(businessId, doctorId, serviceId, patientName, patientPhone, startAt, endAt, source, notes);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
-    return { ok: true, booking, service, doctor };
+    const customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
+    return { ok: true, booking, service, doctor, customer };
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
     throw err;

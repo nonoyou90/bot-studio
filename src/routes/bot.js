@@ -1,0 +1,362 @@
+'use strict';
+// /bot — the bot editor for one clinic: what it knows, what it is allowed to
+// do, where it works, how it talks, when it answers, and every saved version.
+
+const express = require('express');
+const { getDb } = require('../store');
+const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp } = require('../views/layout');
+const staff = require('../lib/staff');
+const botconfig = require('../lib/botconfig');
+const knowledge = require('../lib/knowledge');
+const tools = require('../lib/tools');
+const pages = require('../lib/botpages');
+
+const router = express.Router();
+router.use(staff.requireStaff);
+
+const TABS = [
+  { key: 'overview', label: 'نظرة عامة' },
+  { key: 'knows', label: 'اللي يعرفه' },
+  { key: 'abilities', label: 'اللي يقدر يعمله' },
+  { key: 'channels', label: 'فين بيشتغل' },
+  { key: 'style', label: 'الأسلوب' },
+  { key: 'settings', label: 'الإعدادات' },
+  { key: 'history', label: 'السجل' },
+];
+
+function tabItems() {
+  return TABS.map((t) => Object.assign({ base: 'bot' }, t));
+}
+
+function one(body) {
+  if (Array.isArray(body)) return body[body.length - 1];
+  return body;
+}
+
+/* ---------------- tabs ---------------- */
+
+function overviewTab(db, scope, cfg) {
+  const services = tools.servicesOf(db, scope.businessId);
+  const doctors = tools.doctorsOf(db, scope.businessId);
+  const hours = tools.weeklyHours(db, scope.businessId);
+  const kb = knowledge.stats(db, scope.businessId);
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
+  const openNow = botconfig.isOpenNow(db, scope.businessId, biz.timezone);
+
+  const missing = [];
+  if (!services.length) missing.push('ما فيه خدمات مسجّلة، فالبوت ما يقدر يجاوب عن الأسعار.');
+  if (!doctors.length) missing.push('ما فيه دكاترة، فالحجز ما يشتغل.');
+  if (!hours.length) missing.push('دوام الدكاترة غير مسجّل، فالمواعيد ما تنحسب.');
+  if (!biz.address) missing.push('عنوان العيادة غير مسجّل، فالبوت ما يقدر يعطيه.');
+  if (!cfg.greeting) missing.push('رسالة الترحيب فاضية، فالبوت يستخدم ترحيب افتراضي.');
+  if (!cfg.notes) missing.push('ما فيه ملاحظات عن العيادة في تبويب «اللي يعرفه».');
+  if (!kb.linkedEntries) missing.push('ما فيه قاعدة معرفة مربوطة بالبوت، فأي سؤال خارج الخدمات والدوام ما عنده جواب.');
+  if (!biz.phone && !biz.whatsapp) missing.push('جوال العيادة غير مسجّل، فالتحويل للموظف ما يوصل رقم.');
+
+  const statusBody = `<div class="bot-status">
+    <div class="bot-status-main">
+      ${badge(cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف', cfg.botEnabled ? 'ok' : 'muted')}
+      <span class="muted">${cfg.botEnabled ? 'يرد على العملاء في قناة الموقع.' : 'أي رسالة تجيه ما بينرد عليها.'}</span>
+    </div>
+    <form method="post" action="${e(pages.link('/bot/toggle', scope))}">
+      <input type="hidden" name="tab" value="overview">
+      <button class="btn btn-sm${cfg.botEnabled ? ' btn-ghost' : ''}" type="submit">${cfg.botEnabled ? 'إيقاف مؤقت' : 'تشغيل البوت'}</button>
+    </form>
+  </div>
+  <div class="stat-row" style="margin-top:14px">
+    ${stat('الخدمات', String(services.length), 'سعر ومدة لكل خدمة')}
+    ${stat('الدكاترة', String(doctors.length), 'دوام وأيام إجازة')}
+    ${stat('قواعد المعرفة', String(kb.bases), kb.linkedBases + ' مربوطة بالبوت')}
+    ${stat('معلومات محفوظة', String(kb.entries), 'سؤال وجواب وملاحظات')}
+    ${stat('النسخ', String(botconfig.versions(db, scope.businessId).length), 'آخر 50 نسخة')}
+  </div>
+  <p class="muted" style="margin-top:10px">${openNow.known ? (openNow.open ? 'العيادة مفتوحة الآن حسب الدوام المسجّل.' : 'العيادة مقفلة الآن حسب الدوام المسجّل — تنطبق قاعدة بعد الدوام.') : 'ما فيه دوام مسجّل، فالبوت يعتبر العيادة مفتوحة.'}</p>`;
+
+  const knowsBody = `<ul class="bot-list">
+    <li><strong>الخدمات والأسعار:</strong> ${services.length ? services.slice(0, 6).map((s) => e(s.name)).join(' · ') : 'ما فيه'}</li>
+    <li><strong>الدكاترة:</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : 'ما فيه'}</li>
+    <li><strong>الدوام:</strong> ${hours.length ? hours.map((h) => e(h.day + ' ' + h.open + '-' + h.close)).join(' · ') : 'غير مسجّل'}</li>
+    <li><strong>قواعد المعرفة المربوطة:</strong> ${kb.linkedBases ? kb.linkedBases + ' قاعدة (' + kb.linkedEntries + ' معلومة)' : 'ما فيه'}</li>
+    <li><strong>ملاحظات العيادة:</strong> ${cfg.notes ? e(cfg.notes.slice(0, 120)) + (cfg.notes.length > 120 ? '…' : '') : 'ما فيه'}</li>
+  </ul>
+  <div class="btn-row">
+    <a class="btn btn-sm" href="${e(pages.link('/bot', scope, { tab: 'knows' }))}">أضف اللي يعرفه</a>
+    <a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">قواعد المعرفة</a>
+    <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">جرّب البوت</a>
+  </div>`;
+
+  return `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
+  ${card({ title: 'اللي يعرفه', desc: 'مصادر معلومات البوت الآن', body: knowsBody })}
+  ${card({
+    title: 'اللي ناقص',
+    desc: missing.length ? 'أشياء لو كمّلتها البوت يجاوب أفضل' : 'كل الأساسيات موجودة',
+    body: missing.length
+      ? '<ul class="bot-list">' + missing.map((m) => '<li>' + e(m) + '</li>').join('') + '</ul>'
+      : '<p class="muted">ما فيه نقص واضح. جرّب البوت بأسئلة صعبة عشان تتأكد.</p>',
+  })}
+  ${card({
+    title: 'روابط سريعة',
+    desc: '',
+    body: `<div class="btn-row">
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'abilities' }))}">الصلاحيات</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'style' }))}">الأسلوب</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'settings' }))}">الإعدادات</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/personas', scope))}">الشخصيات</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">المحادثات</a>
+      <a class="btn btn-sm btn-ghost" href="/portal">الخدمات والدوام</a>
+    </div>`,
+  })}`;
+}
+
+function knowsTab(db, scope, cfg) {
+  const bases = knowledge.listBases(db, scope.businessId);
+  const linkedIds = bases.filter((b) => b.linked).map((b) => b.id);
+  const rows = bases.map((b) => `<label class="check bot-link-row">
+      <input type="checkbox" name="knowledge_ids" value="${b.id}"${b.linked ? ' checked' : ''}>
+      <span><strong>${e(b.name)}</strong> <span class="muted">${b.entries} معلومة</span></span>
+    </label>`).join('');
+
+  return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
+    <input type="hidden" name="tab" value="knows">
+    ${card({
+      title: 'ملاحظات العيادة',
+      desc: 'أي شي لازم البوت يعرفه عن العيادة: مواقف، تعليمات، أشياء ممنوعة',
+      body: `${field('الملاحظات', textarea('bot_notes', cfg.notes, { rows: 6, placeholder: 'مثال: ما نحجز لأطفال أقل من 6 سنوات. التأمين الطبي ما نتعامل معه. المواعيد المتأخرة تتأجل ربع ساعة كحد أقصى.' }), 'تكتب هنا بلغتك، والبوت يستخدمها في الردود.')}
+        <button class="btn" type="submit">حفظ الملاحظات</button>`,
+    })}
+    ${card({
+      title: 'قواعد المعرفة المربوطة',
+      desc: 'البوت يجاوب من هذي القواعد. أي قاعدة ما عليها علامة، البوت ما يقرأها.',
+      actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">إدارة القواعد</a>`,
+      body: `${rows || '<div class="empty">ما فيه قواعد معرفة بعد. أنشئ واحدة من صفحة قواعد المعرفة.</div>'}
+        <p class="muted">مربوط الآن: ${linkedIds.length} من ${bases.length} قاعدة.</p>
+        <button class="btn" type="submit">حفظ الربط</button>`,
+    })}
+  </form>`;
+}
+
+function abilitiesTab(cfg, scope) {
+  const rows = botconfig.ABILITIES.map((ability) => {
+    const on = cfg.abilities[ability.key];
+    return `<div class="bot-ability">
+      <div class="bot-ability-head">
+        <label class="check"><input type="checkbox" name="ability_${ability.key}" value="1"${on ? ' checked' : ''}>
+          <span><strong>${e(ability.label)}</strong></span></label>
+        ${badge(on ? 'مسموح' : 'ممنوع', on ? 'ok' : 'danger')}
+      </div>
+      <p class="muted">${e(ability.desc)}</p>
+    </div>`;
+  }).join('');
+
+  return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
+    <input type="hidden" name="tab" value="abilities">
+    <input type="hidden" name="abilities" value="1">
+    ${card({
+      title: 'اللي يقدر يعمله',
+      desc: 'كل مفتاح تقفله يغيّر سلوك البوت فعليًا، والأداة تنشال من البوت نفسه مو بس من الكلام.',
+      body: `${rows}
+        <p class="muted">إيقاف أي صلاحية يوقف الأدوات المرتبطة فيها في نفس اللحظة، والبوت يقول للعميل إن الاستقبال يساعده.</p>
+        <button class="btn" type="submit">حفظ الصلاحيات</button>`,
+    })}
+  </form>`;
+}
+
+function channelsTab(cfg, scope) {
+  const web = `<div class="bot-channel">
+    <div><strong>محادثة الموقع</strong><div class="muted">الصفحة اللي تجرب منها البوت الآن، ونفسها اللي تنحط في موقع العيادة.</div></div>
+    <div class="btn-row">${badge('مربوط', 'ok')}<a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">افتح</a></div>
+  </div>`;
+  const wa = `<div class="bot-channel">
+    <div><strong>واتساب</strong><div class="muted">يحتاج رقم واتساب أعمال (WhatsApp Business API) وربطه من لوحة المالك. لسه ما هو مربوط في هذي النسخة، فالبوت ما يرد على واتساب بعد.</div></div>
+    <div class="btn-row">${badge('غير مربوط', 'muted')}</div>
+  </div>`;
+  const other = ['إنستقرام', 'سناب شات', 'الموقع (شات مخصص)'].map((name) => `<div class="bot-channel">
+    <div><strong>${e(name)}</strong><div class="muted">ما هو مربوط. نفس البوت يشتغل عليه لما نضيف القناة.</div></div>
+    <div class="btn-row">${badge('قريبًا', 'muted')}</div>
+  </div>`).join('');
+
+  return card({
+    title: 'فين بيشتغل',
+    desc: 'القنوات اللي يرد عليها البوت الآن، واللي لسه',
+    body: web + wa + other,
+  });
+}
+
+function styleTab(db, scope, cfg) {
+  const personas = require('../lib/personas').list(db, scope.businessId);
+  const personaOptions = personas.map((p) => ({ value: p.id, label: p.name + (p.mine ? '' : ' (مشتركة)') }));
+  return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
+    <input type="hidden" name="tab" value="style">
+    ${card({
+      title: 'الأسلوب',
+      desc: 'شكل كلام البوت مع العميل',
+      body: `<div class="form-grid">
+        ${field('اسم البوت', input('bot_name', cfg.botName, { placeholder: 'سارة', required: true }))}
+        ${field('اللهجة', select('dialect', botconfig.DIALECTS, cfg.dialect))}
+        ${field('النبرة', select('tone', botconfig.TONES, cfg.tone))}
+        ${field('طول الرد', select('reply_length', botconfig.LENGTHS, cfg.replyLength))}
+      </div>
+      ${field('رسالة الترحيب', textarea('greeting', cfg.greeting, { rows: 2, placeholder: 'وعليكم السلام ورحمة الله، حياك الله في العيادة. أنا سارة، كيف أقدر أساعدك؟' }))}
+      <div class="field">
+        <span class="field-label">الإيموجي</span>
+        <input type="hidden" name="use_emoji" value="0">
+        ${checkbox('use_emoji', cfg.useEmoji, 'يستخدم إيموجي خفيف في الردود')}
+      </div>
+      <button class="btn" type="submit">حفظ الأسلوب</button>`,
+    })}
+  </form>
+  <form method="post" action="${e(pages.link('/bot/persona', scope))}">
+    ${card({
+      title: 'تطبيق شخصية محفوظة',
+      desc: 'بدل ما تعدّل كل حقل، اختر شخصية جاهزة وبتنطبق على البوت بضغطة',
+      body: `${personaOptions.length
+        ? `<div class="btn-row">${select('persona_id', personaOptions, cfg.personaId)}<button class="btn" type="submit">تطبيق</button></div>
+           <p class="muted">الشخصية تغيّر الاسم والنبرة واللهجة والترحيب وطول الرد، وتسجّل نسخة في السجل.</p>`
+        : `<p class="muted">ما فيه شخصيات محفوظة. أنشئ واحدة من صفحة <a href="${e(pages.link('/personas', scope))}">الشخصيات</a>.</p>`}`,
+    })}
+  </form>`;
+}
+
+function settingsTab(db, scope, cfg) {
+  const hours = tools.weeklyHours(db, scope.businessId);
+  const hoursText = hours.length
+    ? '<ul class="bot-list">' + hours.map((h) => `<li><strong>${e(h.day)}</strong> <span class="mono">${e(h.open)} - ${e(h.close)}</span></li>`).join('') + '</ul>'
+    : '<div class="empty">ما فيه دوام مسجّل. أضفه من بوابة العميل.</div>';
+
+  return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
+    <input type="hidden" name="tab" value="settings">
+    ${card({
+      title: 'أوقات الدوام',
+      desc: 'البوت يقرأها من دوام الدكاترة، والتعديل من بوابة العميل',
+      actions: `<a class="btn btn-sm btn-ghost" href="/portal">تعديل الدوام</a>`,
+      body: hoursText,
+    })}
+    ${card({
+      title: 'بعد الدوام',
+      desc: 'شو يسوي البوت لما العيادة تكون مقفلة',
+      body: `${field('السلوك بعد الدوام', select('after_hours', botconfig.AFTER_HOURS, cfg.afterHours))}
+        <p class="muted">الحالة الآن: ${cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف'}.</p>`,
+    })}
+    ${card({
+      title: 'الصمت والتحويل',
+      desc: 'متى يتابع البوت العميل، ومتى يحوّل لفريق الاستقبال',
+      body: `<div class="form-grid">
+        ${field('متابعة بعد صمت (دقائق)', input('silence_minutes', cfg.silenceMinutes, { type: 'number', min: 0, max: 1440 }), '0 = ما يتابع. أي رقم = رسالة متابعة وحدة بعد هذي المدة من غير رد.')}
+        ${field('التحويل بعد كم محاولة', input('handoff_after', cfg.handoffAfter, { type: 'number', min: 1, max: 5 }), 'كم مرة يقول البوت «ما عندي علم» قبل ما يحوّل لموظف.')}
+      </div>
+      <button class="btn" type="submit">حفظ الإعدادات</button>`,
+    })}
+  </form>`;
+}
+
+function historyTab(db, scope) {
+  const list = botconfig.versions(db, scope.businessId);
+  const tz = (db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {}).timezone;
+  const rows = list.map((v) => `<tr>
+    <td class="mono">#${v.id}</td>
+    <td>${e(v.summary || '')}</td>
+    <td class="mono">${e(stamp(v.created_at, tz))}</td>
+    <td>${e(v.created_by || '')}</td>
+    <td><form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
+      <button class="btn btn-sm btn-ghost" type="submit">استرجاع</button></form></td>
+  </tr>`).join('');
+
+  return card({
+    title: 'السجل',
+    desc: 'كل حفظ يسجّل نسخة باسم اللي تغيّر. الاسترجاع يرجع كل الإعدادات لحالتها في تلك النسخة.',
+    body: `${table(['النسخة', 'الملخص', 'التاريخ', 'بواسطة', ''], [rows], 'ما فيه نسخ محفوظة بعد. أي حفظ من التبويبات يسجّل نسخة.')}
+      <p class="muted">نحفظ آخر 50 نسخة لكل عيادة، والأقدم ينحذف تلقائيًا.</p>`,
+  });
+}
+
+/* ---------------- pages ---------------- */
+
+router.get('/', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+
+  const cfg = scope.businessId ? botconfig.getConfig(db, scope.businessId) : null;
+  if (!cfg) {
+    return res.send(shell({
+      title: 'محرر البوت',
+      subtitle: '',
+      active: 'bot',
+      nav: pages.nav(scope, 'bot'),
+    tabs: pages.agentTabs(scope, 'bot'),
+      userName: scope.name,
+      body: `<div class="notice notice-warn"><strong>ما فيه عيادة بعد.</strong>
+        <p>أضف عيادة من <a href="/admin/clinics/new">لوحة المالك</a> أول، وبعدها يشتغل محرر البوت.</p></div>`,
+    }));
+  }
+
+  const tab = TABS.some((t) => t.key === req.query.tab) ? req.query.tab : 'overview';
+  let body = '';
+  if (tab === 'overview') body = overviewTab(db, scope, cfg);
+  else if (tab === 'knows') body = knowsTab(db, scope, cfg);
+  else if (tab === 'abilities') body = abilitiesTab(cfg, scope);
+  else if (tab === 'channels') body = channelsTab(cfg, scope);
+  else if (tab === 'style') body = styleTab(db, scope, cfg);
+  else if (tab === 'settings') body = settingsTab(db, scope, cfg);
+  else body = historyTab(db, scope);
+
+  res.send(shell({
+    title: 'محرر البوت',
+    subtitle: cfg.name + (cfg.botEnabled ? ' · البوت شغّال' : ' · البوت متوقف'),
+    active: 'bot',
+    nav: pages.nav(scope, 'bot'),
+    tabs: pages.agentTabs(scope, 'bot'),
+    userName: scope.name,
+    body: `${flash(req)}${pages.switcher(scope, '/bot')}${pages.tabs(scope, tab, tabItems())}${body}`,
+  }));
+});
+
+router.post('/save', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const tab = TABS.some((t) => t.key === req.body.tab) ? req.body.tab : 'overview';
+  const body = Object.assign({}, req.body);
+  // A checkbox that is not on the page must not be read as "off".
+  if (body.use_emoji !== undefined) body.use_emoji = one(body.use_emoji);
+  if (body.bot_enabled !== undefined) body.bot_enabled = one(body.bot_enabled);
+  if (tab === 'abilities') body.abilities = '1';
+  if (tab === 'knows') {
+    const ids = req.body.knowledge_ids;
+    body.knowledge_ids = ids ? [].concat(ids) : [];
+  }
+  const result = botconfig.saveConfig(db, scope.businessId, body, scope.name);
+  const ok = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
+  res.redirect(pages.link('/bot', scope, { tab, ok }));
+});
+
+router.post('/toggle', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const biz = db.prepare('SELECT bot_enabled FROM businesses WHERE id = ?').get(scope.businessId);
+  const next = biz && biz.bot_enabled ? 0 : 1;
+  const result = botconfig.saveConfig(db, scope.businessId, { bot_enabled: next }, scope.name);
+  res.redirect(pages.link('/bot', scope, { tab: 'overview', ok: result ? result.summary : 'تم' }));
+});
+
+router.post('/persona', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const personas = require('../lib/personas');
+  const applied = personas.apply(db, scope.businessId, Number(req.body.persona_id), scope.name);
+  const ok = applied ? 'تم تطبيق الشخصية: ' + applied.persona.name : 'الشخصية غير موجودة';
+  res.redirect(pages.link('/bot', scope, { tab: 'style', ok }));
+});
+
+router.post('/restore/:id', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const result = botconfig.restoreVersion(db, Number(req.params.id), scope.businessId, scope.name);
+  const ok = result ? 'تم استرجاع النسخة #' + req.params.id : 'ما قدرنا نسترجع هذي النسخة';
+  res.redirect(pages.link('/bot', scope, { tab: 'history', ok }));
+});
+
+module.exports = router;

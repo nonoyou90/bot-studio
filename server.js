@@ -13,7 +13,13 @@ const llm = require('./src/lib/llm');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '1mb' }));
+// Keep the raw body: the WhatsApp webhook verifies Meta's signature over it.
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf && buf.length ? buf.toString('utf8') : '';
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'bot-studio-dev-secret',
@@ -199,7 +205,22 @@ app.post('/api/sessions/:id/messages', async (req, res) => {
 /* ---------------- admin & portal ---------------- */
 
 app.use('/admin', require('./src/routes/admin'));
+app.use('/dashboard', require('./src/routes/dashboard'));
 app.use('/onboarding', require('./src/routes/onboarding'));
+app.use('/inbox', require('./src/routes/inbox'));
+app.use('/customers', require('./src/routes/customers'));
+app.use('/bot', require('./src/routes/bot'));
+app.use('/knowledge', require('./src/routes/knowledge'));
+app.use('/personas', require('./src/routes/personas'));
+app.use('/channels', require('./src/routes/channels'));
+app.use('/automations', require('./src/routes/automations'));
+app.use('/billing', require('./src/routes/billing'));
+app.use('/campaigns', require('./src/routes/campaigns'));
+app.use('/reports', require('./src/routes/reports'));
+app.use('/assistant', require('./src/routes/assistant'));
+app.use('/search', require('./src/routes/search'));
+app.use('/pages', require('./src/routes/pages'));
+app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
 
 app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));
@@ -213,9 +234,33 @@ if (require.main === module) {
     console.log('  لوحة المالك:        http://localhost:' + PORT + '/admin   (كلمة المرور: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
     console.log('  بوابة العميل:      http://localhost:' + PORT + '/portal');
     console.log('  تجربة المحادثة:    http://localhost:' + PORT + '/chat');
+    console.log('  محرر البوت:        http://localhost:' + PORT + '/bot');
     if (!count) console.log('\n  ملاحظة: ما فيه عيادات. شغّل "npm run seed" لإضافة عيادة تجريبية.\n');
     console.log('');
   });
+  // Post-chat automations: one sweep a minute, each trigger fires once.
+  const automations = require('./src/lib/automations');
+  setInterval(async () => {
+    try {
+      const campaigns = require('./src/lib/campaigns');
+      const due = campaigns.runDue(getDb());
+      if (due.sent || due.failed) console.log('[campaigns] scheduled: ' + due.sent + ' sent');
+      const sent = await automations.run(getDb());
+      const ok = sent.filter((row) => row.status === 'sent');
+      if (ok.length) console.log('[automations] أرسلنا ' + ok.length + ' رسالة');
+    } catch (err) {
+      console.error('[automations] failed:', err.message);
+    }
+  }, 60 * 1000);
+  // Follow up once with a customer who went quiet (قاعدة الصمت).
+  setInterval(() => {
+    try {
+      const sent = ai.silenceSweep(getDb());
+      if (sent.length) console.log('[silence] متابعة ' + sent.length + ' محادثة');
+    } catch (err) {
+      console.error('[silence] failed:', err.message);
+    }
+  }, 60 * 1000);
 }
 
 module.exports = app;

@@ -1,4 +1,5 @@
 'use strict';
+const crm = require('./crm');
 // The tool set the model must use instead of guessing. Every answer about a
 // price, a slot, a doctor or the clinic comes from here (i.e. from SQLite).
 const booking = require('./booking');
@@ -156,6 +157,7 @@ function recordHandoff(db, biz, state, args) {
     biz.id, state.sessionId, args.question || args.reason || 'طلب موظف',
     contextText, state.customer_name || null, state.customer_phone || null
   );
+  crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
 }
 
 function runTool(db, biz, state, name, args) {

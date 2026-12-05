@@ -1,0 +1,307 @@
+'use strict';
+// /billing — the subscription side. The owner sees every clinic, each clinic
+// sees its own plan, usage against the limits, invoices and the manual
+// activation. There is no payment form: online payment is not live yet and the
+// page says that plainly.
+
+const express = require('express');
+const { getDb } = require('../store');
+const { e, shell, card, stat, badge, field, input, table, flash, stamp } = require('../views/layout');
+const staff = require('../lib/staff');
+const plans = require('../lib/plans');
+const pages = require('../lib/botpages');
+
+const router = express.Router();
+router.use(staff.requireStaff);
+
+const EVENT_LABEL = {
+  plan_changed: 'تغيير خطة',
+  invoice_issued: 'إصدار فاتورة',
+  invoice_paid: 'سداد فاتورة',
+  status_changed: 'تغيير الحالة',
+};
+
+const STATUS_BADGE = {
+  trial: 'warn',
+  active: 'ok',
+  past_due: 'warn',
+  suspended: 'danger',
+  expired: 'danger',
+};
+
+function money(value) {
+  return Number(value || 0).toLocaleString('en-US') + ' ريال';
+}
+
+function bannerFor(state) {
+  if (state.status === 'suspended') {
+    return `<div class="flash flash-err">الاشتراك موقوف، والردود متوقفة الآن على هذي العيادة. فعّل الاشتراك من الفواتير تحت.</div>`;
+  }
+  if (state.status === 'expired') {
+    return `<div class="flash flash-err">انتهت فترة التجربة (${plans.TRIAL_DAYS} يوم)، والردود متوقفة. اختر خطة وفعّل أول فاتورة.</div>`;
+  }
+  if (state.status === 'past_due') {
+    return `<div class="flash flash-err">الفاتورة متأخرة. الردود شغالة في فترة السماح لحد ${e(stamp(state.graceUntil))}، وبعدها تتوقف.</div>`;
+  }
+  if (state.over.length) {
+    const names = state.over.map((key) => plans.LIMIT_LABEL[key] || key).join('، ');
+    return `<div class="flash flash-err">تجاوزت الخطة في: ${e(names)}. لازم ترقية الخطة، والردود تتوقف إذا تجاوزت المحادثات.</div>`;
+  }
+  if (state.status === 'trial') {
+    return `<div class="flash flash-ok">تجربة مجانية — باقي ${e(String(state.trialDaysLeft))} يوم، بدون بطاقة. الحدود أثناء التجربة: ${e(String(state.limits.conversations))} محادثة و${e(String(state.limits.channels))} قناة.</div>`;
+  }
+  return '';
+}
+
+function usageTable(state) {
+  const rows = Object.keys(plans.LIMIT_LABEL).map((key) => {
+    const used = state.used[key] || 0;
+    const limit = state.limits[key] || 0;
+    const over = used > limit;
+    return `<tr>
+      <td>${e(plans.LIMIT_LABEL[key])}</td>
+      <td>${e(String(used))} من ${e(String(limit))}</td>
+      <td>${over ? badge('تجاوز', 'danger') : badge('داخل الحد', 'ok')}</td>
+    </tr>`;
+  }).join('');
+  return table(['الحد', 'المستخدم', 'الحالة'], [rows]);
+}
+
+function planCards(state, scope) {
+  return `<div class="plans">
+    ${plans.PLANS.map((plan) => {
+      const current = state.planKey === plan.key && state.status !== 'trial';
+      return `<div class="plan-card${current ? ' is-current' : ''}">
+        <div class="plan-head">
+          <h3>${e(plan.name)}</h3>
+          ${current ? badge('خطتك الحالية', 'ok') : badge(plan.tagline, 'muted')}
+        </div>
+        <div class="plan-price"><span class="mono">${e(String(plan.price))}</span> ريال<span class="muted"> / شهر</span></div>
+        <ul class="plan-limits">
+          <li>${e(String(plan.limits.conversations))} محادثة شهريًا</li>
+          <li>${e(String(plan.limits.channels))} قناة</li>
+          <li>${e(String(plan.limits.staff))} حساب فريق</li>
+          <li>${e(String(plan.limits.knowledge))} قاعدة معرفة</li>
+          <li>${e(String(plan.limits.automations))} أتمتة</li>
+        </ul>
+        <form method="post" action="${e(pages.link('/billing/plan', scope))}">
+          <input type="hidden" name="plan_key" value="${e(plan.key)}">
+          <button class="btn btn-sm${current ? ' btn-ghost' : ''}" type="submit"${current ? ' disabled' : ''}>${current ? 'مفعّلة' : 'تحويل لهذي الخطة'}</button>
+        </form>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function invoiceRows(db, scope, state) {
+  const rows = plans.invoices(db, state.businessId).map((row) => {
+    const paid = row.status === 'paid';
+    return `<tr>
+      <td class="mono">${e(row.number)}</td>
+      <td class="mono">${e(row.period_label || '')}</td>
+      <td>${e(plans.planOf(row.plan_key).name)}</td>
+      <td class="mono">${e(money(row.amount))}</td>
+      <td>${paid ? badge('مدفوعة', 'ok') : badge('مستحقة', 'warn')}
+        ${row.reference ? `<div class="muted mono">${e(row.reference)}</div>` : ''}</td>
+      <td class="mono">${e(stamp(row.paid_at || row.issued_at))}</td>
+      <td>
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing/invoice/' + row.id, scope))}" target="_blank">عرض / طباعة</a>
+        ${!paid && scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice/' + row.id + '/pay', scope))}" class="inline-form">
+          <input class="input input-sm" type="text" name="reference" placeholder="مرجع التحويل" required>
+          <button class="btn btn-sm" type="submit">تسجيل السداد</button>
+        </form>` : ''}
+      </td>
+    </tr>`;
+  });
+  return table(['رقم الفاتورة', 'الفترة', 'الخطة', 'المبلغ', 'الحالة', 'التاريخ', ''], rows, 'ما فيه فواتير بعد. أصدر أول فاتورة من تحت.');
+}
+
+router.get('/', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+
+  const state = plans.state(db, scope.businessId);
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
+  const history = plans.events(db, scope.businessId, 8);
+
+  const ownerBlock = scope.isAdmin ? card({
+    title: 'نظرة المالك — كل العيادات',
+    desc: 'الخطة والحالة والاستخدام هذي المدة لكل عيادة. التفعيل يدوي: يتحوّل المبلغ وينسجّل مرجع التحويل.',
+    body: table(
+      ['العيادة', 'الخطة', 'الحالة', 'المحادثات', 'الفواتير المستحقة', ''],
+      plans.overview(db).map((row) => {
+        const due = plans.invoices(db, row.businessId).filter((inv) => inv.status !== 'paid').length;
+        const trouble = row.status === 'suspended' || row.status === 'expired' || row.over.length;
+        return `<tr${trouble ? ' class="row-warn"' : ''}>
+          <td>${e(row.business.name)}</td>
+          <td>${e(row.plan.name)}</td>
+          <td>${badge(row.label, STATUS_BADGE[row.status] || 'muted')}</td>
+          <td>${e(String(row.used.conversations))} من ${e(String(row.limits.conversations))}</td>
+          <td class="mono">${e(String(due))}</td>
+          <td><a class="btn btn-sm btn-ghost" href="/billing?clinic=${row.business.id}">افتح</a></td>
+        </tr>`;
+      }),
+      'ما فيه عيادات.'
+    ),
+  }) : '';
+
+  res.send(shell({
+    title: 'الاشتراك والفواتير',
+    subtitle: biz ? biz.name : '',
+    active: 'billing',
+    nav: pages.nav(scope, 'billing'),
+    userName: scope.name,
+    body: `${flash(req)}
+    ${pages.switcher(scope, '/billing')}
+    ${bannerFor(state)}
+    ${ownerBlock}
+    <div class="stats">
+      ${stat('الخطة', state.plan.name, state.status === 'trial' ? 'تجربة' : money(state.plan.price) + ' شهريًا')}
+      ${stat('الحالة', state.label, state.status === 'trial' ? 'باقي ' + state.trialDaysLeft + ' يوم' : 'تجديد ' + String(state.periodEnd || '').slice(0, 10))}
+      ${stat('المحادثات', String(state.used.conversations) + ' من ' + String(state.limits.conversations), 'هذا الشهر')}
+      ${stat('القنوات', String(state.used.channels) + ' من ' + String(state.limits.channels), 'منها الموقع دايمًا')}
+    </div>
+    ${card({
+      title: 'حدود خطتك والاستخدام',
+      desc: 'الحدود مطبّقة فعلًا: لو تعدّيت المحادثات، البوت يوقف ويقول للعميل إن الردود متوقفة مؤقتًا.',
+      body: usageTable(state),
+    })}
+    ${card({
+      title: 'الخطط',
+      desc: 'تغيير الخطة يطبّق الحدود الجديدة على طول، وينحفظ في السجل وتنزل فاتورة بالمبلغ الجديد.',
+      body: planCards(state, scope),
+    })}
+    ${card({
+      title: 'الفواتير',
+      desc: 'الدفع الإلكتروني غير مفعّل حاليًا. التحويل يدوي: تحوّل المبلغ، ومالك الحساب يسجّل مرجع التحويل هنا وتصير الفاتورة مدفوعة.',
+      actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إصدار فاتورة مستحقة</button></form>` : '',
+      body: invoiceRows(db, scope, state),
+    })}
+    ${scope.isAdmin ? card({
+      title: 'حالة الاشتراك (للمالك)',
+      desc: 'لتجربة الحالات: «متأخر» يعطي ٧ أيام سماح، وبعدها يوقف لحاله.',
+      body: `<form method="post" action="${e(pages.link('/billing/status', scope))}" class="form-grid">
+        ${field('الحالة', `<select class="input" name="status">
+          ${[['trial', 'تجربة'], ['active', 'نشط'], ['past_due', 'متأخر'], ['suspended', 'موقوف']]
+            .map(([k, v]) => `<option value="${k}"${state.status === k ? ' selected' : ''}>${v}</option>`).join('')}
+        </select>`)}
+        <div style="display:flex;align-items:end"><button class="btn btn-sm" type="submit">تحديث الحالة</button></div>
+      </form>`,
+    }) : ''}
+    ${card({
+      title: 'سجل الاشتراك',
+      desc: 'كل تغيير خطة أو سداد أو حالة ينحفظ هنا.',
+      body: table(['الوقت', 'الحدث', 'التفاصيل', 'بواسطة'], history.map((row) => `<tr>
+        <td class="mono">${e(stamp(row.created_at))}</td>
+        <td>${e(EVENT_LABEL[row.kind] || row.kind)}</td>
+        <td>${e(row.detail || '')}</td>
+        <td>${e(row.actor || 'النظام')}</td>
+      </tr>`), 'ما فيه حركات بعد.'),
+    })}`,
+  }));
+});
+
+router.post('/plan', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const out = plans.setPlan(db, scope.businessId, String(req.body.plan_key || ''), scope.name || 'المالك');
+  const back = pages.link('/billing', scope);
+  if (!out) return res.redirect(back + (back.includes('?') ? '&' : '?') + 'err=' + encodeURIComponent('الخطة غير معروفة.'));
+  res.redirect(back + (back.includes('?') ? '&' : '?') + 'ok=' + encodeURIComponent('تم التحويل لخطة ' + out.plan.name + '، والحدود تحدّثت الآن. فاتورة ' + out.invoice.number + ' نزلت مستحقة.'));
+});
+
+router.post('/invoice', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId || !scope.isAdmin) return res.redirect('/billing');
+  const invoice = plans.createInvoice(db, scope.businessId, {});
+  plans.recordEvent(db, scope.businessId, 'invoice_issued', 'إصدار ' + invoice.number, scope.name);
+  const back = pages.link('/billing', scope);
+  res.redirect(back + (back.includes('?') ? '&' : '?') + 'ok=' + encodeURIComponent('صدرت الفاتورة ' + invoice.number + '.'));
+});
+
+router.post('/invoice/:id/pay', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const out = plans.markPaid(db, scope.businessId, Number(req.params.id), String(req.body.reference || ''), scope.name || 'المالك');
+  const back = pages.link('/billing', scope);
+  const sep = back.includes('?') ? '&' : '?';
+  if (!out) return res.redirect(back + sep + 'err=' + encodeURIComponent('الفاتورة غير موجودة.'));
+  res.redirect(back + sep + 'ok=' + encodeURIComponent('تم تسجيل سداد ' + out.invoice.number + '، والاشتراك نشط لـ٣٠ يوم.'));
+});
+
+router.post('/status', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId || !scope.isAdmin) return res.redirect('/billing');
+  plans.setStatus(db, scope.businessId, String(req.body.status || ''), scope.name || 'المالك');
+  const back = pages.link('/billing', scope);
+  res.redirect(back + (back.includes('?') ? '&' : '?') + 'ok=' + encodeURIComponent('تم تحديث حالة الاشتراك.'));
+});
+
+// A printable invoice: clinic details, number, date, amount, plan, state.
+router.get('/invoice/:id', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const invoice = db.prepare('SELECT * FROM invoices WHERE id = ?').get(Number(req.params.id));
+  if (!invoice) return res.status(404).send('الفاتورة غير موجودة.');
+  const allowed = scope.isAdmin || invoice.business_id === scope.businessId;
+  if (!allowed) return res.status(403).send('ما لك صلاحية على هذي الفاتورة.');
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(invoice.business_id);
+  const plan = plans.planOf(invoice.plan_key);
+  const paid = invoice.status === 'paid';
+
+  res.send(`<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>${e(invoice.number)} · ${e(biz ? biz.name : '')}</title>
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  body{background:#fff;color:#111}
+  .inv{max-width:760px;margin:32px auto;padding:32px;border:1px solid #e3e6ee;border-radius:14px}
+  .inv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:24px}
+  .inv h1{font-size:20px;margin:0 0 6px}
+  .inv .muted{color:#6b7280;font-size:13px}
+  .inv table{width:100%;border-collapse:collapse;margin-top:18px}
+  .inv th,.inv td{border-bottom:1px solid #e3e6ee;padding:10px 8px;text-align:right;font-size:14px}
+  .inv-total{display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:18px}
+  .no-print{margin-top:24px}
+  @media print{.no-print{display:none}.inv{border:0;margin:0}}
+</style></head>
+<body><div class="inv">
+  <div class="inv-head">
+    <div>
+      <h1>فاتورة ${e(invoice.number)}</h1>
+      <div class="muted">Bot Studio — منصة بوت واتساب للعيادات</div>
+    </div>
+    <div style="text-align:left">
+      <div class="muted">رقم الفاتورة</div>
+      <div class="mono">${e(invoice.number)}</div>
+      <div class="muted" style="margin-top:8px">التاريخ</div>
+      <div class="mono">${e(String(invoice.issued_at || '').slice(0, 10))}</div>
+    </div>
+  </div>
+  <div><strong>${e(biz ? biz.name : '')}</strong>
+    <div class="muted">${e(biz ? biz.city || '' : '')}${biz && biz.phone ? ' · ' + e(biz.phone) : ''}</div>
+    <div class="muted">${e(biz ? biz.timezone || '' : '')}</div>
+  </div>
+  <table>
+    <thead><tr><th>البيان</th><th>الفترة</th><th>المبلغ</th></tr></thead>
+    <tbody><tr>
+      <td>اشتراك ${e(plan.name)} — شهري</td>
+      <td class="mono">${e(invoice.period_label || '')}</td>
+      <td class="mono">${e(money(invoice.amount))}</td>
+    </tr></tbody>
+  </table>
+  <div class="inv-total"><span>الإجمالي</span><span class="mono">${e(money(invoice.amount))}</span></div>
+  <div class="muted" style="margin-top:10px">الحالة: ${paid ? 'مدفوعة' : 'مستحقة'}${invoice.reference ? ' — مرجع التحويل: ' + e(invoice.reference) : ''}</div>
+  <div class="muted">الدفع الإلكتروني غير مفعّل حاليًا. السداد بتحويل بنكي ويسجّل مرجع التحويل في صفحة الاشتراك.</div>
+  <div class="no-print"><button class="btn btn-sm" onclick="window.print()">طباعة / حفظ PDF</button></div>
+</div></body></html>`);
+});
+
+module.exports = router;

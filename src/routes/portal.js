@@ -180,7 +180,8 @@ router.get('/', (req, res) => {
   res.send(shell({
     title: 'لوحة العيادة',
     subtitle: `${biz.name} · ${biz.city || ''} · الرقم التسلسلي ${biz.serial}`,
-    active: 'home',
+    active: 'portal',
+    plain: true,
     nav: portalNav(biz.slug, 'home'),
     userName: biz.name,
     actions: `<form method="post" action="/portal/logout"><button class="btn btn-ghost" type="submit">خروج</button></form>`,

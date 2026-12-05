@@ -103,6 +103,216 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS knowledge_bases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_kb_business ON knowledge_bases(business_id);
+
+CREATE TABLE IF NOT EXISTS knowledge_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  knowledge_base_id INTEGER NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'note',
+  title TEXT,
+  body TEXT,
+  question TEXT,
+  answer TEXT,
+  source TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_kbe_kb ON knowledge_entries(knowledge_base_id);
+
+CREATE TABLE IF NOT EXISTS bot_knowledge (
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  knowledge_base_id INTEGER NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE,
+  PRIMARY KEY (business_id, knowledge_base_id)
+);
+
+CREATE TABLE IF NOT EXISTS personas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  bot_name TEXT,
+  tone TEXT,
+  dialect TEXT,
+  greeting TEXT,
+  reply_length TEXT,
+  use_emoji INTEGER NOT NULL DEFAULT 1,
+  shared INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS bot_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  summary TEXT,
+  snapshot TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_versions_business ON bot_versions(business_id, id);
+
+CREATE TABLE IF NOT EXISTS channels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'off',
+  phone_number_id TEXT,
+  waba_id TEXT,
+  token_enc TEXT,
+  verify_token TEXT,
+  app_secret_enc TEXT,
+  display_phone TEXT,
+  display_name TEXT,
+  quality TEXT,
+  checked_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, kind)
+);
+CREATE INDEX IF NOT EXISTS ix_channels_phone ON channels(phone_number_id);
+CREATE INDEX IF NOT EXISTS ix_channels_verify ON channels(verify_token);
+
+CREATE TABLE IF NOT EXISTS channel_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  detail TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_channel_events_business ON channel_events(business_id, id);
+
+CREATE TABLE IF NOT EXISTS automations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  delay_minutes INTEGER NOT NULL DEFAULT 60,
+  template TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, kind)
+);
+
+CREATE TABLE IF NOT EXISTS automation_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  automation_id INTEGER NOT NULL,
+  kind TEXT,
+  target TEXT,
+  ref TEXT NOT NULL,
+  body TEXT,
+  status TEXT NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (automation_id, ref)
+);
+CREATE INDEX IF NOT EXISTS ix_automation_log_business ON automation_log(business_id, id);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+  plan_key TEXT NOT NULL DEFAULT 'starter',
+  status TEXT NOT NULL DEFAULT 'trial',
+  trial_ends_at TEXT,
+  period_start TEXT,
+  period_end TEXT,
+  grace_until TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  number TEXT NOT NULL UNIQUE,
+  plan_key TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'due',
+  period_label TEXT,
+  reference TEXT,
+  issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+  paid_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_invoices_business ON invoices(business_id, id);
+
+CREATE TABLE IF NOT EXISTS subscription_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  detail TEXT,
+  actor TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  segment TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'draft',
+  scheduled_at TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_campaigns_business ON campaigns(business_id, id);
+
+CREATE TABLE IF NOT EXISTS campaign_targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL,
+  phone_key TEXT,
+  name TEXT,
+  status TEXT NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_campaign_targets ON campaign_targets(campaign_id, id);
+
+CREATE TABLE IF NOT EXISTS opt_outs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL,
+  reason TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, phone)
+);
+
+CREATE TABLE IF NOT EXISTS assistant_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  request TEXT,
+  action TEXT NOT NULL,
+  summary TEXT,
+  before_text TEXT,
+  after_text TEXT,
+  undo TEXT,
+  version_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  undone_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_assistant_changes ON assistant_changes(business_id, id);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT,
+  phone TEXT NOT NULL,
+  phone_key TEXT NOT NULL,
+  birth_date TEXT,
+  file_number TEXT,
+  insurance TEXT,
+  notes TEXT,
+  tags TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_phone ON customers(business_id, phone_key);
+CREATE INDEX IF NOT EXISTS ix_customers_business ON customers(business_id);
+
 CREATE TABLE IF NOT EXISTS handoffs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
@@ -116,6 +326,36 @@ CREATE TABLE IF NOT EXISTS handoffs (
 );
 `;
 
+// Small migrations for databases created by an earlier version.
+function migrate(db) {
+  const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  const add = (table, column, ddl) => {
+    if (!columns(table).includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  };
+  add('chat_sessions', 'status', "status TEXT NOT NULL DEFAULT 'open'");
+  add('chat_sessions', 'handled_at', 'handled_at TEXT');
+  add('chat_sessions', 'channel', "channel TEXT NOT NULL DEFAULT 'chat'");
+  add('chat_sessions', 'last_staff_reply_at', 'last_staff_reply_at TEXT');
+
+  // the bot editor
+  add('businesses', 'bot_notes', 'bot_notes TEXT');
+  add('businesses', 'abilities', 'abilities TEXT');
+  add('businesses', 'tone', "tone TEXT DEFAULT 'ودود'");
+  add('businesses', 'dialect', "dialect TEXT DEFAULT 'خليجي'");
+  add('businesses', 'reply_length', "reply_length TEXT DEFAULT 'قصير'");
+  add('businesses', 'use_emoji', 'use_emoji INTEGER NOT NULL DEFAULT 1');
+  add('businesses', 'after_hours', "after_hours TEXT DEFAULT 'reply'");
+  add('businesses', 'silence_minutes', 'silence_minutes INTEGER NOT NULL DEFAULT 0');
+  add('businesses', 'handoff_after', 'handoff_after INTEGER NOT NULL DEFAULT 2');
+  add('businesses', 'persona_id', 'persona_id INTEGER');
+  // quiet hours for automations, and the link used in the review request
+  add('businesses', 'quiet_start', "quiet_start TEXT DEFAULT '22:00'");
+  add('businesses', 'quiet_end', "quiet_end TEXT DEFAULT '07:00'");
+  add('businesses', 'review_link', 'review_link TEXT');
+  add('subscriptions', 'chosen_at', 'chosen_at TEXT');
+  add('campaign_targets', 'phone_key', 'phone_key TEXT');
+}
+
 function open(dbPath) {
   const file = dbPath || DB_PATH;
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -123,6 +363,7 @@ function open(dbPath) {
   if (file !== ':memory:') db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 

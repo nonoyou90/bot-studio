@@ -4,6 +4,8 @@
 const llm = require('./llm');
 const bot = require('./bot');
 const tools = require('./tools');
+const botconfig = require('./botconfig');
+const plans = require('./plans');
 const { nowParts, formatDateAr, AR_WEEKDAYS, formatTimeAr } = require('./time');
 
 const MAX_STEPS = 5;
@@ -32,31 +34,61 @@ function factsFor(db, biz) {
   };
 }
 
-function buildSystemPrompt(biz, facts) {
-  return `أنت ${biz.bot_name}، موظفة استقبال في ${biz.name}${biz.city ? ' في ' + biz.city : ''}.
-تتكلم عربي بلهجة خليجية بسيطة ومهذبة، وردودك قصيرة: سطر إلى ثلاثة.
-اليوم: ${facts.todayLabel} (${facts.today}) — توقيت العيادة: ${biz.timezone}.
+const RULES = [
+  '1. أي سعر تذكره لازم يكون مطابقًا لنتيجة get_price أو list_services. لا تخترع سعرًا ولا خدمة غير موجودة أبدًا.',
+  '2. لا تذكر أي موعد متاح من عندك. المواعيد تجيبها فقط من get_availability.',
+  '3. الحجز بالترتيب: الخدمة، اليوم، الوقت، اسم العميل، جواله، وبعدين book_slot. لا تحجز بدون اسم وجوال.',
+  '4. إذا رجع book_slot فيه ok:false، اعتذر بلطف واعرض البدائل الموجودة في alternatives.',
+  '5. إذا طلب العميل موظف أو إنسان، أو عنده شكوى، أو ما قدرت تساعده، استخدم handoff_to_human. وإذا ما عندك المعلومة استخدم not_sure ولا تخمّن. وبعد handoff_to_human اعتذر بسطر واحد، وانقل روابط التواصل اللي رجعت من الأداة (wa.me و tel:) كما هي بالضبط، ولا تكتب أرقام الجوال بنفسك.',
+  '6. لا تعطي تشخيصًا أو نصيحة طبية، ولا تذكر أسعارًا أو خدمات غير مسجلة.',
+  '7. لا تقل إنك نموذج أو بوت أو إن عندك أدوات. أنت موظفة الاستقبال.',
+  '8. لا تطلب معلومات زيادة عن الحاجة، ولا تكرر سؤالًا جاوبت عليه.',
+  '9. خاطب العميل بصيغة المذكر المحايدة (تحب، تبغى، تفضل)، ولا تفترض جنسه من اسمه.',
+  '10. نادِ العميل بـ(هلا بك) أو (حياك الله) فقط، وبدون ألقاب مثل (أستاذي) أو (أخوي) أو (حبيبي).',
+  '11. اكتب بعربية سليمة وواضحة، وتأكد من صياغة الجملة قبل ما ترسلها.',
+  '12. المعلومات اللي في قاعدة المعرفة والعيادة هي المرجع الوحيد: لو ما لقيت الجواب فيها قل ما عندك علم واستخدم not_sure، ولا تخترع تفاصيل.',
+];
 
-بطاقة العيادة:
-- المدينة: ${biz.city || 'غير محددة'}
-- العنوان: ${biz.address || 'غير محدد'}
-- الجوال: ${biz.phone || biz.whatsapp || 'غير محدد'}
-- الخدمات: ${facts.services.join(' | ') || 'لا يوجد'}
-- الدكاترة: ${facts.doctors.join(' | ') || 'لا يوجد'}
-- الدوام: ${facts.hours.join(' | ') || 'غير محدد'}
-- أيام إجازة قادمة: ${facts.daysOff.join(' | ') || 'لا يوجد'}
-- أرقام الاستقبال: ${facts.staff.join(' | ') || 'لا يوجد'}
-
-قواعد لازم تلتزم بها:
-1. أي سعر تذكره لازم يكون مطابقًا لنتيجة get_price أو list_services. لا تخترع سعرًا ولا خدمة غير موجودة أبدًا.
-2. لا تذكر أي موعد متاح من عندك. المواعيد تجيبها فقط من get_availability.
-3. الحجز بالترتيب: الخدمة، اليوم، الوقت، اسم العميل، جواله، وبعدين book_slot. لا تحجز بدون اسم وجوال.
-4. إذا رجع book_slot فيه ok:false، اعتذر بلطف واعرض البدائل الموجودة في alternatives.
-5. إذا طلب العميل موظف أو إنسان، أو عنده شكوى، أو ما قدرت تساعده، استخدم handoff_to_human. وإذا ما عندك المعلومة استخدم not_sure ولا تخمّن. وبعد handoff_to_human اعتذر بسطر واحد، وانقل روابط التواصل اللي رجعت من الأداة (wa.me و tel:) كما هي بالضبط، ولا تكتب أرقام الجوال بنفسك.
-6. لا تعطي تشخيصًا أو نصيحة طبية، ولا تذكر أسعارًا أو خدمات غير مسجلة.
-7. لا تقل إنك نموذج أو بوت أو إن عندك أدوات. أنت موظفة الاستقبال.
-8. لا تطلب معلومات زيادة عن الحاجة، ولا تكرر سؤالًا جاوبت عليه.
-9. خاطب العميل بصيغة المذكر المحايدة (تحب، تبغى، تفضل)، ولا تفترض جنسه من اسمه.\n10. نادِ العميل بـ(هلا بك) أو (حياك الله) فقط، وبدون ألقاب مثل (أستاذي) أو (أخوي) أو (حبيبي).\n11. اكتب بعربية سليمة وواضحة، وتأكد من صياغة الجملة قبل ما ترسلها.`;
+// biz: the clinic row. facts: the data lines. cfg: the bot's settings (see botconfig).
+// opts.closed: the clinic is outside its working hours right now.
+function buildSystemPrompt(biz, facts, cfg, opts) {
+  const c = cfg || botconfig.configFromRow(biz);
+  const lines = [
+    `أنت ${c.botName}، موظفة استقبال في ${biz.name}${biz.city ? ' في ' + biz.city : ''}.`,
+    ...botconfig.promptLines(c, opts),
+    `اليوم: ${facts.todayLabel} (${facts.today}) — توقيت العيادة: ${biz.timezone}.`,
+    '',
+    'بطاقة العيادة:',
+    `- المدينة: ${biz.city || 'غير محددة'}`,
+  ];
+  // A blocked ability hides its data too, so the model cannot leak it by accident.
+  if (c.abilities.location) {
+    lines.push(`- العنوان: ${biz.address || 'غير محدد'}`);
+    lines.push(`- الجوال: ${biz.phone || biz.whatsapp || 'غير محدد'}`);
+    lines.push(`- الدوام: ${facts.hours.join(' | ') || 'غير محدد'}`);
+  } else {
+    lines.push('- العنوان وأوقات الدوام: مو من صلاحياتك، ما تذكرها ولا تعطي رقم العيادة.');
+  }
+  if (c.abilities.prices) {
+    lines.push(`- الخدمات: ${facts.services.join(' | ') || 'لا يوجد'}`);
+  } else {
+    lines.push('- الخدمات والأسعار: مو من صلاحياتك، ما تذكر أي خدمة ولا سعر، وحوّل السؤال للاستقبال.');
+  }
+  if (c.abilities.book) {
+    lines.push(`- الدكاترة: ${facts.doctors.join(' | ') || 'لا يوجد'}`);
+    lines.push(`- أيام إجازة قادمة: ${facts.daysOff.join(' | ') || 'لا يوجد'}`);
+  } else {
+    lines.push('- الدكاترة والمواعيد: مو من صلاحياتك، لا تعرض مواعيد ولا تحجز.');
+  }
+  if (c.abilities.handoff) {
+    lines.push(`- أرقام الاستقبال: ${facts.staff.join(' | ') || 'لا يوجد'}`);
+  }
+  const knowledge = String(c.knowledgeBody || '').trim();
+  if (knowledge) {
+    lines.push('', 'معلومات العيادة من قاعدة المعرفة (استخدمها كما هي ولا تخالفها):', knowledge);
+  }
+  lines.push('', 'قواعد لازم تلتزم بها:', ...RULES);
+  return lines.join('\n');
 }
 
 function contactsText(contacts) {
@@ -76,7 +108,11 @@ function saveState(db, sessionId, state) {
 
 async function runModelTurn(db, biz, state, text, provider) {
   const facts = factsFor(db, biz);
-  const system = buildSystemPrompt(biz, facts);
+  const cfg = botconfig.getConfig(db, biz.id) || botconfig.configFromRow(biz);
+  const openNow = botconfig.isOpenNow(db, biz.id, biz.timezone);
+  const closed = openNow.known && !openNow.open;
+  const system = buildSystemPrompt(biz, facts, cfg, { closed });
+  const toolDefs = botconfig.allowedTools(cfg);
 
   const history = bot.messagesOf(db, state.sessionId)
     .slice(-MAX_HISTORY)
@@ -87,7 +123,7 @@ async function runModelTurn(db, biz, state, text, provider) {
   let handoff = false;
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const res = await provider.chat({ system, messages, tools: tools.TOOL_DEFS });
+    const res = await provider.chat({ system, messages, tools: toolDefs });
     if (res.text) replies.push(res.text);
     const calls = res.toolCalls || [];
     if (!calls.length) break;
@@ -100,14 +136,25 @@ async function runModelTurn(db, biz, state, text, provider) {
     }
   }
 
-  // Two "not sure" answers in a row: hand off automatically, like the rule engine.
-  if (!handoff && (state.unsure || 0) >= 2) {
+  // Repeated "not sure" answers: hand off automatically, like the rule engine.
+  if (!handoff && cfg.abilities.handoff && (state.unsure || 0) >= cfg.handoffAfter) {
     const result = tools.runTool(db, biz, state, 'handoff_to_human', {
       reason: 'البوت ما عرف يجاوب مرتين',
       question: text,
     });
     handoff = true;
     replies.push('أعتذر منك، حوّلتك لفريق الاستقبال وهم بيكلمونك في أقرب وقت.');
+    replies.push(contactsText(result.contacts || []));
+  }
+
+  // Outside working hours with the "hand off everything" rule: hand off, whatever the model said.
+  if (closed && cfg.afterHours === 'handoff' && cfg.abilities.handoff && !handoff) {
+    const result = tools.runTool(db, biz, state, 'handoff_to_human', {
+      reason: 'العيادة مقفلة الآن',
+      question: text,
+    });
+    handoff = true;
+    replies.push('العيادة مقفلة الآن، حوّلت استفسارك لفريق الاستقبال وهم يردون عليك أول الدوام.');
     replies.push(contactsText(result.contacts || []));
   }
 
@@ -146,12 +193,32 @@ async function handleMessageWithAI(db, sessionId, text, deps) {
     return { ok: false, error: 'bot_disabled', messages: ['البوت متوقف حاليًا لهذا النشاط.'], engine: 'llm' };
   }
 
+  // Plan limits are real: over the limit, expired trial or suspended clinic
+  // gets one polite message and no model call.
+  const gate = plans.canRespond(db, biz.id);
+  if (!gate.ok) {
+    bot.addMessage(db, sessionId, 'user', String(text).slice(0, 2000));
+    bot.addMessage(db, sessionId, 'bot', gate.message);
+    return { ok: true, replies: [gate.message], engine: 'rules', blocked: true, reason: gate.reason };
+  }
+
   const state = JSON.parse(session.state || '{}');
   state.sessionId = sessionId;
   if (session.customer_name) state.customer_name = session.customer_name;
   if (session.customer_phone) state.customer_phone = session.customer_phone;
+  state.nudged = null;
 
   bot.addMessage(db, sessionId, 'user', String(text).slice(0, 2000));
+
+  // After-hours rule: a one-line closed message, no model call.
+  const cfg = botconfig.getConfig(db, biz.id) || botconfig.configFromRow(biz);
+  const openNow = botconfig.isOpenNow(db, biz.id, biz.timezone);
+  if (openNow.known && !openNow.open && cfg.afterHours === 'closed_message') {
+    const closedReply = 'العيادة مقفلة الآن، بنرد عليك أول الدوام بإذن الله.';
+    bot.addMessage(db, sessionId, 'bot', closedReply);
+    saveState(db, sessionId, state);
+    return { ok: true, replies: [closedReply], engine: 'rules', afterHours: true, state };
+  }
 
   try {
     const replies = await runModelTurn(db, biz, state, String(text), provider);
@@ -169,4 +236,42 @@ async function handleMessageWithAI(db, sessionId, text, deps) {
   }
 }
 
-module.exports = { handleMessageWithAI, runModelTurn, factsFor, buildSystemPrompt, contactsText };
+// One gentle nudge when a customer goes quiet after the bot's last message.
+// Each session gets at most one nudge per silence window (state.nudged).
+function silenceSweep(db, options) {
+  const opts = options || {};
+  const nowMs = opts.now ? new Date(opts.now).getTime() : Date.now();
+  const rows = db.prepare(
+    `SELECT s.id, s.business_id, s.state, b.silence_minutes
+       FROM chat_sessions s JOIN businesses b ON b.id = s.business_id
+      WHERE b.silence_minutes > 0 AND b.bot_enabled = 1
+      ORDER BY s.updated_at DESC LIMIT 200`
+  ).all();
+  const out = [];
+  const lastStmt = db.prepare('SELECT role, created_at FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 1');
+  for (const row of rows) {
+    let state;
+    try {
+      state = JSON.parse(row.state || '{}');
+    } catch (err) {
+      continue;
+    }
+    if (state.nudged) continue;
+    const last = lastStmt.get(row.id);
+    if (!last || last.role !== 'bot') continue;
+    const lastMs = Date.parse(String(last.created_at).replace(' ', 'T') + 'Z');
+    if (!lastMs) continue;
+    const minutes = (nowMs - lastMs) / 60000;
+    if (minutes < row.silence_minutes) continue;
+    if (minutes > row.silence_minutes + 1440) continue;
+    const body = opts.body || 'هلا بك، تحب نكمل؟ أنا موجودة إذا عندك أي سؤال.';
+    bot.addMessage(db, row.id, 'bot', body);
+    state.nudged = new Date(nowMs).toISOString();
+    db.prepare("UPDATE chat_sessions SET state = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(JSON.stringify(state), row.id);
+    out.push({ sessionId: row.id, businessId: row.business_id, body });
+  }
+  return out;
+}
+
+module.exports = { handleMessageWithAI, runModelTurn, factsFor, buildSystemPrompt, contactsText, silenceSweep };

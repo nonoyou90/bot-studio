@@ -1,0 +1,186 @@
+'use strict';
+// The channel registry: which channels exist, which one a clinic has connected,
+// and the per-clinic settings behind each. Adding a channel later is one entry
+// here plus its sender, not a rewrite.
+
+const crypto = require('./crypto');
+
+const KINDS = [
+  {
+    key: 'web',
+    label: 'محادثة الموقع',
+    icon: 'chat',
+    live: true,
+    builtin: true,
+    note: 'شغالة دايم، ما تحتاج إعداد. نفس البوت يرد منها.',
+  },
+  {
+    key: 'whatsapp',
+    label: 'واتساب',
+    icon: 'chat',
+    live: true,
+    builtin: false,
+    note: 'واتساب أعمال رسمي (Cloud API). يحتاج رقم واتساب أعمال وحساب Meta.',
+  },
+  {
+    key: 'instagram',
+    label: 'إنستقرام',
+    icon: 'chat',
+    live: false,
+    builtin: false,
+    note: 'نفس القناة تحتاج حساب Meta معتمد. جاهزة في السجل، والربط في مرحلة جاية.',
+  },
+  {
+    key: 'snapchat',
+    label: 'سناب شات',
+    icon: 'chat',
+    live: false,
+    builtin: false,
+    note: 'ما فيه API للرسائل للعيادات حاليًا. جاهزة في السجل، والربط في مرحلة جاية.',
+  },
+];
+
+const KIND_MAP = KINDS.reduce((out, kind) => Object.assign(out, { [kind.key]: kind }), {});
+
+function labelOf(key) {
+  return (KIND_MAP[key] || {}).label || key || 'قناة';
+}
+
+// Every channel of a clinic, whether or not a row exists yet.
+function list(db, businessId) {
+  const rows = db.prepare('SELECT * FROM channels WHERE business_id = ?').all(businessId);
+  const byKind = rows.reduce((out, row) => Object.assign(out, { [row.kind]: row }), {});
+  return KINDS.map((kind) => {
+    const raw = byKind[kind.key] || null;
+    // Never hand the encrypted secrets to a page: the UI only needs to know
+    // that they exist.
+    const row = raw ? Object.assign({}, raw) : null;
+    if (row) {
+      delete row.token_enc;
+      delete row.app_secret_enc;
+    }
+    return Object.assign({}, kind, row || {}, {
+      kind: kind.key,
+      connected: kind.builtin ? true : Boolean(row && row.status === 'connected'),
+      hasToken: Boolean(raw && raw.token_enc),
+      hasSecret: Boolean(raw && raw.app_secret_enc),
+    });
+  });
+}
+
+function get(db, businessId, kind) {
+  const row = db.prepare('SELECT * FROM channels WHERE business_id = ? AND kind = ?').get(businessId, kind);
+  if (!row) return null;
+  return Object.assign({}, row, {
+    connected: row.status === 'connected',
+    hasToken: Boolean(row.token_enc),
+    hasSecret: Boolean(row.app_secret_enc),
+    token: crypto.decrypt(row.token_enc),
+    appSecret: crypto.decrypt(row.app_secret_enc),
+  });
+}
+
+// A blank token or secret keeps the saved one: we never show it back, so the
+// form cannot send it either.
+function save(db, businessId, kind, body) {
+  const data = body || {};
+  const before = get(db, businessId, kind);
+  const tokenEnc = String(data.access_token || '').trim()
+    ? crypto.encrypt(String(data.access_token).trim())
+    : (before ? before.token_enc : null);
+  const secretEnc = String(data.app_secret || '').trim()
+    ? crypto.encrypt(String(data.app_secret).trim())
+    : (before ? before.app_secret_enc : null);
+  const status = String(data.status || (before ? before.status : 'off')) === 'connected' ? 'connected' : 'off';
+  // A field the form left blank keeps its saved value: the page never shows the
+  // secrets back, and a partial save must not wipe the rest.
+  const keep = (value, previous) => {
+    const text = String(value == null ? '' : value).trim();
+    if (text) return text;
+    return previous == null || previous === '' ? null : previous;
+  };
+  const values = [
+    keep(data.phone_number_id, before && before.phone_number_id),
+    keep(data.waba_id, before && before.waba_id),
+    tokenEnc,
+    keep(data.verify_token, before && before.verify_token),
+    secretEnc,
+    status,
+    keep(data.display_phone, before && before.display_phone),
+    keep(data.display_name, before && before.display_name),
+  ];
+
+  if (before) {
+    db.prepare(
+      `UPDATE channels SET phone_number_id = ?, waba_id = ?, token_enc = ?, verify_token = ?, app_secret_enc = ?,
+         status = ?, display_phone = ?, display_name = ? WHERE id = ?`
+    ).run(...values, before.id);
+  } else {
+    db.prepare(
+      `INSERT INTO channels (business_id, kind, phone_number_id, waba_id, token_enc, verify_token, app_secret_enc,
+         status, display_phone, display_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(businessId, kind, ...values);
+  }
+  return get(db, businessId, kind);
+}
+
+function setCheck(db, businessId, kind, result) {
+  const row = get(db, businessId, kind);
+  if (!row) return null;
+  db.prepare(
+    'UPDATE channels SET display_name = ?, display_phone = ?, quality = ?, status = ?, checked_at = datetime(\'now\') WHERE id = ?'
+  ).run(
+    (result && result.name) || row.display_name || null,
+    (result && result.phone) || row.display_phone || null,
+    (result && result.quality) || row.quality || null,
+    result && result.ok ? 'connected' : row.status,
+    row.id
+  );
+  return get(db, businessId, kind);
+}
+
+function findByPhoneNumberId(db, phoneNumberId) {
+  const row = db.prepare('SELECT * FROM channels WHERE phone_number_id = ? AND kind = ? LIMIT 1')
+    .get(String(phoneNumberId || ''), 'whatsapp');
+  if (!row) return null;
+  return Object.assign({}, row, {
+    connected: row.status === 'connected',
+    token: crypto.decrypt(row.token_enc),
+    appSecret: crypto.decrypt(row.app_secret_enc),
+  });
+}
+
+function findByVerifyToken(db, verifyToken) {
+  const row = db.prepare('SELECT * FROM channels WHERE verify_token = ? AND kind = ? LIMIT 1')
+    .get(String(verifyToken || ''), 'whatsapp');
+  if (!row) return null;
+  return Object.assign({}, row, {
+    connected: row.status === 'connected',
+    token: crypto.decrypt(row.token_enc),
+    appSecret: crypto.decrypt(row.app_secret_enc),
+  });
+}
+
+function logEvent(db, businessId, kind, detail) {
+  db.prepare('INSERT INTO channel_events (business_id, kind, detail) VALUES (?, ?, ?)')
+    .run(businessId, kind, String(detail || '').slice(0, 500));
+}
+
+function events(db, businessId, limit) {
+  return db.prepare('SELECT * FROM channel_events WHERE business_id = ? ORDER BY id DESC LIMIT ?')
+    .all(businessId, limit || 8);
+}
+
+module.exports = {
+  KINDS,
+  KIND_MAP,
+  labelOf,
+  list,
+  get,
+  save,
+  setCheck,
+  findByPhoneNumberId,
+  findByVerifyToken,
+  logEvent,
+  events,
+};

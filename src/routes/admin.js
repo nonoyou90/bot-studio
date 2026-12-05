@@ -10,6 +10,16 @@ const router = express.Router();
 
 const ADMIN_NAV = (active) => [
   navLink('/admin', 'لوحة التحكم', active === 'home', ICON.grid),
+  navLink('/inbox', 'المحادثات', active === 'inbox', ICON.chat),
+  navLink('/customers', 'المرضى', active === 'customers', ICON.grid),
+  navLink('/bot', 'محرر البوت', active === 'bot', ICON.bot),
+  navLink('/knowledge', 'قواعد المعرفة', active === 'knowledge', ICON.book),
+  navLink('/personas', 'الشخصيات', active === 'personas', ICON.spark),
+  navLink('/channels', 'القنوات', active === 'channels', ICON.plug),
+  navLink('/automations', 'الأتمتة', active === 'automations', ICON.bolt),
+  navLink('/campaigns', 'الحملات', active === 'campaigns', ICON.mail),
+  navLink('/billing', 'الاشتراك', active === 'billing', ICON.card),
+  navLink('/reports', 'التقارير', active === 'reports', ICON.chart),
   navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
   navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
   navLink('/portal', 'بوابة العميل', false, ICON.panel),
@@ -145,7 +155,7 @@ router.get('/', (req, res) => {
   res.send(shell({
     title: 'لوحة التحكم',
     subtitle: 'كل العيادات المسجلة في المنصة',
-    active: 'home',
+    active: 'admin',
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     actions: `<span class="badge ${llm.getConfig().configured ? 'badge-ok' : 'badge-muted'}">المحرك: ${e(llm.statusLabel())}</span>
@@ -349,7 +359,7 @@ router.get('/clinics/:id', (req, res) => {
   res.send(shell({
     title: biz.name,
     subtitle: `الرقم التسلسلي ${biz.serial} · ${biz.city || ''}`,
-    active: 'home',
+    active: 'admin',
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     actions: `<a class="btn btn-ghost" href="/chat?b=${encodeURIComponent(biz.slug)}">تجربة البوت</a>
