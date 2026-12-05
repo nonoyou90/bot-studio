@@ -266,13 +266,13 @@ if (require.main === module) {
       .filter(Boolean)
       .map((net) => net.address)[0];
     console.log('');
-    console.log('  Bot Studio شغال على: http://localhost:' + PORT);
-    if (lan) console.log('  من نفس الواي فاي:   http://' + lan + ':' + PORT);
-    console.log('  لوحة المالك:        http://localhost:' + PORT + '/admin   (كلمة المرور: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
-    console.log('  بوابة العميل:      http://localhost:' + PORT + '/portal');
-    console.log('  تجربة المحادثة:    http://localhost:' + PORT + '/chat');
-    console.log('  محرر البوت:        http://localhost:' + PORT + '/bot');
-    if (!count) console.log('\n  ملاحظة: ما فيه عيادات. شغّل "npm run seed" لإضافة عيادة تجريبية.\n');
+    console.log('  Bot Studio is running: http://localhost:' + PORT);
+    if (lan) console.log('  Same wifi:             http://' + lan + ':' + PORT);
+    console.log('  Owner panel:   http://localhost:' + PORT + '/admin   (password: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
+    console.log('  Client portal: http://localhost:' + PORT + '/portal');
+    console.log('  Test chat:     http://localhost:' + PORT + '/chat');
+    console.log('  Bot editor:    http://localhost:' + PORT + '/bot');
+    if (!count) console.log('\n  Note: no clinics in the database yet. Run "npm run seed" (or the launcher) to add the demo clinic.\n');
     console.log('');
   });
   // Post-chat automations: one sweep a minute, each trigger fires once.
@@ -284,7 +284,7 @@ if (require.main === module) {
       if (due.sent || due.failed) console.log('[campaigns] scheduled: ' + due.sent + ' sent');
       const sent = await automations.run(getDb());
       const ok = sent.filter((row) => row.status === 'sent');
-      if (ok.length) console.log('[automations] أرسلنا ' + ok.length + ' رسالة');
+      if (ok.length) console.log('[automations] sent ' + ok.length + ' message(s)');
     } catch (err) {
       console.error('[automations] failed:', err.message);
     }
@@ -295,7 +295,7 @@ if (require.main === module) {
       const waitlist = require('./src/lib/waitlist');
       const result = waitlist.expireDue(getDb());
       if (result.offers.length) await waitlist.deliver(getDb(), result.offers);
-      if (result.expired.length) console.log('[waitlist] ' + result.expired.length + ' عرض انتهى، ' + result.offers.length + ' عرض جديد');
+      if (result.expired.length) console.log('[waitlist] ' + result.expired.length + ' offer(s) expired, ' + result.offers.length + ' new offer(s)');
     } catch (err) {
       console.error('[waitlist] failed:', err.message);
     }
@@ -304,7 +304,7 @@ if (require.main === module) {
   setInterval(() => {
     try {
       const sent = ai.silenceSweep(getDb());
-      if (sent.length) console.log('[silence] متابعة ' + sent.length + ' محادثة');
+      if (sent.length) console.log('[silence] follow-up sent for ' + sent.length + ' conversation(s)');
     } catch (err) {
       console.error('[silence] failed:', err.message);
     }

@@ -16,13 +16,22 @@ if (process.argv.includes('--reset')) {
     const f = DB_FILE + suffix;
     if (fs.existsSync(f)) fs.unlinkSync(f);
   }
-  console.log('تم حذف قاعدة البيانات القديمة.');
+  console.log('Old database deleted.');
 }
 
 const db = open(DB_FILE);
 
-if (db.prepare('SELECT COUNT(*) c FROM businesses').get().c > 0 && !process.argv.includes('--force')) {
-  console.log('البيانات موجودة بالفعل. لو تبغى تعيد من الأول: npm run reset');
+// The launchers call this on every start with --if-empty: it seeds a database
+// that holds no clinic, and on every later run it says so and exits 0. A
+// database file that exists with an empty schema must never block the data.
+const IF_EMPTY = process.argv.includes('--if-empty');
+const existing = db.prepare('SELECT COUNT(*) c FROM businesses').get().c;
+if (IF_EMPTY && existing > 0) {
+  console.log('Seed: ' + existing + ' clinic(s) already in the database, nothing to do.');
+  process.exit(0);
+}
+if (existing > 0 && !process.argv.includes('--force')) {
+  console.log('Data already exists. To rebuild from scratch: npm run reset');
   process.exit(0);
 }
 
@@ -297,12 +306,12 @@ for (let d = 13; d >= 0; d--) {
 (async () => {
   const out = await campaignsLib.send(db, c1, sentCampaign.id, {});
   console.log('');
-  console.log('تم تجهيز البيانات التجريبية:');
-console.log('  عيادة الابتسامة (الرياض)  — الرقم التسلسلي BS-100001 — جوال 0112345678');
-console.log('  عيادة لمسة للجلدية (جدة)  — الرقم التسلسلي BS-100002 — جوال 0122345678');
-if (b1) console.log('  حجز تجريبي: ' + b1);
-if (b2) console.log('  حجز تجريبي: ' + b2);
-console.log('  إجازة مسجلة: ' + holiday + ' (د. خالد الشمري)');
-console.log('  حملة أُرسلت: ' + (out && out.ok ? out.sent + ' مريض، تخطّينا ' + out.skipped : 'لم تُرسل') );
+  console.log('Demo data is ready:');
+console.log('  Clinic 1 (Riyadh) - serial BS-100001 - phone 0112345678');
+console.log('  Clinic 2 (Jeddah) - serial BS-100002 - phone 0122345678');
+if (b1) console.log('  Sample booking: ' + b1);
+if (b2) console.log('  Sample booking: ' + b2);
+console.log('  Holiday saved: ' + holiday);
+console.log('  Campaign: ' + (out && out.ok ? 'sent to ' + out.sent + ', skipped ' + out.skipped : 'not sent'));
 console.log('');
 })();

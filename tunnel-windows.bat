@@ -1,33 +1,30 @@
 @echo off
-chcp 65001 >nul
-title Bot Studio - رابط عام
+title Bot Studio - public link
 cd /d "%~dp0"
 setlocal enabledelayedexpansion
 
 set CF=%~dp0tools\cloudflared.exe
 set LOG=%TEMP%\botstudio-tunnel.log
-set URLFILE=%TEMP%\botstudio-url.txt
 
 echo.
-echo   رابط عام للمنصة
-echo   ---------------
+echo   Public link for the platform
+echo   ---------------------------
 echo.
 
 if not exist "tools" mkdir "tools"
 
 if not exist "%CF%" (
-  echo   بننزل أداة الاتصال مرة واحدة بس...
+  echo   Downloading the tunnel tool once. This takes a moment.
   powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile '%CF%' -UseBasicParsing; exit 0 } catch { exit 1 }"
   if errorlevel 1 goto downloadfail
-  echo   نزلت.
+  echo   Done.
   echo.
 )
 
-echo   تأكد إن نافذة start-windows.bat شغالة، وبعدها سيبنا نطلع الرابط.
+echo   Keep start-windows.bat running. Getting the link now...
 echo.
 
 if exist "%LOG%" del "%LOG%" >nul 2>nul
-if exist "%URLFILE%" del "%URLFILE%" >nul 2>nul
 
 start "" /b "%CF%" tunnel --url http://localhost:3000 --no-autoupdate > "%LOG%" 2>&1
 
@@ -42,32 +39,34 @@ for /l %%i in (1,1,40) do (
 if not defined FOUND goto nourl
 
 echo.
-echo   +--------------------------------------------------------------+
-echo   ^|                                                              ^|
-echo   ^|   الرابط العام جاهز. انسخه كله:                              ^|
-echo   ^|                                                              ^|
-echo   ^|   !FOUND!
-echo   ^|                                                              ^|
-echo   +--------------------------------------------------------------+
+echo   ================================================================
+echo    PUBLIC URL - copy this whole line:
 echo.
-echo   هذا الرابط يتحط في Meta كـ Webhook، وفي خانة «رابط المنصة».
-echo   خلي هذي النافذة مفتوحة. لو قفلتها، الرابط يوقف.
+echo    !FOUND!
 echo.
-echo   ملاحظة: الرابط بيتغير كل مرة تفتح البرنامج.
+echo   ================================================================
+echo.
+echo   Where to paste it:
+echo    - Meta: WhatsApp - Configuration - Webhook - Edit
+echo      the URL plus /webhook/whatsapp
+echo    - Platform: Notifications page - "Platform link" field
+echo      the same URL, WITHOUT /webhook/whatsapp
+echo.
+echo   Keep this window open. If you close it, the link stops working.
+echo   The link changes every time you open this file.
 echo.
 pause
 exit /b 0
 
 :nourl
 echo.
-echo   ما قدرنا نطلع الرابط.
+echo   Could not get the public URL.
 echo.
-echo   جرّب هذه الخطوات:
-echo   ١) اتأكد إن المنصة شغالة على http://localhost:3000
-echo   ٢) اتأكد إن النت شغال
-echo   ٣) جرب مرة ثانية
+echo   1) Make sure the platform is running at http://localhost:3000
+echo   2) Make sure the internet works
+echo   3) Run this file again
 echo.
-echo   آخر ما كتبته الأداة:
+echo   Last lines from the tunnel tool:
 echo   ---------------------------------------------------
 type "%LOG%"
 echo   ---------------------------------------------------
@@ -76,14 +75,15 @@ exit /b 1
 
 :downloadfail
 echo.
-echo   ما قدرنا ننزل أداة الاتصال.
+echo   Could not download the tunnel tool.
 echo.
-echo   اعملها بإيدك:
-echo   ١) افتح هذا الرابط في المتصفح:
+echo   Do it by hand:
+echo   1) Open this link in the browser:
 echo      https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
-echo   ٢) الملف ينزل باسم cloudflared-windows-amd64.exe
-echo   ٣) غير اسمه لـ cloudflared.exe وحطه في فولدر tools جوة فولدر المنصة
-echo   ٤) شغل tunnel-windows.bat مرة ثانية
+echo   2) The file downloads as cloudflared-windows-amd64.exe
+echo   3) Rename it to cloudflared.exe and put it in the tools folder
+echo      inside the platform folder
+echo   4) Run tunnel-windows.bat again
 echo.
 pause
 exit /b 1
