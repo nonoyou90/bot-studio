@@ -1,0 +1,220 @@
+'use strict';
+const { loadEnv } = require('./src/lib/env');
+loadEnv();
+const path = require('path');
+const express = require('express');
+const session = require('express-session');
+const { getDb } = require('./src/store');
+const { e } = require('./src/views/layout');
+const bot = require('./src/lib/bot');
+const ai = require('./src/lib/ai');
+const llm = require('./src/lib/llm');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'bot-studio-dev-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax' },
+}));
+app.use('/assets', express.static(path.join(__dirname, 'public')));
+app.get('/favicon.ico', (req, res) => res.status(204).end());
+
+/* ---------------- landing ---------------- */
+
+app.get('/', (req, res) => {
+  const db = getDb();
+  const clinics = db.prepare('SELECT * FROM businesses ORDER BY id').all();
+  const demo = clinics[0];
+  res.send(`<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Studio — بوت واتساب للعيادات الخليجية</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script>try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<div class="landing">
+  <div class="landing-hero">
+    <span class="pill">النسخة الثانية · عربي RTL من الأساس</span>
+    <h1>بوت واتساب عربي يحجز المواعيد<br>ويعرف أسعار عيادتك</h1>
+    <p>منصة واحدة، منها تنشئ بوت جاهز لكل عيادة: خدمات بأسعارها، دكاترة بأوقات دوامهم، ومواعيد حقيقية بدون حجز مزدوج. بلا دفع، وبلا كارت، عشان تجربه قبل ما تشتري.</p>
+    <div class="btn-row" style="margin-top:6px">
+      <a class="btn" href="/admin">لوحة المالك</a>
+      <a class="btn btn-ghost" href="/chat${demo ? '?b=' + encodeURIComponent(demo.slug) : ''}">جرّب المحادثة</a>
+    </div>
+  </div>
+
+  <div class="landing-cards">
+    <div class="landing-card">
+      <h3>لوحة المالك</h3>
+      <p>أنشئ عيادة، أضف خدماتها وأسعارها ودكاترتها، وشغّل البوت أو أوقفه.</p>
+      <a class="btn btn-sm" href="/admin">افتح لوحة المالك</a>
+    </div>
+    <div class="landing-card">
+      <h3>بوابة العميل</h3>
+      <p>صاحب العيادة يدخل بالرقم التسلسلي، يعدّل الأسعار والدوام والإجازات ويشوف الحجوزات والإيراد المتوقع.</p>
+      <a class="btn btn-sm btn-ghost" href="/portal">افتح البوابة</a>
+    </div>
+    <div class="landing-card">
+      <h3>محادثة الواتساب</h3>
+      <p>نفس شكل الواتساب، بلهجة خليجية: يسأل عن السعر، يحجز موعد، ولو احتاج شي يحوّل لموظف.</p>
+      <a class="btn btn-sm btn-ghost" href="/chat${demo ? '?b=' + encodeURIComponent(demo.slug) : ''}">جرّبها الآن</a>
+    </div>
+  </div>
+
+  <div class="feature-list">
+    <div class="feature"><strong>أسعار من قاعدة البيانات</strong>البوت يجاوب سعر كل خدمة من اللي مسجّل عندك، مش من كلام محفوظ.</div>
+    <div class="feature"><strong>مواعيد حقيقية</strong>المواعيد تتحسب من دوام الدكتور ومدة الخدمة، والوقت المحجوز يختفي فورًا.</div>
+    <div class="feature"><strong>بدون حجز مزدوج</strong>قاعدة البيانات نفسها ترفض أي حجز على نفس الوقت لنفس الدكتور.</div>
+    <div class="feature"><strong>أيام إجازة</strong>أي يوم إجازة للعيادة أو لدكتور معيّن يتقفل تلقائيًا.</div>
+    <div class="feature"><strong>تحويل لموظف</strong>لما العميل يطلب موظف، يوصلك طلب فيه آخر الرسائل وأرقام التواصل.</div>
+    <div class="feature"><strong>جاهز للتوسع</strong>كل عيادة معزولة عن الثانية، وكل شي محفوظ في SQLite على جهازك.</div>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:28px">كل البيانات محلية على جهازك · لا يحتاج إنترنت · ${clinics.length} عيادة مسجلة</p>
+</div>
+</body>
+</html>`);
+});
+
+/* ---------------- chat page ---------------- */
+
+app.get('/chat', (req, res) => {
+  const db = getDb();
+  const slug = String(req.query.b || '');
+  const biz = slug ? db.prepare('SELECT * FROM businesses WHERE slug = ?').get(slug) : null;
+
+  if (!biz) {
+    const clinics = db.prepare('SELECT * FROM businesses ORDER BY id').all();
+    const items = clinics.map((c) => `<a class="picker-item" href="/chat?b=${encodeURIComponent(c.slug)}">
+      <span class="chat-avatar">${e(c.name.slice(0, 1))}</span>
+      <span><strong>${e(c.name)}</strong><small>${e(c.city || '')} · ${c.bot_enabled ? 'البوت يعمل' : 'البوت متوقف'}</small></span>
+      <span class="arrow">‹</span>
+    </a>`).join('');
+    return res.send(`<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختر عيادة · Bot Studio</title><link rel="stylesheet" href="/assets/style.css">
+<script>try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head><body class="chat-body" style="display:block">
+<div class="picker">
+  <h1>جرّب محادثة الواتساب</h1>
+  <p>اختر عيادة وابدأ تكتب زي العميل بالضبط.</p>
+  <div class="picker-list">${items || '<div class="empty">ما فيه عيادات بعد. أضف عيادة من لوحة المالك.</div>'}</div>
+  <p style="margin-top:20px"><a href="/">← رجوع للرئيسية</a></p>
+</div>
+</body></html>`);
+  }
+
+  res.send(`<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${e(biz.name)} · محادثة</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script>try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body class="chat-body">
+<div class="chat-shell" id="chat" data-slug="${e(biz.slug)}" data-session="${e(req.query.s || '')}">
+  <header class="chat-head">
+    <span class="chat-avatar">${e(biz.name.slice(0, 1))}</span>
+    <div class="chat-head-info">
+      <strong>${e(biz.name)}</strong>
+      <span>${e(biz.bot_name)} · متصل الآن</span>
+      <span class="chat-badge">${e(llm.getConfig().configured ? 'AI · ' + llm.getConfig().provider : 'ردود جاهزة')}</span>
+    </div>
+    <a href="/chat">تغيير</a>
+  </header>
+  <div class="chat-log" id="log"></div>
+  <div class="chips" id="chips">
+    <button class="chip" type="button">كم سعر التنظيف؟</button>
+    <button class="chip" type="button">أوقات الدوام؟</button>
+    <button class="chip" type="button">أبغى موعد</button>
+    <button class="chip" type="button">أتكلم مع موظف</button>
+  </div>
+  <form class="chat-input" id="form">
+    <input id="text" type="text" autocomplete="off" placeholder="اكتب رسالتك هنا…">
+    <button class="chat-send" type="submit" aria-label="إرسال">➤</button>
+  </form>
+  <div class="chat-note">تجربة محلية — البوت يقرأ من بيانات العيادة في قاعدة البيانات</div>
+</div>
+<script src="/assets/chat.js"></script>
+</body>
+</html>`);
+});
+
+/* ---------------- chat api ---------------- */
+
+app.get('/api/clinics', (req, res) => {
+  const db = getDb();
+  res.json(db.prepare('SELECT id, name, slug, city, bot_enabled FROM businesses ORDER BY id').all());
+});
+
+app.post('/api/sessions', (req, res) => {
+  const db = getDb();
+  const biz = db.prepare('SELECT * FROM businesses WHERE slug = ?').get(String(req.body.slug || ''));
+  if (!biz) return res.status(404).json({ error: 'clinic_not_found' });
+  const id = bot.createSession(db, biz.id);
+  res.json({ sessionId: id, business: { id: biz.id, name: biz.name, city: biz.city, botName: biz.bot_name, botEnabled: !!biz.bot_enabled } });
+});
+
+app.get('/api/sessions/:id', (req, res) => {
+  const db = getDb();
+  const s = bot.getSession(db, req.params.id);
+  if (!s) return res.status(404).json({ error: 'session_not_found' });
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(s.business_id);
+  res.json({
+    sessionId: s.id,
+    business: { id: biz.id, name: biz.name, city: biz.city, botName: biz.bot_name, botEnabled: !!biz.bot_enabled },
+    messages: bot.messagesOf(db, s.id),
+    engine: llm.getConfig().configured ? llm.getConfig().provider : 'rules',
+  });
+});
+
+app.post('/api/sessions/:id/messages', async (req, res) => {
+  const db = getDb();
+  const text = String(req.body.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'empty_message' });
+  try {
+    const result = await ai.handleMessageWithAI(db, req.params.id, text);
+    if (!result.ok && result.error === 'session_not_found') return res.status(404).json({ error: result.error });
+    res.json({
+      replies: result.replies || result.messages || [],
+      engine: result.engine || 'rules',
+      fallback: !!result.fallback,
+    });
+  } catch (err) {
+    console.error('[chat] failed:', err);
+    res.status(500).json({ error: 'chat_failed' });
+  }
+});
+
+/* ---------------- admin & portal ---------------- */
+
+app.use('/admin', require('./src/routes/admin'));
+app.use('/portal', require('./src/routes/portal'));
+
+app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));
+
+if (require.main === module) {
+  const db = getDb();
+  const count = db.prepare('SELECT COUNT(*) c FROM businesses').get().c;
+  app.listen(PORT, () => {
+    console.log('');
+    console.log('  Bot Studio شغال على: http://localhost:' + PORT);
+    console.log('  لوحة المالك:        http://localhost:' + PORT + '/admin   (كلمة المرور: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
+    console.log('  بوابة العميل:      http://localhost:' + PORT + '/portal');
+    console.log('  تجربة المحادثة:    http://localhost:' + PORT + '/chat');
+    if (!count) console.log('\n  ملاحظة: ما فيه عيادات. شغّل "npm run seed" لإضافة عيادة تجريبية.\n');
+    console.log('');
+  });
+}
+
+module.exports = app;

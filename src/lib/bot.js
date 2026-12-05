@@ -1,0 +1,456 @@
+'use strict';
+const crypto = require('crypto');
+const {
+  normalizeArabic, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
+  toMinutes, AR_WEEKDAYS,
+} = require('./time');
+const booking = require('./booking');
+
+const MAX_SLOTS_SHOWN = 8;
+
+const RE_HANDOFF = /(موظف|موظفه|انسان|بشري|حد يرد|احد يرد|شخص حقيقي|كلمني|اتصلوا|اتصال|مسؤول|مسئول|شكوى|اشتكي|مدير|representative|human|agent)/;
+const RE_GREETING = /^(السلام عليكم|سلام عليكم|السلام|سلام|هلا|هلا والله|مرحبا|مرحبا بك|اهلا|اهلين|صباح الخير|مساء الخير|hi|hello|hey)/;
+const RE_PRICE = /(^|\s)(كم|بكم|بكام|بكمه|كمه)(\s|$)|سعر|اسعار|سعره|تكلفه|كلفه|price|cost/;
+const RE_SERVICES = /(خدمات|الخدمات|وش عندكم|ايش عندكم|ايش تقدمون|وش تقدمون|العلاجات|الخدمه)/;
+const RE_HOURS = /(دوام|ساعات العمل|مواعيد العمل|متى تفتح|متى تسكر|متى تغلق|وقت العمل|تفتحون|فتحكم|تسكرون)/;
+const RE_DOCTORS = /(دكتور|دكتوره|دكاتره|طبيب|اطباء|مين عندكم)/;
+const RE_LOCATION = /(وين|فين|العنوان|موقعكم|الموقع|مكانكم|فرعكم)/;
+const RE_BOOKING = /(احجز|حجز|موعد|مواعيد|ابغي موعد|ابغا موعد|ممكن موعد|عايز موعد|ابي موعد)/;
+const RE_THANKS = /(شكرا|مشكور|يعطيك العافيه|الله يعافيك|تسلم)/;
+const RE_YES = /^(ايوه|اي|ايه|نعم|تمام|اكيد|اوكي|اوك|ماشي|زين|خلاص|yes|ok|sure|يلا)/;
+const RE_NO = /^(لا|لأ|كلا|مو الحين|مو الان|بعدين|no)/;
+const RE_RESET = /(الغاء|الغي|ابدا من جديد|من جديد|رجوع|تغيير|غير رايي)/;
+const RE_ANY = /(اي وقت|اي دكتور|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
+
+const SERVICE_KEYWORDS = [
+  ['تنظيف', ['تنظيف', 'تنظيفه', 'جير', 'تلميع', 'سكيلينج']],
+  ['حشو', ['حشو', 'حشوه', 'حشوات', 'تسوس']],
+  ['تبييض', ['تبييض', 'بلانش', 'وايت']],
+  ['تقويم', ['تقويم', 'بريس', 'انفزلاين', 'فينير', 'فينيرات']],
+  ['خلع', ['خلع', 'قلع', 'ضرس', 'ضروس']],
+  ['كشف', ['كشف', 'فحص', 'استشاره', 'معاينه', 'مراجعه']],
+  ['زراعه', ['زراعه', 'زرع', 'امبلانت']],
+  ['ليزر', ['ليزر', 'شعر', 'شعيرات']],
+  ['بشره', ['بشره', 'حبوب', 'هيدرافيشل', 'تنظيف بشره']],
+  ['فيلر', ['فيلر', 'بوتوكس', 'تجميل']],
+  ['جلسه', ['جلسه', 'جلسات']],
+];
+
+const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
+
+function money(biz, amount) {
+  const n = Number(amount || 0);
+  const label = CUR[biz.currency] || biz.currency || 'ريال';
+  return `${n.toLocaleString('en-US')} ${label}`;
+}
+
+function servicesOf(db, businessId) {
+  return db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id').all(businessId);
+}
+function doctorsOf(db, businessId) {
+  return db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(businessId);
+}
+function staffOf(db, businessId) {
+  return db.prepare('SELECT * FROM staff_contacts WHERE business_id = ? ORDER BY id').all(businessId);
+}
+
+function findService(services, text) {
+  const t = normalizeArabic(text);
+  let best = null;
+  let bestScore = 0;
+  for (const s of services) {
+    const name = normalizeArabic(s.name);
+    let score = 0;
+    if (name && t.includes(name)) score += 10;
+    for (const word of name.split(' ')) {
+      if (word.length > 2 && t.includes(word)) score += 3;
+    }
+    for (const [key, synonyms] of SERVICE_KEYWORDS) {
+      if (name.includes(key)) {
+        for (const syn of synonyms) {
+          if (t.includes(normalizeArabic(syn))) score += 6;
+        }
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = s; }
+  }
+  return bestScore >= 3 ? best : null;
+}
+
+function findDoctor(doctors, text) {
+  const t = normalizeArabic(text);
+  for (const d of doctors) {
+    const name = normalizeArabic(d.name).replace(/^(د|دكتور|دكتوره)\s*/, '');
+    const parts = name.split(' ').filter((w) => w.length > 2);
+    if (name && t.includes(name)) return d;
+    if (parts.some((p) => t.includes(p))) return d;
+  }
+  return null;
+}
+
+function slotsText(slots) {
+  return slots.map((s, i) => `${i + 1}) ${formatTimeAr(s.time)}`).join('\n');
+}
+
+function listServicesText(biz, services) {
+  if (!services.length) return 'ما عندنا خدمات مضافة حاليًا.';
+  const lines = services.map((s, i) => `${i + 1}) ${s.name} - ${money(biz, s.price)} (${s.duration_minutes} دقيقة)`);
+  return `هذي خدماتنا وأسعارها:\n${lines.join('\n')}`;
+}
+
+function hoursText(db, businessId) {
+  const rows = db.prepare(
+    `SELECT h.weekday, MIN(h.start_time) AS open, MAX(h.end_time) AS close
+       FROM doctor_hours h JOIN doctors d ON d.id = h.doctor_id
+      WHERE d.business_id = ? AND d.active = 1
+      GROUP BY h.weekday ORDER BY h.weekday`
+  ).all(businessId);
+  if (!rows.length) return 'الدوام ينحدد بعد.';
+  const lines = rows.map((r) => `${AR_WEEKDAYS[r.weekday]}: ${formatTimeAr(r.open)} - ${formatTimeAr(r.close)}`);
+  return `أوقات الدوام:\n${lines.join('\n')}`;
+}
+
+function bookingSummary(biz, bookingRow, service, doctor) {
+  return `تم الحجز بنجاح ✓\n` +
+    `الخدمة: ${service.name}\n` +
+    `الدكتور: ${doctor.name}\n` +
+    `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}\n` +
+    `السعر: ${money(biz, service.price)}\n` +
+    `باسم: ${bookingRow.patient_name}\n\n` +
+    `رقم الحجز: ${bookingRow.id}\nننتظرك في ${biz.name} - ${biz.city || ''}`.trim();
+}
+
+function handoff(db, biz, state, text, ctx) {
+  const staff = ctx.staff;
+  const recent = db.prepare(
+    'SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 6'
+  ).all(state.sessionId).reverse();
+  const contextText = recent.map((m) => `${m.role === 'user' ? 'العميل' : 'البوت'}: ${m.body}`).join('\n');
+  db.prepare(
+    `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(biz.id, state.sessionId, text, contextText, state.customer_name || null, state.customer_phone || null);
+
+  const lines = [
+    'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.',
+  ];
+  if (staff.length) {
+    lines.push('تقدر تتواصل معهم مباشرة:');
+    for (const s of staff) {
+      const phone = String(s.phone || '').replace(/[^\d+]/g, '');
+      const wa = 'https://wa.me/' + phone.replace(/^\+/, '');
+      lines.push(`${s.name}\nواتساب: ${wa}\nاتصال: tel:${phone}`);
+    }
+  } else {
+    lines.push(`أو كلمنا على ${biz.phone || biz.whatsapp || 'رقم الاستقبال'}`);
+  }
+  state.step = 'idle';
+  return lines;
+}
+
+function startBooking(db, biz, state, ctx, service) {
+  state.booking = { serviceId: service ? service.id : null };
+  if (!service) {
+    state.step = 'service';
+    return ['تمام، نبدأ الحجز. أي خدمة تبغى؟\n' + listServicesText(biz, ctx.services)];
+  }
+  return afterServiceChosen(db, biz, state, ctx);
+}
+
+function afterServiceChosen(db, biz, state, ctx) {
+  const service = ctx.services.find((s) => s.id === state.booking.serviceId);
+  if (!ctx.doctors.length) {
+    state.step = 'idle';
+    return ['ما فيه دكاترة متاحين للحجز حاليًا، حولتك للاستقبال.'];
+  }
+  if (ctx.doctors.length === 1) {
+    state.booking.doctorId = ctx.doctors[0].id;
+    state.step = 'date';
+    return [
+      `${service.name} مع ${ctx.doctors[0].name} (${money(biz, service.price)}).`,
+      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)',
+    ];
+  }
+  state.step = 'doctor';
+  const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
+  return [`مع أي دكتور تبغى ${service.name}؟\n${lines.join('\n')}`];
+}
+
+function showSlotsFor(db, biz, state, ctx, date) {
+  const service = ctx.services.find((s) => s.id === state.booking.serviceId);
+  const doctor = ctx.doctors.find((d) => d.id === state.booking.doctorId);
+  const slots = booking.getSlots(db, {
+    businessId: biz.id, doctorId: doctor.id, date,
+    durationMinutes: service.duration_minutes,
+  });
+  if (!slots.length) {
+    return [
+      `ما فيه مواعيد فاضية ${formatDateAr(date)} مع ${doctor.name}.`,
+      'تبغى يوم ثاني؟ اكتب التاريخ أو "بكرة".',
+    ];
+  }
+  state.booking.date = date;
+  state.step = 'slot';
+  state.booking.slots = slots.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
+  return [
+    `المواعيد المتاحة ${formatDateAr(date)} مع ${doctor.name}:\n${slotsText(slots.slice(0, MAX_SLOTS_SHOWN))}`,
+    'اختر رقم الموعد أو اكتب الوقت (مثلًا 10:00).',
+  ];
+}
+
+function parseChoiceIndex(text, length) {
+  const m = /^\s*(\d{1,2})\s*$/.exec(normalizeArabic(text));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= length ? n - 1 : null;
+}
+
+function runStep(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  const b = state.booking || {};
+
+  if (RE_RESET.test(text) && state.step !== 'idle') {
+    state.step = 'idle';
+    state.booking = {};
+    return ['خلاص، ألغيت الحجز الجاري. كيف أقدر أساعدك؟'];
+  }
+
+  switch (state.step) {
+    case 'service': {
+      const service = findService(ctx.services, text) ||
+        (RE_ANY.test(text) ? ctx.services[0] : null);
+      const idx = parseChoiceIndex(text, ctx.services.length);
+      const chosen = service || (idx != null ? ctx.services[idx] : null);
+      if (!chosen) {
+        return ['ما لقيت الخدمة. اختر رقم من القائمة:\n' + listServicesText(biz, ctx.services)];
+      }
+      b.serviceId = chosen.id;
+      state.booking = b;
+      return afterServiceChosen(db, biz, state, ctx);
+    }
+    case 'doctor': {
+      const doctor = findDoctor(ctx.doctors, text) || (RE_ANY.test(text) ? ctx.doctors[0] : null);
+      const idx = parseChoiceIndex(text, ctx.doctors.length);
+      const chosen = doctor || (idx != null ? ctx.doctors[idx] : null);
+      if (!chosen && parseDate(text, nowParts(biz.timezone).date)) {
+        // customer answered with a day instead of a doctor: take the first doctor and keep going
+        b.doctorId = ctx.doctors[0].id;
+        state.booking = b;
+        return showSlotsFor(db, biz, state, ctx, parseDate(text, nowParts(biz.timezone).date));
+      }
+      if (!chosen) {
+        const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
+        return ['اختر دكتور من القائمة:\n' + lines.join('\n')];
+      }
+      b.doctorId = chosen.id;
+      state.booking = b;
+      state.step = 'date';
+      return ['أي يوم يناسبك؟ (اليوم، بكرة، أو تاريخ مثل 12/5)'];
+    }
+    case 'date': {
+      const date = parseDate(text, nowParts(biz.timezone).date);
+      if (!date) return ['ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5'];
+      return showSlotsFor(db, biz, state, ctx, date);
+    }
+    case 'slot': {
+      const slots = (b.slots || []).map((t) => ({ time: t }));
+      const idx = parseChoiceIndex(text, slots.length);
+      let time = idx != null ? slots[idx].time : parseTime(text);
+      if (!time) return ['اختر رقم من المواعيد المتاحة أو اكتب الوقت مثل 10:00.'];
+      // re-validate against live availability (slot may have been taken meanwhile)
+      const service = ctx.services.find((s) => s.id === b.serviceId);
+      const live = booking.getSlots(db, {
+        businessId: biz.id, doctorId: b.doctorId, date: b.date,
+        durationMinutes: service ? service.duration_minutes : 30,
+      });
+      if (!live.some((s) => s.time === time)) {
+        const free = live.slice(0, MAX_SLOTS_SHOWN);
+        if (!free.length) {
+          state.step = 'date';
+          return ['للأسف هذا الوقت انحجز. ما بقى مواعيد في هذا اليوم، اختر يوم ثاني.'];
+        }
+        state.booking.slots = free.map((s) => s.time);
+        return ['للأسف هذا الوقت انحجز قبلك. هذي المواعيد الفاضية:\n' + slotsText(free)];
+      }
+      b.time = time;
+      state.booking = b;
+      state.step = 'name';
+      return ['تمام. باسم مين الحجز؟'];
+    }
+    case 'name': {
+      const name = rawText.trim().slice(0, 80);
+      if (name.length < 2) return ['اكتب اسمك لو تكرمت.'];
+      b.name = name;
+      state.booking = b;
+      state.step = 'phone';
+      return ['و رقم جوالك للتأكيد؟'];
+    }
+    case 'phone': {
+      const digits = String(rawText).replace(/[^\d+]/g, '');
+      if (digits.replace(/\D/g, '').length < 8) return ['الرقم ناقص، اكتب رقم الجوال كامل (مثلًا 0551234567).'];
+      b.phone = digits;
+      state.booking = b;
+      state.step = 'confirm';
+      const service = ctx.services.find((s) => s.id === b.serviceId);
+      const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
+      return [
+        `أراجع معك:\nالخدمة: ${service.name}\nالدكتور: ${doctor.name}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}`,
+        'أحجز لك؟ (نعم / لا)',
+      ];
+    }
+    case 'confirm': {
+      if (RE_NO.test(text)) {
+        state.step = 'date';
+        return ['تمام، اختر يوم ثاني.'];
+      }
+      if (!RE_YES.test(text)) return ['اكتب "نعم" للتأكيد أو "لا" للتغيير.'];
+      const result = booking.createBooking(db, {
+        businessId: biz.id, doctorId: b.doctorId, serviceId: b.serviceId,
+        patientName: b.name, patientPhone: b.phone, date: b.date, time: b.time, source: 'chat',
+      });
+      if (!result.ok) {
+        if (result.error === 'slot_unavailable' || result.error === 'slot_taken') {
+          state.step = 'date';
+          return ['للأسف الوقت انحجز قبل ثواني. اختر يوم أو وقت ثاني.'];
+        }
+        state.step = 'idle';
+        return ['صار خطأ في الحجز، حولتك للاستقبال.'];
+      }
+      db.prepare('UPDATE chat_sessions SET customer_name = ?, customer_phone = ? WHERE id = ?')
+        .run(b.name, b.phone, state.sessionId);
+      state.customer_name = b.name;
+      state.customer_phone = b.phone;
+      state.step = 'idle';
+      state.booking = {};
+      return [bookingSummary(biz, result.booking, result.service, result.doctor), 'تبغى شي ثاني؟'];
+    }
+    default:
+      return null;
+  }
+}
+
+function runIntent(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  const now = nowParts(biz.timezone);
+
+  if (RE_THANKS.test(text)) return ['العفو، حياك الله في أي وقت.'];
+
+  if (RE_BOOKING.test(text)) {
+    const service = findService(ctx.services, text);
+    return startBooking(db, biz, state, ctx, service);
+  }
+
+  if (RE_PRICE.test(text)) {
+    const service = findService(ctx.services, text);
+    if (service) {
+      return [`سعر ${service.name} ${money(biz, service.price)}، ومدة الجلسة ${service.duration_minutes} دقيقة.`, 'تبغى تحجز؟'];
+    }
+    if (!ctx.services.length) return ['ما عندنا قائمة أسعار حاليًا، حولتك للاستقبال.'];
+    return [listServicesText(biz, ctx.services), 'تبغى تحجز أي خدمة؟'];
+  }
+
+  if (RE_SERVICES.test(text)) {
+    return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
+  }
+
+  if (RE_HOURS.test(text)) {
+    return [hoursText(db, biz.id)];
+  }
+
+  if (RE_DOCTORS.test(text)) {
+    if (!ctx.doctors.length) return ['ما فيه دكاترة مسجلين حاليًا.'];
+    const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
+    return ['فريقنا:\n' + lines.join('\n'), 'تبغى تحجز مع أحدهم؟'];
+  }
+
+  if (RE_LOCATION.test(text)) {
+    return [`${biz.name} في ${biz.city || ''}${biz.address ? ' - ' + biz.address : ''}`.trim()];
+  }
+
+  if (RE_GREETING.test(text)) {
+    return [
+      biz.greeting || `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`,
+      'تقدر تسألني عن الأسعار، الدوام، أو تحجز موعد.',
+    ];
+  }
+
+  if (RE_YES.test(text) || RE_NO.test(text)) {
+    return ['تبغى تحجز موعد؟ اكتب "أبغى موعد" وأنا أساعدك خطوة بخطوة.'];
+  }
+
+  // Fallback: after two misses, hand off to a human.
+  state.misses = (state.misses || 0) + 1;
+  if (state.misses >= 2) {
+    state.misses = 0;
+    return handoff(db, biz, state, rawText, ctx);
+  }
+  return ['ما فهمت عليك تمام. تقدر تسألني عن الأسعار أو الدوام، أو اكتب "أبغى موعد".'];
+}
+
+function buildContext(db, biz) {
+  return {
+    services: servicesOf(db, biz.id),
+    doctors: doctorsOf(db, biz.id),
+    staff: staffOf(db, biz.id),
+  };
+}
+
+function respond(db, biz, state, rawText) {
+  const ctx = buildContext(db, biz);
+  const text = normalizeArabic(rawText);
+
+  // Human handoff always wins.
+  if (RE_HANDOFF.test(text)) return handoff(db, biz, state, rawText, ctx);
+
+  if (state.step && state.step !== 'idle') {
+    const stepped = runStep(db, biz, state, rawText, ctx);
+    if (stepped) return stepped;
+  }
+  return runIntent(db, biz, state, rawText, ctx);
+}
+
+function createSession(db, businessId) {
+  const id = 'cs_' + crypto.randomBytes(9).toString('hex');
+  db.prepare('INSERT INTO chat_sessions (id, business_id, state) VALUES (?, ?, ?)').run(id, businessId, '{}');
+  return id;
+}
+
+function getSession(db, sessionId) {
+  return db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(sessionId);
+}
+
+function messagesOf(db, sessionId) {
+  return db.prepare('SELECT role, body, created_at FROM chat_messages WHERE session_id = ? ORDER BY id').all(sessionId);
+}
+
+function addMessage(db, sessionId, role, body) {
+  db.prepare('INSERT INTO chat_messages (session_id, role, body) VALUES (?, ?, ?)').run(sessionId, role, body);
+}
+
+function handleMessage(db, sessionId, rawText) {
+  const session = getSession(db, sessionId);
+  if (!session) return { ok: false, error: 'session_not_found' };
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(session.business_id);
+  if (!biz) return { ok: false, error: 'business_not_found' };
+  if (!biz.bot_enabled) {
+    return { ok: false, error: 'bot_disabled', messages: ['البوت متوقف حاليًا لهذا النشاط.'] };
+  }
+  const state = JSON.parse(session.state || '{}');
+  state.sessionId = sessionId;
+  if (session.customer_name) state.customer_name = session.customer_name;
+  if (session.customer_phone) state.customer_phone = session.customer_phone;
+
+  addMessage(db, sessionId, 'user', String(rawText).slice(0, 2000));
+  const replies = respond(db, biz, state, String(rawText));
+  for (const body of replies) addMessage(db, sessionId, 'bot', body);
+
+  db.prepare('UPDATE chat_sessions SET state = ?, customer_name = ?, customer_phone = ?, updated_at = datetime(\'now\') WHERE id = ?')
+    .run(JSON.stringify(state), state.customer_name || null, state.customer_phone || null, sessionId);
+
+  return { ok: true, replies, state };
+}
+
+module.exports = {
+  respond, handleMessage, createSession, getSession, messagesOf, addMessage,
+  findService, findDoctor, listServicesText, money, hoursText,
+};

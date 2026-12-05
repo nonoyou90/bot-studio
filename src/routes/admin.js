@@ -1,0 +1,502 @@
+'use strict';
+const express = require('express');
+const { getDb } = require('../store');
+const { makeSerial, slugify } = require('../db');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON } = require('../views/layout');
+const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
+const llm = require('../lib/llm');
+
+const router = express.Router();
+
+const ADMIN_NAV = (active) => [
+  navLink('/admin', 'لوحة التحكم', active === 'home', ICON.grid),
+  navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
+  navLink('/portal', 'بوابة العميل', false, ICON.panel),
+  navLink('/chat', 'تجربة المحادثة', false, ICON.chat),
+].join('');
+
+const TIMEZONES = [
+  { value: 'Asia/Riyadh', label: 'الرياض (السعودية)' },
+  { value: 'Asia/Jeddah', label: 'جدة (السعودية)' },
+  { value: 'Asia/Dubai', label: 'دبي (الإمارات)' },
+  { value: 'Asia/Kuwait', label: 'الكويت' },
+  { value: 'Asia/Qatar', label: 'قطر' },
+  { value: 'Asia/Bahrain', label: 'البحرين' },
+  { value: 'Asia/Muscat', label: 'مسقط (عمان)' },
+  { value: 'Africa/Cairo', label: 'القاهرة (مصر)' },
+];
+const CURRENCIES = ['SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR'];
+
+function requireAdmin(req, res, next) {
+  if (req.session && req.session.admin) return next();
+  res.redirect('/admin/login');
+}
+
+function bookingsFor(db, businessId, limit) {
+  return db.prepare(
+    `SELECT b.*, s.name AS service_name, d.name AS doctor_name
+       FROM bookings b
+       JOIN services s ON s.id = b.service_id
+       JOIN doctors d ON d.id = b.doctor_id
+      WHERE b.business_id = ?
+      ORDER BY b.start_at DESC LIMIT ?`
+  ).all(businessId, limit || 25);
+}
+
+function hoursOf(db, doctorId) {
+  return db.prepare('SELECT * FROM doctor_hours WHERE doctor_id = ? ORDER BY weekday').all(doctorId);
+}
+
+function hoursEditor(doctorId, hours) {
+  const rows = [];
+  for (let wd = 0; wd < 7; wd++) {
+    const ranges = hours.filter((h) => h.weekday === wd);
+    const a = ranges[0] || { start_time: '09:00', end_time: '17:00' };
+    const b = ranges[1] || { start_time: '', end_time: '' };
+    rows.push(`<div class="hours-row">
+      <label class="check"><input type="checkbox" name="on_${wd}" value="1"${ranges.length ? ' checked' : ''}><span class="day">${AR_WEEKDAYS[wd]}</span></label>
+      <input class="input" type="time" name="start_${wd}" value="${e(a.start_time)}">
+      <input class="input" type="time" name="end_${wd}" value="${e(a.end_time)}">
+      <input class="input" type="time" name="start2_${wd}" value="${e(b.start_time)}">
+      <input class="input" type="time" name="end2_${wd}" value="${e(b.end_time)}">
+    </div>`);
+  }
+  return `<div class="hours-grid">
+    <div class="hours-row hours-head"><span></span><span>من</span><span>إلى</span><span>فترة ثانية من</span><span>إلى</span></div>
+    ${rows.join('')}</div>`;
+}
+
+function saveHours(db, doctorId, body) {
+  db.prepare('DELETE FROM doctor_hours WHERE doctor_id = ?').run(doctorId);
+  const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  for (let wd = 0; wd < 7; wd++) {
+    if (!body[`on_${wd}`]) continue;
+    const start = body[`start_${wd}`] || '09:00';
+    const end = body[`end_${wd}`] || '17:00';
+    if (start < end) ins.run(doctorId, wd, start, end);
+    const start2 = body[`start2_${wd}`];
+    const end2 = body[`end2_${wd}`];
+    if (start2 && end2 && start2 < end2) ins.run(doctorId, wd, start2, end2);
+  }
+}
+
+/* ---------------- auth ---------------- */
+
+router.get('/login', (req, res) => {
+  res.send(authShell({
+    title: 'دخول المالك',
+    subtitle: 'لوحة تحكم Bot Studio',
+    body: `<form class="auth-form" method="post" action="/admin/login">
+      ${field('كلمة المرور', input('password', '', { type: 'password', required: true, placeholder: '••••••••' }))}
+      <button class="btn" type="submit">دخول</button>
+      <div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — تغيّرها من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>
+    </form>`,
+  }));
+});
+
+router.post('/login', (req, res) => {
+  const expected = process.env.ADMIN_PASSWORD || 'admin123';
+  if (String(req.body.password || '') === expected) {
+    req.session.admin = true;
+    return res.redirect('/admin');
+  }
+  res.redirect('/admin/login?err=' + encodeURIComponent('كلمة المرور غلط'));
+});
+
+router.post('/logout', (req, res) => {
+  req.session.admin = false;
+  res.redirect('/admin/login');
+});
+
+router.use(requireAdmin);
+
+/* ---------------- dashboard ---------------- */
+
+router.get('/', (req, res) => {
+  const db = getDb();
+  const clinics = db.prepare(
+    `SELECT b.*,
+       (SELECT COUNT(*) FROM services s WHERE s.business_id = b.id) AS services_count,
+       (SELECT COUNT(*) FROM doctors d WHERE d.business_id = b.id) AS doctors_count,
+       (SELECT COUNT(*) FROM bookings bk WHERE bk.business_id = b.id) AS bookings_count
+     FROM businesses b ORDER BY b.id DESC`
+  ).all();
+  const totals = {
+    clinics: clinics.length,
+    bookings: db.prepare('SELECT COUNT(*) c FROM bookings').get().c,
+    handoffs: db.prepare("SELECT COUNT(*) c FROM handoffs WHERE status = 'open'").get().c,
+    services: db.prepare('SELECT COUNT(*) c FROM services').get().c,
+  };
+
+  const rows = clinics.map((c) => `<tr>
+    <td><strong>${e(c.name)}</strong><div class="muted">${e(c.city || '')}</div></td>
+    <td><span class="mono">${e(c.serial)}</span></td>
+    <td>${c.services_count}</td>
+    <td>${c.doctors_count}</td>
+    <td>${c.bookings_count}</td>
+    <td>${c.bot_enabled ? badge('يعمل', 'ok') : badge('متوقف', 'danger')}</td>
+    <td class="btn-row">
+      <a class="btn btn-sm" href="/admin/clinics/${c.id}">إدارة</a>
+      <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(c.slug)}">تجربة</a>
+    </td>
+  </tr>`).join('');
+
+  res.send(shell({
+    title: 'لوحة التحكم',
+    subtitle: 'كل العيادات المسجلة في المنصة',
+    active: 'home',
+    nav: ADMIN_NAV('home'),
+    userName: 'مالك المنصة',
+    actions: `<span class="badge ${llm.getConfig().configured ? 'badge-ok' : 'badge-muted'}">المحرك: ${e(llm.statusLabel())}</span>
+      <a class="btn" href="/admin/clinics/new">＋ إضافة عيادة</a>`,
+    body: `${flash(req)}
+    <div class="stats">
+      ${stat('العيادات', totals.clinics)}
+      ${stat('الحجوزات', totals.bookings)}
+      ${stat('الخدمات المضافة', totals.services)}
+      ${stat('طلبات تحويل مفتوحة', totals.handoffs, 'عملاء طلبوا موظف')}
+    </div>
+    ${card({
+      title: 'العيادات',
+      desc: 'اضغط إدارة لتعديل الخدمات والدكاترة والأوقات',
+      body: table(['العيادة', 'الرقم التسلسلي', 'الخدمات', 'الدكاترة', 'الحجوزات', 'البوت', ''], [rows], 'ما فيه عيادات بعد. ابدأ بإضافة عيادة.'),
+    })}`,
+  }));
+});
+
+/* ---------------- create clinic ---------------- */
+
+router.get('/clinics/new', (req, res) => {
+  res.send(shell({
+    title: 'إضافة عيادة',
+    subtitle: 'أنشئ عيادة جديدة وابدأ إعداد البوت',
+    active: 'new',
+    nav: ADMIN_NAV('new'),
+    userName: 'مالك المنصة',
+    body: `${flash(req)}
+    ${card({
+      title: 'بيانات العيادة',
+      body: `<form method="post" action="/admin/clinics">
+        <div class="grid grid-2">
+          ${field('اسم العيادة *', input('name', '', { required: true, placeholder: 'عيادة الابتسامة' }))}
+          ${field('المدينة', input('city', '', { placeholder: 'الرياض' }))}
+          ${field('العنوان', input('address', '', { placeholder: 'حي النخيل، شارع الأمير' }))}
+          ${field('رقم العيادة', input('phone', '', { placeholder: '0112345678' }))}
+          ${field('رقم الواتساب', input('whatsapp', '', { placeholder: '9665xxxxxxxx' }))}
+          ${field('المنطقة الزمنية', select('timezone', TIMEZONES, 'Asia/Riyadh'))}
+          ${field('العملة', select('currency', CURRENCIES, 'SAR'))}
+          ${field('اسم البوت', input('bot_name', 'سارة', { placeholder: 'سارة' }))}
+          ${field('اسم موظف الاستقبال', input('staff_name', '', { placeholder: 'أم عبدالله' }))}
+          ${field('جوال موظف الاستقبال', input('staff_phone', '', { placeholder: '0551234567' }))}
+        </div>
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn" type="submit">إنشاء العيادة</button>
+          <a class="btn btn-ghost" href="/admin">إلغاء</a>
+        </div>
+      </form>`,
+    })}`,
+  }));
+});
+
+router.post('/clinics', (req, res) => {
+  const db = getDb();
+  const b = req.body;
+  const name = String(b.name || '').trim();
+  if (!name) return res.redirect('/admin/clinics/new?err=' + encodeURIComponent('اسم العيادة مطلوب'));
+  let slug = slugify(name);
+  if (db.prepare('SELECT 1 FROM businesses WHERE slug = ?').get(slug)) slug = slug + '-' + Math.floor(Math.random() * 900 + 100);
+  const serial = makeSerial(db);
+  const info = db.prepare(
+    `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, greeting)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    name, slug, b.city || null, b.address || null, b.phone || null, b.whatsapp || null,
+    b.timezone || 'Asia/Riyadh', b.currency || 'SAR', serial, b.bot_name || 'سارة', null
+  );
+  const id = info.lastInsertRowid;
+  if (b.staff_name && b.staff_phone) {
+    db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)').run(id, b.staff_name, b.staff_phone);
+  }
+  res.redirect(`/admin/clinics/${id}?ok=` + encodeURIComponent(`تم إنشاء العيادة. الرقم التسلسلي ${serial}`));
+});
+
+/* ---------------- clinic page ---------------- */
+
+router.get('/clinics/:id', (req, res) => {
+  const db = getDb();
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
+  if (!biz) return res.redirect('/admin?err=' + encodeURIComponent('العيادة غير موجودة'));
+
+  const services = db.prepare('SELECT * FROM services WHERE business_id = ? ORDER BY sort, id').all(biz.id);
+  const doctors = db.prepare('SELECT * FROM doctors WHERE business_id = ? ORDER BY id').all(biz.id);
+  const staff = db.prepare('SELECT * FROM staff_contacts WHERE business_id = ? ORDER BY id').all(biz.id);
+  const daysOff = db.prepare(
+    `SELECT o.*, d.name AS doctor_name FROM days_off o LEFT JOIN doctors d ON d.id = o.doctor_id
+      WHERE o.business_id = ? ORDER BY o.date DESC LIMIT 20`
+  ).all(biz.id);
+  const bookings = bookingsFor(db, biz.id, 30);
+  const handoffs = db.prepare("SELECT * FROM handoffs WHERE business_id = ? ORDER BY id DESC LIMIT 20").all(biz.id);
+
+  const settingsForm = `<form method="post" action="/admin/clinics/${biz.id}/settings">
+    <div class="grid grid-2">
+      ${field('اسم العيادة', input('name', biz.name, { required: true }))}
+      ${field('الرقم التسلسلي', `<input class="input mono" value="${e(biz.serial)}" disabled>`)}
+      ${field('المدينة', input('city', biz.city))}
+      ${field('العنوان', input('address', biz.address))}
+      ${field('رقم العيادة', input('phone', biz.phone))}
+      ${field('رقم الواتساب', input('whatsapp', biz.whatsapp))}
+      ${field('المنطقة الزمنية', select('timezone', TIMEZONES, biz.timezone))}
+      ${field('العملة', select('currency', CURRENCIES, biz.currency))}
+      ${field('اسم البوت', input('bot_name', biz.bot_name))}
+    </div>
+    <div class="grid" style="margin-top:12px">
+      ${field('رسالة الترحيب', textarea('greeting', biz.greeting, { rows: 2, placeholder: 'اتركها فاضية لاستخدام الترحيب الافتراضي' }))}
+      ${checkbox('bot_enabled', biz.bot_enabled, 'البوت شغال لهذه العيادة')}
+      ${checkbox('customization_open', biz.customization_open, 'السماح للعميل بتعديل ردود البوت (فتح التخصيص الكامل)')}
+    </div>
+    <div class="btn-row" style="margin-top:14px"><button class="btn" type="submit">حفظ البيانات</button></div>
+  </form>`;
+
+  const serviceForms = services.map((s) => `<form id="svc-${s.id}" method="post" action="/admin/services/${s.id}"></form>`).join('');
+  const servicesBody = `
+    ${serviceForms}
+    ${table(['الخدمة', 'السعر', 'المدة (دقيقة)', 'الحالة', ''], services.map((s) => `<tr>
+      <td><input class="input" form="svc-${s.id}" name="name" value="${e(s.name)}" style="min-width:170px"></td>
+      <td><input class="input" form="svc-${s.id}" name="price" type="number" step="0.01" min="0" value="${e(s.price)}" style="width:100px"></td>
+      <td><input class="input" form="svc-${s.id}" name="duration_minutes" type="number" min="5" step="5" value="${e(s.duration_minutes)}" style="width:90px"></td>
+      <td><label class="check"><input form="svc-${s.id}" type="checkbox" name="active" value="1"${s.active ? ' checked' : ''}><span>مفعّلة</span></label></td>
+      <td class="btn-row">
+        <button class="btn btn-sm" form="svc-${s.id}" type="submit">حفظ</button>
+        <form method="post" action="/admin/services/${s.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form>
+      </td>
+    </tr>`), 'ما فيه خدمات بعد.')}
+    <form method="post" action="/admin/clinics/${biz.id}/services" class="grid grid-4" style="margin-top:14px">
+      ${field('خدمة جديدة', input('name', '', { placeholder: 'تنظيف الأسنان', required: true }))}
+      ${field('السعر', input('price', '0', { type: 'number', step: '0.01', min: '0' }))}
+      ${field('المدة', input('duration_minutes', '30', { type: 'number', min: '5', step: '5' }))}
+      <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة خدمة</button></div>
+    </form>`;
+
+  const doctorsBody = doctors.map((d) => `
+    <div class="card" style="box-shadow:none">
+      <div class="card-head">
+        <div><h2>${e(d.name)}</h2><p>${e(d.specialty || 'بدون تخصص محدد')}</p></div>
+        <div class="btn-row">
+          <form method="post" action="/admin/doctors/${d.id}/update" class="btn-row">
+            <input class="input" name="name" value="${e(d.name)}" style="width:150px">
+            <input class="input" name="specialty" value="${e(d.specialty || '')}" style="width:150px" placeholder="التخصص">
+            <button class="btn btn-sm" type="submit">حفظ</button>
+          </form>
+          <form method="post" action="/admin/doctors/${d.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form>
+        </div>
+      </div>
+      <div class="card-body">
+        <form method="post" action="/admin/doctors/${d.id}/hours">
+          <div class="section-title">أوقات الدوام</div>
+          ${hoursEditor(d.id, hoursOf(db, d.id))}
+          <div class="btn-row" style="margin-top:12px"><button class="btn btn-sm" type="submit">حفظ الأوقات</button></div>
+        </form>
+      </div>
+    </div>`).join('');
+
+  const daysOffBody = `
+    ${table(['التاريخ', 'الدكتور', 'السبب', ''], daysOff.map((d) => `<tr>
+      <td>${e(formatDateAr(d.date))}</td>
+      <td>${e(d.doctor_name || 'كل العيادة')}</td>
+      <td>${e(d.reason || '')}</td>
+      <td><form method="post" action="/admin/daysoff/${d.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
+    </tr>`), 'ما فيه أيام إجازة مسجلة.')}
+    <form method="post" action="/admin/clinics/${biz.id}/daysoff" class="grid grid-4" style="margin-top:14px">
+      ${field('تاريخ الإجازة', input('date', '', { type: 'date', required: true }))}
+      ${field('الدكتور (اختياري)', select('doctor_id', [{ value: '', label: 'كل العيادة' }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
+      ${field('السبب', input('reason', '', { placeholder: 'عيد وطني' }))}
+      <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة إجازة</button></div>
+    </form>`;
+
+  const staffBody = `
+    ${table(['الاسم', 'الجوال', ''], staff.map((s) => `<tr>
+      <td>${e(s.name)}</td><td><span class="mono">${e(s.phone)}</span></td>
+      <td><form method="post" action="/admin/staff/${s.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
+    </tr>`), 'ما فيه أرقام استقبال.')}
+    <form method="post" action="/admin/clinics/${biz.id}/staff" class="grid grid-3" style="margin-top:14px">
+      ${field('الاسم', input('name', '', { placeholder: 'أم عبدالله', required: true }))}
+      ${field('الجوال', input('phone', '', { placeholder: '0551234567', required: true }))}
+      <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة رقم</button></div>
+    </form>`;
+
+  const bookingsBody = table(
+    ['#', 'الموعد', 'العميل', 'الخدمة', 'الدكتور', 'الحالة', ''],
+    bookings.map((b) => `<tr>
+      <td class="mono">${b.id}</td>
+      <td>${e(formatDateAr(b.start_at.slice(0, 10)))}<div class="muted">${e(formatTimeAr(b.start_at.slice(11, 16)))}</div></td>
+      <td>${e(b.patient_name)}<div class="muted"><span class="mono">${e(b.patient_phone)}</span></div></td>
+      <td>${e(b.service_name)}</td>
+      <td>${e(b.doctor_name)}</td>
+      <td>${b.status === 'confirmed' ? badge('مؤكد', 'ok') : badge('ملغي', 'muted')}</td>
+      <td>${b.status === 'confirmed' ? `<form method="post" action="/admin/bookings/${b.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">إلغاء</button></form>` : ''}</td>
+    </tr>`), 'ما فيه حجوزات بعد. جرّب تحجز من صفحة المحادثة.');
+
+  const handoffsBody = handoffs.length ? handoffs.map((h) => `<details class="card" style="box-shadow:none">
+      <summary style="padding:12px 16px;cursor:pointer">
+        <strong>${e(h.question || 'طلب موظف')}</strong>
+        <span class="muted"> — ${e(h.customer_name || 'عميل')} ${e(h.customer_phone || '')} · ${e(h.created_at)}</span>
+      </summary>
+      <div class="card-body"><pre class="muted" style="white-space:pre-wrap;margin:0">${e(h.context || '')}</pre></div>
+    </details>`).join('') : '<div class="empty">ما فيه طلبات تحويل.</div>';
+
+  res.send(shell({
+    title: biz.name,
+    subtitle: `الرقم التسلسلي ${biz.serial} · ${biz.city || ''}`,
+    active: 'home',
+    nav: ADMIN_NAV('home'),
+    userName: 'مالك المنصة',
+    actions: `<a class="btn btn-ghost" href="/chat?b=${encodeURIComponent(biz.slug)}">تجربة البوت</a>
+      <a class="btn btn-ghost" href="/portal?serial=${encodeURIComponent(biz.serial)}">بوابة العميل</a>`,
+    body: `${flash(req)}
+    <div class="stats">
+      ${stat('الخدمات', services.length)}
+      ${stat('الدكاترة', doctors.length)}
+      ${stat('الحجوزات', bookings.length, 'آخر 30')}
+      ${stat('البوت', biz.bot_enabled ? 'يعمل' : 'متوقف')}
+    </div>
+    ${card({ title: 'بيانات العيادة', body: settingsForm })}
+    ${card({ title: 'الخدمات والأسعار', desc: 'الأسعار هنا هي اللي يجاوب بها البوت', body: servicesBody })}
+    ${card({ title: 'الدكاترة وأوقات الدوام', desc: 'المواعيد المتاحة تتحسب من هنا', body: doctorsBody + `
+      <form method="post" action="/admin/clinics/${biz.id}/doctors" class="grid grid-3" style="margin-top:14px">
+        ${field('دكتور جديد', input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
+        ${field('التخصص', input('specialty', '', { placeholder: 'تقويم أسنان' }))}
+        <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة دكتور</button></div>
+      </form>` })}
+    ${card({ title: 'أيام الإجازة', desc: 'توقف الحجز في هذا اليوم', body: daysOffBody })}
+    ${card({ title: 'أرقام الاستقبال', desc: 'تظهر للعميل عند التحويل لموظف', body: staffBody })}
+    ${card({ title: 'الحجوزات', body: bookingsBody })}
+    ${card({ title: 'طلبات التحويل لموظف', body: handoffsBody })}`,
+  }));
+});
+
+router.post('/clinics/:id/settings', (req, res) => {
+  const db = getDb();
+  const b = req.body;
+  db.prepare(
+    `UPDATE businesses SET name = ?, city = ?, address = ?, phone = ?, whatsapp = ?, timezone = ?,
+       currency = ?, bot_name = ?, greeting = ?, bot_enabled = ?, customization_open = ? WHERE id = ?`
+  ).run(
+    b.name || 'بدون اسم', b.city || null, b.address || null, b.phone || null, b.whatsapp || null,
+    b.timezone || 'Asia/Riyadh', b.currency || 'SAR', b.bot_name || 'سارة', b.greeting || null,
+    b.bot_enabled ? 1 : 0, b.customization_open ? 1 : 0, req.params.id
+  );
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تم الحفظ'));
+});
+
+router.post('/clinics/:id/services', (req, res) => {
+  const db = getDb();
+  const b = req.body;
+  if (b.name) {
+    db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
+      .run(req.params.id, b.name, Number(b.price) || 0, Number(b.duration_minutes) || 30);
+  }
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الخدمة'));
+});
+
+router.post('/services/:id', (req, res) => {
+  const db = getDb();
+  const s = db.prepare('SELECT * FROM services WHERE id = ?').get(req.params.id);
+  if (!s) return res.redirect('/admin');
+  db.prepare('UPDATE services SET name = ?, price = ?, duration_minutes = ?, active = ? WHERE id = ?')
+    .run(req.body.name || s.name, Number(req.body.price) || 0, Number(req.body.duration_minutes) || s.duration_minutes, req.body.active ? 1 : 0, s.id);
+  res.redirect(`/admin/clinics/${s.business_id}?ok=` + encodeURIComponent('تم تحديث الخدمة'));
+});
+
+router.post('/services/:id/delete', (req, res) => {
+  const db = getDb();
+  const s = db.prepare('SELECT * FROM services WHERE id = ?').get(req.params.id);
+  if (s) {
+    const used = db.prepare('SELECT COUNT(*) c FROM bookings WHERE service_id = ?').get(s.id).c;
+    if (used) {
+      db.prepare('UPDATE services SET active = 0 WHERE id = ?').run(s.id);
+    } else {
+      db.prepare('DELETE FROM services WHERE id = ?').run(s.id);
+    }
+  }
+  res.redirect(`/admin/clinics/${s.business_id}?ok=` + encodeURIComponent('تم حذف الخدمة'));
+});
+
+router.post('/clinics/:id/doctors', (req, res) => {
+  const db = getDb();
+  if (req.body.name) {
+    const info = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
+      .run(req.params.id, req.body.name, req.body.specialty || null);
+    const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+    for (let wd = 0; wd <= 4; wd++) ins.run(info.lastInsertRowid, wd, '09:00', '17:00');
+  }
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الدكتور'));
+});
+
+router.post('/doctors/:id/update', (req, res) => {
+  const db = getDb();
+  const d = db.prepare('SELECT * FROM doctors WHERE id = ?').get(req.params.id);
+  if (!d) return res.redirect('/admin');
+  db.prepare('UPDATE doctors SET name = ?, specialty = ? WHERE id = ?')
+    .run(req.body.name || d.name, req.body.specialty || null, d.id);
+  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم تحديث الدكتور'));
+});
+
+router.post('/doctors/:id/hours', (req, res) => {
+  const db = getDb();
+  const d = db.prepare('SELECT * FROM doctors WHERE id = ?').get(req.params.id);
+  if (!d) return res.redirect('/admin');
+  saveHours(db, d.id, req.body);
+  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حفظ أوقات الدوام'));
+});
+
+router.post('/doctors/:id/delete', (req, res) => {
+  const db = getDb();
+  const d = db.prepare('SELECT * FROM doctors WHERE id = ?').get(req.params.id);
+  if (d) {
+    const used = db.prepare("SELECT COUNT(*) c FROM bookings WHERE doctor_id = ? AND status = 'confirmed'").get(d.id).c;
+    if (used) db.prepare('UPDATE doctors SET active = 0 WHERE id = ?').run(d.id);
+    else db.prepare('DELETE FROM doctors WHERE id = ?').run(d.id);
+  }
+  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حذف الدكتور'));
+});
+
+router.post('/clinics/:id/daysoff', (req, res) => {
+  const db = getDb();
+  if (req.body.date) {
+    db.prepare('INSERT INTO days_off (business_id, doctor_id, date, reason) VALUES (?, ?, ?, ?)')
+      .run(req.params.id, req.body.doctor_id ? Number(req.body.doctor_id) : null, req.body.date, req.body.reason || null);
+  }
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الإجازة'));
+});
+
+router.post('/daysoff/:id/delete', (req, res) => {
+  const db = getDb();
+  const row = db.prepare('SELECT * FROM days_off WHERE id = ?').get(req.params.id);
+  if (row) db.prepare('DELETE FROM days_off WHERE id = ?').run(row.id);
+  res.redirect(`/admin/clinics/${row ? row.business_id : ''}?ok=` + encodeURIComponent('تم الحذف'));
+});
+
+router.post('/clinics/:id/staff', (req, res) => {
+  const db = getDb();
+  if (req.body.name && req.body.phone) {
+    db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)')
+      .run(req.params.id, req.body.name, req.body.phone);
+  }
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الرقم'));
+});
+
+router.post('/staff/:id/delete', (req, res) => {
+  const db = getDb();
+  const row = db.prepare('SELECT * FROM staff_contacts WHERE id = ?').get(req.params.id);
+  if (row) db.prepare('DELETE FROM staff_contacts WHERE id = ?').run(row.id);
+  res.redirect(`/admin/clinics/${row ? row.business_id : ''}?ok=` + encodeURIComponent('تم الحذف'));
+});
+
+router.post('/bookings/:id/cancel', (req, res) => {
+  const db = getDb();
+  const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+  if (b) db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(b.id);
+  res.redirect(`/admin/clinics/${b ? b.business_id : ''}?ok=` + encodeURIComponent('تم إلغاء الحجز'));
+});
+
+module.exports = router;
