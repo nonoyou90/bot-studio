@@ -9,26 +9,44 @@ const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const notifications = require('../lib/notifications');
 const push = require('../lib/push');
+const verify = require('../lib/verify');
+const providers = require('../lib/providers');
 
 const router = express.Router();
 router.use(staff.requireStaff);
 
-const CHANNEL_LABEL = { inapp: 'داخل المنصة', whatsapp: 'واتساب', email: 'إيميل' };
-const STATUS_LABEL = { sent: ['أُرسل', 'ok'], blocked: ['محجوب', 'muted'], failed: ['فشل', 'danger'], sending: ['قيد الإرسال', 'warn'] };
+const CHANNEL_LABEL = { inapp: 'داخل المنصة', whatsapp: 'واتساب', email: 'إيميل', sms: 'رسائل SMS' };
+const STATUS_LABEL = {
+  sent: ['أُرسل', 'ok'], blocked: ['محجوب', 'muted'], failed: ['فشل', 'danger'],
+  sending: ['قيد الإرسال', 'warn'], skipped: ['ما انرسل', 'warn'],
+};
+const REASON_LABEL = {
+  unverified_target: 'الرقم مو مؤكد',
+  provider_not_configured: 'المزوّد مو مضبوط',
+  no_recipient: 'ما فيه وجهة',
+};
 
-function box(name, checked, label) {
+function box(name, checked, label, disabled, reason) {
+  if (disabled) {
+    // A channel with no provider cannot be switched on: the box is dead and the
+    // old value rides along untouched.
+    return `<label class="check check-off" title="${e(reason || '')}"><input type="checkbox"${checked ? ' checked' : ''} disabled>` +
+      `<input type="hidden" name="${e(name)}" value="${checked ? '1' : ''}"><span>${e(label)}</span></label>`;
+  }
   return `<label class="check"><input type="checkbox" name="${e(name)}" value="1"${checked ? ' checked' : ''}><span>${e(label)}</span></label>`;
 }
 
-function prefRows(prefs) {
+function prefRows(prefs, truth) {
+  const off = (channel) => (truth && truth[channel] && truth[channel].live === false);
+  const why = (channel) => (off(channel) ? (truth[channel].missing || 'مو مفعّل') : '');
   return notifications.KINDS.map((kind) => {
     const p = prefs[kind.key];
     return `<tr>
       <td><strong>${e(kind.label)}</strong><div class="muted">${e(kind.hint)}</div></td>
       <td>${box('inapp_' + kind.key, p.inapp, 'داخل المنصة')}</td>
       <td>${box('push_' + kind.key, p.push, 'الموبايل')}</td>
-      <td>${box('whatsapp_' + kind.key, p.whatsapp, 'واتساب')}</td>
-      <td>${box('email_' + kind.key, p.email, 'إيميل')}</td>
+      <td>${box('whatsapp_' + kind.key, p.whatsapp, 'واتساب', off('whatsapp'), why('whatsapp'))}</td>
+      <td>${box('email_' + kind.key, p.email, 'إيميل', off('email'), why('email'))}</td>
     </tr>`;
   });
 }
@@ -50,11 +68,19 @@ router.get('/', (req, res) => {
   const todayCount = db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE business_id = ? AND day = ?').get(bid, today).c;
   const logRows = db.prepare('SELECT * FROM notification_log WHERE business_id = ? ORDER BY id DESC LIMIT 20').all(bid);
 
+  // What can actually leave this clinic right now, and whose number proved
+  // itself. Both panels read from the same source the sender does.
+  verify.ensureDefaults(db, bid);
+  const truth = providers.state(db, bid);
+  const vsum = verify.summary(db, bid);
+  const liveCount = ['push', 'email', 'sms', 'whatsapp'].filter((key) => truth[key].live).length;
+  const L = (href) => pages.link(href, scope);
+
   const eventsCard = card({
     title: 'الأحداث والقنوات',
     desc: 'لكل حدث تختار يوصل فين. اللي مو مفعّل ما ينرسل أصلًا، حتى لو كان الحدث صار.',
     body: `<form method="post" action="${e(pages.link('/notifications/save', scope))}">
-      <div class="notif-prefs">${table(['الحدث', 'داخل المنصة', 'الموبايل', 'واتساب', 'إيميل'], prefRows(prefs), 'ما فيه أحداث.')}</div>
+      <div class="notif-prefs">${table(['الحدث', 'داخل المنصة', 'الموبايل', 'واتساب', 'إيميل'], prefRows(prefs, truth), 'ما فيه أحداث.')}</div>
       <div class="form-grid" style="margin-top:14px">
         ${field('ساعات الهدوء من', input('quiet_from', st.quiet_from || '', { type: 'time' }), 'ما ينرسل خلالها شي')}
         ${field('إلى', input('quiet_to', st.quiet_to || '', { type: 'time' }))}
@@ -74,11 +100,11 @@ router.get('/', (req, res) => {
 
   const channelsCard = card({
     title: 'وجهة الإرسال',
-    desc: 'ما نرسل واتساب ولا إيميل إلا بعد ما توافق، وكل إرسال ينحفظ في السجل.',
+    desc: 'الرقم أو الإيميل ما يستقبل شي قبل ما يتأكد بكود. تأكيد الأرقام تحت.',
     body: `<form method="post" action="${e(pages.link('/notifications/save', scope))}">
       <div class="form-grid compact">
-        ${field('جوال الإشعارات', input('notify_phone', st.notify_phone || '', { placeholder: '05xxxxxxxx' }), 'رقم صاحب العيادة')}
-        ${field('إيميل الإشعارات', input('notify_email', st.notify_email || '', { type: 'email', placeholder: 'owner@clinic.com' }))}
+        ${field('جوال الإشعارات', `<input class="input input-ltr" dir="ltr" name="notify_phone" value="${e(st.notify_phone || '')}" placeholder="05xxxxxxxx">`, 'رقم صاحب العيادة')}
+        ${field('إيميل الإشعارات', `<input class="input input-ltr" dir="ltr" type="email" name="notify_email" value="${e(st.notify_email || '')}" placeholder="owner@clinic.com">`)}
       </div>
       <div class="checks-row">
         ${box('whatsapp_optin', st.whatsapp_optin, 'أوافق على واتساب')}
@@ -91,7 +117,86 @@ router.get('/', (req, res) => {
     </form>`,
   });
 
+  const teamRows = db.prepare('SELECT id, name, phone, role FROM staff_contacts WHERE business_id = ? ORDER BY id').all(bid);
+  const teamChannels = ['whatsapp', 'email'].concat(truth.sms.live ? ['sms'] : []);
+  const ROLE_LABEL = { owner: 'مالك', doctor: 'دكتور', staff: 'استقبال' };
+  const addrFields = (staffId, channel, row) => `<input type="hidden" name="staff_id" value="${staffId}">
+      <input type="hidden" name="channel" value="${e(channel)}">
+      <input class="input input-sm input-ltr" name="address" dir="ltr" value="${e(row ? row.address : '')}" placeholder="${channel === 'email' ? 'owner@clinic.com' : '05xxxxxxxx'}" aria-label="العنوان">
+      <button class="btn btn-sm btn-ghost" type="submit">${row ? 'حفظ' : 'إضافة'}</button>`;
+  const addrForm = (staffId, channel, row) => {
+    const form = (inner) => `<form method="post" action="${e(L('/notifications/verify/address'))}" class="addr-form">${inner}</form>`;
+    if (!row) return form(addrFields(staffId, channel, row));
+    return `<div class="addr-line"><span class="mono addr" dir="ltr">${e(row.address).replace('@', '@<wbr>')}</span>
+      <details class="addr-edit"><summary>تغيير</summary>${form(addrFields(staffId, channel, row))}</details>
+    </div>`;
+  };
+  const actionCell = (row) => {
+    if (!row) return '<span class="muted tiny">احفظ العنوان أول</span>';
+    if (row.state === 'verified') {
+      return `<form method="post" action="${e(L('/notifications/verify/revoke'))}"><input type="hidden" name="target_id" value="${row.id}"><button class="btn btn-sm btn-ghost" type="submit">إلغاء التأكيد</button></form>`;
+    }
+    const send = row.state === 'pending'
+      ? `<form method="post" action="${e(L('/notifications/verify/send'))}"><input type="hidden" name="target_id" value="${row.id}"><button class="linkish" type="submit">أرسل كود جديد</button></form>`
+      : `<form method="post" action="${e(L('/notifications/verify/send'))}"><input type="hidden" name="target_id" value="${row.id}"><button class="btn btn-sm" type="submit">أرسل كود</button></form>`;
+    if (row.state !== 'pending') return send;
+    const dev = verify.lastDevCode(bid, row.id);
+    return `<div class="verify-row">
+      <form method="post" action="${e(L('/notifications/verify/check'))}" class="code-form">
+        <input type="hidden" name="target_id" value="${row.id}">
+        <input class="input input-code mono" name="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" aria-label="كود التحقق">
+        <button class="btn btn-sm" type="submit">تأكيد</button>
+      </form>${send}
+      ${dev ? `<div class="dev-note"><span class="dev-tag">بيانات تطوير فقط</span>الكود <strong class="mono">${e(dev)}</strong></div>` : ''}
+    </div>`;
+  };
+  const teamTable = table(['العضو', 'العنوان', 'الحالة', 'التحقق'], teamRows.flatMap((person) => teamChannels.map((channel, index) => {
+    const row = verify.target(db, bid, person.id, channel);
+    const state = row ? row.state : 'unverified';
+    const stateBadge = state === 'verified' ? badge('مؤكد', 'ok')
+      : (state === 'pending' ? badge('بانتظار الكود', 'warn') : badge('غير مؤكد', 'muted'));
+    return `<tr>
+      ${index === 0 ? `<td rowspan="${teamChannels.length}" class="nowrap"><strong>${e(person.name)}</strong><div class="muted tiny">${e(ROLE_LABEL[person.role] || 'استقبال')}</div></td>` : ''}
+      <td><div class="muted tiny">${e(verify.CHANNEL_LABEL[channel] || channel)}</div>${addrForm(person.id, channel, row)}</td>
+      <td>${stateBadge}${row && row.verified_at ? `<div class="muted tiny">${e(stamp(row.verified_at).slice(0, 10))}</div>` : ''}</td>
+      <td>${actionCell(row)}</td>
+    </tr>`;
+  })), 'ما فيه أعضاء فريق.');
+  const teamPanel = panel({
+    key: 'team',
+    title: 'أرقام الفريق والتحقق',
+    summary: vsum.verified + ' من ' + vsum.total + ' مؤكد · ' + teamRows.length + ' عضو',
+    open: vsum.pending > 0,
+    body: `<p class="muted tiny" style="margin:0 0 10px">ما ينرسل واتساب ولا إيميل على رقم إلا بعد ما يرجع منه الكود: 6 أرقام، صالح 10 دقائق، ومحاولات محدودة.</p>${teamTable}`,
+  });
+
   const devices = push.devices(db, bid, viewer.staffId).length;
+
+  const TRUTH_NAME = { push: 'إشعارات الموبايل', email: 'إيميل', sms: 'رسائل SMS', whatsapp: 'واتساب' };
+  const TRUTH_USE = { push: 'تنبيه على جهاز الموظف', email: 'رسائل الإشعارات', sms: 'أكواد التحقق', whatsapp: 'أكواد التحقق والتنبيهات' };
+  const truthRow = (key) => {
+    const entry = truth[key];
+    const state = entry.live ? badge('جاهز', 'ok') : badge(providers.reasonLabel(entry.reason), 'warn');
+    const extra = entry.live
+      ? (key === 'push' ? entry.devices + ' جهاز'
+        : (key === 'whatsapp' ? (entry.templates && entry.templates.auth ? 'قالب الكود: ' + entry.templates.auth : 'ما فيه قالب كود مسجل')
+          : 'مضبوط'))
+      : (entry.missing || '');
+    return `<div class="truth-row">
+      <div><div class="truth-name">${e(TRUTH_NAME[key])}</div><div class="muted tiny">${e(TRUTH_USE[key])}</div></div>
+      <div class="truth-state">${state}<div class="muted tiny">${e(extra)}</div></div>
+    </div>`;
+  };
+  const templateForm = truth.whatsapp.live ? `<form method="post" action="${e(L('/notifications/templates'))}" class="tpl-form">
+      ${field('قالب كود التحقق', input('wa_template_auth', st.wa_template_auth || '', { placeholder: 'otp_code' }))}
+      ${field('قالب التنبيهات', input('wa_template_alert', st.wa_template_alert || '', { placeholder: 'staff_alert' }))}
+      <button class="btn btn-sm" type="submit">حفظ القوالب</button>
+    </form>` : '';
+  const truthCard = card({
+    title: 'حالة القنوات',
+    desc: 'الحالة من الإعدادات نفسها، مو من مفتاح في الشاشة. اللي مو مضبوط ما ينفع يتفعّل.',
+    body: `<div class="truth-list">${['push', 'email', 'sms', 'whatsapp'].map(truthRow).join('')}</div>${templateForm}`,
+  });
   const pushCard = card({
     title: 'إشعارات الموبايل',
     desc: 'إشعار على جهاز الموظف يفتح المحادثة نفسها. الإذن ينطلب من هنا بس.',
@@ -126,7 +231,7 @@ router.get('/', (req, res) => {
         <td class="mono">${e(stamp(row.created_at))}</td>
         <td>${e(row.channel === 'digest' ? 'ملخص' : (CHANNEL_LABEL[row.channel] || row.channel))}</td>
         <td>${badge(status[0], status[1])}</td>
-        <td class="muted">${e(row.reason || '')}</td>
+        <td class="muted">${e(REASON_LABEL[row.reason] || row.reason || '')}</td>
         <td class="mono">${e(row.detail || '')}</td>
       </tr>`;
     }), 'ما فيه إرسال بعد. جرّب «إشعار تجريبي».')}`,
@@ -144,13 +249,15 @@ router.get('/', (req, res) => {
     ${band([
       { label: 'غير مقروء', value: String(unread) },
       { label: 'إشعارات اليوم', value: String(todayCount) },
-      { label: 'واتساب', value: st.whatsapp_optin && st.notify_phone ? 'مفعّل' : 'موقف' },
-      { label: 'إيميل', value: st.email_optin && st.notify_email ? 'مفعّل' : 'موقف' },
+      { label: 'قنوات جاهزة', value: liveCount + ' من 4' },
+      { label: 'أرقام مؤكدة', value: vsum.verified + ' من ' + vsum.total },
       { label: 'أجهزة الإشعار', value: String(devices) },
     ])}
     ${cols(
-      `${eventsCard}`,
+      `${eventsCard}
+      ${teamPanel}`,
       `${channelsCard}
+      ${truthCard}
       ${pushCard}
       ${logPanel}`
     )}`,
@@ -163,7 +270,86 @@ router.post('/save', (req, res) => {
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   notifications.savePrefs(db, scope.businessId, req.body);
   notifications.saveSettings(db, scope.businessId, req.body);
+  // The two address fields on this form are the owner's own targets. A new
+  // number is a new claim: it goes back to unverified until a code comes from it.
+  const owner = notifications.ownerOf(db, scope.businessId);
+  if (owner) {
+    if (req.body.notify_phone) verify.setAddress(db, scope.businessId, owner.id, 'whatsapp', req.body.notify_phone);
+    if (req.body.notify_email) verify.setAddress(db, scope.businessId, owner.id, 'email', req.body.notify_email);
+  }
   res.redirect(pages.link('/notifications', scope, { ok: 'انحفظت إعدادات الإشعارات.' }));
+});
+
+// The two Meta template names, kept apart from the rest of the settings so a
+// small form cannot blank the big one.
+router.post('/templates', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  notifications.saveTemplates(db, scope.businessId, req.body);
+  res.redirect(pages.link('/notifications', scope, { ok: 'انحفظت أسماء القوالب.' }));
+});
+
+/* ---------------- proving an address ---------------- */
+
+router.post('/verify/address', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const staffId = Number(req.body.staff_id);
+  const channel = String(req.body.channel || '');
+  if (!['whatsapp', 'sms', 'email'].includes(channel)) {
+    return res.redirect(pages.link('/notifications', scope, { err: 'قناة غير معروفة.' }));
+  }
+  const clean = verify.clean(channel, req.body.address);
+  if (String(req.body.address || '').trim() && !clean) {
+    return res.redirect(pages.link('/notifications', scope, {
+      err: channel === 'email' ? 'الإيميل مو صحيح.' : 'الرقم مو صحيح، اكتبه مع رمز الدولة.',
+    }));
+  }
+  verify.setAddress(db, scope.businessId, staffId, channel, clean);
+  const note = clean ? 'انحفظ. أرسل كود عشان يتأكد قبل ما يوصله شي.' : 'انحذف العنوان.';
+  res.redirect(pages.link('/notifications', scope, { ok: note }));
+});
+
+router.post('/verify/send', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  let out;
+  try {
+    out = await verify.send(db, scope.businessId, Number(req.body.target_id));
+  } catch (err) {
+    out = { ok: false, error: String(err.message || 'send_failed') };
+  }
+  if (!out.ok) {
+    const note = out.error === 'cooldown' ? 'انتظر ' + (out.wait || 60) + ' ثانية قبل كود جديد.' : verify.label(out.error);
+    return res.redirect(pages.link('/notifications', scope, { err: note }));
+  }
+  const note = out.delivered
+    ? 'انرسل كود على ' + verify.mask(out.target.address) + '. صالح 10 دقائق.'
+    : 'ما فيه مزوّد يرسل الكود (' + providers.reasonLabel(out.reason) + ')، فالكود ظاهر تحت بعلامة بيانات تطوير فقط.';
+  res.redirect(pages.link('/notifications', scope, { ok: note }));
+});
+
+router.post('/verify/check', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const out = verify.check(db, scope.businessId, Number(req.body.target_id), req.body.code);
+  if (!out.ok) {
+    const note = out.error === 'wrong' ? 'الكود غلط. باقي ' + out.left + ' محاولة.' : verify.label(out.error);
+    return res.redirect(pages.link('/notifications', scope, { err: note }));
+  }
+  res.redirect(pages.link('/notifications', scope, { ok: 'تم التأكيد. الرقم صار يستقبل إشعارات.' }));
+});
+
+router.post('/verify/revoke', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const out = verify.revoke(db, scope.businessId, Number(req.body.target_id));
+  res.redirect(pages.link('/notifications', scope, out.ok ? { ok: 'انلغى التأكيد، والرقم رجع غير مؤكد.' } : { err: 'ما لقينا الرقم.' }));
 });
 
 router.post('/read', (req, res) => {
@@ -190,10 +376,10 @@ router.post('/test', (req, res) => {
     href: '/notifications',
   }, { dedupeKey: 'test:' + Date.now() });
   const sent = (out.sent || []).filter((row) => row && row.status === 'sent').length;
-  const blocked = (out.sent || []).filter((row) => row && row.status === 'blocked').length;
+  const held = (out.sent || []).filter((row) => row && (row.status === 'blocked' || row.status === 'skipped')).length;
   const note = sent
     ? 'انرسل إشعار تجريبي على ' + sent + ' قناة.'
-    : (blocked ? 'انحفظ الإشعار داخل المنصة، و' + blocked + ' قناة محجوبة — شوف السبب في سجل الإرسال.' : 'انحفظ الإشعار داخل المنصة.');
+    : (held ? 'انحفظ الإشعار داخل المنصة، و' + held + ' قناة ما انرسل عليها — شوف السبب في سجل الإرسال.' : 'انحفظ الإشعار داخل المنصة.');
   res.redirect(pages.link('/notifications', scope, { ok: note }));
 });
 

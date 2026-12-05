@@ -98,6 +98,20 @@ function saveSettings(db, businessId, body) {
   return settings(db, businessId);
 }
 
+// Only the two WhatsApp template names: a business-initiated message needs an
+// approved template, one for the code and one for the alert.
+function saveTemplates(db, businessId, body) {
+  const b = body || {};
+  settings(db, businessId);
+  db.prepare("UPDATE notification_settings SET wa_template_auth = ?, wa_template_alert = ?, updated_at = datetime('now') WHERE business_id = ?")
+    .run(
+      String(b.wa_template_auth || '').trim().slice(0, 60) || null,
+      String(b.wa_template_alert || '').trim().slice(0, 60) || null,
+      businessId
+    );
+  return settings(db, businessId);
+}
+
 function prefs(db, businessId) {
   const rows = db.prepare('SELECT * FROM notification_prefs WHERE business_id = ?').all(businessId);
   const map = {};
@@ -298,8 +312,21 @@ function deliver(db, businessId, row, channel, allowed, st, now, transport, tz, 
   if (!allowed) return log(db, businessId, row.id, channel, 'blocked', 'pref_off', null, at.day);
   if (channel === 'whatsapp' && !st.whatsapp_optin) return log(db, businessId, row.id, channel, 'blocked', 'no_optin', null, at.day);
   if (channel === 'email' && !st.email_optin) return log(db, businessId, row.id, channel, 'blocked', 'no_optin', null, at.day);
-  const to = opts.to || (channel === 'whatsapp' ? st.notify_phone : st.notify_email);
-  if (!to) return log(db, businessId, row.id, channel, 'blocked', 'no_recipient', null, at.day);
+  // The address has to be one that proved itself: a number typed into a staff
+  // record receives nothing until a code came back from it.
+  const recipient = opts.recipient || null;
+  const proved = opts.to ? null : require('./verify').verifiedTarget(db, businessId, recipient && recipient.id, channel);
+  const to = opts.to || (proved ? proved.address : null);
+  if (!to) {
+    return log(db, businessId, row.id, channel, 'skipped', 'unverified_target',
+      recipient ? recipient.name : null, at.day);
+  }
+  // No provider, no send: the attempt is on the record with the reason.
+  const provider = opts.provider || null;
+  if (provider && provider.live === false) {
+    return log(db, businessId, row.id, channel, 'skipped', 'provider_not_configured',
+      provider.missing || provider.reason || null, at.day);
+  }
   if (inQuietHours(st, now, tz)) return log(db, businessId, row.id, channel, 'blocked', 'quiet_hours', null, at.day);
   if (!opts.escalation && st.digest_hour) return log(db, businessId, row.id, channel, 'blocked', 'digest_mode', null, at.day);
   if (outboundToday(db, businessId, at.day) >= st.daily_cap) return log(db, businessId, row.id, channel, 'blocked', 'daily_cap', null, at.day);
@@ -414,9 +441,19 @@ function emit(db, businessId, event, options) {
   );
   const row = db.prepare('SELECT * FROM notifications WHERE id = ?').get(info.lastInsertRowid);
   const transport = opts.transport || defaultTransport;
+  // Who the phone and the inbox belong to: the person the event is addressed
+  // to, or the owner when it is a broadcast. An injected transport is a stub
+  // network, so the provider check only applies on the real path.
+  const dialRecipient = recipient || ownerOf(db, businessId);
+  const providerStates = opts.providers || (opts.transport ? null : require('./providers').state(db, businessId));
+  const dial = (channel) => ({
+    muted: muted.muted,
+    recipient: dialRecipient,
+    provider: providerStates ? providerStates[channel] : null,
+  });
   const sent = [
-    deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz, { muted: muted.muted }),
-    deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz, { muted: muted.muted }),
+    deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz, dial('whatsapp')),
+    deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz, dial('email')),
   ];
   const push = deliverPush(db, businessId, row, pref, st, now, tz, muted.muted, recipient, opts);
   return { ok: true, notification: row, sent, push, recipient, muted };
@@ -442,20 +479,26 @@ function escalate(db, businessId, options) {
   const owner = ownerOf(db, businessId);
   const pref = prefs(db, businessId).handoff;
   const transport = opts.transport || defaultTransport;
+  const providerStates = opts.providers || (opts.transport ? null : require('./providers').state(db, businessId));
   const out = [];
   for (const row of rows) {
     const to = owner ? owner.name : 'المالك';
     db.prepare("UPDATE notifications SET escalated_at = datetime('now'), escalated_to = ? WHERE id = ?").run(to, row.id);
+    // Escalation goes to the owner's own proven address, never to a number that
+    // was only typed somewhere.
     const delivered = [
       deliver(db, businessId, row, 'whatsapp', pref.whatsapp, st, now, transport, tz, {
-        to: (owner && owner.phone) || st.notify_phone, escalation: true, subject: 'تصعيد: ',
+        recipient: owner, escalation: true, subject: 'تصعيد: ',
+        provider: providerStates ? providerStates.whatsapp : null,
       }),
       deliver(db, businessId, row, 'email', pref.email, st, now, transport, tz, {
-        to: st.notify_email, escalation: true, subject: 'تصعيد: ',
+        recipient: owner, escalation: true, subject: 'تصعيد: ',
+        provider: providerStates ? providerStates.email : null,
       }),
     ];
     const status = delivered.some((entry) => entry && entry.status === 'sent') ? 'sent'
-      : delivered.some((entry) => entry && entry.status === 'sending') ? 'sending' : 'blocked';
+      : delivered.some((entry) => entry && entry.status === 'sending') ? 'sending'
+      : delivered.some((entry) => entry && entry.status === 'skipped') ? 'skipped' : 'blocked';
     const esc = db.prepare(
       'INSERT INTO notification_escalations (business_id, notification_id, session_id, to_name, to_phone, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
     ).run(businessId, row.id, row.session_id || null, to, (owner && owner.phone) || st.notify_phone || null,
@@ -561,16 +604,23 @@ function maybeDigest(db, businessId, options) {
 
   const text = digestText(rows);
   const transport = opts.transport || defaultTransport;
+  const providerStates = opts.providers || (opts.transport ? null : require('./providers').state(db, businessId));
+  const owner = ownerOf(db, businessId);
   const sent = [];
   const wants = ['whatsapp', 'email'].filter((channel) => {
     const anyKind = KIND_KEYS.some((kind) => prefs(db, businessId)[kind][channel]);
     return anyKind;
   });
   for (const channel of wants) {
-    const target = channel === 'whatsapp' ? st.notify_phone : st.notify_email;
+    const proved = owner ? require('./verify').verifiedTarget(db, businessId, owner.id, channel) : null;
+    const target = proved ? proved.address : null;
     const optin = channel === 'whatsapp' ? st.whatsapp_optin : st.email_optin;
     if (!optin) { sent.push(log(db, businessId, null, 'digest', 'blocked', 'no_optin', channel, at.day)); continue; }
-    if (!target) { sent.push(log(db, businessId, null, 'digest', 'blocked', 'no_recipient', channel, at.day)); continue; }
+    if (!target) { sent.push(log(db, businessId, null, 'digest', 'skipped', 'unverified_target', channel, at.day)); continue; }
+    if (providerStates && providerStates[channel] && providerStates[channel].live === false) {
+      sent.push(log(db, businessId, null, 'digest', 'skipped', 'provider_not_configured', providerStates[channel].missing || channel, at.day));
+      continue;
+    }
     if (inQuietHours(st, now, tz)) { sent.push(log(db, businessId, null, 'digest', 'blocked', 'quiet_hours', channel, at.day)); continue; }
     if (outboundToday(db, businessId, at.day) >= st.daily_cap) { sent.push(log(db, businessId, null, 'digest', 'blocked', 'daily_cap', channel, at.day)); continue; }
     const result = channel === 'whatsapp'
@@ -639,7 +689,7 @@ function tick(db, businessId, options) {
 
 module.exports = {
   KINDS, KIND_KEYS, CHANNELS,
-  settings, saveSettings, prefs, savePrefs,
+  settings, saveSettings, saveTemplates, prefs, savePrefs,
   emit, list, groups, unread, markRead, markAllRead,
   maybeDigest, checkLimits, tick, inQuietHours, outboundToday, log, local, timezoneOf, digestText,
   defaultTransport, linkFor, linkLabel, messageText,

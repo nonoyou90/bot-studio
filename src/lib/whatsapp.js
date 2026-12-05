@@ -260,11 +260,57 @@ async function sendToCustomer(db, businessId, phone, text, options) {
   return sendText(row, phone, text, options);
 }
 
+// A business-initiated WhatsApp message needs a template Meta approved. The two
+// names live in the clinic's own notification settings: one for the code, one
+// for an alert. Without a connection there is nothing to send them on.
+function templates(db, businessId) {
+  let row = null;
+  try {
+    row = db.prepare('SELECT wa_template_auth, wa_template_alert FROM notification_settings WHERE business_id = ?').get(businessId);
+  } catch (err) {
+    row = null;
+  }
+  return { auth: (row && row.wa_template_auth) || null, alert: (row && row.wa_template_alert) || null };
+}
+
+async function sendTemplate(db, businessId, phone, name, params, options) {
+  const row = channels.get(db, businessId, 'whatsapp');
+  if (!row || !row.connected || !row.token) return { ok: false, error: 'not_connected' };
+  const opts = options || {};
+  const number = String(phone || '').replace(/[^\d]/g, '');
+  if (!number) return { ok: false, error: 'رقم المستلم غير صحيح.' };
+  const components = [{ type: 'body', parameters: (params || []).map((p) => ({ type: 'text', text: String(p) })) }];
+  // An authentication template also fills the copy-code button.
+  if (opts.kind === 'auth') {
+    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String((params || [])[0] || '') }] });
+  }
+  const res = await graph('/' + encodeURIComponent(row.phone_number_id) + '/messages', {
+    method: 'POST',
+    token: row.token,
+    fetchImpl: opts.fetchImpl,
+    body: {
+      messaging_product: 'whatsapp',
+      to: number,
+      type: 'template',
+      template: {
+        name: String(name),
+        language: { code: String(opts.language || process.env.WA_TEMPLATE_LANG || 'ar') },
+        components,
+      },
+    },
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  const list = (res.data && res.data.messages) || [];
+  return { ok: true, messageId: (list[0] && list[0].id) || null };
+}
+
 module.exports = {
   GRAPH,
   graph,
   check,
   sendText,
+  sendTemplate,
+  templates,
   verifySignature,
   parseWebhook,
   verifyChallenge,

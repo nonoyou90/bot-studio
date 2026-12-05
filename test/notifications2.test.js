@@ -17,8 +17,16 @@ function addClinic(db, name, serial, phone) {
     `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(name, serial.toLowerCase(), 'الرياض', phone, phone, TZ, 'SAR', serial, 'سارة').lastInsertRowid;
-  db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)').run(id, 'الاستقبال', phone);
-  return { id, serial, phone };
+  const staffId = db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)').run(id, 'الاستقبال', phone).lastInsertRowid;
+  prove(db, id, staffId, 'whatsapp', phone);
+  prove(db, id, staffId, 'email', 'owner@clinic.com');
+  return { id, serial, phone, staffId };
+}
+
+// A send only leaves on an address that proved itself; the fixtures start there.
+function prove(db, businessId, staffId, channel, address) {
+  return db.prepare("INSERT INTO contact_targets (business_id, staff_id, channel, address, state, verified_at) VALUES (?, ?, ?, ?, 'verified', datetime('now'))")
+    .run(businessId, staffId, channel, address).lastInsertRowid;
 }
 
 function fixture() {
@@ -38,8 +46,10 @@ function fakeTransport() {
 }
 
 function addStaff(db, businessId, name, phone) {
-  return db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)')
+  const staffId = db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)')
     .run(businessId, name, phone).lastInsertRowid;
+  if (phone) prove(db, businessId, staffId, 'whatsapp', phone);
+  return staffId;
 }
 
 let sessionCounter = 0;

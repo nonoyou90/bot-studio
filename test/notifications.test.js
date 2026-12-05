@@ -28,8 +28,13 @@ function addClinic(db, name, serial, phone) {
     .run(id, 'د. نورة العتيبي').lastInsertRowid;
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
   for (let wd = 0; wd < 7; wd++) hours.run(doctorId, wd, '09:00', '12:00');
-  db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)').run(id, 'الاستقبال', phone);
-  return { id, serviceId, doctorId, serial, phone };
+  const staffId = db.prepare('INSERT INTO staff_contacts (business_id, name, phone) VALUES (?, ?, ?)').run(id, 'الاستقبال', phone).lastInsertRowid;
+  // A send needs an address that proved itself, so these fixtures start with
+  // the clinic's own number and inbox already verified.
+  const prove = db.prepare("INSERT INTO contact_targets (business_id, staff_id, channel, address, state, verified_at) VALUES (?, ?, ?, ?, 'verified', datetime('now'))");
+  prove.run(id, staffId, 'whatsapp', phone);
+  prove.run(id, staffId, 'email', 'owner@clinic.com');
+  return { id, serviceId, doctorId, serial, phone, staffId };
 }
 
 function fixture() {

@@ -509,6 +509,37 @@ CREATE TABLE IF NOT EXISTS app_keys (
   value TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- One address per person per channel, with its own proof state. A number typed
+-- into a staff record is a claim until an OTP comes back from it.
+CREATE TABLE IF NOT EXISTS contact_targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  staff_id INTEGER NOT NULL REFERENCES staff_contacts(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL,
+  address TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'unverified',
+  verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_contact_target ON contact_targets(business_id, staff_id, channel);
+
+-- The code itself is never stored: a hash and a per-code salt are.
+CREATE TABLE IF NOT EXISTS contact_otps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  target_id INTEGER NOT NULL REFERENCES contact_targets(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL,
+  address TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_contact_otps_target ON contact_otps(target_id, id);
 `;
 
 function migrate(db) {
@@ -567,6 +598,8 @@ function migrate(db) {
   add('notification_prefs', 'push', 'push INTEGER NOT NULL DEFAULT 1');
   add('notification_settings', 'base_url', 'base_url TEXT');
   add('notification_settings', 'escalate_minutes', 'escalate_minutes INTEGER NOT NULL DEFAULT 5');
+  add('notification_settings', 'wa_template_auth', 'wa_template_auth TEXT');
+  add('notification_settings', 'wa_template_alert', 'wa_template_alert TEXT');
   add('handoffs', 'handled_at', 'handled_at TEXT');
   add('handoffs', 'updated_at', 'updated_at TEXT');
 }
