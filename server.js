@@ -199,6 +199,7 @@ app.post('/api/sessions/:id/messages', async (req, res) => {
 /* ---------------- admin & portal ---------------- */
 
 app.use('/admin', require('./src/routes/admin'));
+app.use('/onboarding', require('./src/routes/onboarding'));
 app.use('/portal', require('./src/routes/portal'));
 
 app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));

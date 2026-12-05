@@ -10,6 +10,7 @@ const router = express.Router();
 
 const ADMIN_NAV = (active) => [
   navLink('/admin', 'لوحة التحكم', active === 'home', ICON.grid),
+  navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
   navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
   navLink('/portal', 'بوابة العميل', false, ICON.panel),
   navLink('/chat', 'تجربة المحادثة', false, ICON.chat),
@@ -148,6 +149,7 @@ router.get('/', (req, res) => {
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     actions: `<span class="badge ${llm.getConfig().configured ? 'badge-ok' : 'badge-muted'}">المحرك: ${e(llm.statusLabel())}</span>
+      <a class="btn btn-ghost" href="/onboarding">تهيئة من موقع عيادة</a>
       <a class="btn" href="/admin/clinics/new">＋ إضافة عيادة</a>`,
     body: `${flash(req)}
     <div class="stats">
@@ -262,7 +264,7 @@ router.get('/clinics/:id', (req, res) => {
     ${serviceForms}
     ${table(['الخدمة', 'السعر', 'المدة (دقيقة)', 'الحالة', ''], services.map((s) => `<tr>
       <td><input class="input" form="svc-${s.id}" name="name" value="${e(s.name)}" style="min-width:170px"></td>
-      <td><input class="input" form="svc-${s.id}" name="price" type="number" step="0.01" min="0" value="${e(s.price)}" style="width:100px"></td>
+      <td><input class="input" form="svc-${s.id}" name="price" type="number" step="0.01" min="0" value="${e(s.price ? s.price : '')}" placeholder="غير محدد" style="width:100px"></td>
       <td><input class="input" form="svc-${s.id}" name="duration_minutes" type="number" min="5" step="5" value="${e(s.duration_minutes)}" style="width:90px"></td>
       <td><label class="check"><input form="svc-${s.id}" type="checkbox" name="active" value="1"${s.active ? ' checked' : ''}><span>مفعّلة</span></label></td>
       <td class="btn-row">
