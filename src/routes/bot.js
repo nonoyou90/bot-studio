@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const botconfig = require('../lib/botconfig');
 const knowledge = require('../lib/knowledge');
@@ -63,13 +63,6 @@ function overviewTab(db, scope, cfg) {
       <button class="btn btn-sm${cfg.botEnabled ? ' btn-ghost' : ''}" type="submit">${cfg.botEnabled ? 'إيقاف مؤقت' : 'تشغيل البوت'}</button>
     </form>
   </div>
-  <div class="stat-row" style="margin-top:14px">
-    ${stat('الخدمات', String(services.length), 'سعر ومدة لكل خدمة')}
-    ${stat('الدكاترة', String(doctors.length), 'دوام وأيام إجازة')}
-    ${stat('قواعد المعرفة', String(kb.bases), kb.linkedBases + ' مربوطة بالبوت')}
-    ${stat('معلومات محفوظة', String(kb.entries), 'سؤال وجواب وملاحظات')}
-    ${stat('النسخ', String(botconfig.versions(db, scope.businessId).length), 'آخر 50 نسخة')}
-  </div>
   <p class="muted" style="margin-top:10px">${openNow.known ? (openNow.open ? 'العيادة مفتوحة الآن حسب الدوام المسجّل.' : 'العيادة مقفلة الآن حسب الدوام المسجّل — تنطبق قاعدة بعد الدوام.') : 'ما فيه دوام مسجّل، فالبوت يعتبر العيادة مفتوحة.'}</p>`;
 
   const knowsBody = `<ul class="bot-list">
@@ -85,19 +78,31 @@ function overviewTab(db, scope, cfg) {
     <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">جرّب البوت</a>
   </div>`;
 
-  return `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
-  ${card({ title: 'اللي يعرفه', desc: 'مصادر معلومات البوت الآن', body: knowsBody })}
-  ${card({
-    title: 'اللي ناقص',
-    desc: missing.length ? 'أشياء لو كمّلتها البوت يجاوب أفضل' : 'كل الأساسيات موجودة',
-    body: missing.length
-      ? '<ul class="bot-list">' + missing.map((m) => '<li>' + e(m) + '</li>').join('') + '</ul>'
-      : '<p class="muted">ما فيه نقص واضح. جرّب البوت بأسئلة صعبة عشان تتأكد.</p>',
-  })}
-  ${card({
-    title: 'روابط سريعة',
-    desc: '',
-    body: `<div class="btn-row">
+  return `${band([
+    { label: 'الخدمات', value: String(services.length) },
+    { label: 'الدكاترة', value: String(doctors.length) },
+    { label: 'قواعد المعرفة', value: String(kb.bases) },
+    { label: 'معلومات محفوظة', value: String(kb.entries) },
+  ])}
+  ${cols(
+    `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
+    ${card({
+      title: 'اللي ناقص',
+      desc: missing.length ? 'أشياء لو كمّلتها البوت يجاوب أفضل' : 'كل الأساسيات موجودة',
+      body: missing.length
+        ? '<ul class="bot-list">' + missing.map((m) => '<li>' + e(m) + '</li>').join('') + '</ul>'
+        : '<p class="muted">ما فيه نقص واضح. جرّب البوت بأسئلة صعبة عشان تتأكد.',
+    })}`,
+    `${panel({
+      key: 'knows',
+      title: 'اللي يعرفه',
+      summary: services.length + ' خدمة · ' + doctors.length + ' دكتور · ' + kb.entries + ' معلومة',
+      body: knowsBody,
+    })}
+    ${card({
+      title: 'روابط سريعة',
+      desc: '',
+      body: `<div class="btn-row">
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'abilities' }))}">الصلاحيات</a>
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'style' }))}">الأسلوب</a>
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'settings' }))}">الإعدادات</a>
@@ -105,7 +110,8 @@ function overviewTab(db, scope, cfg) {
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">المحادثات</a>
       <a class="btn btn-sm btn-ghost" href="/portal">الخدمات والدوام</a>
     </div>`,
-  })}`;
+    })}`
+  )}`;
 }
 
 function knowsTab(db, scope, cfg) {

@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, select, table, flash } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, select, table, flash, band, cols, panel, topTable } = require('../views/layout');
 const pages = require('../lib/botpages');
 const waitlist = require('../lib/waitlist');
 const staff = require('../lib/staff');
@@ -45,7 +45,7 @@ router.get('/', (req, res) => {
   const offers = waitlist.listOffers(db, bizId).slice(0, 12);
   const services = db.prepare('SELECT id, name, price FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id').all(bizId);
 
-  const entryRows = entries.map((row) => `<tr>
+  const entryList = entries.map((row) => `<tr>
     <td>
       <strong>${e(row.patient_name)}</strong>
       <div class="muted"><span class="mono">${e(row.patient_phone)}</span></div>
@@ -62,9 +62,11 @@ router.get('/', (req, res) => {
         <form method="post" action="/waitlist/${row.id}/remove"><button class="btn btn-sm btn-ghost" type="submit">حذف</button></form>
       </div>
     </td>
-  </tr>`).join('');
+  </tr>`);
 
-  const offerRows = offers.map((row) => `<tr>
+  const showAll = String(req.query.all) === '1';
+
+  const offerList = offers.map((row) => `<tr>
     <td><strong>${e(row.patient_name || '')}</strong><div class="muted"><span class="mono">${e(row.patient_phone)}</span></div></td>
     <td>${e(row.slot_label)}</td>
     <td>${offerBadge(row.state)}${row.state === 'sent' ? `<div class="muted">باقي ${e(String(row.minutes_left))} دقيقة</div>` : ''}</td>
@@ -105,25 +107,40 @@ router.get('/', (req, res) => {
     tabs: tabsFor(scope, 'waitlist'),
     body: `${flash(req)}
     ${pages.switcher(scope, '/waitlist')}
-    <div class="stats">
-      ${stat('على القائمة', String(numbers.onList), 'بانتظار موعد أو عرض مفتوح')}
-      ${stat('عروض مفتوحة', String(numbers.liveOffers), 'بانتظار رد المريض')}
-      ${stat('مواعيد رجعت', String(numbers.recovered), 'من إلغاء إلى حجز مؤكد')}
-      ${stat('قيمتها التقديرية', numbers.recoveredValue.toLocaleString('en-US') + ' ' + (biz.currency === 'SAR' ? 'ريال' : biz.currency), 'بأسعار الخدمات')}
-    </div>
-    ${card({
-      title: 'العروض',
-      desc: 'كل عرض ينزل للمريض برسالة، وأول واحد يأكد ياخذ الموعد. الباقي يوصلهم إنه انحجز.',
-      body: table(['المريض', 'الموعد المعروض', 'الحالة', 'أُرسل'], [offerRows], 'ما فيه عروض بعد. ألغِ موعد من المحادثات أو من البوابة وشوف اللي يصير.'),
-    })}
-    ${card({
-      title: 'اللي على القائمة',
-      desc: 'الأقدم أولًا. «اعرض موعد» يبعت له أقرب موعد فاضي لخدمته.',
-      body: table(['المريض', 'الخدمة', 'الأيام والأوقات', 'الحالة', 'انضم', ''], [entryRows], 'القائمة فاضية. أضف مريض من تحت أو من المحادثة.'),
-    })}
-    ${card({ title: 'إضافة يدوية', desc: 'مريض اتصل أو زار العيادة وما لقى موعد يناسبه.', body: addForm })}
-    ${card({ title: 'إعدادات العرض', desc: 'المدة اللي يظل فيها العرض مفتوح قبل ما ينتقل للي بعده.', body: settingsForm })}
-    `,
+    ${band([
+      { label: 'على القائمة', value: String(numbers.onList) },
+      { label: 'عروض مفتوحة', value: String(numbers.liveOffers) },
+      { label: 'مواعيد رجعت', value: String(numbers.recovered) },
+      { label: 'قيمتها التقديرية', value: numbers.recoveredValue.toLocaleString('en-US') + ' ' + (biz.currency === 'SAR' ? 'ريال' : biz.currency) },
+    ])}
+    ${cols(
+      `${card({
+        title: 'اللي على القائمة',
+        desc: 'الأقدم أولًا. «اعرض موعد» يبعت له أقرب موعد فاضي لخدمته.',
+        body: showAll
+          ? table(['المريض', 'الخدمة', 'الأيام والأوقات', 'الحالة', 'انضم', ''], entryList, 'القائمة فاضية.')
+          : topTable(['المريض', 'الخدمة', 'الأيام والأوقات', 'الحالة', 'انضم', ''], entryList, 'القائمة فاضية. أضف مريض من الجانب أو من المحادثة.', { limit: 4, href: pages.link('/waitlist', scope, { all: '1' }), label: 'عرض الكل' }),
+      })}`,
+      `${panel({
+        key: 'offers',
+        title: 'العروض',
+        summary: offers.length ? offers.length + ' عرض · أول واحد يأكد ياخذ الموعد' : 'ما فيه عروض بعد',
+        body: table(['المريض', 'الموعد المعروض', 'الحالة', 'أُرسل'], offerList, 'ما فيه عروض بعد.'),
+      })}
+      ${panel({
+        key: 'add',
+        title: 'إضافة يدوية',
+        summary: 'مريض اتصل أو زار العيادة وما لقى موعد',
+        body: addForm,
+      })}
+      ${panel({
+        key: 'settings',
+        title: 'إعدادات العرض',
+        summary: 'العرض يظل مفتوح ' + String(numbers.offerMinutes) + ' دقيقة',
+        body: settingsForm,
+      })}`
+    )}`
+,
   }));
 });
 

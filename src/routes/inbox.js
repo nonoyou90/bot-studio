@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON } = require('../views/layout');
+const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON, band, cols, panel, topTable } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 const booking = require('../lib/booking');
@@ -87,10 +87,10 @@ router.get('/', (req, res) => {
     ? db.prepare('SELECT id, name FROM services WHERE business_id = ? ORDER BY sort, id').all(scope.businessId)
     : [];
 
-  const body = rows.map((row) => {
+  const rowList = rows.map((row) => {
     const who = row.customer_name || row.customer_phone || 'زائر';
     const phone = row.customer_phone ? `<span class="mono">${e(row.customer_phone)}</span>` : '';
-    const last = String(row.last_body || '').replace(/\s+/g, ' ').slice(0, 90);
+    const last = String(row.last_body || '').replace(/\s+/g, ' ').slice(0, 60);
     const speaker = row.last_role === 'user' ? 'العميل' : row.last_role === 'staff' ? 'الاستقبال' : 'البوت';
     const handoffLine = row.handoff_summary
       ? `<div class="row-handoff">${e(row.handoff_summary)}</div>`
@@ -106,7 +106,7 @@ router.get('/', (req, res) => {
       <td>${row.needs ? badge('يحتاج تدخلك', 'danger') : badge('تم', 'ok')}${row.open_handoff_id ? ' ' + badge('تحويل', 'warn') : ''}</td>
       <td><a class="btn btn-sm" href="/inbox/c/${e(row.session_id)}">فتح</a></td>
     </tr>`;
-  }).join('');
+  });
 
   const filters = `<form class="inbox-filters" method="get" action="/inbox">
     <input type="hidden" name="tab" value="${e(tab)}">
@@ -147,6 +147,19 @@ router.get('/', (req, res) => {
     if (scope.isAdmin && req.query.clinic) params.set('clinic', req.query.clinic);
     return '/inbox?' + params.toString();
   };
+  const showAll = String(req.query.all) === '1';
+  const openHandoffs = rows.filter((row) => row.open_handoff_id).length;
+  const headers = ['المريض', 'آخر رسالة'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['القناة', 'الحالة', '']);
+  const filterBits = [];
+  if (q) filterBits.push('بحث: ' + q);
+  if (channel) filterBits.push(channel === 'whatsapp' ? 'واتساب' : 'محادثة الموقع');
+  if (doctorId) filterBits.push('دكتور محدد');
+  if (serviceId) filterBits.push('خدمة محددة');
+  const filterSummary = filterBits.length ? filterBits.join(' · ') : 'ما فيه فلتر — تعرض الكل';
+  const showAllHref = '/inbox?' + new URLSearchParams(Object.assign({ tab, all: '1' },
+    q ? { q } : {}, channel ? { channel } : {}, doctorId ? { doctor: String(doctorId) } : {},
+    serviceId ? { service: String(serviceId) } : {}, scope.isAdmin && req.query.clinic ? { clinic: String(req.query.clinic) } : {})).toString();
+
   const tabItems = [
     { key: 'needs', label: 'يحتاج تدخلك', count: counts.needs },
     { key: 'done', label: 'تم', count: counts.done },
@@ -160,11 +173,25 @@ router.get('/', (req, res) => {
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
     tabs: tabItems,
-    body: `${flash(req)}${filters}
+    body: `${flash(req)}
+    ${band([
+      { label: 'يحتاج تدخلك', value: String(counts.needs) },
+      { label: 'تم', value: String(counts.done) },
+      { label: 'الكل', value: String(counts.all) },
+      { label: 'قيد التحويل في هذي القائمة', value: String(openHandoffs) },
+    ])}
+    ${panel({
+      key: 'filters',
+      title: 'فلترة',
+      summary: filterSummary,
+      body: filters,
+    })}
     ${card({
       title: 'قائمة المحادثات',
-      desc: 'اضغط على الاسم تفتح المحادثة كاملة وترد على المريض بنفسك',
-      body: table(['المريض', 'آخر رسالة'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['القناة', 'الحالة', '']), [body], 'ما فيه محادثات في هذا التاب.'),
+      desc: showAll ? 'كل المحادثات في هذا التاب.' : 'أول ٤ محادثات — اضغط الاسم تفتح المحادثة كاملة.',
+      body: showAll
+        ? table(headers, rowList, 'ما فيه محادثات في هذا التاب.')
+        : topTable(headers, rowList, 'ما فيه محادثات في هذا التاب.', { limit: 4, href: showAllHref, label: 'عرض كل المحادثات' }),
     })}`,
   }));
 });
@@ -243,14 +270,19 @@ router.get('/c/:id', (req, res) => {
     userName: scope.name,
     actions,
     body: `${flash(req)}
-    ${handoffCard}
-    ${card({
-      title: 'المحادثة',
-      desc: '',
-      body: `<div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
-    })}
-    ${bookingsCard}
-    ${card({
+    ${band([
+      { label: 'رسائل', value: String(data.messages.length) },
+      { label: 'الحالة', value: data.needs ? 'يحتاجتك' : 'تم' },
+      { label: 'مواعيد قادمة', value: String(upcoming.length) },
+      { label: 'آخر تحويل', value: latestHandoff ? staff.agoLabel(latestHandoff.created_at) : '—' },
+    ])}
+    ${cols(
+      `${card({
+        title: 'المحادثة',
+        desc: '',
+        body: `<div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
+      })}`,
+      `${card({
       title: 'ردّك على المريض',
       desc: 'الرد ينزل في نفس محادثة المريض على الموقع، ويتقفل طلب التحويل.',
       body: `<form method="post" action="/inbox/c/${e(data.session.id)}/reply">
@@ -263,7 +295,15 @@ router.get('/c/:id', (req, res) => {
         <form method="post" action="/inbox/c/${e(data.session.id)}/done"><button class="btn btn-sm btn-ghost" type="submit">تم (بدون رد)</button></form>
         <form method="post" action="/inbox/c/${e(data.session.id)}/bot"><button class="btn btn-sm btn-ghost" type="submit">إعادة للبوت</button></form>
       </div>`,
-    })}`,
+    })}
+    ${bookingsCard}
+    ${latestHandoff ? panel({
+      key: 'handoff',
+      title: 'ملخص التحويل',
+      summary: openHandoff ? 'مفتوح · ' + staff.agoLabel(latestHandoff.created_at) : 'مقفول · ' + staff.agoLabel(latestHandoff.created_at),
+      body: handoffCard,
+    }) : ''}`
+    )}`,
   }));
 });
 

@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, table, flash } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, table, flash, band, cols, panel } = require('../views/layout');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const reports = require('../lib/reports');
@@ -53,24 +53,23 @@ router.get('/', (req, res) => {
   ];
   const left = setupSteps.filter((step) => !step.done);
 
-  const hero = `<section class="hero-card">
-    <div class="hero-main">
-      <div class="hero-ring" style="--pct:${setupSteps.filter((s) => s.done).length * 25}">
-        <span>${e(String(setupSteps.filter((s) => s.done).length * 25))}%</span>
+  const doneCount = setupSteps.filter((s) => s.done).length;
+  const hero = `<div class="hero-main">
+      <div class="hero-ring" style="--pct:${doneCount * 25}">
+        <span>${e(String(doneCount * 25))}%</span>
         <small>جاهز</small>
       </div>
       <div class="hero-text">
-        <div class="eyebrow eyebrow-light">${left.length ? 'باقي خطوة وتكتمل' : 'كل شي جاهز'}</div>
-        <h2>${left.length ? 'بوت العيادة جاهز، وباقي ' + e(String(left.length)) + ' خطوة' : 'بوت العيادة شغال بالكامل'}</h2>
-        <p>${left.length ? 'أكمل: ' + e(left.map((s) => s.label).join('، ')) + '. ما يستغرق دقيقتين.' : 'يرد ويحجز ويحوّل لك اللي يحتاج تدخل. تابع المحادثات من صندوق الوارد.'}</p>
+        <div class="eyebrow">${left.length ? 'باقي خطوة وتكتمل' : 'كل شي جاهز'}</div>
+        <h2>${left.length ? 'باقي ' + e(String(left.length)) + ' خطوة' : 'البوت شغال بالكامل'}</h2>
+        <p>${left.length ? 'أكمل: ' + e(left.map((s) => s.label).join('، ')) + '.' : 'يرد ويحجز ويحوّل لك اللي يحتاج تدخل.'}</p>
       </div>
     </div>
-    <div class="hero-actions">
-      ${connected ? '' : `<a class="btn btn-primary" href="${e(pages.link('/channels', scope))}">اربط واتساب</a>`}
-      ${state.status === 'active' ? '' : `<a class="btn btn-ghost" href="${e(pages.link('/billing', scope))}">اختر خطة</a>`}
-      <a class="btn btn-ghost" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>
-    </div>
-  </section>`;
+    <div class="btn-row" style="margin-top:10px">
+      ${connected ? '' : `<a class="btn btn-sm btn-primary" href="${e(pages.link('/channels', scope))}">اربط واتساب</a>`}
+      ${state.status === 'active' ? '' : `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">اختر خطة</a>`}
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>
+    </div>`;
 
   // The two decisions worth the most right now, straight on the home screen.
   const decisionModel = decisions.build(db, scope.businessId, {});
@@ -99,14 +98,16 @@ router.get('/', (req, res) => {
     </article>`).join('')}</div>
   </section>` : '';
 
-  const recentRows = recent.map((row) => `<tr>
-    <td>${e(row.customer_name || 'بدون اسم')}</td>
-    <td class="mono">${e(row.customer_phone || '')}</td>
-    <td>${e(row.channel === 'whatsapp' ? 'واتساب' : 'الموقع')}</td>
-    <td>${row.status === 'needs' ? badge('يحتاج تدخلك', 'warn') : row.status === 'done' ? badge('تم', 'ok') : badge('مفتوحة', 'muted')}</td>
-    <td class="mono">${e(String(row.updated_at || '').slice(0, 16))}</td>
-    <td><a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope, { session: row.id }))}">افتح</a></td>
-  </tr>`);
+  const statusOf = (row) => (row.status === 'needs' ? badge('\u064a\u062d\u062a\u0627\u062c \u062a\u062f\u062e\u0644\u0643', 'warn')
+    : row.status === 'done' ? badge('\u062a\u0645', 'ok') : badge('\u0645\u0641\u062a\u0648\u062d\u0629', 'muted'));
+
+  const recentList = recent.slice(0, 5).map((row) => `<a class="mini-row" href="${e(pages.link('/inbox', scope, { session: row.id }))}">
+    <span class="mini-main">
+      <strong>${e(row.customer_name || '\u0628\u062f\u0648\u0646 \u0627\u0633\u0645')}</strong>
+      <span class="muted">${e(row.channel === 'whatsapp' ? '\u0648\u0627\u062a\u0633\u0627\u0628' : '\u0627\u0644\u0645\u0648\u0642\u0639')} \u00b7 ${e(String(row.updated_at || '').slice(11, 16))}</span>
+    </span>
+    ${statusOf(row)}
+  </a>`).join('');
 
   res.send(shell({
     title: 'لوحة التحكم',
@@ -118,33 +119,40 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
-    ${hero}
+    ${band([
+      { label: 'محادثات اليوم', value: String(report.conversations), liveKey: 'conversations' },
+      { label: 'يحتاج تدخلك', value: String(live.needs), liveKey: 'needs' },
+      { label: 'مفتوحة الآن', value: String(live.open_sessions), liveKey: 'open_sessions' },
+      { label: 'حجوزات اليوم', value: String(report.bookings.confirmed), liveKey: 'confirmed' },
+    ])}
     ${report.conversations === 0
       ? `<div class="flash flash-info">ما فيه محادثات اليوم بعد. أول ما يراسل عميل، اللي يحتاج تدخلك يطلع هنا.</div>`
       : ''}
-    <div class="stats">
-      ${stat('محادثات اليوم', String(report.conversations), today, 'conversations')}
-      ${stat('يحتاج تدخلك', String(live.needs), 'محادثة محوّلة للاستقبال', 'needs')}
-      ${stat('مفتوحة الآن', String(live.open_sessions), 'البوت يرد عليها', 'open_sessions')}
-      ${stat('حجوزات اليوم', String(report.bookings.confirmed), 'مؤكدة', 'confirmed')}
-    </div>
-    ${decisionBlock}
-    ${card({
-      title: 'الاشتراك والاستخدام',
-      desc: 'الخطة: ' + state.plan.name + ' — ' + state.label,
-      body: `<div class="usage-line">
+    ${cols(
+      `${decisionBlock}
+      ${panel({
+        key: 'setup',
+        title: '\u062e\u0637\u0648\u0627\u062a \u0627\u0644\u062a\u0634\u063a\u064a\u0644',
+        summary: `${doneCount} \u0645\u0646 ${setupSteps.length} \u062c\u0627\u0647\u0632\u0629`,
+        body: hero,
+      })}`,
+      `${card({
+        title: '\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643 \u0648\u0627\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645',
+        desc: state.plan.name + ' \u2014 ' + state.label,
+        body: `<div class="usage-line">
         <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
-        <div class="usage-text">${e(String(state.used.conversations))} من ${e(String(state.limits.conversations))} محادثة</div>
+        <div class="usage-text">${e(String(state.used.conversations))} \u0645\u0646 ${e(String(state.limits.conversations))} \u0645\u062d\u0627\u062f\u062b\u0629</div>
       </div>
-      <p class="muted">${state.status === 'trial' ? 'باقي ' + e(String(state.trialDaysLeft)) + ' يوم في التجربة، بدون بطاقة.' : 'التجديد ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
-      actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">الاشتراك</a>`,
-    })}
-    ${card({
-      title: 'آخر المحادثات',
-      desc: 'أحدث ست محادثات على هذي العيادة.',
-      actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">كل المحادثات</a>`,
-      body: table(['العميل', 'الجوال', 'القناة', 'الحالة', 'آخر تحديث', ''], recentRows, 'ما فيه محادثات بعد.'),
-    })}`,
+      <p class="muted">${state.status === 'trial' ? '\u0628\u0627\u0642\u064a ' + e(String(state.trialDaysLeft)) + ' \u064a\u0648\u0645 \u0641\u064a \u0627\u0644\u062a\u062c\u0631\u0628\u0629\u060c \u0628\u062f\u0648\u0646 \u0628\u0637\u0627\u0642\u0629.' : '\u0627\u0644\u062a\u062c\u062f\u064a\u062f ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
+        actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643</a>`,
+      })}
+      ${card({
+        title: '\u0622\u062e\u0631 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a',
+        desc: '',
+        actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">\u0643\u0644 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a</a>`,
+        body: recentList || '<div class="empty">\u0645\u0627 \u0641\u064a\u0647 \u0645\u062d\u0627\u062f\u062b\u0627\u062a \u0628\u0639\u062f.</div>',
+      })}`
+    )}`,
   }));
 });
 

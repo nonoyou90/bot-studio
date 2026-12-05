@@ -5,6 +5,7 @@ const crm = require('./crm');
 const booking = require('./booking');
 const bot = require('./bot');
 const insights = require('./insights');
+const notifications = require('./notifications');
 const { nowParts, parseDate, parseTime, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('./time');
 
 const TOOL_DEFS = [
@@ -185,6 +186,16 @@ function recordHandoff(db, biz, state, args) {
     fields.service, fields.suggested, fields.choice, fields.followup
   );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
+  notifications.emit(db, biz.id, {
+    kind: 'handoff',
+    title: 'مريض يحتاج تدخل',
+    body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + String(args.question || args.reason || 'طلب موظف').slice(0, 120),
+    entityType: 'session',
+    entityId: state.sessionId,
+    href: '/inbox/c/' + state.sessionId,
+    patientName: state.customer_name || state.customer_phone || null,
+    serviceName: fields.service || null,
+  }, { dedupeKey: 'handoff:' + state.sessionId });
 }
 
 // What the handoff card says: the service, the times the bot suggested, what
@@ -375,6 +386,15 @@ function runTool(db, biz, state, name, args) {
         "SELECT body FROM chat_messages WHERE session_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1"
       ).get(state.sessionId);
       insights.logEvent(db, biz.id, 'unsure', (lastUser && lastUser.body) || input.reason || '', { sessionId: state.sessionId });
+      notifications.emit(db, biz.id, {
+        kind: 'unanswered',
+        title: 'سؤال ما عرف يجاوبه البوت',
+        body: String((lastUser && lastUser.body) || input.reason || '').slice(0, 140),
+        entityType: 'session',
+        entityId: state.sessionId,
+        href: '/inbox/c/' + state.sessionId,
+        patientName: state.customer_name || null,
+      }, { dedupeKey: 'unanswered:' + state.sessionId + ':' + String((lastUser && lastUser.body) || '').slice(0, 40) });
       return {
         ok: true,
         unsure_count: state.unsure,

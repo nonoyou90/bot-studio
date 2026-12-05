@@ -239,6 +239,7 @@ app.use('/assistant', require('./src/routes/assistant'));
 app.use('/search', require('./src/routes/search'));
 app.use('/pages', require('./src/routes/pages'));
 app.use('/waitlist', require('./src/routes/waitlist'));
+app.use('/notifications', require('./src/routes/notifications'));
 app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
 

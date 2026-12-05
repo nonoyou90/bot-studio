@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, kpi, badge, field, input, table, flash } = require('../views/layout');
+const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
 const pages = require('../lib/botpages');
@@ -155,12 +155,12 @@ function sendDecisions(req, res, db, scope, range) {
   const baseId = base ? base.id : null;
   const doneCount = model.done.length;
 
-  const summary = `<div class="stats stats-4">
-    ${stat('حجزوا', String(model.summary.booked), 'كل الحجوزات في الفترة', 'booked')}
-    ${stat('مواعيد عدّت', String(model.summary.completed), 'مؤكدة ووقتها فات', 'passed')}
-    ${stat('ألغوا أو غابوا', String(model.summary.cancelled), 'إلغاء أو عدم حضور', 'canceled_pair')}
-    ${stat('متوسط سعر الخدمة', metrics.money(model.avgPrice, biz.currency), 'الأساس اللي نحسب عليه القيمة', 'avg_price')}
-  </div>`;
+  const summary = band([
+    { label: 'حجزوا', value: String(model.summary.booked), liveKey: 'booked' },
+    { label: 'مواعيد عدّت', value: String(model.summary.completed), liveKey: 'passed' },
+    { label: 'ألغوا أو غابوا', value: String(model.summary.cancelled), liveKey: 'canceled_pair' },
+    { label: 'متوسط سعر الخدمة', value: metrics.money(model.avgPrice, biz.currency), liveKey: 'avg_price' },
+  ]);
 
   const empty = model.empty
     ? `<div class="notice notice-warn"><strong>ما فيه بيانات كافية بعد.</strong>
@@ -169,16 +169,26 @@ function sendDecisions(req, res, db, scope, range) {
         <a class="btn btn-sm btn-ghost" href="${e(pages.link('/chat', scope))}">جرّب البوت</a></p></div>`
     : '';
 
+  const shownCards = model.cards.slice(0, 2);
+  const restCards = model.cards.slice(2);
   const activeCards = model.cards.length
-    ? `<div class="decision-grid">${model.cards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`
+    ? `<div class="decision-grid">${shownCards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>
+      ${restCards.length ? panel({
+        key: 'more-decisions',
+        title: 'بقية القرارات',
+        summary: restCards.length + ' قرار أقل أولوية',
+        body: `<div class="decision-grid">${restCards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`,
+      }) : ''}`
     : (model.empty ? '' : `<div class="empty">ما فيه قرار يحتاج تدخلك في هذي الفترة. الأرقام تحت المراقبة.</div>`);
 
   const thinCards = model.thin.length
-    ? `<section class="stack">
-        <div class="section-head"><div><h2>محتاج بيانات أكتر</h2>
-          <p class="muted">قواعد ما نقدر نحكم فيها من البيانات الحالية، فما نطلع لك توصية على الفاضي.</p></div></div>
-        <div class="decision-grid">${model.thin.map((card) => decisionCard(card, scope, baseId)).join('')}</div>
-      </section>`
+    ? panel({
+      key: 'thin',
+      title: 'محتاج بيانات أكتر',
+      summary: `${model.thin.length} قاعدة ما نقدر نحكم فيها من البيانات الحالية`,
+      body: `<p class="muted">ما نطلع لك توصية على الفاضي — ننتظر بيانات أكتر.</p>
+        <div class="decision-grid">${model.thin.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`,
+    })
     : '';
 
   res.send(shell({
@@ -194,9 +204,11 @@ function sendDecisions(req, res, db, scope, range) {
     ${rangeForm(scope, range)}
     ${summary}
     ${empty}
-    ${activeCards}
-    ${thinCards}
-    ${doneCount ? `<p class="muted">تم تنفيذ ${e(String(doneCount))} قرار في هذي العيادة.</p>` : ''}`,
+    ${cols(
+      `${activeCards}
+      ${doneCount ? `<p class="muted">تم تنفيذ ${e(String(doneCount))} قرار في هذي العيادة.</p>` : ''}`,
+      `${thinCards}`
+    )}`,
   }));
 }
 
@@ -265,34 +277,81 @@ router.get('/', (req, res) => {
     });
   };
 
-  // 1. the three numbers a clinic owner acts on
-  const tierOne = `<div class="kpi-tier"><div><h2>الأرقام اللي تبني عليها قرار</h2>
-      <p>المال اللي دخل من الشات، والمواعيد اللي رجعت، ونسبة اللي تحوّل من استفسار لحجز.</p></div></div>
-    <div class="stats stats-3">
-      ${kpiCard('chat_bookings', 'حجوزات من المحادثة', {
-        hint: 'من ' + String(k.conversations) + ' محادثة في الفترة · ' + pctOf(k.chat_bookings, k.conversations) + ' من المحادثات',
-      })}
-      ${kpiCard('recovered_value', 'قيمة المواعيد اللي رجعت', {
-        hint: 'تقدير بأسعار الخدمات · ' + String(k.recovered) + ' موعد رجع من ' + String(k.canceled + k.no_show) + ' موعد ضاع',
-        seriesKey: 'recovered_value',
-      })}
-      ${kpiCard('conversion', 'استفسارات تحولت لحجز', {
-        hint: 'من ' + String(k.enquiries) + ' محادثة في الفترة · ' + String(k.enquiries_booked) + ' انحجزوا',
-      })}
-    </div>`;
+  const toneFor = (key, delta) => {
+    const text = String(delta || '');
+    const dir = text.indexOf('▲') === 0 ? 'up' : text.indexOf('▼') === 0 ? 'down' : 'flat';
+    if (dir === 'flat') return 'flat';
+    const badUp = metrics.BAD_WHEN_UP.indexOf(key) >= 0;
+    return ((dir === 'up') !== badUp) ? 'good' : 'bad';
+  };
 
-  // 2. how the bot and the team are running
-  const tierTwo = `<div class="kpi-tier"><div><h2>التشغيل اليومي</h2>
-      <p>حجم الشغل، وسرعة الرد، وكيف انقفلت المحادثات، وحالة المواعيد.</p></div></div>
-    <div class="stats stats-6">
+  const oneLook = band([
+    ['chat_bookings', 'حجوزات من المحادثة'],
+    ['recovered_value', 'قيمة المواعيد اللي رجعت'],
+    ['conversion', 'استفسارات تحولت لحجز'],
+    ['conversations', 'المحادثات'],
+  ].map((pair) => ({
+    label: pair[1],
+    unit: metrics.UNITS[pair[0]],
+    value: shown[pair[0]],
+    liveKey: pair[0],
+    delta: shown[pair[0] + '_delta'],
+    tone: toneFor(pair[0], shown[pair[0] + '_delta']),
+    prev: shown[pair[0] + '_prev'],
+  })));
+
+  const topHour = report.hours && report.hours.length
+    ? report.hours.indexOf(Math.max.apply(null, report.hours))
+    : 0;
+  const topChannel = (report.channels || [])[0];
+
+  const running = panel({
+    key: 'ops',
+    title: 'التشغيل اليومي',
+    summary: 'محادثات ' + k.conversations + ' · أول رد ' + shown.first_reply + ' د',
+    body: `<div class="grid-3">
       ${kpiCard('conversations', 'المحادثات', { hint: report.from + ' → ' + report.to })}
-      ${kpiCard('first_reply', 'متوسط أول رد', { hint: 'دقائق · من أول رسالة لأول رد · على ' + String(k.conversations) + ' محادثة' })}
+      ${kpiCard('first_reply', 'متوسط أول رد', { hint: 'دقائق · على ' + String(k.conversations) + ' محادثة' })}
       ${kpiCard('needed_human', 'احتاجت موظف', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.needed_human, k.conversations) })}
       ${kpiCard('bot_closed', 'قفلها البوت', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.bot_closed, k.conversations) })}
-      ${kpiCard('confirmed', 'حجوزات مؤكدة', { hint: 'من ' + String(k.booked) + ' حجز في الفترة · ' + pctOf(k.confirmed, k.booked) })}
-      ${kpiCard('canceled_total', 'ملغاة أو غياب', { hint: 'من ' + String(k.booked) + ' حجز في الفترة · ' + pctOf(k.canceled_total, k.booked) })}
-    </div>`;
+      ${kpiCard('confirmed', 'حجوزات مؤكدة', { hint: 'من ' + String(k.booked) + ' حجز · ' + pctOf(k.confirmed, k.booked) })}
+      ${kpiCard('canceled_total', 'ملغاة أو غياب', { hint: 'من ' + String(k.booked) + ' حجز · ' + pctOf(k.canceled_total, k.booked) })}
+    </div>`,
+  });
 
+  const daysCard = card({
+    title: 'المحادثات يوم بيوم',
+    desc: 'عدد المحادثات الجديدة اللي بدأت في كل يوم.',
+    body: lineChart(report.days),
+  });
+
+  const services = (report.topServices || []).slice(0, 5);
+  const servicesCard = card({
+    title: 'أكثر الخدمات',
+    desc: 'من الحجوزات المؤكدة في الفترة.',
+    actions: report.topServices.length > 5
+      ? `<span class="muted">أعلى ٥ من ${e(String(report.topServices.length))}</span>` : '',
+    body: serviceChart(services),
+  });
+
+  const hoursPanel = panel({
+    key: 'hours',
+    title: 'أكثر الساعات',
+    summary: 'أعلى ساعة: ' + pad(topHour) + ':00',
+    body: `<p class="muted">الساعات اللي تجيك فيها رسائل العملاء (بتوقيت العيادة).</p>${hourChart(report.hours)}`,
+  });
+
+  const channelsPanel = panel({
+    key: 'channels',
+    title: 'القنوات',
+    summary: topChannel
+      ? reports.CHANNEL_LABEL[topChannel.channel] + ' · ' + String(topChannel.count) + ' محادثة'
+      : 'ما فيه محادثات في الفترة',
+    body: table(['القناة', 'المحادثات'], report.channels.map((row) => `<tr>
+        <td>${e(reports.CHANNEL_LABEL[row.channel] || row.channel)}</td>
+        <td class="mono">${e(String(row.count))}</td>
+      </tr>`), 'ما فيه محادثات.'),
+  });
 
   res.send(shell({
     title: 'التقارير',
@@ -306,21 +365,15 @@ router.get('/', (req, res) => {
     ${pages.switcher(scope, '/reports')}
     ${rangeForm(scope, range)}
     ${thinNote}
-    ${tierOne}
-    ${tierTwo}
-    <div class="kpi-tier"><div><h2>التفاصيل</h2><p>من وين جات الأرقام: الأيام والساعات والخدمات والقنوات.</p></div></div>
-    ${card({ title: 'المحادثات يوم بيوم', desc: 'عدد المحادثات الجديدة اللي بدأت في كل يوم.', body: lineChart(report.days) })}
-    ${card({ title: 'أكثر الساعات', desc: 'الساعات اللي تجيك فيها رسائل العملاء (بتوقيت العيادة).', body: hourChart(report.hours) })}
-    ${card({ title: 'أكثر الخدمات', desc: 'من الحجوزات المؤكدة في الفترة.', body: serviceChart(report.topServices) })}
-    ${card({
-      title: 'القنوات',
-      desc: 'من وين جات المحادثات.',
-      body: table(['القناة', 'المحادثات'], report.channels.map((row) => `<tr>
-        <td>${e(reports.CHANNEL_LABEL[row.channel] || row.channel)}</td>
-        <td class="mono">${e(String(row.count))}</td>
-      </tr>`), 'ما فيه محادثات.'),
-    })}
-`,
+    ${oneLook}
+    ${cols(
+      `${daysCard}
+      ${hoursPanel}
+      ${channelsPanel}`,
+      `${servicesCard}
+      ${running}`
+    )}`
+,
   }));
 });
 

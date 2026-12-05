@@ -395,6 +395,71 @@ CREATE TABLE IF NOT EXISTS insight_decisions (
 `;
 
 // Small migrations for databases created by an earlier version.
+
+// Notifications: one row per event worth a human's attention, the per-clinic
+// preferences that decide where it goes, and a log of every outbound attempt so
+// the owner can see what was actually sent and when.
+const NOTIFICATIONS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT,
+  entity_type TEXT,
+  entity_id TEXT,
+  href TEXT,
+  patient_name TEXT,
+  service_name TEXT,
+  inapp INTEGER NOT NULL DEFAULT 1,
+  dedupe_key TEXT,
+  day TEXT NOT NULL,
+  at_local TEXT NOT NULL,
+  read_at TEXT,
+  read_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_notifications_feed ON notifications(business_id, inapp, id);
+CREATE INDEX IF NOT EXISTS ix_notifications_day ON notifications(business_id, day);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_notifications_dedupe ON notifications(business_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS notification_settings (
+  business_id INTEGER PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
+  quiet_from TEXT,
+  quiet_to TEXT,
+  digest_hour TEXT,
+  digest_last_date TEXT,
+  daily_cap INTEGER NOT NULL DEFAULT 20,
+  whatsapp_optin INTEGER NOT NULL DEFAULT 0,
+  email_optin INTEGER NOT NULL DEFAULT 0,
+  notify_phone TEXT,
+  notify_email TEXT,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notification_prefs (
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  inapp INTEGER NOT NULL DEFAULT 1,
+  whatsapp INTEGER NOT NULL DEFAULT 0,
+  email INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (business_id, kind)
+);
+
+CREATE TABLE IF NOT EXISTS notification_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  notification_id INTEGER,
+  channel TEXT NOT NULL,
+  status TEXT NOT NULL,
+  reason TEXT,
+  detail TEXT,
+  day TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_notification_log ON notification_log(business_id, id);
+`;
+
 function migrate(db) {
   const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   const add = (table, column, ddl) => {
@@ -444,6 +509,7 @@ function open(dbPath) {
   if (file !== ':memory:') db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  db.exec(NOTIFICATIONS_SCHEMA);
   migrate(db);
   // Indexes go on after the migrations: some of them cover columns an older
   // database only gets from migrate().

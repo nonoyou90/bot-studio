@@ -28,6 +28,7 @@ const ICON = {
   search: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>',
   list: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   inbox: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 13.5 6.2 5.6A2 2 0 0 1 8.1 4h7.8a2 2 0 0 1 1.9 1.6L20 13.5"/><path d="M4 13.5h4l1 2.5h6l1-2.5h4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15z"/><path d="M10 21h4"/></svg>',
   spark: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 16l.9 2.2L21 19l-2.1.8L18 22l-.9-2.2L15 19l2.1-.8z"/></svg>',
 };
 
@@ -101,7 +102,7 @@ function shell({ title, subtitle, body, active, nav, userName, actions, tabs, ey
 <link rel="stylesheet" href="/assets/style.css">
 ${THEME_SCRIPT}
 </head>
-<body${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
+<body data-user="${e(userName || '')}"${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
 <div class="app${plain ? ' app-plain' : ''}">
   ${plain ? '' : `<aside class="rail">
     <a class="rail-brand" href="/dashboard" aria-label="Bot Studio"><span class="rail-mark">BS</span></a>
@@ -124,12 +125,30 @@ ${THEME_SCRIPT}
           ${subtitle ? `<p class="page-sub">${e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${actions || ''}</div>
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}<button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
+        <span class="bell-count" data-bell-count hidden>0</span>
+      </button>${actions || ''}</div>
     </header>
     <div class="content">${body}</div>
   </main>
 </div>
+<div class="sheet" id="notif-sheet" hidden>
+  <div class="sheet-veil" data-notif-close></div>
+  <aside class="sheet-panel" role="dialog" aria-modal="true" aria-label="الإشعارات">
+    <header class="sheet-head">
+      <div class="sheet-title"><strong>الإشعارات</strong><span class="muted" data-notif-headline></span></div>
+      <button class="sheet-x" type="button" data-notif-close aria-label="إغلاق">×</button>
+    </header>
+    <div class="sheet-tools">
+      <button class="btn btn-sm btn-ghost" type="button" data-notif-readall>تحديد الكل كمقروء</button>
+      <a class="btn btn-sm btn-ghost" href="/notifications">الإعدادات</a>
+    </div>
+    <div class="sheet-body" data-notif-body><p class="muted">افتح الإشعارات لعرضها.</p></div>
+  </aside>
+</div>
 <script src="/assets/app.js"></script>
+<script src="/assets/notif.js"></script>
 ${live ? '<script src="/assets/live.js"></script>' : ''}
 </body>
 </html>`;
@@ -174,6 +193,45 @@ function stat(label, value, hint, key) {
     <div class="stat-value"${key ? ` data-live="${e(key)}"` : ''}>${e(value)}</div>
     ${hint ? `<div class="stat-hint">${e(hint)}</div>` : ''}
   </div>`;
+}
+
+// The one-look band at the top of a page: 3 to 5 numbers, nothing else.
+function band(items) {
+  const list = (items || []).filter(Boolean);
+  if (!list.length) return '';
+  return `<div class="band">${list.map((item) => `<div class="stat band-stat">
+    <div class="stat-label">${e(item.label)}${item.unit ? `<span class="kpi-unit">${e(item.unit)}</span>` : ''}</div>
+    <div class="stat-value"${item.liveKey ? ` data-live="${e(item.liveKey)}"` : ''}>${e(item.value)}</div>
+    ${item.delta ? `<div class="kpi-meta"><span class="kpi-delta is-${item.tone || 'flat'}">${e(item.delta)}</span>${item.prev != null ? `<span class="kpi-prev">عن السابق ${e(item.prev)}</span>` : ''}</div>` : ''}
+  </div>`).join('')}</div>`;
+}
+
+// Main column plus a narrower side column, instead of rows stacked down the page.
+function cols(main, side) {
+  if (!side) return `<div class="cols cols-one"><div class="cols-main">${main}</div></div>`;
+  return `<div class="cols"><div class="cols-main">${main}</div><div class="cols-side">${side}</div></div>`;
+}
+
+// A secondary block that folds to one line. The open state is remembered per
+// user by the browser (see app.js), so it stays the way they left it.
+function panel({ title, summary, body, key, open, action }) {
+  return `<details class="panel" data-panel="${e(key || title)}"${open ? ' open' : ''}>
+    <summary><span class="panel-title">${e(title)}</span>${summary ? `<span class="panel-sum">${e(summary)}</span>` : ''}${action || ''}</summary>
+    <div class="panel-body">${body}</div>
+  </details>`;
+}
+
+// A table that shows the top rows and sends the rest to its own page.
+function topTable(headers, rows, emptyText, opts) {
+  const options = opts || {};
+  const list = (Array.isArray(rows) ? rows : [rows]).filter((row) => row && String(row).trim());
+  if (!list.length) return `<div class="empty">${e(emptyText || 'لا يوجد شيء بعد.')}</div>`;
+  const limit = options.limit || 3;
+  const shown = list.slice(0, limit);
+  const more = list.length > limit && options.href
+    ? `<div class="more-row"><a class="btn btn-sm btn-ghost" href="${e(options.href)}">${e(options.label || 'عرض الكل')} (${e(String(list.length))})</a></div>`
+    : (list.length > limit ? `<div class="more-row muted">و${e(String(list.length - limit))} غيرها في صفحتها</div>` : '');
+  return table(headers, shown, emptyText) + more;
 }
 
 // A trend line for one metric across the period, drawn from the same series the
@@ -292,4 +350,4 @@ function flash(req) {
   </div>`;
 }
 
-module.exports = { e, shell, authShell, card, stat, kpi, sparkline, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, stamp, RAIL, tabsBar };

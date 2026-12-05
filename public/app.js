@@ -37,4 +37,14 @@
       try { localStorage.setItem('bs-theme', cur); } catch (e) {}
     });
   }
+
+  // Secondary blocks stay the way this user left them, per page and per block.
+  var who = document.body.getAttribute('data-user') || '';
+  Array.prototype.forEach.call(document.querySelectorAll('details[data-panel]'), function (el) {
+    var key = 'bs-panel:' + who + ':' + location.pathname + ':' + el.getAttribute('data-panel');
+    try { if (localStorage.getItem(key) === '1') el.open = true; } catch (e) {}
+    el.addEventListener('toggle', function () {
+      try { localStorage.setItem(key, el.open ? '1' : '0'); } catch (e) {}
+    });
+  });
 })();

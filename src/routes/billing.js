@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const pages = require('../lib/botpages');
@@ -68,32 +68,27 @@ function usageTable(state) {
 }
 
 function planCards(state, scope) {
-  return `<div class="plans">
-    ${plans.PLANS.map((plan) => {
-      const current = state.planKey === plan.key && state.status !== 'trial';
-      return `<div class="plan-card${current ? ' is-current' : ''}">
-        <div class="plan-head">
-          <h3>${e(plan.name)}</h3>
-          ${current ? badge('خطتك الحالية', 'ok') : badge(plan.tagline, 'muted')}
-        </div>
-        <div class="plan-price"><span class="mono">${e(String(plan.price))}</span> ريال<span class="muted"> / شهر</span></div>
-        <ul class="plan-limits">
-          <li>${e(String(plan.limits.conversations))} محادثة شهريًا</li>
-          <li>${e(String(plan.limits.channels))} قناة</li>
-          <li>${e(String(plan.limits.staff))} حساب فريق</li>
-          <li>${e(String(plan.limits.knowledge))} قاعدة معرفة</li>
-          <li>${e(String(plan.limits.automations))} أتمتة</li>
-        </ul>
-        <form method="post" action="${e(pages.link('/billing/plan', scope))}">
-          <input type="hidden" name="plan_key" value="${e(plan.key)}">
-          <button class="btn btn-sm${current ? ' btn-ghost' : ''}" type="submit"${current ? ' disabled' : ''}>${current ? 'مفعّلة' : 'تحويل لهذي الخطة'}</button>
-        </form>
-      </div>`;
-    }).join('')}
-  </div>`;
+  const rows = plans.PLANS.map((plan) => {
+    const current = state.planKey === plan.key && state.status !== 'trial';
+    return `<tr${current ? ' class="row-ok"' : ''}>
+      <td><strong>${e(plan.name)}</strong><div class="muted">${e(plan.tagline)}</div></td>
+      <td class="mono">${e(String(plan.price))} <span class="muted">ريال / شهر</span></td>
+      <td class="mono">${e(String(plan.limits.conversations))}</td>
+      <td class="mono">${e(String(plan.limits.channels))}</td>
+      <td class="mono">${e(String(plan.limits.staff))}</td>
+      <td>${current
+        ? badge('خطتك الحالية', 'ok')
+        : `<form method="post" action="${e(pages.link('/billing/plan', scope))}">
+            <input type="hidden" name="plan_key" value="${e(plan.key)}">
+            <button class="btn btn-sm btn-ghost" type="submit">حوّل لهذي</button>
+          </form>`}</td>
+    </tr>`;
+  });
+  return table(['الخطة', 'السعر', 'محادثات', 'قنوات', 'فريق', ''], rows, 'ما فيه خطط.');
 }
 
-function invoiceRows(db, scope, state) {
+function invoiceRows(db, scope, state, opts) {
+  const options = opts || {};
   const rows = plans.invoices(db, state.businessId).map((row) => {
     const paid = row.status === 'paid';
     return `<tr>
@@ -113,7 +108,9 @@ function invoiceRows(db, scope, state) {
       </td>
     </tr>`;
   });
-  return table(['رقم الفاتورة', 'الفترة', 'الخطة', 'المبلغ', 'الحالة', 'التاريخ', ''], rows, 'ما فيه فواتير بعد. أصدر أول فاتورة من تحت.');
+  const headers = ['رقم الفاتورة', 'الفترة', 'الخطة', 'المبلغ', 'الحالة', 'التاريخ', ''];
+  return topTable(headers, rows, 'ما فيه فواتير بعد. أصدر أول فاتورة من تحت.',
+    { limit: options.limit || 50, href: options.href, label: 'عرض كل الفواتير' });
 }
 
 router.get('/', (req, res) => {
@@ -125,6 +122,7 @@ router.get('/', (req, res) => {
   const state = plans.state(db, scope.businessId);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
   const history = plans.events(db, scope.businessId, 8);
+  const showAllInvoices = String(req.query.all) === '1';
 
   const ownerBlock = scope.isAdmin ? card({
     title: 'نظرة المالك — كل العيادات',
@@ -156,50 +154,55 @@ router.get('/', (req, res) => {
     body: `${flash(req)}
     ${pages.switcher(scope, '/billing')}
     ${bannerFor(state)}
-    ${ownerBlock}
-    <div class="stats">
-      ${stat('الخطة', state.plan.name, state.status === 'trial' ? 'تجربة' : money(state.plan.price) + ' شهريًا')}
-      ${stat('الحالة', state.label, state.status === 'trial' ? 'باقي ' + state.trialDaysLeft + ' يوم' : 'تجديد ' + String(state.periodEnd || '').slice(0, 10))}
-      ${stat('المحادثات', String(state.used.conversations) + ' من ' + String(state.limits.conversations), 'هذا الشهر')}
-      ${stat('القنوات', String(state.used.channels) + ' من ' + String(state.limits.channels), 'منها الموقع دايمًا')}
-    </div>
-    ${card({
-      title: 'حدود خطتك والاستخدام',
-      desc: 'الحدود مطبّقة فعلًا: لو تعدّيت المحادثات، البوت يوقف ويقول للعميل إن الردود متوقفة مؤقتًا.',
-      body: usageTable(state),
-    })}
-    ${card({
-      title: 'الخطط',
-      desc: 'تغيير الخطة يطبّق الحدود الجديدة على طول، وينحفظ في السجل وتنزل فاتورة بالمبلغ الجديد.',
-      body: planCards(state, scope),
-    })}
-    ${card({
-      title: 'الفواتير',
-      desc: 'الدفع الإلكتروني غير مفعّل حاليًا. التحويل يدوي: تحوّل المبلغ، ومالك الحساب يسجّل مرجع التحويل هنا وتصير الفاتورة مدفوعة.',
-      actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إصدار فاتورة مستحقة</button></form>` : '',
-      body: invoiceRows(db, scope, state),
-    })}
-    ${scope.isAdmin ? card({
-      title: 'حالة الاشتراك (للمالك)',
-      desc: 'لتجربة الحالات: «متأخر» يعطي ٧ أيام سماح، وبعدها يوقف لحاله.',
-      body: `<form method="post" action="${e(pages.link('/billing/status', scope))}" class="form-grid">
+    ${band([
+      { label: 'الخطة', value: state.plan.name },
+      { label: 'الحالة', value: state.label },
+      { label: 'المحادثات', value: String(state.used.conversations) + ' من ' + String(state.limits.conversations) },
+      { label: 'القنوات', value: String(state.used.channels) + ' من ' + String(state.limits.channels) },
+    ])}
+    ${cols(
+      `${card({
+        title: 'الخطط',
+        desc: 'تغيير الخطة يطبّق الحدود الجديدة على طول، وينحفظ في السجل وتنزل فاتورة بالمبلغ الجديد.',
+        body: planCards(state, scope),
+      })}
+      ${card({
+        title: 'الفواتير',
+        desc: 'الدفع الإلكتروني غير مفعّل حاليًا. التحويل يدوي.',
+        actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إصدار فاتورة مستحقة</button></form>` : '',
+        body: invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }),
+      })}`,
+      `${panel({
+        key: 'usage',
+        title: 'حدود خطتك والاستخدام',
+        summary: state.used.conversations + ' محادثة · ' + state.used.channels + ' قناة',
+        body: `<p class="muted">الحدود مطبّقة فعلًا: لو تعدّيت المحادثات، البوت يوقف ويقول للعميل إن الردود متوقفة مؤقتًا.</p>${usageTable(state)}`,
+      })}
+      ${scope.isAdmin ? panel({
+        key: 'owner',
+        title: 'حالة الاشتراك (للمالك)',
+        summary: 'لتجربة الحالات — «متأخر» يعطي ٧ أيام سماح',
+        body: `<form method="post" action="${e(pages.link('/billing/status', scope))}" class="form-grid">
         ${field('الحالة', `<select class="input" name="status">
           ${[['trial', 'تجربة'], ['active', 'نشط'], ['past_due', 'متأخر'], ['suspended', 'موقوف']]
             .map(([k, v]) => `<option value="${k}"${state.status === k ? ' selected' : ''}>${v}</option>`).join('')}
         </select>`)}
         <div style="display:flex;align-items:end"><button class="btn btn-sm" type="submit">تحديث الحالة</button></div>
       </form>`,
-    }) : ''}
-    ${card({
-      title: 'سجل الاشتراك',
-      desc: 'كل تغيير خطة أو سداد أو حالة ينحفظ هنا.',
-      body: table(['الوقت', 'الحدث', 'التفاصيل', 'بواسطة'], history.map((row) => `<tr>
+      }) : ''}
+      ${panel({
+        key: 'history',
+        title: 'سجل الاشتراك',
+        summary: history.length ? history.length + ' حركة · آخرها ' + stamp(history[0].created_at) : 'ما فيه حركات بعد',
+        body: table(['الوقت', 'الحدث', 'التفاصيل', 'بواسطة'], history.map((row) => `<tr>
         <td class="mono">${e(stamp(row.created_at))}</td>
         <td>${e(EVENT_LABEL[row.kind] || row.kind)}</td>
         <td>${e(row.detail || '')}</td>
         <td>${e(row.actor || 'النظام')}</td>
       </tr>`), 'ما فيه حركات بعد.'),
-    })}`,
+      })}
+      ${ownerBlock}`
+    )}`,
   }));
 });
 

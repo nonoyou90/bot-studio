@@ -1,5 +1,6 @@
 'use strict';
 const crm = require('./crm');
+const notifications = require('./notifications');
 const { nowParts, weekdayOf, toMinutes, fromMinutes } = require('./time');
 
 function getBusiness(db, businessId) {
@@ -98,6 +99,16 @@ function createBooking(db, opts) {
     ).run(businessId, doctorId, serviceId, patientName, patientPhone, startAt, endAt, source, notes);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
     const customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
+    notifications.emit(db, businessId, {
+      kind: 'booking',
+      title: 'حجز جديد مؤكد',
+      body: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
+      entityType: 'booking',
+      entityId: booking.id,
+      href: customer && customer.id ? '/customers/' + customer.id : '/waitlist',
+      patientName,
+      serviceName: service.name,
+    }, { dedupeKey: 'booking:' + booking.id });
     return { ok: true, booking, service, doctor, customer };
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
@@ -126,6 +137,15 @@ function cancelBooking(db, bookingId, businessId, options) {
   if (!row) return { ok: false, error: 'not_found' };
   if (row.status !== 'confirmed') return { ok: false, error: 'not_confirmed', status: row.status };
   db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
+  notifications.emit(db, row.business_id, {
+    kind: 'cancellation',
+    title: 'إلغاء موعد',
+    body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`,
+    entityType: 'booking',
+    entityId: bookingId,
+    href: '/waitlist',
+    patientName: row.patient_name,
+  }, { dedupeKey: 'cancellation:' + bookingId });
 
   // The freed slot goes to the waitlist, unless the caller is a bulk cleanup.
   let recovery = null;

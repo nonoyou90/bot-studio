@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
@@ -60,11 +60,13 @@ function whatsappCard(db, scope, row, req) {
         <button class="btn btn-sm btn-danger" type="submit">حذف البيانات</button></form>` : ''}
     </div>
     ${check}
-    <div class="channel-note">
-      <strong>رابط الويب هوك</strong>
-      <div class="mono">${e(webhookUrl)}</div>
-      <p class="muted">حطه في Meta → WhatsApp → Configuration، وفعّل حقل messages. التحقق يستخدم نفس Verify token اللي فوق.</p>
-    </div>`,
+    <details class="panel" data-panel="webhook" style="margin-top:10px">
+      <summary><span class="panel-title">رابط الويب هوك</span><span class="panel-sum">انسخه من جوة</span></summary>
+      <div class="panel-body">
+        <div class="mono">${e(webhookUrl)}</div>
+        <p class="muted">حطه في Meta → WhatsApp → Configuration، وفعّل حقل messages. التحقق يستخدم نفس Verify token اللي فوق.</p>
+      </div>
+    </details>`,
   });
 }
 
@@ -78,16 +80,18 @@ router.get('/', (req, res) => {
   const wa = list.find((row) => row.kind === 'whatsapp');
   const events = channels.events(db, scope.businessId, 8);
 
+  const linked = list.filter((row) => row.connected).length;
+
   const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel">
     <div><strong>${e(row.label)}</strong><div class="muted">${e(row.note)}</div></div>
     <div class="btn-row">${statusBadge(row)}</div>
   </div>`).join('');
 
-  const eventRows = events.map((row) => `<tr>
+  const eventList = events.map((row) => `<tr>
     <td class="mono">${e(stamp(row.created_at))}</td>
     <td>${e(row.kind)}</td>
     <td>${e(row.detail || '')}</td>
-  </tr>`).join('');
+  </tr>`);
 
   res.send(shell({
     title: 'القنوات',
@@ -97,17 +101,26 @@ router.get('/', (req, res) => {
     userName: scope.name,
     body: `${flash(req)}
     ${pages.switcher(scope, '/channels')}
-    ${whatsappCard(db, scope, wa, req)}
-    ${card({
-      title: 'بقية القنوات',
-      desc: 'نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية',
-      body: otherCards,
-    })}
-    ${card({
-      title: 'آخر أحداث القناة',
-      desc: 'رسائل واردة، حالات تسليم، وفحص الاتصال',
-      body: table(['الوقت', 'القناة', 'الحدث'], [eventRows], 'ما فيه أحداث بعد. جرّب المحاكي أو افحص الاتصال.'),
-    })}`,
+    ${band([
+      { label: 'واتساب', value: wa && wa.connected ? 'مربوطة' : (wa && wa.hasToken ? 'محفوظة' : 'غير مربوطة') },
+      { label: 'قنوات مربوطة', value: String(linked) + ' من ' + String(list.length) },
+      { label: 'آخر فحص', value: wa && wa.checked_at ? stamp(wa.checked_at) : '—' },
+      { label: 'أحداث مسجلة', value: String(events.length) },
+    ])}
+    ${cols(
+      `${whatsappCard(db, scope, wa, req)}`,
+      `${card({
+        title: 'بقية القنوات',
+        desc: 'نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية',
+        body: otherCards,
+      })}
+      ${panel({
+        key: 'events',
+        title: 'آخر أحداث القناة',
+        summary: events.length ? events.length + ' حدث · آخرها ' + stamp(events[0].created_at) : 'ما فيه أحداث بعد',
+        body: table(['الوقت', 'القناة', 'الحدث'], eventList, 'ما فيه أحداث بعد. جرّب المحاكي أو افحص الاتصال.'),
+      })}`
+    )}`,
   }));
 });
 

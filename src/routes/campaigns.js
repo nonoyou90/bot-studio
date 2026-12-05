@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const campaigns = require('../lib/campaigns');
 const pages = require('../lib/botpages');
@@ -56,13 +56,21 @@ function builder(db, scope, biz, q) {
       ${scope.isAdmin ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
       <div class="form-grid">
         ${field('اسم الحملة', input('name', q.name || '', { placeholder: 'تذكير بأسنان الأطفال' }))}
-        ${field('الوسم', input('tag', q.tag || '', { placeholder: 'مثال: أطفال' }), tagList.length ? 'أوسمة موجودة: ' + tagList.join('، ') : 'ما فيه أوسمة بعد')}
-        ${field('ما زار من (أيام)', input('noVisitDays', q.noVisitDays || '', { type: 'number', min: 1, max: 730 }), 'مثال: 90')}
-        ${field('الخدمة', `<select class="input" name="serviceId"><option value="">كل الخدمات</option>
-          ${services.map((s) => `<option value="${s.id}"${Number(q.serviceId) === s.id ? ' selected' : ''}>${e(s.name)}</option>`).join('')}
-        </select>`)}
-        ${field('عنده إلغاء سابق', `<label class="check"><input type="checkbox" name="noShow" value="1"${filters.noShow ? ' checked' : ''}><span>نعم، اللي عندهم إلغاء أو عدم حضور</span></label>`)}
       </div>
+      <details class="panel" data-panel="segment" style="margin:10px 0">
+        <summary><span class="panel-title">الشريحة</span>
+          <span class="panel-sum"><strong class="mono">${e(String(preview.count))}</strong> مريض في الشريحة الحالية</span></summary>
+        <div class="panel-body">
+          <div class="form-grid">
+            ${field('الوسم', input('tag', q.tag || '', { placeholder: 'مثال: أطفال' }), tagList.length ? 'أوسمة موجودة: ' + tagList.join('، ') : 'ما فيه أوسمة بعد')}
+            ${field('ما زار من (أيام)', input('noVisitDays', q.noVisitDays || '', { type: 'number', min: 1, max: 730 }), 'مثال: 90')}
+            ${field('الخدمة', `<select class="input" name="serviceId"><option value="">كل الخدمات</option>
+              ${services.map((s) => `<option value="${s.id}"${Number(q.serviceId) === s.id ? ' selected' : ''}>${e(s.name)}</option>`).join('')}
+            </select>`)}
+            ${field('عنده إلغاء سابق', `<label class="check"><input type="checkbox" name="noShow" value="1"${filters.noShow ? ' checked' : ''}><span>نعم، اللي عندهم إلغاء أو عدم حضور</span></label>`)}
+          </div>
+        </div>
+      </details>
       ${field('نص الرسالة', textarea('message', message, { rows: 3 }), 'المتغيرات: {{name}} {{clinic}}')}
       <div class="campaign-preview">
         <div class="muted">معاينة على مريض تجريبي (${e(FAKE.name)} · ${e(FAKE.phone)})</div>
@@ -85,7 +93,8 @@ router.get('/', (req, res) => {
   if (!scope.businessId) return res.redirect('/admin');
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
 
-  const rows = campaigns.list(db, scope.businessId).map((row) => {
+  const campaignList = campaigns.list(db, scope.businessId);
+  const rows = campaignList.map((row) => {
     let filters = {};
     try {
       filters = JSON.parse(row.segment || '{}');
@@ -104,6 +113,18 @@ router.get('/', (req, res) => {
     </tr>`;
   });
 
+  const campaignMini = campaignList.slice(0, 5).map((row) => {
+    const label = row.status === 'sent' ? badge('أُرسلت', 'ok')
+      : row.status === 'scheduled' ? badge('مجدولة', 'warn') : badge('مسودة', 'muted');
+    let seg = {};
+    try { seg = JSON.parse(row.segment || '{}'); } catch (err) { seg = {}; }
+    const count = campaigns.segment(db, scope.businessId, seg).count;
+    return `<a class="mini-row" href="${e(pages.link('/campaigns/' + row.id, scope))}">
+      <span class="mini-main"><strong>${e(row.name)}</strong><span class="muted">${e(segmentText(seg))} · ${e(String(count))} مريض</span></span>
+      ${label}
+    </a>`;
+  }).join('');
+
   const outs = campaigns.optOuts(db, scope.businessId).map((row) => `<tr>
     <td class="mono">${e(row.phone.length === 9 ? '0' + row.phone : row.phone)}</td>
     <td>${e(row.reason || '')}</td>
@@ -121,22 +142,32 @@ router.get('/', (req, res) => {
     userName: scope.name,
     body: `${flash(req)}
     ${pages.switcher(scope, '/campaigns')}
+    ${band([
+      { label: 'الحملات', value: String(campaignList.length) },
+      { label: 'مسودات', value: String(campaignList.filter((c) => c.status !== 'sent' && c.status !== 'scheduled').length) },
+      { label: 'مجدولة', value: String(campaignList.filter((c) => c.status === 'scheduled').length) },
+      { label: 'أُرسلت', value: String(campaignList.filter((c) => c.status === 'sent').length) },
+    ])}
     <div class="flash flash-warn">البث الجماعي على واتساب يحتاج قوالب معتمدة من ميتا (Message Templates) قبل ما تقبلها الشركة.
       الحملة تمر على نفس طبقة القنوات: لو القناة متصلة تنرسل على واتساب، وإلا تنكتب في محادثة المريض داخل النظام كسجل.</div>
-    ${builder(db, scope, biz, req.query)}
-    ${card({
-      title: 'الحملات',
-      body: table(['الحملة', 'الشريحة', 'العدد', 'الحالة', 'الإرسال', ''], rows, 'ما فيه حملات بعد. سوّ أول وحدة من فوق.'),
-    })}
-    ${card({
-      title: 'قائمة إلغاء الاشتراك',
-      desc: 'أي مريض يرسل كلمة إلغاء على واتساب ينضاف هنا تلقائيًا، وما تنرسل له أي حملة.',
-      body: `${table(['الجوال', 'السبب', 'التاريخ', ''], outs, 'ما فيه أحد طلب إلغاء.')}
+    ${cols(
+      `${builder(db, scope, biz, req.query)}`,
+      `${card({
+        title: 'الحملات',
+        desc: 'آخر 5 حملات',
+        body: campaignMini || '<div class="empty">ما فيه حملات بعد.</div>',
+      })}
+      ${panel({
+        key: 'optout',
+        title: 'قائمة إلغاء الاشتراك',
+        summary: outs.length ? outs.length + ' جوال ما تنرسل لهم أي حملة' : 'ما فيه أحد طلب إلغاء',
+        body: `${table(['الجوال', 'السبب', 'التاريخ', ''], outs, 'ما فيه أحد طلب إلغاء.')}
         <form method="post" action="${e(pages.link('/campaigns/optout', scope))}" class="inline-form" style="margin-top:12px">
           <input class="input input-sm" type="text" name="phone" placeholder="05xxxxxxxx" required>
           <button class="btn btn-sm btn-ghost" type="submit">أضف للإلغاء يدويًا</button>
         </form>`,
-    })}`,
+      })}`
+    )}`,
   }));
 });
 

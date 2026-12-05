@@ -8,6 +8,7 @@
 const crm = require('./crm');
 const optout = require('./optout');
 const booking = require('./booking');
+const notifications = require('./notifications');
 const { formatDateAr, formatTimeAr, normalizeArabic, AR_WEEKDAYS } = require('./time');
 
 const DEFAULT_OFFER_MINUTES = 30;
@@ -350,6 +351,15 @@ function confirmOffer(db, businessId, offerId, options) {
       db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
       return { ok: false, error: created.error || 'booking_failed' };
     }
+    notifications.emit(db, businessId, {
+      kind: 'waitlist',
+      title: 'عرض انتظار انحجز',
+      body: `${(entry && entry.patient_name) || offer.patient_name || 'مريض'} — ${date} ${time}`,
+      entityType: 'offer',
+      entityId: offer.id,
+      href: '/waitlist',
+      patientName: (entry && entry.patient_name) || offer.patient_name || null,
+    }, { dedupeKey: 'waitlist:' + offer.id });
 
     db.prepare(
       "UPDATE waitlist_offers SET state = 'confirmed', booking_id = ?, resolved_at = datetime('now') WHERE id = ?"

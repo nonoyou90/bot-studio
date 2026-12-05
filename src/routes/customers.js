@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 
@@ -28,8 +28,11 @@ router.get('/', (req, res) => {
   const scope = staff.effectiveScope(db, req);
   const q = String(req.query.q || '').trim();
   const customers = crm.listCustomers(db, scope.businessId, { q });
+  const showAll = String(req.query.all) === '1';
+  const withVisits = customers.filter((c) => Number(c.visits_count) > 0).length;
+  const customerHeaders = ['المريض'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['الزيارات', 'آخر زيارة', 'الوسوم', '']);
 
-  const rows = customers.map((c) => `<tr>
+  const rowList = customers.map((c) => `<tr>
     <td><a class="row-link" href="/customers/${c.id}">${e(c.name || 'بدون اسم')}</a>
       <div class="muted">${e(c.phone)}</div></td>
     ${scope.isAdmin ? `<td>${e(c.clinic_name || '')}</td>` : ''}
@@ -37,7 +40,7 @@ router.get('/', (req, res) => {
     <td>${c.last_visit ? `<span class="mono">${e(c.last_visit)}</span>` : '<span class="muted">ما زار بعد</span>'}</td>
     <td>${c.tags ? e(c.tags) : ''}</td>
     <td><a class="btn btn-sm" href="/customers/${c.id}">فتح</a></td>
-  </tr>`).join('');
+  </tr>`);
 
   res.send(shell({
     title: 'المرضى',
@@ -46,17 +49,28 @@ router.get('/', (req, res) => {
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
     body: `${flash(req)}
-    <form class="inbox-filters" method="get" action="/customers">
+    ${band([
+      { label: 'المرضى', value: String(customers.length) },
+      { label: 'عندهم زيارات', value: String(withVisits) },
+      { label: 'بلا زيارة بعد', value: String(customers.length - withVisits) },
+    ])}
+    ${panel({
+      key: 'search',
+      title: 'بحث',
+      summary: q ? 'بحث: ' + q : 'بالاسم أو الجوال',
+      body: `<form class="inbox-filters" method="get" action="/customers">
       <label class="field" style="min-width:260px"><span class="field-label">بحث بالاسم أو الجوال</span>
         <input class="input" name="q" value="${e(q)}" placeholder="اسم المريض أو 05xxxxxxxx"></label>
       <button class="btn btn-sm" type="submit">بحث</button>
       ${q ? '<a class="btn btn-sm btn-ghost" href="/customers">مسح</a>' : ''}
-    </form>
+    </form>`,
+    })}
     ${card({
       title: 'ملفات المرضى',
-      desc: 'تنفتح تلقائيًا من أي حجز أو تحويل. رقم الجوال هو المفتاح داخل العيادة.',
-      body: table(['المريض'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['الزيارات', 'آخر زيارة', 'الوسوم', '']), [rows],
-        'ما فيه مرضى بعد. أي حجز أو تحويل من البوت ينشئ ملف تلقائيًا.'),
+      desc: showAll ? 'كل الملفات.' : 'أول ٥ ملفات — تنفتح تلقائيًا من أي حجز أو تحويل.',
+      body: showAll
+        ? table(customerHeaders, rowList, 'ما فيه مرضى بعد.')
+        : topTable(customerHeaders, rowList, 'ما فيه مرضى بعد. أي حجز أو تحويل من البوت ينشئ ملف تلقائيًا.', { limit: 5, href: '/customers?all=1' + (q ? '&q=' + encodeURIComponent(q) : ''), label: 'عرض كل المرضى' }),
     })}`,
   }));
 });
@@ -91,8 +105,14 @@ router.get('/:id', (req, res) => {
     userName: scope.name,
     actions: `<a class="btn btn-sm btn-ghost" href="/customers">رجوع</a>`,
     body: `${flash(req)}
-    <div class="grid grid-2">
-      ${card({
+    ${band([
+      { label: 'زيارات', value: String(data.visits.length) },
+      { label: 'محادثات', value: String(data.conversations.length) },
+      { label: 'آخر زيارة', value: data.visits[0] ? String(data.visits[0].start_at).slice(0, 10) : '—' },
+      { label: 'الوسوم', value: c.tags || '—' },
+    ])}
+    ${cols(
+      `${card({
         title: 'بيانات المريض',
         desc: 'تنحفظ كلها مع الملف',
         body: `<form method="post" action="/customers/${c.id}">
@@ -107,18 +127,20 @@ router.get('/:id', (req, res) => {
           ${field('ملاحظات', textarea('notes', c.notes || '', { rows: 3 }))}
           <div class="btn-row" style="margin-top:12px"><button class="btn" type="submit">حفظ</button></div>
         </form>`,
-      })}
-      ${card({
+      })}`,
+      `${panel({
+        key: 'visits',
         title: 'سجل الزيارات',
-        desc: `${data.visits.length} موعد في هذه العيادة`,
+        summary: data.visits.length + ' موعد في هذي العيادة',
         body: visitsTable(data.visits, data.business.currency),
       })}
-    </div>
-    ${card({
-      title: 'المحادثات',
-      desc: 'كل محادثة للمريض في هذه العيادة',
-      body: conversations ? `<ul class="steps">${conversations}</ul>` : '<p class="muted">ما فيه محادثات لهذا المريض.</p>',
-    })}`,
+      ${panel({
+        key: 'convs',
+        title: 'المحادثات',
+        summary: data.conversations.length ? data.conversations.length + ' محادثة' : 'ما فيه محادثات',
+        body: conversations ? `<ul class="steps">${conversations}</ul>` : '<p class="muted">ما فيه محادثات لهذا المريض.</p>',
+      })}`
+    )}`,
   }));
 });
 

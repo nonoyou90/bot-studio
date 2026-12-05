@@ -8,6 +8,7 @@ const {
 } = require('./time');
 const booking = require('./booking');
 const insights = require('./insights');
+const notifications = require('./notifications');
 
 const MAX_SLOTS_SHOWN = 8;
 
@@ -147,6 +148,17 @@ function handoff(db, biz, state, text, ctx) {
     wanted ? wanted.name : null, suggested || null, choice || null, String(text || '').slice(0, 200)
   );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
+
+  notifications.emit(db, biz.id, {
+    kind: 'handoff',
+    title: 'مريض يحتاج تدخل',
+    body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + String(text || '').slice(0, 120),
+    entityType: 'session',
+    entityId: state.sessionId,
+    href: '/inbox/c/' + state.sessionId,
+    patientName: state.customer_name || state.customer_phone || null,
+    serviceName: wanted ? wanted.name : null,
+  }, { dedupeKey: 'handoff:' + state.sessionId });
 
   const lines = [
     'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.',
@@ -419,6 +431,15 @@ function runIntent(db, biz, state, rawText, ctx) {
   if (state.misses >= 2) {
     state.misses = 0;
     insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId });
+    notifications.emit(db, biz.id, {
+      kind: 'unanswered',
+      title: 'سؤال ما عرف يجاوبه البوت',
+      body: String(rawText || '').slice(0, 140),
+      entityType: 'session',
+      entityId: state.sessionId,
+      href: '/inbox/c/' + state.sessionId,
+      patientName: state.customer_name || null,
+    }, { dedupeKey: 'unanswered:' + state.sessionId + ':' + String(rawText || '').slice(0, 40) });
     return handoff(db, biz, state, rawText, ctx);
   }
   return ['ما فهمت عليك تمام. تقدر تسألني عن الأسعار أو الدوام، أو اكتب "أبغى موعد".'];
