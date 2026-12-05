@@ -18,8 +18,11 @@ const { open } = require('../src/db');
 const app = require('../server');
 const metrics = require('../src/lib/metrics');
 
+// The clinic's own day, not UTC's: the app buckets every row by the clinic
+// timezone, so a test that asks for "today" in UTC reads yesterday for the
+// three hours between Riyadh midnight and UTC midnight.
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
 }
 
 function seed() {

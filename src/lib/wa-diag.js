@@ -119,6 +119,163 @@ async function statusOf(row, messageId, options) {
   });
 }
 
+/* ---------------- is Meta posting at all ---------------- */
+
+// Every POST to the webhook lands here first, before any decision about it, so
+// the question "did Meta send anything" always has a timestamp and a sender.
+function recordHit(db, hit) {
+  const h = hit || {};
+  const info = db.prepare(
+    'INSERT INTO webhook_hits (business_id, kind, outcome, phone_number_id, from_handle, sender_name, message_id, body, raw) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    h.businessId == null ? null : h.businessId, h.kind || 'whatsapp', h.outcome || 'received',
+    h.phoneNumberId ? String(h.phoneNumberId).slice(0, 40) : null,
+    h.from ? String(h.from).slice(0, 40) : null,
+    h.name ? String(h.name).slice(0, 80) : null,
+    h.messageId ? String(h.messageId).slice(0, 80) : null,
+    h.body ? String(h.body).slice(0, 300) : null,
+    h.raw ? String(h.raw).slice(0, 4000) : null
+  );
+  return info.lastInsertRowid;
+}
+
+// The clinic's own last hit, or the latest hit for a number no clinic owns.
+function lastHit(db, businessId) {
+  return db.prepare('SELECT * FROM webhook_hits WHERE business_id = ? ORDER BY id DESC LIMIT 1').get(businessId) || null;
+}
+
+function lastOrphanHit(db) {
+  return db.prepare('SELECT * FROM webhook_hits WHERE business_id IS NULL ORDER BY id DESC LIMIT 1').get() || null;
+}
+
+function lastHitAny(db) {
+  return db.prepare('SELECT * FROM webhook_hits ORDER BY id DESC LIMIT 1').get() || null;
+}
+
+function hits(db, businessId, limit) {
+  return db.prepare('SELECT * FROM webhook_hits WHERE business_id = ? ORDER BY id DESC LIMIT ?')
+    .all(businessId, Math.min(50, Number(limit) || 5));
+}
+
+/* ---------------- the Meta side of the connection ---------------- */
+
+const STEP_LABEL = {
+  subscribed: 'الاشتراك في حساب واتساب',
+  subscribe: 'تسجيل التطبيق في الحساب',
+  phone_numbers: 'أرقام الحساب',
+  phone: 'بيانات الرقم',
+};
+
+// The four calls that answer "why is Meta not posting": is this app subscribed
+// to the account, and does the saved number id belong to it. One ASCII console
+// line per step, the raw answer kept for the screen.
+// Meta can echo the token back inside an error body. Whatever comes back is
+// scrubbed before it is stored or shown, so a screenshot can never carry a key.
+function scrub(value, secret) {
+  if (value == null) return value;
+  if (!secret) return value;
+  const text = JSON.stringify(value);
+  if (!text || !text.includes(secret)) return value;
+  try {
+    return JSON.parse(text.split(secret).join('••••'));
+  } catch (err) {
+    return null;
+  }
+}
+
+async function metaCheck(row, options) {
+  const opts = options || {};
+  const fetchImpl = opts.fetchImpl;
+  const secret = (row && row.token) || '';
+  const steps = [];
+  const step = (key, method, path, res, extra) => {
+    const data = scrub((res && res.data) || null, secret);
+    const entry = Object.assign({
+      key, label: STEP_LABEL[key] || key, method, path,
+      http: (res && res.status) || 0, ok: Boolean(res && res.ok), data, error: errorInfo(data),
+      note: (res && res.error) || '',
+    }, extra || {});
+    steps.push(entry);
+    console.log('[meta-check] ' + key + ' ' + method + ' ' + path + ' -> HTTP ' + entry.http
+      + (extra && extra.log ? ' ' + extra.log : ''));
+    return entry;
+  };
+
+  if (!row || !row.token) return { ok: false, steps, note: 'ما فيه توكن وصول محفوظ.' };
+  if (!row.waba_id) return { ok: false, steps, note: 'ما فيه WABA ID محفوظ.' };
+  const waba = String(row.waba_id);
+  const pid = String(row.phone_number_id || '');
+
+  // A failed call stops the chain: the same token would fail the next one too,
+  // and one clear error beats four that all say the same thing.
+  const stop = (key, res) => ({
+    ok: false, steps, stopped: key, subscribed: false, subscribe: null,
+    apps: [], phones: [], phone: {}, inList: false,
+    note: (res && res.error) || 'الفحص وقف عند خطوة ' + (STEP_LABEL[key] || key),
+  });
+
+  const first = await whatsapp.graph('/' + encodeURIComponent(waba) + '/subscribed_apps', { token: row.token, fetchImpl });
+  const apps = first.data && Array.isArray(first.data.data) ? first.data.data : [];
+  step('subscribed', 'GET', '/' + waba + '/subscribed_apps', first, { log: 'apps=' + apps.length });
+  if (!first.ok) return stop('subscribed', first);
+  let subscribed = apps.length > 0;
+  let subscribe = null;
+  if (!subscribed) {
+    const post = await whatsapp.graph('/' + encodeURIComponent(waba) + '/subscribed_apps', {
+      method: 'POST', token: row.token, fetchImpl, body: {},
+    });
+    subscribe = step('subscribe', 'POST', '/' + waba + '/subscribed_apps', post, {
+      log: 'success=' + Boolean(post.data && post.data.success),
+    });
+    if (!post.ok) return stop('subscribe', post);
+    subscribed = Boolean(post.data && post.data.success);
+  }
+
+  const phones = await whatsapp.graph('/' + encodeURIComponent(waba) + '/phone_numbers', { token: row.token, fetchImpl });
+  const list = phones.data && Array.isArray(phones.data.data) ? phones.data.data : [];
+  step('phone_numbers', 'GET', '/' + waba + '/phone_numbers', phones, { log: 'count=' + list.length });
+  if (!phones.ok) return stop('phone_numbers', phones);
+
+  const detail = pid
+    ? await whatsapp.graph('/' + encodeURIComponent(pid) + '?fields=display_phone_number,verified_name,quality_rating,platform_type,status', { token: row.token, fetchImpl })
+    : { ok: false, status: 0, error: 'ما فيه Phone number ID محفوظ.' };
+  const phone = detail.data || {};
+  step('phone', 'GET', '/' + (pid || '—') + '?fields=…', detail, {
+    log: 'status=' + (phone.status || '-') + ' quality=' + (phone.quality_rating || '-') + ' has_name=' + Boolean(phone.verified_name),
+  });
+
+  return {
+    ok: steps.every((entry) => entry.ok),
+    steps, subscribed, subscribe,
+    apps, phones: list, phone,
+    inList: list.some((entry) => String(entry.id) === pid),
+  };
+}
+
+function recordMeta(db, businessId, result) {
+  const bad = result.steps.find((entry) => !entry.ok);
+  const info = bad ? errorInfo(bad.data) : null;
+  const detail = bad
+    ? 'فحص ميتا: وقف عند «' + (STEP_LABEL[bad.key] || bad.key) + '» — HTTP ' + bad.http
+      + (info && info.code ? ' (خطأ ' + info.code + ')' : '')
+    : 'فحص ميتا: ' + result.steps.length + ' خطوة · '
+      + (result.subscribed ? 'التطبيق مشترك' : 'التطبيق مو مشترك') + ' · كله تمام';
+  const raw = JSON.stringify(result.steps.map((entry) => ({
+    key: entry.key, method: entry.method, path: entry.path, http: entry.http, ok: entry.ok, data: entry.data,
+  }))).slice(0, 6000);
+  db.prepare(
+    'INSERT INTO channel_events (business_id, kind, detail, action, http_status, error_code, error_message, raw) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(businessId, 'whatsapp', detail.slice(0, 500), 'meta_check', bad ? bad.http : 200,
+    info && info.code ? info.code : null,
+    bad ? String(bad.note || (info && info.message) || '').slice(0, 400) : null, raw);
+  return detail;
+}
+
+function lastMeta(db, businessId) {
+  return db.prepare("SELECT * FROM channel_events WHERE business_id = ? AND action = 'meta_check' ORDER BY id DESC LIMIT 1")
+    .get(businessId) || null;
+}
+
 /* ---------------- the record ---------------- */
 
 const ACTION_LABEL = { probe: 'فحص الاتصال', test_send: 'رسالة تجريبية', status: 'حالة رسالة' };
@@ -164,6 +321,8 @@ function parseRaw(row) {
 }
 
 module.exports = {
-  CODE_LABEL, ACTION_LABEL, codeLabel, errorInfo,
+  CODE_LABEL, ACTION_LABEL, STEP_LABEL, codeLabel, errorInfo,
   probe, sendTest, statusOf, record, last, history, parseRaw,
+  metaCheck, recordMeta, lastMeta, scrub,
+  recordHit, lastHit, lastHitAny, lastOrphanHit, hits,
 };

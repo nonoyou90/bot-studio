@@ -510,6 +510,23 @@ CREATE TABLE IF NOT EXISTS app_keys (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Every POST that reaches /webhook/whatsapp, recorded before anything else is
+-- decided, so "is Meta posting at all" has an answer with a timestamp.
+CREATE TABLE IF NOT EXISTS webhook_hits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER,
+  kind TEXT NOT NULL DEFAULT 'whatsapp',
+  outcome TEXT,
+  phone_number_id TEXT,
+  from_handle TEXT,
+  sender_name TEXT,
+  message_id TEXT,
+  body TEXT,
+  raw TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_webhook_hits ON webhook_hits(business_id, id);
+
 -- One address per person per channel, with its own proof state. A number typed
 -- into a staff record is a claim until an OTP comes back from it.
 CREATE TABLE IF NOT EXISTS contact_targets (

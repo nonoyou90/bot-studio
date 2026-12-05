@@ -29,6 +29,12 @@ function tomorrow() {
   return new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 }
 
+// The clinic's own day: rows are stamped with datetime('now') and bucketed by
+// the clinic timezone, so "today" must be that timezone's date too.
+function clinicToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+}
+
 // A confirmed appointment the clinic will later cancel.
 function bookedSlot(db, c, time, phone) {
   const info = db.prepare(
@@ -204,7 +210,7 @@ test('a handoff carries the service, the times offered, the choice and the follo
 test('the reports count what came from chat, what came back, and what converted', () => {
   const db = open(':memory:');
   const c = clinic(db, 'عيادة النخيل', 'nakhil', 'BS-930007');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = clinicToday();
 
   // Two conversations, one of them ends in a booking.
   db.prepare("INSERT INTO chat_sessions (id, business_id, customer_phone, status, created_at) VALUES ('s1', ?, '0551111111', 'done', datetime('now'))").run(c.id);

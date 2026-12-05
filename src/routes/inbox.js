@@ -11,6 +11,7 @@ const staff = require('../lib/staff');
 const booking = require('../lib/booking');
 const waitlist = require('../lib/waitlist');
 const notifications = require('../lib/notifications');
+const { inboundLine } = require('../views/inbound');
 
 const router = express.Router();
 
@@ -179,6 +180,7 @@ router.get('/', (req, res) => {
     userName: scope.name,
     tabs: tabItems,
     body: `${flash(req)}
+    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
     ${band([
       { label: 'يحتاج تدخلك', value: String(counts.needs) },
       { label: 'تم', value: String(counts.done) },

@@ -1056,3 +1056,26 @@ td.nowrap { white-space: nowrap; }
 .diag-raw summary { cursor: pointer; font-size: 11.5px; color: var(--muted); }
 pre.raw { direction: ltr; text-align: left; background: var(--panel); border-radius: 10px; padding: 10px; font-size: 11px; line-height: 1.5; overflow-x: auto; margin: 6px 0 0; max-height: 240px; }
 .diag-form { margin-top: 10px; }
+
+/* Last inbound webhook: one line on the channels and conversations pages. */
+.inbound-wrap { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.inbound { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 13px; }
+.inbound-dot { width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; flex: 0 0 auto; }
+.inbound.is-ok { border-color: #abefc6; background: #f6fef9; }
+.inbound.is-ok .inbound-dot { background: #17b26a; }
+.inbound.is-danger { border-color: #fecdc9; background: #fffbfa; }
+.inbound.is-danger .inbound-dot { background: #f04438; }
+.inbound.is-muted, .inbound.is-off { background: var(--panel); }
+.inbound-label { font-weight: 600; }
+.inbound-chip { font-size: 11px; border-radius: 999px; padding: 2px 8px; background: var(--panel); color: #475467; }
+.inbound.is-ok .inbound-chip { background: #dcfae6; color: #067647; }
+.inbound.is-danger .inbound-chip { background: #fee4e2; color: #b42318; }
+.inbound-body { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inbound-warn { font-size: 12px; color: #b42318; background: #fef3f2; border-radius: 10px; padding: 8px 11px; }
+.meta-step { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 8px; }
+.meta-step-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.meta-step-head .mono { font-size: 11px; color: #667085; }
+.meta-verdict { font-size: 12px; line-height: 1.7; border-radius: 10px; padding: 8px 10px; margin-top: 8px; background: var(--panel); }
+.meta-verdict.is-ok { background: #f6fef9; color: #067647; }
+.meta-verdict.is-warn { background: #fffaeb; color: #b54708; }
+.meta-verdict.is-danger { background: #fef3f2; color: #b42318; }

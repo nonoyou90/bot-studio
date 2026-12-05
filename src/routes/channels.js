@@ -12,6 +12,7 @@ const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
 const diag = require('../lib/wa-diag');
 const pages = require('../lib/botpages');
+const { inboundLine } = require('../views/inbound');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -71,6 +72,53 @@ function whatsappCard(db, scope, row, req) {
   });
 }
 
+
+// The fourth diagnostic: the four calls that answer "why is Meta not posting".
+// Step two runs only when the account has no subscribed app, and it is a real
+// POST to Meta, not a note saying we should do it one day.
+function metaCard(db, scope, row) {
+  const entry = diag.lastMeta(db, scope.businessId);
+  const parsed = entry ? diag.parseRaw(entry) : null;
+  const steps = Array.isArray(parsed) ? parsed : [];
+  const bad = steps.find((step) => !step.ok);
+  const verdict = !entry
+    ? badge('ما انفحص', 'muted')
+    : (bad ? badge('HTTP ' + (bad.http || '—') + (bad.data && bad.data.error && bad.data.error.code ? ' · ' + bad.data.error.code : ''), 'danger') : badge('كله تمام', 'ok'));
+
+  const stepBlock = (step) => `<div class="meta-step">
+      <div class="meta-step-head"><strong>${e(diag.STEP_LABEL[step.key] || step.key)}</strong>
+        ${badge('HTTP ' + (step.http || '—'), step.ok ? 'ok' : 'danger')}
+        <span class="mono" dir="ltr">${e(step.method + ' ' + step.path)}</span></div>
+      ${step.data
+        ? `<details class="diag-raw"><summary>الرد الخام من Meta</summary><pre class="raw" dir="ltr">${e(JSON.stringify(step.data, null, 2))}</pre></details>`
+        : '<div class="muted tiny">ما فيه رد محفوظ.</div>'}
+    </div>`;
+
+  const subscribeStep = steps.find((step) => step.key === 'subscribe');
+  const subscribedStep = steps.find((step) => step.key === 'subscribed');
+  let conclusion = '';
+  if (entry) {
+    if (subscribeStep && subscribeStep.data && subscribeStep.data.success) {
+      conclusion = '<div class="meta-verdict is-warn">التطبيق كان مو مشترك في حساب واتساب، وسجّلناه الآن. جرّب ترسل رسالة من جوالك بعد دقيقة، وشوف سطر «آخر رسالة واردة» فوق.</div>';
+    } else if (bad) {
+      conclusion = '<div class="meta-verdict is-danger">الخطوة «' + e(diag.STEP_LABEL[bad.key] || bad.key) + '» رجعت HTTP ' + e(String(bad.http || '—')) + '. شوف الرد الخام تحتها — غالبًا التوكن أو صلاحياته.</div>';
+    } else if (subscribedStep) {
+      conclusion = '<div class="meta-verdict is-ok">التطبيق مشترك في الحساب وأرقامه ترجع. المشكلة مو هنا: راجع في Meta → WhatsApp → Configuration إن حقل messages مفعّل، وإن الرابط هو نفس رابط الويب هوك اللي فوق.</div>';
+    }
+  }
+
+  return `<div class="diag-block">
+    <div class="diag-head"><strong>٤) فحص ميتا</strong>${verdict}</div>
+    <div class="muted tiny">أربع خطوات على حساب واتساب نفسه: هل التطبيق مشترك؟ وإذا لا نسجّله فعليًا. ثم أرقام الحساب، وبيانات الرقم المحفوظ.</div>
+    <form method="post" action="${e(pages.link('/channels/whatsapp/meta-check', scope))}" style="margin-top:8px">
+      <button class="btn btn-sm" type="submit"${row && row.hasToken ? '' : ' disabled'}>افحص ميتا</button>
+      ${row && row.hasToken ? '' : '<span class="muted tiny">لازم تحفظ التوكن أول.</span>'}
+    </form>
+    ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))} · ${e(entry.detail || '')}</div>` : '<div class="muted tiny">ما فحصناه بعد.</div>'}
+    ${conclusion}
+    ${steps.map(stepBlock).join('')}
+  </div>`;
+}
 
 // The diagnostic card: three questions, each answered with the exact HTTP
 // status and the JSON Meta sent, kept so it survives a restart.
@@ -137,7 +185,8 @@ function diagCard(db, scope, row) {
       ${field('معرّف الرسالة (wamid...)', `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">حالة آخر رسالة</button></div>
     </form>
-    ${block('٣) حالة الرسالة عند Meta', status, statusText)}`,
+    ${block('٣) حالة الرسالة عند Meta', status, statusText)}
+    ${metaCard(db, scope, row)}`,
   });
 }
 
@@ -171,6 +220,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'channels'),
     userName: scope.name,
     body: `${flash(req)}
+    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
     ${pages.switcher(scope, '/channels')}
     ${band([
       { label: 'واتساب', value: wa && wa.connected ? 'مربوطة' : (wa && wa.hasToken ? 'محفوظة' : 'غير مربوطة') },
@@ -284,6 +334,33 @@ router.post('/whatsapp/simulate', async (req, res) => {
     ? 'المحاكي نجح: البوت رد بـ' + (first.replies || []).length + ' رسالة، والمحادثة ظهرت في /inbox'
     : 'المحاكي ما قدر يكمّل: ' + (first.error || 'خطأ');
   res.redirect(pages.link('/channels', scope, first.ok ? { ok } : { err: ok }));
+});
+
+router.post('/whatsapp/meta-check', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await diag.metaCheck(row, {});
+  if (!result.steps.length) {
+    return res.redirect(pages.link('/channels', scope, { err: result.note || 'ما قدرنا نفحص حساب واتساب' }));
+  }
+  diag.recordMeta(db, scope.businessId, result);
+  const bad = result.steps.find((step) => !step.ok);
+  if (bad) {
+    return res.redirect(pages.link('/channels', scope, {
+      err: 'فحص ميتا: «' + (diag.STEP_LABEL[bad.key] || bad.key) + '» رجعت HTTP ' + (bad.http || '—')
+        + (bad.error && bad.error.code ? ' · خطأ ' + bad.error.code : ''),
+    }));
+  }
+  if (result.subscribe && result.subscribe.data && result.subscribe.data.success) {
+    return res.redirect(pages.link('/channels', scope, {
+      ok: 'التطبيق كان مو مشترك في حساب واتساب — سجّلناه الآن. جرّب ترسل رسالة من جوالك بعد دقيقة.',
+    }));
+  }
+  return res.redirect(pages.link('/channels', scope, {
+    ok: 'فحص ميتا: التطبيق مشترك في الحساب، وأرقام الحساب رجعت ' + result.phones.length + ' رقم.',
+  }));
 });
 
 router.post('/whatsapp/reset', (req, res) => {
