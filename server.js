@@ -256,9 +256,18 @@ app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));
 if (require.main === module) {
   const db = getDb();
   const count = db.prepare('SELECT COUNT(*) c FROM businesses').get().c;
-  app.listen(PORT, () => {
+  // 0.0.0.0 so the phone on the same wifi (and a tunnel) can reach it, and the
+  // port comes from the environment so a tunnel or a host can pick one.
+  app.listen(PORT, '0.0.0.0', () => {
+    const nets = require('os').networkInterfaces();
+    const lan = Object.keys(nets)
+      .filter((name) => !/^lo/i.test(name))
+      .map((name) => nets[name].find((net) => net.family === 'IPv4' && !net.internal))
+      .filter(Boolean)
+      .map((net) => net.address)[0];
     console.log('');
     console.log('  Bot Studio شغال على: http://localhost:' + PORT);
+    if (lan) console.log('  من نفس الواي فاي:   http://' + lan + ':' + PORT);
     console.log('  لوحة المالك:        http://localhost:' + PORT + '/admin   (كلمة المرور: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
     console.log('  بوابة العميل:      http://localhost:' + PORT + '/portal');
     console.log('  تجربة المحادثة:    http://localhost:' + PORT + '/chat');

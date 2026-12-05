@@ -11,9 +11,11 @@ const { nowParts } = require('../src/lib/time');
 const TZ = 'Asia/Riyadh';
 
 function clinic(db, name, slug, serial) {
+  // quiet_start = quiet_end means "no quiet window": these tests are about the
+  // trigger, and the clock at run time must not decide their result.
   const id = db.prepare(
-    `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, review_link)
-     VALUES (?, ?, 'الرياض', 'حي النخيل', '0112345678', '966501234567', ?, 'SAR', ?, 'سارة', 'https://g.page/r/test/review')`
+    `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, review_link, quiet_start, quiet_end)
+     VALUES (?, ?, 'الرياض', 'حي النخيل', '0112345678', '966501234567', ?, 'SAR', ?, 'سارة', 'https://g.page/r/test/review', '00:00', '00:00')`
   ).run(name, slug, TZ, serial).lastInsertRowid;
   const doctor = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
     .run(id, 'د. نورة', 'تقويم').lastInsertRowid;

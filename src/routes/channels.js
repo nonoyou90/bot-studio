@@ -10,6 +10,7 @@ const { e, shell, card, badge, field, input, textarea, table, flash, stamp, band
 const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
+const diag = require('../lib/wa-diag');
 const pages = require('../lib/botpages');
 
 const router = express.Router();
@@ -70,6 +71,76 @@ function whatsappCard(db, scope, row, req) {
   });
 }
 
+
+// The diagnostic card: three questions, each answered with the exact HTTP
+// status and the JSON Meta sent, kept so it survives a restart.
+function diagCard(db, scope, row) {
+  const probe = diag.last(db, scope.businessId, 'probe');
+  const sent = diag.last(db, scope.businessId, 'test_send');
+  const status = diag.last(db, scope.businessId, 'status');
+  const raw = (entry) => {
+    const body = diag.parseRaw(entry);
+    if (!body) return '<p class="muted tiny">ما فيه رد محفوظ.</p>';
+    return `<pre class="raw" dir="ltr">${e(JSON.stringify(body, null, 2))}</pre>`;
+  };
+  const verdict = (entry) => {
+    if (!entry) return badge('ما انفحص', 'muted');
+    if (entry.http_status && entry.http_status >= 200 && entry.http_status < 300 && !entry.error_code) {
+      return badge('HTTP ' + entry.http_status, 'ok');
+    }
+    return badge('HTTP ' + (entry.http_status || '—') + (entry.error_code ? ' · ' + entry.error_code : ''), 'danger');
+  };
+  const errorLine = (entry) => {
+    if (!entry || !entry.error_code) return '';
+    const label = diag.codeLabel(entry.error_code);
+    return `<div class="diag-err">خطأ <span class="mono">${e(String(entry.error_code))}</span>${label ? ' — ' + e(label) : ''}${
+      entry.error_message ? '<div class="muted tiny">' + e(entry.error_message) + '</div>' : ''}</div>`;
+  };
+  const block = (title, entry, extra) => `<div class="diag-block">
+      <div class="diag-head"><strong>${e(title)}</strong>${verdict(entry)}</div>
+      ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))}${extra ? ' · ' + extra : ''}</div>` : '<div class="muted tiny">ما جرّبناه بعد.</div>'}
+      ${errorLine(entry)}
+      <details class="diag-raw"><summary>الرد الخام من Meta</summary>${raw(entry)}</details>
+    </div>`;
+
+  const lastId = (status && status.message_id) || (sent && sent.message_id) || '';
+  const statusBody = status ? diag.parseRaw(status) : null;
+  const statusText = statusBody && statusBody.status ? 'الحالة عند Meta: ' + statusBody.status : '';
+  const probeBody = probe ? diag.parseRaw(probe) : null;
+  const facts = probeBody ? [
+    probeBody.display_phone_number ? 'الرقم: ' + probeBody.display_phone_number : '',
+    probeBody.verified_name ? 'الاسم: ' + probeBody.verified_name : '',
+    probeBody.quality_rating ? 'الجودة: ' + probeBody.quality_rating : '',
+    probeBody.status ? 'الحالة: ' + probeBody.status : '',
+  ].filter(Boolean).join(' · ') : '';
+
+  return card({
+    title: 'تشخيص واتساب',
+    desc: 'كل نتيجة هنا هي رد Meta نفسه: رمز HTTP، ومع رمز الخطأ ونصه. ما فيه تخمين.',
+    body: `<div class="diag-actions">
+      <form method="post" action="${e(pages.link('/channels/whatsapp/check', scope))}">
+        <button class="btn btn-sm" type="submit">افحص الاتصال</button>
+      </form>
+    </div>
+    ${block('١) فحص الاتصال', probe, facts)}
+
+    <form method="post" action="${e(pages.link('/channels/whatsapp/test-send', scope))}" class="diag-form">
+      <div class="form-grid compact">
+        ${field('رقم المستقبل (مع رمز الدولة)', `<input class="input input-ltr" dir="ltr" name="to" value="${e((sent && sent.recipient) || '')}" placeholder="201036701884">`)}
+        ${field('نص الرسالة', input('text', 'رسالة تجريبية من منصة العيادة'))}
+      </div>
+      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">أرسل رسالة تجريبية</button></div>
+    </form>
+    ${block('٢) رسالة تجريبية', sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
+
+    <form method="post" action="${e(pages.link('/channels/whatsapp/status', scope))}" class="diag-form">
+      ${field('معرّف الرسالة (wamid...)', `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
+      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">حالة آخر رسالة</button></div>
+    </form>
+    ${block('٣) حالة الرسالة عند Meta', status, statusText)}`,
+  });
+}
+
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
@@ -108,7 +179,8 @@ router.get('/', (req, res) => {
       { label: 'أحداث مسجلة', value: String(events.length) },
     ])}
     ${cols(
-      `${whatsappCard(db, scope, wa, req)}`,
+      `${whatsappCard(db, scope, wa, req)}
+      ${diagCard(db, scope, wa)}`,
       `${card({
         title: 'بقية القنوات',
         desc: 'نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية',
@@ -138,16 +210,58 @@ router.post('/whatsapp/check', async (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const row = channels.get(db, scope.businessId, 'whatsapp');
-  const result = await whatsapp.check(row);
+  const result = await diag.probe(row, {});
+  diag.record(db, scope.businessId, result);
   if (result.ok) {
-    channels.setCheck(db, scope.businessId, 'whatsapp', result);
-    channels.logEvent(db, scope.businessId, 'whatsapp', 'فحص ناجح: ' + (result.name || '') + ' · ' + (result.quality || ''));
+    channels.setCheck(db, scope.businessId, 'whatsapp', {
+      name: result.name, phone: result.phone, quality: result.quality, status: result.status,
+    });
     return res.redirect(pages.link('/channels', scope, {
-      ok: 'الاتصال شغال: ' + (result.name || 'بدون اسم') + (result.phone ? ' · ' + result.phone : '') + (result.quality ? ' · الجودة: ' + result.quality : ''),
+      ok: 'الاتصال شغال (HTTP ' + result.http + '): ' + (result.name || 'بدون اسم')
+        + (result.phone ? ' · ' + result.phone : '') + (result.quality ? ' · الجودة: ' + result.quality : ''),
     }));
   }
-  channels.logEvent(db, scope.businessId, 'whatsapp', 'فحص فاشل: ' + (result.error || 'خطأ'));
-  res.redirect(pages.link('/channels', scope, { err: 'فحص الاتصال فشل: ' + (result.error || 'خطأ غير معروف') }));
+  const code = result.error ? result.error.code : null;
+  const note = result.error
+    ? 'Meta رجّعت خطأ ' + code + (result.error.label ? ' — ' + result.error.label : '') + ' (HTTP ' + result.http + ')'
+    : (result.note || 'ما قدرنا نفحص');
+  res.redirect(pages.link('/channels', scope, { err: note }));
+});
+
+router.post('/whatsapp/test-send', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await diag.sendTest(row, req.body.to, req.body.text, {});
+  diag.record(db, scope.businessId, result);
+  if (result.ok) {
+    return res.redirect(pages.link('/channels', scope, {
+      ok: 'Meta قبلت الرسالة (HTTP ' + result.http + '). المعرّف: ' + (result.messageId || 'بدون') + ' — اضغط «حالة آخر رسالة» بعد شوي.',
+    }));
+  }
+  const note = result.error
+    ? 'ما انرسلت — خطأ ' + result.error.code + (result.error.label ? ': ' + result.error.label : '') + (result.error.userMessage ? ' · ' + result.error.userMessage : '')
+    : (result.note || 'ما انرسلت');
+  res.redirect(pages.link('/channels', scope, { err: note }));
+});
+
+router.post('/whatsapp/status', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await diag.statusOf(row, req.body.message_id, {});
+  diag.record(db, scope.businessId, result);
+  if (result.ok) {
+    return res.redirect(pages.link('/channels', scope, {
+      ok: 'حالة الرسالة عند Meta: ' + (result.deliveryStatus || 'بدون حالة') + ' (HTTP ' + result.http + ')',
+    }));
+  }
+  const note = result.error
+    ? 'ما قدرنا نقرأ الحالة — خطأ ' + result.error.code + (result.error.userMessage ? ' · ' + result.error.userMessage : '')
+    : (result.note || 'ما قدرنا نقرأ الحالة');
+  res.redirect(pages.link('/channels', scope, { err: note }));
 });
 
 router.post('/whatsapp/simulate', async (req, res) => {

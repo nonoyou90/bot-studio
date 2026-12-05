@@ -598,6 +598,13 @@ function migrate(db) {
   add('notification_prefs', 'push', 'push INTEGER NOT NULL DEFAULT 1');
   add('notification_settings', 'base_url', 'base_url TEXT');
   add('notification_settings', 'escalate_minutes', 'escalate_minutes INTEGER NOT NULL DEFAULT 5');
+  add('channel_events', 'action', 'action TEXT');
+  add('channel_events', 'http_status', 'http_status INTEGER');
+  add('channel_events', 'error_code', 'error_code INTEGER');
+  add('channel_events', 'error_message', 'error_message TEXT');
+  add('channel_events', 'message_id', 'message_id TEXT');
+  add('channel_events', 'raw', 'raw TEXT');
+  add('channel_events', 'recipient', 'recipient TEXT');
   add('notification_settings', 'wa_template_auth', 'wa_template_auth TEXT');
   add('notification_settings', 'wa_template_alert', 'wa_template_alert TEXT');
   add('handoffs', 'handled_at', 'handled_at TEXT');
