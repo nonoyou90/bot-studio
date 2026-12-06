@@ -78,12 +78,12 @@ function overviewTab(db, scope, cfg) {
     <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">جرّب البوت</a>
   </div>`;
 
-  return `${band([
-    { label: 'الخدمات', value: String(services.length) },
-    { label: 'الدكاترة', value: String(doctors.length) },
-    { label: 'قواعد المعرفة', value: String(kb.bases) },
-    { label: 'معلومات محفوظة', value: String(kb.entries) },
-  ])}
+  return `<div class="head-facts">
+    <span>الخدمات <b>${e(String(services.length))}</b></span>
+    <span>الدكاترة <b>${e(String(doctors.length))}</b></span>
+    <span>قواعد المعرفة <b>${e(String(kb.bases))}</b></span>
+    <span>معلومات محفوظة <b>${e(String(kb.entries))}</b></span>
+  </div>
   ${cols(
     `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
     ${card({

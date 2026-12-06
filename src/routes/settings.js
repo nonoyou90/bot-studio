@@ -49,8 +49,20 @@ router.get('/', (req, res) => {
     || '';
   const engine = llm.getConfig();
 
+  // The boot log keeps these in English for the console; the screen says them in
+  // Arabic, because this page is read by the clinic, not by a developer.
+  const weakAr = (line) => {
+    if (line.indexOf('SESSION_SECRET') === 0) return 'مفتاح الجلسة على القيمة الافتراضية للتطوير: حط قيمة عشوائية طويلة في SESSION_SECRET قبل الاستخدام الحقيقي.';
+    if (line.indexOf('ADMIN_PASSWORD') === 0) return 'كلمة مرور المالك على القيمة الافتراضية: غيّر ADMIN_PASSWORD قبل الاستخدام الحقيقي.';
+    if (line.indexOf('CHANNEL_KEY') === 0) return 'مفتاح القنوات غير مضبوط (CHANNEL_KEY): رموز القنوات تتشفّر بمفتاح مشتق من مفتاح الجلسة، فاضبط CHANNEL_KEY.';
+    if (line.indexOf('PUBLIC_BASE') === 0) return 'العنوان العام غير مضبوط (PUBLIC_BASE): رابط الويبهوك يُقرأ من كل طلب بدل عنوان ثابت.';
+    return line;
+  };
+  // PUBLIC_BASE already has its own banner below with the button that fixes it;
+  // repeating it in the summary would be the same sentence twice on one screen.
+  const weakSum = weak.filter((line) => line.indexOf('PUBLIC_BASE') !== 0);
   const weakBlock = weak.length
-    ? `<div class="banner warn"><div><b>${e(String(weak.length))} إعداد افتراضي:</b> ${e(weak.join('، '))}. غيّرها قبل الاستخدام الحقيقي — القيم نفسها لا تُطبع هنا ولا في سجل التشغيل.</div></div>`
+    ? `<div class="banner warn"><div><b>${e(String(weakSum.length))} إعداد افتراضي:</b> ${e(weakSum.map(weakAr).join('، '))}. غيّرها قبل الاستخدام الحقيقي، والقيم نفسها لا تُطبع هنا ولا في سجل التشغيل.</div></div>`
     : '<div class="banner ok"><div>كل الإعدادات الحساسة مضبوطة.</div></div>';
 
   const body = `<div class="row2 side-340" style="flex:1;min-height:0">
