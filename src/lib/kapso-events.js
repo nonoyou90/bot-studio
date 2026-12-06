@@ -88,17 +88,18 @@ function errorsOf(message, latest) {
 function fromItem(item, event) {
   const messages = [];
   const statuses = [];
-  if (!item || typeof item !== 'object') return { messages, statuses };
+  const events = [];
+  if (!item || typeof item !== 'object') return { messages, statuses, events };
   const conversation = item.conversation || {};
   const phoneNumberId = String(item.phone_number_id || conversation.phone_number_id || '');
   const message = item.message || null;
-  if (!message) return { messages, statuses };
+  if (!message) return { messages, statuses, events };
 
   const kapso = message.kapso || {};
   const inboundEvent = event === 'whatsapp.message.received';
   const direction = String(kapso.direction || (inboundEvent ? 'inbound' : ''));
   if (direction === 'inbound') {
-    messages.push({
+    const record = {
       phoneNumberId,
       // The phone may be absent when WhatsApp sends only a business-scoped id;
       // then that id is the only handle we have, and it is what we answer to.
@@ -110,39 +111,45 @@ function fromItem(item, event) {
       messageId: message.id || null,
       timestamp: message.timestamp || null,
       source: 'kapso',
-    });
-    return { messages, statuses };
+    };
+    messages.push(record);
+    events.push({ kind: 'message', value: record });
+    return { messages, statuses, events };
   }
 
   const latest = latestStatus(message);
   const word = String((latest && latest.status) || kapso.status || STATUS_EVENTS[event] || '');
-  if (!RECEIPT_WORDS.includes(word)) return { messages, statuses };
-  statuses.push({
+  if (!RECEIPT_WORDS.includes(word)) return { messages, statuses, events };
+  const record = {
     phoneNumberId,
     messageId: (latest && latest.id) || message.id || null,
     status: word,
     to: String(message.to || (latest && latest.recipient_id) || conversation.phone_number || ''),
     errors: errorsOf(message, latest),
     source: 'kapso',
-  });
-  return { messages, statuses };
+  };
+  statuses.push(record);
+  events.push({ kind: 'status', value: record });
+  return { messages, statuses, events };
 }
 
 // matched:false means this is not a Kapso payload and the caller should read it
 // as Meta's.
 function normalize(body, headers) {
-  if (!isKapso(body, headers)) return { matched: false, event: '', messages: [], statuses: [] };
+  if (!isKapso(body, headers)) return { matched: false, event: '', messages: [], statuses: [], events: [] };
   const event = eventOf(body, headers);
   const batched = body && body.batch === true && Array.isArray(body.data);
   const items = batched ? body.data : [body];
   const messages = [];
   const statuses = [];
+  const events = [];
   for (const item of items) {
     const out = fromItem(item, event);
     for (const m of out.messages) messages.push(m);
     for (const s of out.statuses) statuses.push(s);
+    for (const e of out.events) events.push(e);
   }
-  return { matched: true, event, batched, messages, statuses };
+  return { matched: true, event, batched, messages, statuses, events };
 }
 
 module.exports = { STATUS_EVENTS, isKapso, normalize, textOf, headerOf };

@@ -113,7 +113,10 @@ router.post('/', async (req, res) => {
   }
 
   note('received');
-  const result = await whatsapp.handleInbound(db, payload, { headers: req.headers });
+  const result = await whatsapp.handleInbound(db, payload, {
+    headers: req.headers,
+    idempotencyKey: req.get('x-idempotency-key') || '',
+  });
   res.json({ received: true, shape: parsed.shape, messages: result.messages, handled: result.handled.length });
 });
 

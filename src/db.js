@@ -527,6 +527,20 @@ CREATE TABLE IF NOT EXISTS webhook_hits (
 );
 CREATE INDEX IF NOT EXISTS ix_webhook_hits ON webhook_hits(business_id, id);
 
+-- One row per inbound message or receipt we have already acted on, so a retried
+-- delivery cannot answer the customer a second time. Two keys per message: the
+-- provider's delivery id when it sends one, and a fingerprint of the message
+-- itself, which survives a retry that carries a fresh delivery id.
+CREATE TABLE IF NOT EXISTS webhook_seen (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER,
+  key TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  detail TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_webhook_seen_created ON webhook_seen(created_at);
+
 -- One address per person per channel, with its own proof state. A number typed
 -- into a staff record is a claim until an OTP comes back from it.
 CREATE TABLE IF NOT EXISTS contact_targets (

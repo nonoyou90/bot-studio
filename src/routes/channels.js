@@ -103,6 +103,7 @@ function kapsoCard(db, scope, row, req) {
         <button class="btn" type="submit" ${ready ? '' : 'disabled'}>سجل الويب هوك عند Kapso</button>
       </div>
       ${ready ? '' : '<p class="muted tiny">الزر يحتاج Phone number ID ومفتاح Kapso وsecret_key محفوظين، ورابط HTTPS عام.</p>'}
+      <p class="muted tiny">التسجيل عند Kapso يستخدم مفتاح المشروع في هيدر <span class="mono">X-API-Key</span> دايماً، حتى لو الإرسال محفوظ على Bearer — Kapso ما تقبل Bearer على مسار إدارة الويب هوك.</p>
     </form>
     ${regBlock}
     <details class="panel" style="margin-top:10px">

@@ -9,6 +9,7 @@ const ai = require('./ai');
 const channels = require('./channels');
 const optout = require('./optout');
 const kapsoEvents = require('./kapso-events');
+const dedupe = require('./dedupe');
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
@@ -52,7 +53,7 @@ async function graph(path, options) {
   const opts = options || {};
   const fetchImpl = opts.fetchImpl || global.fetch;
   if (!fetchImpl) return { ok: false, error: 'ما فيه اتصال شبكة في هذي البيئة.' };
-  const secret = opts.token || (opts.row && opts.row.token) || '';
+  const secret = opts.redact || opts.token || (opts.row && opts.row.token) || '';
   const base = opts.base || (opts.row ? baseOf(opts.row) : GRAPH);
   const init = { method: opts.method || 'GET', headers: Object.assign({}, opts.headers || {}) };
   if (opts.row) Object.assign(init.headers, authOf(opts.row));
@@ -263,6 +264,7 @@ function textOf(message) {
 function parseWebhook(body) {
   const messages = [];
   const statuses = [];
+  const events = [];
   const entries = (body && body.entry) || [];
   for (const entry of entries) {
     for (const change of entry.changes || []) {
@@ -270,7 +272,7 @@ function parseWebhook(body) {
       const meta = value.metadata || {};
       const contact = (value.contacts && value.contacts[0]) || {};
       for (const m of value.messages || []) {
-        messages.push({
+        const record = {
           phoneNumberId: String(meta.phone_number_id || ''),
           from: String(m.from || ''),
           name: (contact.profile && contact.profile.name) || '',
@@ -278,10 +280,12 @@ function parseWebhook(body) {
           type: m.type || 'text',
           messageId: m.id || null,
           timestamp: m.timestamp || null,
-        });
+        };
+        messages.push(record);
+        events.push({ kind: 'message', value: record });
       }
       for (const s of value.statuses || []) {
-        statuses.push({
+        const record = {
           phoneNumberId: String(meta.phone_number_id || ''),
           messageId: s.id || null,
           status: s.status || '',
@@ -289,11 +293,13 @@ function parseWebhook(body) {
           // Meta puts the reason a delivery failed here; it is the only honest
           // source for that answer.
           errors: Array.isArray(s.errors) ? s.errors : [],
-        });
+        };
+        statuses.push(record);
+        events.push({ kind: 'status', value: record });
       }
     }
   }
-  return { messages, statuses };
+  return { messages, statuses, events };
 }
 
 // One endpoint, two accepted payload shapes. The shape decides how a POST is
@@ -302,10 +308,10 @@ function parseWebhook(body) {
 function parseAny(body, headers) {
   const native = kapsoEvents.normalize(body, headers);
   if (native.matched) {
-    return { shape: 'kapso', event: native.event, messages: native.messages, statuses: native.statuses };
+    return { shape: 'kapso', event: native.event, messages: native.messages, statuses: native.statuses, events: native.events };
   }
   const meta = parseWebhook(body);
-  return { shape: 'meta', event: '', messages: meta.messages, statuses: meta.statuses };
+  return { shape: 'meta', event: '', messages: meta.messages, statuses: meta.statuses, events: meta.events };
 }
 
 // Registers our own callback URL with Kapso for this number, so the operator
@@ -322,9 +328,18 @@ async function registerKapsoWebhook(row, url, options) {
   if (!row.appSecret) return { ok: false, error: 'ما فيه secret_key محفوظ — Kapso يطلبه للتوقيع. الصقه في خانة App secret / Webhook secret.' };
   if (!url) return { ok: false, error: 'ما فيه رابط عام https للويب هوك.' };
   const res = await graph('/whatsapp/phone_numbers/' + encodeURIComponent(row.phone_number_id) + '/webhooks', {
-    row,
+    // Kapso's platform API is authenticated with the project API key in
+    // X-API-Key, for all three of their APIs. Their WhatsApp API also accepts a
+    // bearer token for Meta-code compatibility, but this endpoint does not: a
+    // bearer header here is read as an OAuth token and answered with
+    // "Invalid or expired CLI OAuth token". So the header is set explicitly and
+    // the channel's own message-auth style is deliberately not used.
+    // https://docs.kapso.ai/api/introduction.md (Authentication)
+    // https://docs.kapso.ai/api/platform/v1/webhooks/create-webhook.md (ApiKeyAuth: X-API-Key)
     base: KAPSO_PLATFORM,
     method: 'POST',
+    redact: row.token,
+    headers: { 'X-API-Key': row.token },
     fetchImpl: opts.fetchImpl,
     body: {
       whatsapp_webhook: {
@@ -393,23 +408,51 @@ async function handleInbound(db, payload, options) {
   const parsed = parseAny(payload, opts.headers);
   const handled = [];
 
-  for (const status of parsed.statuses) {
-    const row = channels.findByPhoneNumberId(db, status.phoneNumberId);
-    const moved = applyReceipt(db, status);
-    if (row) {
-      channels.logEvent(
-        db, row.business_id, 'whatsapp',
-        'حالة رسالة: ' + status.status + (moved ? ' → ' + moved : '') + ' · ' + String(status.messageId || '')
-      );
-    }
-  }
+  // One pass, in delivery order: a batched delivery can mix receipts and
+  // messages, and the order is the only thing that says which came first.
+  const events = parsed.events && parsed.events.length
+    ? parsed.events
+    : parsed.statuses.map((s) => ({ kind: 'status', value: s }))
+      .concat(parsed.messages.map((m) => ({ kind: 'message', value: m })));
 
-  for (const message of parsed.messages) {
+  for (const event of events) {
+    if (event.kind === 'status') {
+      const status = event.value;
+      const row = channels.findByPhoneNumberId(db, status.phoneNumberId);
+      const key = dedupe.keyForStatus(status);
+      if (key && dedupe.firstSeen(db, [key])) {
+        if (row) {
+          channels.logEvent(db, row.business_id, 'whatsapp',
+            'حالة مكررة متجاهلة: ' + status.status + ' · ' + String(status.messageId || ''));
+        }
+        continue;
+      }
+      const moved = applyReceipt(db, status);
+      if (key) dedupe.remember(db, row && row.business_id, [key], 'status', status.status + ' ' + status.messageId);
+      if (row) {
+        channels.logEvent(
+          db, row.business_id, 'whatsapp',
+          'حالة رسالة: ' + status.status + (moved ? ' → ' + moved : '') + ' · ' + String(status.messageId || '')
+        );
+      }
+      continue;
+    }
+    const message = event.value;
     const row = channels.findByPhoneNumberId(db, message.phoneNumberId);
     if (!row) {
       handled.push({ ok: false, error: 'phone_number_id غير معروف', from: message.from });
       continue;
     }
+    // A delivery that arrives twice must not answer the customer twice. The key
+    // is claimed before the brain runs, so two requests cannot both reply.
+    const keys = dedupe.keysForMessage(message, opts.idempotencyKey);
+    if (keys.length && dedupe.firstSeen(db, keys)) {
+      channels.logEvent(db, row.business_id, 'whatsapp',
+        'تكرار متجاهل: رسالة ' + String(message.messageId || '') + ' وصلت مرتين — ما نرد مرتين');
+      handled.push({ ok: true, duplicate: true, from: message.from, messageId: message.messageId });
+      continue;
+    }
+    if (keys.length) dedupe.remember(db, row.business_id, keys, 'message', message.messageId);
     if (!message.text) {
       channels.logEvent(db, row.business_id, 'whatsapp', 'رسالة من نوع ' + message.type + ' — ما نقرأها بعد');
       handled.push({ ok: false, error: 'unsupported_type', from: message.from });
