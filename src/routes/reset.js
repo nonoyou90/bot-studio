@@ -101,8 +101,8 @@ router.post('/', requestLimit, async (req, res) => {
     title: 'تحقق من بريدك',
     subtitle: 'أرسلنا رابط تعيين كلمة المرور إذا كان البريد مسجّلاً على حساب المالك.',
     body: `${sent
-      ? '<div class="banner ok" style="margin-bottom:12px"><span>✓</span><div>أرسلنا رابط تعيين كلمة المرور على بريدك. الرابط يعمل مرة واحدة ولمدة ٣٠ دقيقة.</div></div>'
-      : `<div class="banner info" style="margin-bottom:12px"><span>ℹ</span><div>${failed
+      ? '<div class="banner ok" style="margin-bottom:12px"><div>أرسلنا رابط تعيين كلمة المرور على بريدك. الرابط يعمل مرة واحدة ولمدة ٣٠ دقيقة.</div></div>'
+      : `<div class="banner info" style="margin-bottom:12px"><div>${failed
         ? 'ما قدرنا نرسل الرسالة: ' + e(String(mailed.error || '').slice(0, 120)) + '. الرابط يظهر هنا مرة واحدة بدل الرسالة.'
         : 'لا يوجد بريد مُعدّ في هذه النسخة، فالرابط يظهر هنا مرة واحدة بدل أن يصل رسالة. حين يُربط البريد، يصلك الرابط على بريدك نفسه ولا يظهر على الشاشة.'}</div></div>`}
       ${match && !sent ? `<p class="muted" style="font-size:12.5px;margin-bottom:8px">الرابط صالح ٣٠ دقيقة ويعمل مرة واحدة:</p>

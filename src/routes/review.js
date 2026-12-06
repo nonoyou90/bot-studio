@@ -124,7 +124,7 @@ router.get('/', (req, res) => {
     <span class="chip ${row.priority === 'high' ? 'dgr' : 'warn'}">${row.priority === 'high' ? 'عالي' : 'عادي'}</span>
   </a>`).join('');
 
-  let detail = '<div class="empty fill"><span class="eic">✓</span><b>لا طلبات في هذا التبويب</b><p>كل ما يصل من المنشآت يظهر هنا، مع الفرق بين الحالي والمطلوب.</p></div>';
+  let detail = '<div class="empty fill"><b>لا طلبات في هذا التبويب</b><p>كل ما يصل من المنشآت يظهر هنا، مع الفرق بين الحالي والمطلوب.</p></div>';
 
   if (current) {
     const decided = current.status !== 'pending';
@@ -159,10 +159,10 @@ router.get('/', (req, res) => {
           <div class="new"><small>المطلوب</small>${e(target || current.after_text || '—')}</div>
         </div>
 
-        <div class="banner ${current.priority === 'high' ? 'warn' : 'info'}"><span>${current.priority === 'high' ? '⚠' : 'ℹ'}</span>
+        <div class="banner ${current.priority === 'high' ? 'warn' : 'info'}">
           <div><b>أثر التغيير:</b> ${e(current.impact || 'يُطبَّق على المنشأة فور الموافقة.')}</div></div>
 
-        ${decided ? `<div class="banner ok"><span>✓</span><div><b>القرار:</b> ${e(current.status === 'approved' ? 'موافقة' : 'رفض')} بواسطة ${e(current.decided_by || 'مالك المنصة')} · ${e(staff.agoLabel(current.decided_at))}</div></div>
+        ${decided ? `<div class="banner ok"><div><b>القرار:</b> ${e(current.status === 'approved' ? 'موافقة' : 'رفض')} بواسطة ${e(current.decided_by || 'مالك المنصة')} · ${e(staff.agoLabel(current.decided_at))}</div></div>
           ${current.note ? `<div class="panel-t">ملاحظة للعميل</div><div class="in" style="height:auto;padding:10px 12px;align-items:flex-start">${e(current.note)}</div>` : ''}`
           : `<form method="post" action="/review/${current.id}/approve">
               <div class="fld"><label>ملاحظة للعميل (تظهر في إشعار الموافقة)</label>

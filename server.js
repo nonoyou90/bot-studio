@@ -213,7 +213,7 @@ app.get('/chat', (req, res) => {
   </div>
   <form class="chat-input" id="form">
     <input id="text" type="text" autocomplete="off" placeholder="اكتب رسالتك هنا…">
-    <button class="chat-send" type="submit" aria-label="إرسال">➤</button>
+    <button class="chat-send" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12l16-7-6.2 16-2.3-6.3z"/><path d="M11.5 14.7L20 5"/></svg></button>
   </form>
   <div class="chat-note">تجربة محلية — البوت يقرأ من بيانات العيادة في قاعدة البيانات</div>
 </div>

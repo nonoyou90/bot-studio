@@ -50,8 +50,8 @@ router.get('/', (req, res) => {
   const engine = llm.getConfig();
 
   const weakBlock = weak.length
-    ? `<div class="banner warn"><span>⚠</span><div><b>${e(String(weak.length))} إعداد افتراضي:</b> ${e(weak.join('، '))}. غيّرها قبل الاستخدام الحقيقي — القيم نفسها لا تُطبع هنا ولا في سجل التشغيل.</div></div>`
-    : '<div class="banner ok"><span>✓</span><div>كل الإعدادات الحساسة مضبوطة.</div></div>';
+    ? `<div class="banner warn"><div><b>${e(String(weak.length))} إعداد افتراضي:</b> ${e(weak.join('، '))}. غيّرها قبل الاستخدام الحقيقي — القيم نفسها لا تُطبع هنا ولا في سجل التشغيل.</div></div>`
+    : '<div class="banner ok"><div>كل الإعدادات الحساسة مضبوطة.</div></div>';
 
   const body = `<div class="row2 side-340" style="flex:1;min-height:0">
     <div class="stackcol">
@@ -89,7 +89,7 @@ router.get('/', (req, res) => {
           <div class="kvl"><span>جاهزة للتسليم</span><b>${e(String(serials.unused || 0))}</b></div>
           <div class="kvl"><span>مفعّلة</span><b>${e(String(serials.redeemed || 0))}</b></div>
           <div class="kvl"><span>ملغاة</span><b>${e(String(serials.revoked || 0))}</b></div>
-          <div class="banner info" style="margin-top:10px"><span>ℹ</span><div>العميل يفعّل حسابه من <span class="code">/activate</span>. كل سيريال يعمل مرة واحدة ويرتبط برقم واتساب العيادة.</div></div>
+          <div class="banner info" style="margin-top:10px"><div>العميل يفعّل حسابه من <span class="code">/activate</span>. كل سيريال يعمل مرة واحدة ويرتبط برقم واتساب العيادة.</div></div>
         </div>
       </section>
     </div>
@@ -108,9 +108,9 @@ router.get('/', (req, res) => {
       <section class="card fill">
         <div class="card-h"><h3>ما يحتاج انتباهك</h3></div>
         <div class="card-b tight">
-          ${publicBase ? '' : '<div class="banner warn" style="margin-bottom:8px"><span>⚠</span><div>العنوان العام غير مضبوط، فرابط الويبهوك يتغيّر مع كل تشغيل. اضبط <span class="code">PUBLIC_BASE</span>.</div></div>'}
-          ${engine && engine.configured ? '' : '<div class="banner warn" style="margin-bottom:8px"><span>⚠</span><div>محرك الردود غير مضبوط: البوت يرد بالقوالب المحفوظة فقط.</div></div>'}
-          ${(serials.unused || 0) ? '' : '<div class="banner info"><span>ℹ</span><div>لا سيريالات جاهزة للتسليم. ولّد دفعة قبل أن توقّع عميلاً جديداً.</div></div>'}
+          ${publicBase ? '' : '<div class="banner warn" style="margin-bottom:8px"><div>العنوان العام غير مضبوط، فرابط الويبهوك يتغيّر مع كل تشغيل. اضبط <span class="code">PUBLIC_BASE</span>.</div></div>'}
+          ${engine && engine.configured ? '' : '<div class="banner warn" style="margin-bottom:8px"><div>محرك الردود غير مضبوط: البوت يرد بالقوالب المحفوظة فقط.</div></div>'}
+          ${(serials.unused || 0) ? '' : '<div class="banner info"><div>لا سيريالات جاهزة للتسليم. ولّد دفعة قبل أن توقّع عميلاً جديداً.</div></div>'}
         </div>
       </section>
     </div>

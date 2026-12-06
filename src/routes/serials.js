@@ -92,7 +92,7 @@ router.get('/', (req, res) => {
               <div class="in"><input name="note" placeholder="معرض الرياض، عميل سابق…"></div></div>
             <button class="btn btn-primary" type="submit" style="margin-top:10px">توليد</button>
           </form>
-          <div class="banner info" style="margin-top:10px"><span>ℹ</span><div>العميل يفعّل حسابه من <span class="code">/activate</span> بالرقم التسلسلي ورقم واتساب العيادة. السيريال يُستخدم مرة واحدة فقط.</div></div>
+          <div class="banner info" style="margin-top:10px"><div>العميل يفعّل حسابه من <span class="code">/activate</span> بالرقم التسلسلي ورقم واتساب العيادة. السيريال يُستخدم مرة واحدة فقط.</div></div>
         </div>
       </section>
       <section class="card fill">

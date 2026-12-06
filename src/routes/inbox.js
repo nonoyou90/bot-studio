@@ -103,13 +103,19 @@ router.get('/', (req, res) => {
   const shown = String(req.query.all) === '1' ? rows : rows.slice(0, 9);
   const rowList = shown.map((row) => {
     const who = row.customer_name || row.customer_phone || 'زائر';
-    const last = String(row.last_body || '')
-      .replace(/https?:\/\/\S+/g, '')
-      .replace(/tel:\S+/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 90);
-    const speaker = row.last_role === 'user' ? 'العميل' : row.last_role === 'staff' ? 'الاستقبال' : 'البوت';
+    // The preview is one clean line: the first line of the last message that is
+    // not a link, a phone number, or the clinic's own signature, so a booking
+    // confirmation does not turn the list into machine output.
+    const clinicName = String(row.clinic_name || '');
+    const lines = String(row.last_body || '').split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !/https?:\/\/|tel:|wa\.me|واتساب:|اتصال:/.test(line))
+      .filter((line) => !clinicName || line.indexOf(clinicName) === -1);
+    const last = (lines[0] || '').replace(/\s+/g, ' ').slice(0, 90);
+    // The row is the patient: their line needs no label. Only our own last
+    // message says who spoke, so the list never reads as if they said it.
+    const speaker = row.last_role === 'staff' ? '<span class="conv-who">الاستقبال</span>'
+      : row.last_role === 'bot' || row.last_role === 'assistant' ? '<span class="conv-who">البوت</span>' : '';
     const av = avatar.html(avatar.actor('user', { name: who, phone: row.customer_phone || '' }));
     // The tab already says they need you, so the row does not repeat it: only a
     // state the tab does not carry gets a chip.
@@ -121,7 +127,7 @@ router.get('/', (req, res) => {
       ${av}
       <span class="conv-main">
         <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at))}</span></span>
-        <span class="conv-prev">${clinic}${e(speaker)}: ${e(last)}</span>
+        <span class="conv-prev">${clinic}${speaker}${e(last)}</span>
       </span>
       ${state}
     </a>`;
@@ -204,7 +210,7 @@ router.get('/', (req, res) => {
       : `<div class="conv-filterline"><a href="/inbox?tab=${e(tab)}&filters=1">فلترة وبحث</a></div>`}
     ${card({
       title: 'المحادثات',
-      desc: showAll ? 'كل المحادثات في هذا التاب.' : 'أول ٩ محادثات — اضغط أي محادثة تفتحها كاملة.',
+      desc: showAll ? '' : 'أول ٩ محادثات.',
       body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
         + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
     })}`,
@@ -311,8 +317,8 @@ router.get('/c/:id', (req, res) => {
       <td>${e(row.service_name)}</td>
       <td>${e(row.doctor_name)}</td>
       <td class="mono">${e(row.start_at)}</td>
-      <td>${row.calendar_state === 'synced' ? '<span class="chip ok" title="التقويم محدّث">تقويم ✓</span>' : row.calendar_state === 'failed' ? `<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم ✕</span>` : row.calendar_state === 'pending' ? '<span class="chip warn">تقويم …</span>' : ''}
-        ${row.email_state === 'sent' ? '<span class="chip ok" title="وصلت رسالة البريد">بريد ✓</span>' : row.email_state === 'failed' ? `<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد ✕</span>` : ''}</td>
+      <td>${row.calendar_state === 'synced' ? '<span class="chip ok" title="التقويم محدّث">تقويم</span>' : row.calendar_state === 'failed' ? `<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم</span>` : row.calendar_state === 'pending' ? '<span class="chip warn">تقويم …</span>' : ''}
+        ${row.email_state === 'sent' ? '<span class="chip ok" title="وصلت رسالة البريد">بريد</span>' : row.email_state === 'failed' ? `<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد</span>` : ''}</td>
       <td><form method="post" action="/inbox/c/${e(data.session.id)}/bookings/${row.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">إلغاء</button></form></td>
     </tr>`)),
   }) : '';
@@ -369,7 +375,9 @@ router.get('/c/:id', (req, res) => {
       { label: 'الحالة', value: data.needs ? 'يحتاجتك' : data.failedCount ? data.failedCount + ' ما انرسل' : 'تم' },
       { label: 'مواعيد قادمة', value: String(upcoming.length) },
       { label: 'آخر تحويل', value: latestHandoff ? staff.agoLabel(latestHandoff.created_at) : '—' },
-    ])}
+    // A zero or a dash tells the receptionist nothing, so the strip keeps only
+    // the readings that carry a value.
+    ].filter((c) => c.value !== '0' && c.value !== '—'))}
     ${convFlags}
     ${cols(
       `${card({

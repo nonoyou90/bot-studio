@@ -68,7 +68,7 @@ router.get('/', (req, res) => {
     <span class="chip ${STATUS[row.status] ? STATUS[row.status].chip : 'neu'}">${e(STATUS[row.status] ? STATUS[row.status].label : row.status)}</span>
   </a>`).join('');
 
-  let detail = '<div class="empty fill"><span class="eic">✉</span><b>لا تذاكر في هذا التبويب</b><p>كل رسالة من منشأة تفتح تذكرة هنا، مع ملف المنشأة بجانبها.</p></div>';
+  let detail = '<div class="empty fill"><b>لا تذاكر في هذا التبويب</b><p>كل رسالة من منشأة تفتح تذكرة هنا، مع ملف المنشأة بجانبها.</p></div>';
 
   if (current) {
     const messages = db.prepare('SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id').all(current.id);

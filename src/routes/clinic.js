@@ -562,13 +562,13 @@ router.get('/team', (req, res) => {
 function syncChips(row) {
   const parts = [];
   const cal = String(row.calendar_state || 'off');
-  if (cal === 'synced') parts.push('<span class="chip ok" title="التقويم محدّث">تقويم ✓</span>');
+  if (cal === 'synced') parts.push('<span class="chip ok" title="التقويم محدّث">تقويم</span>');
   else if (cal === 'pending') parts.push('<span class="chip warn" title="جارٍ الإرسال للتقويم">تقويم …</span>');
-  else if (cal === 'failed') parts.push(`<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم ✕</span>`);
+  else if (cal === 'failed') parts.push(`<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم</span>`);
   const mail = String(row.email_state || 'off');
-  if (mail === 'sent') parts.push('<span class="chip ok" title="وصلت رسالة البريد">بريد ✓</span>');
+  if (mail === 'sent') parts.push('<span class="chip ok" title="وصلت رسالة البريد">بريد</span>');
   else if (mail === 'pending') parts.push('<span class="chip warn" title="جارٍ إرسال البريد">بريد …</span>');
-  else if (mail === 'failed') parts.push(`<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد ✕</span>`);
+  else if (mail === 'failed') parts.push(`<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد</span>`);
   return parts.length ? parts.join(' ') : '<span class="muted">—</span>';
 }
 
@@ -1110,9 +1110,9 @@ router.get('/integrations', (req, res) => {
     <div class="card-h"><h3>البريد الإلكتروني</h3><span class="sub">التأكيد والتذكير والإلغاء، من بريد العيادة</span>
       <div class="r">${stateChip(mailState.state, mailState.last_error)}</div></div>
     <div class="card-b">
-      ${mailState.state === 'working' ? `<div class="banner ok" style="margin-bottom:10px"><span>✓</span><div>آخر رسالة وصلت بنجاح من هذا العنوان:<span class="step-code">${e(mailState.sender ? mailState.sender.from : '')}</span></div></div>` : ''}
+      ${mailState.state === 'working' ? `<div class="banner ok" style="margin-bottom:10px"><div>آخر رسالة وصلت بنجاح من هذا العنوان:<span class="step-code">${e(mailState.sender ? mailState.sender.from : '')}</span></div></div>` : ''}
       ${mailState.state === 'failing' ? `<div class="banner err" style="margin-bottom:10px"><span>!</span><div>آخر محاولة فشلت، والحجوزات ما تأثرت — الرسالة بس ما طلعت. ردّ الخادم:<span class="step-code">${e(String(mailState.last_error || '').slice(0, 160))}</span></div></div>` : ''}
-      ${mailState.state === 'unverified' ? '<div class="banner info" style="margin-bottom:10px"><span>ℹ</span><div>الإعدادات محفوظة، وما أرسلنا رسالة فعلية بعد. جرّب الإرسال تحت.</div></div>' : ''}
+      ${mailState.state === 'unverified' ? '<div class="banner info" style="margin-bottom:10px"><div>الإعدادات محفوظة، وما أرسلنا رسالة فعلية بعد. جرّب الإرسال تحت.</div></div>' : ''}
       <form method="post" action="/clinic/integrations/email" class="form-grid" style="align-items:end">
         <label class="field"><span class="field-label">خادم SMTP</span><input class="input input-ltr" name="host" dir="ltr" value="${e(secret.host || '')}" placeholder="smtp.provider.com"></label>
         <label class="field"><span class="field-label">المنفذ</span><input class="input input-ltr" name="port" dir="ltr" value="${e(String(secret.port || 587))}"></label>
@@ -1170,9 +1170,9 @@ router.get('/integrations', (req, res) => {
     <div class="card-h"><h3>تقويم جوجل — OAuth</h3><span class="sub">كل عيادة تربط حسابها بزر، بعد مراجعة جوجل</span>
       <div class="r">${calRow && calRow.provider === 'google' ? stateChip(calRow.status, calRow.last_error) : stateChip('off')}</div></div>
     <div class="card-b">
-      ${testing ? '<div class="banner warn" style="margin-bottom:10px"><span>⚠</span><div>التطبيق في وضع الاختبار عند جوجل: الحساب لازم يكون في قائمة المستخدمين التجريبيين، وإلا راح ترفض جوجل الربط. صلاحية التقويم تحتاج مراجعة قبل الاستخدام التجاري.</div></div>' : ''}
+      ${testing ? '<div class="banner warn" style="margin-bottom:10px"><div>التطبيق في وضع الاختبار عند جوجل: الحساب لازم يكون في قائمة المستخدمين التجريبيين، وإلا راح ترفض جوجل الربط. صلاحية التقويم تحتاج مراجعة قبل الاستخدام التجاري.</div></div>' : ''}
       ${googleReady ? '<form method="get" action="/clinic/integrations/google/connect"><button class="btn btn-primary" type="submit">ربط حساب جوجل</button></form>'
-        : '<div class="banner info"><span>ℹ</span><div>غير مضبوط على هذه النسخة. المسار جاهز في الكود، ويحتاج مفتاحي مشروع جوجل في متغيرات البيئة:<span class="step-code">GOOGLE_CLIENT_ID</span><span class="step-code">GOOGLE_CLIENT_SECRET</span></div></div>'}
+        : '<div class="banner info"><div>غير مضبوط على هذه النسخة. المسار جاهز في الكود، ويحتاج مفتاحي مشروع جوجل في متغيرات البيئة:<span class="step-code">GOOGLE_CLIENT_ID</span><span class="step-code">GOOGLE_CLIENT_SECRET</span></div></div>'}
       <div class="hint-box" style="margin-top:10px">الفصل يلغي التفويض عند جوجل ويمسح التوكن من عندنا، وما يبقى أي أثر له في السجلات.</div>
     </div></section>`;
 

@@ -358,6 +358,9 @@ function seedPlatform(db) {
   };
   const doctorNames = [['د. سارة العتيبي', 'طبيبة أسنان'], ['د. خالد الدوسري', 'أخصائي تقويم']];
   const patients = ['أحمد المطيري', 'نورة القحطاني', 'سلطان الحربي', 'هند العسيري', 'عبدالله الشمري', 'منى الدوسري', 'فهد الدعجاني', 'ريم السبيعي', 'ماجد الغامدي', 'لمى الزهراني', 'خالد العتيبي', 'سمر الزهراني'];
+  const openers = ['السلام عليكم، أبغى موعد كشف', 'أبغى أحجز تنظيف بكرة الصبح', 'كم سعر تبييض الأسنان؟',
+    'ألغيت موعدي أمس، أبغى أعيد الحجز', 'هل تقبلون تأمين بوبا؟', 'أبغى أكلم المسؤولة',
+    'متى أقرب موعد عندكم؟', 'أبغى أأكد موعد الأحد', 'وكم ياخذ وقت الزراعة؟', 'أبغى موعد مع د. سارة'];
 
   for (const clinic of clinics) {
     if (exists.get(clinic.serial)) continue;
@@ -390,15 +393,16 @@ function seedPlatform(db) {
     // health number instead of a dash. Most get an answer; one in twelve does
     // not, which is what a health figure below 100% should mean.
     if (clinic.status !== 'stopped') {
+      const seedNum = Number(String(clinic.serial).replace(/\D/g, '')) || 0;
       for (let c = 0; c < 9; c++) {
         const sessionId = 'seed-' + clinic.serial + '-' + c;
         const at = new Date(Date.now() - (c * 7 + 1) * 3600000).toISOString().slice(0, 19).replace('T', ' ');
-        const name = patients[(c + clinic.serial.length) % patients.length];
+        const name = patients[(c * 3 + seedNum) % patients.length];
         const phone = '9665' + String(50000000 + c * 137 + id);
         db.prepare("INSERT OR IGNORE INTO chat_sessions (id, business_id, customer_name, customer_phone, channel, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'whatsapp', ?, ?, ?)")
           .run(sessionId, id, name, phone, c === 8 ? 'needs' : 'open', at, at);
         db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status, created_at) VALUES (?, 'user', ?, 'whatsapp', 'received', ?)")
-          .run(sessionId, 'السلام عليكم، أبغى موعد ' + (c % 2 ? 'تنظيف' : 'كشف'), at);
+          .run(sessionId, openers[(c + seedNum) % openers.length], at);
         if (c !== 8) {
           db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status, created_at) VALUES (?, 'bot', ?, 'whatsapp', 'sent', ?)")
             .run(sessionId, 'وعليكم السلام، أبشر. عندنا مواعيد بكرة الساعة ١٠ و١١، أيها يناسبك؟', at);

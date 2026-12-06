@@ -36,12 +36,14 @@ function inboundLine(db, businessId, timezone) {
         <span class="inbound-label">آخر رسالة واردة</span>
         <span class="inbound-chip">${e(shown.kind.label)}</span>
         <span class="inbound-body">${shown.text}</span>
+        <button type="button" class="inbound-x" aria-label="إغلاق" onclick="this.closest('.inbound-wrap').remove()"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`
     : `<div class="inbound is-off">
         <span class="inbound-dot"></span>
         <span class="inbound-label">آخر رسالة واردة</span>
         <span class="inbound-body">ما وصل ولا POST للويب هوك من وقت تركيب النسخة</span>
         <span class="muted tiny">لو المتوقع وصول رسائل، اضغط «فحص ميتا» تحت.</span>
+        <button type="button" class="inbound-x" aria-label="إغلاق" onclick="this.closest('.inbound-wrap').remove()"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`;
 
   const orphanNewer = orphan && (!hit || orphan.id > hit.id);

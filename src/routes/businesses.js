@@ -173,7 +173,7 @@ router.get('/:id', (req, res) => {
         <label class="in time"><input name="end_${day.weekday}" value="${e(day.end)}" inputmode="numeric" aria-label="إغلاق ${e(day.label)}"></label>
       </div>
     </div>`).join('')}
-    <div class="banner warn" style="margin-top:10px"><span>⚠</span><div><b>قاعدة المراجعة:</b> أي تعديل يقع خلال ٣٠ دقيقة من موعد الفتح لا يُطبَّق مباشرة — يتحول إلى طلب مراجعة للمالك لأن البوت يبدأ يَعِد بالمواعيد فوراً.</div></div>
+    <div class="banner warn" style="margin-top:10px"><div><b>قاعدة المراجعة:</b> أي تعديل يقع خلال ٣٠ دقيقة من موعد الفتح لا يُطبَّق مباشرة — يتحول إلى طلب مراجعة للمالك لأن البوت يبدأ يَعِد بالمواعيد فوراً.</div></div>
     <button class="btn btn-primary" type="submit" style="margin-top:10px">حفظ ساعات العمل</button>
   </form>`;
 

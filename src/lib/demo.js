@@ -64,58 +64,72 @@ const CUSTOMERS = [
 const CONVERSATIONS = [
   {
     name: 'سعد الحربي', phone: '0551234567', daysAgo: 2,
+    close: 'تمام، أشوفكم الأحد',
     say: ['السلام عليكم', 'أبغى أحجز تنظيف بكرة الصبح', 'مع د. سارة', '1', 'اسمي سعد', '0551234567', 'نعم', 'شكرا'],
   },
   {
     name: 'نورة العتيبي', phone: '0554443322', daysAgo: 1,
+    close: 'طيب كم أدفع عند الوصول؟',
     say: ['كم سعر التبييض؟', 'طيب أبغى أحجز', 'تبييض بالليزر', 'د. ريم', 'بكرة', '1', 'اسمي نورة', '0554443322', 'نعم'],
   },
   {
     name: 'فهد الدوسري', phone: '0567778888', daysAgo: 0,
+    close: 'أبغى موعد بكرة الصبح',
     say: ['هل تقبلون تأمين بوبا؟', 'وميدغلف؟', 'شكرا'],
   },
   {
     name: 'منى الزهراني', phone: '0541122334', daysAgo: 0,
+    close: 'أبغى أكلم المسؤولة',
     say: ['خدمتكم سيئة جدًا، انتظرت ساعة كاملة أمس'],
   },
   {
     name: 'عبدالله الشمري', phone: '0533216547', daysAgo: 3,
+    close: 'أبغى أحجز أول موعد الخميس',
     say: ['متى تفتحون؟', 'والجمعة؟', 'شكرا'],
   },
   {
     name: 'ريم القحطاني', phone: '0509876543', daysAgo: 2,
+    close: 'كم سعر تبييض الأسنان؟',
     say: ['أبغى أأجل موعدي', 'بكرة', '1', 'نعم'],
   },
   {
     name: 'خالد العمري', phone: '0598765432', daysAgo: 4,
+    close: 'ألغيت موعدي أمس، أبغى أعيد الحجز',
     say: ['ما أقدر أجي، ألغوا موعدي', 'شكرا'],
   },
   {
     name: 'هند السبيعي', phone: '0555667788', daysAgo: 1,
+    close: 'طيب عندكم تقويم شفاف؟',
     say: ['وش رايك في مباراة الهلال أمس؟', 'طيب عندكم تبييض؟', 'شكرا'],
   },
   {
     name: 'ماجد الغامدي', phone: '0501234567', daysAgo: 5,
+    close: 'أبغى أأكد موعد الأحد',
     say: ['أبغى موعد مع د. خالد', 'تقويم شفاف', 'الأحد', '1', 'اسمي ماجد', '0501234567', 'نعم'],
   },
   {
     name: 'سارة المطيري', phone: '0553344556', daysAgo: 0,
+    close: 'وكم ياخذ وقت الزراعة؟',
     say: ['كم سعر الزراعة؟'],
   },
   {
     name: 'تركي العنزي', phone: '0566655443', daysAgo: 1,
+    close: 'وين موقعكم بالضبط؟',
     say: ['أبغى موعد مع د. فهد', 'طيب حولوني على الاستقبال'],
   },
   {
     name: 'سلطان المالكي', phone: '0503334455', daysAgo: 2,
+    close: 'وكم سعر التقويم للأطفال؟',
     say: ['هل تسوون تقويم للأطفال عمر ٧ سنوات؟'],
   },
   {
     name: 'لمى الحارثي', phone: '0504455667', daysAgo: 1,
+    close: 'أبغى موعد بكرة العصر',
     say: ['أبغى أحجز كشف بكرة العصر', 'أبغى أكلم موظف'],
   },
   {
     name: 'ناصر الشهري', phone: '0501112233', daysAgo: 6,
+    close: 'أبغى أغير الموعد ليوم ثاني',
     say: ['ابغى احجز تنظيف باكر', 'مع د سارة', '1', 'ناصر', '0501112233', 'ايوه'],
   },
 ];
@@ -300,6 +314,14 @@ function seed(db) {
       if (body !== row.body) db.prepare('UPDATE chat_messages SET body = ? WHERE id = ?').run(body, row.id);
       db.prepare('UPDATE chat_messages SET created_at = ? WHERE id = ?').run(stampAgo('Asia/Riyadh', clock), row.id);
       clock -= row.role === 'user' ? 1 : 2;
+    }
+    // The patient gets the last word, the way a real thread usually ends: one
+    // more question or confirmation after the bot's answer. This is the patient's
+    // side, which is the side written by hand here; the bot's side never is.
+    if (convo.close) {
+      clock -= 1;
+      db.prepare("INSERT INTO chat_messages (session_id, role, body, status, created_at) VALUES (?, 'user', ?, 'local', ?)")
+        .run(sessionId, convo.close, stampAgo('Asia/Riyadh', clock));
     }
     const last = stampAgo('Asia/Riyadh', clock);
     db.prepare('UPDATE handoffs SET created_at = ? WHERE session_id = ?').run(last, sessionId);
