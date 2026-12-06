@@ -11,6 +11,7 @@ const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
 const diag = require('../lib/wa-diag');
+const metaHooks = require('../lib/meta-hooks');
 const pages = require('../lib/botpages');
 const { inboundLine } = require('../views/inbound');
 
@@ -26,7 +27,6 @@ function statusBadge(row) {
 }
 
 function whatsappCard(db, scope, row, req) {
-  const webhookUrl = req.protocol + '://' + req.get('host') + '/webhook/whatsapp';
   const check = row.checked_at
     ? `<p class="muted">آخر فحص: <span class="mono">${e(stamp(row.checked_at))}</span>${
       row.display_name ? ' · ' + e(row.display_name) : ''
@@ -61,17 +61,60 @@ function whatsappCard(db, scope, row, req) {
       ${row.hasToken ? `<form method="post" action="${e(pages.link('/channels/whatsapp/reset', scope))}">
         <button class="btn btn-sm btn-danger" type="submit">حذف البيانات</button></form>` : ''}
     </div>
-    ${check}
-    <details class="panel" data-panel="webhook" style="margin-top:10px">
-      <summary><span class="panel-title">رابط الويب هوك</span><span class="panel-sum">انسخه من جوة</span></summary>
+    ${check}`,
+  });
+}
+
+
+// The callback URL treadmill: a quick tunnel changes hostname on every restart,
+// and Meta keeps posting to the dead one. Meta's app-level /subscriptions edge
+// does not accept WhatsApp, but the WABA's subscribed_apps edge takes an
+// override_callback_uri, so the platform can hand Meta its own URL.
+function hookCard(db, scope, row, req) {
+  const detected = metaHooks.detectedBase(req);
+  const saved = (row && row.public_base) || '';
+  const base = saved || detected;
+  const callback = metaHooks.callbackOf(base);
+  const publicOk = metaHooks.isPublicHttps(callback);
+  const lastRegister = metaHooks.last(db, scope.businessId, 'hook_override');
+  const lastCheck = metaHooks.last(db, scope.businessId, 'hook_check');
+
+  const resultBlock = (entry, title) => {
+    if (!entry) return `<p class="muted">${e(title)}: ما جرّبنا بعد.</p>`;
+    const bad = entry.http_status && (entry.http_status < 200 || entry.http_status >= 300);
+    return `<div class="hook-result ${bad || /فشل/.test(entry.detail || '') ? 'is-danger' : 'is-ok'}">
+      <div class="mono" dir="ltr">${e(stamp(entry.created_at))}${entry.http_status ? ' · HTTP ' + e(String(entry.http_status)) : ''}${entry.error_code ? ' · ' + e(String(entry.error_code)) : ''}</div>
+      <div>${e(entry.detail || '')}</div>
+    </div>`;
+  };
+
+  return card({
+    title: 'رابط الويب هوك',
+    desc: 'المنصة تسجّل رابطها عند ميتا بنفسها، فما تحتاج تعدّل Meta بعد كل تشغيل. لازم الرابط يكون HTTPS عام.',
+    actions: publicOk ? badge('رابط عام', 'ok') : badge('ما فيه رابط عام', 'gold'),
+    body: `<form method="post" action="${e(pages.link('/channels/whatsapp/hook', scope))}">
+      <div class="form-grid">
+        ${field('الرابط العام للمنصة (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, 'المنصة تقرأه من الطلب اللي وصلك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط تسجيل.')}
+      </div>
+      <p class="muted">الرابط اللي بينسجل عند ميتا: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" type="submit" ${row && row.waba_id && row.hasToken && row.verify_token ? '' : 'disabled'}>سجل رابط الويب هوك في ميتا</button>
+      </div>
+    </form>
+    <form method="post" action="${e(pages.link('/channels/whatsapp/hook-check', scope))}" style="margin-top:8px">
+      <div class="btn-row"><button class="btn btn-sm btn-ghost" type="submit">افحص الرابط من برة</button></div>
+    </form>
+    ${resultBlock(lastRegister, 'آخر تسجيل')}
+    ${resultBlock(lastCheck, 'آخر فحص')}
+    <details class="panel" style="margin-top:10px">
+      <summary><span class="panel-title">لو التسجيل فشل</span><span class="panel-sum">الطريقة اليدوية</span></summary>
       <div class="panel-body">
-        <div class="mono">${e(webhookUrl)}</div>
-        <p class="muted">حطه في Meta → WhatsApp → Configuration، وفعّل حقل messages. التحقق يستخدم نفس Verify token اللي فوق.</p>
+        <p class="muted">انسخ الرابط اللي فوق وحطه في Meta → WhatsApp → Configuration → Callback URL، وفعّل حقل messages، ونفس الـVerify token اللي في البطاقة فوق.</p>
+        <p class="muted">التسجيل التلقائي يحتاج توكن فيه صلاحية whatsapp_business_management، وإن ميتا ترجع خطأ 2200 يعني جرّبت الرابط وما تحقق.</p>
       </div>
     </details>`,
   });
 }
-
 
 // The fourth diagnostic: the four calls that answer "why is Meta not posting".
 // The subscribed list always carries Meta's own 1P app, so the check asks the
@@ -240,6 +283,7 @@ router.get('/', (req, res) => {
     ])}
     ${cols(
       `${whatsappCard(db, scope, wa, req)}
+      ${hookCard(db, scope, wa, req)}
       ${diagCard(db, scope, wa)}`,
       `${card({
         title: 'بقية القنوات',
@@ -263,6 +307,43 @@ router.post('/whatsapp', (req, res) => {
   channels.save(db, scope.businessId, 'whatsapp', req.body);
   channels.logEvent(db, scope.businessId, 'whatsapp', 'تم حفظ إعدادات القناة');
   res.redirect(pages.link('/channels', scope, { ok: 'تم حفظ الإعدادات (التوكن مشفّر).' }));
+});
+
+// Register our own callback URL with Meta for this WABA. Meta verifies the
+// endpoint itself with a GET, so a dead tunnel fails here with Meta's code
+// instead of silently and later.
+router.post('/whatsapp/hook', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const posted = String(req.body.public_base || '').trim();
+  const base = posted || metaHooks.detectedBase(req);
+  if (posted) channels.setPublicBase(db, scope.businessId, 'whatsapp', posted);
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await metaHooks.override(row, base, {});
+  metaHooks.record(db, scope.businessId, 'hook_override', result);
+  if (result.ok) {
+    return res.redirect(pages.link('/channels', scope, { ok: 'سجلنا الرابط عند ميتا: ' + result.callback }));
+  }
+  return res.redirect(pages.link('/channels', scope, { err: 'ما انسجل الرابط. ' + metaHooks.describe(result) }));
+});
+
+// The same GET Meta sends when it verifies an endpoint, run from here: it proves
+// the public URL reaches this process.
+router.post('/whatsapp/hook-check', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const posted = String(req.body.public_base || '').trim();
+  const base = posted || metaHooks.detectedBase(req);
+  if (posted) channels.setPublicBase(db, scope.businessId, 'whatsapp', posted);
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await metaHooks.selfCheck(base, row && row.verify_token, {});
+  metaHooks.record(db, scope.businessId, 'hook_check', result);
+  if (result.ok) {
+    return res.redirect(pages.link('/channels', scope, { ok: 'الرابط يوصل للمنصة ويرجع hub.challenge صح: ' + result.callback }));
+  }
+  return res.redirect(pages.link('/channels', scope, { err: 'الرابط ما تحقق. ' + metaHooks.describe(result) }));
 });
 
 router.post('/whatsapp/check', async (req, res) => {

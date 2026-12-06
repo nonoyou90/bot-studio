@@ -637,6 +637,10 @@ function migrate(db) {
   add('chat_messages', 'error_text', 'error_text TEXT');
   add('chat_messages', 'sent_at', 'sent_at TEXT');
   add('chat_messages', 'delivered_at', 'delivered_at TEXT');
+
+  // The public HTTPS base the operator gave us, so the platform can hand Meta
+  // its own callback URL after a tunnel restart instead of a dashboard edit.
+  add('channels', 'public_base', 'public_base TEXT');
 }
 
 function open(dbPath) {

@@ -275,6 +275,24 @@ if (require.main === module) {
     if (!count) console.log('\n  Note: no clinics in the database yet. Run "npm run seed" (or the launcher) to add the demo clinic.\n');
     console.log('');
   });
+  // Give Meta our own callback URL on boot when the operator saved a public one.
+  // A tunnel restart changes the hostname, and this is what stops the manual
+  // dashboard edit from being the only way to fix it. Delayed so the port is up
+  // and the tunnel in front of it can answer Meta's verification GET.
+  setTimeout(async () => {
+    try {
+      const hooks = require('./src/lib/meta-hooks');
+      const rows = hooks.bootCandidates(getDb());
+      for (const row of rows) {
+        const out = await hooks.override(row, row.public_base, {});
+        hooks.record(getDb(), row.business_id, 'hook_override', out);
+        console.log('[webhook] register ' + (out.ok ? 'ok' : 'failed code=' + out.code) + ' url=' + out.callback);
+      }
+    } catch (err) {
+      console.log('[webhook] register failed: ' + err.message);
+    }
+  }, 2500);
+
   // Post-chat automations: one sweep a minute, each trigger fires once.
   const automations = require('./src/lib/automations');
   setInterval(async () => {

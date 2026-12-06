@@ -153,6 +153,16 @@ function setCheck(db, businessId, kind, result) {
   return get(db, businessId, kind);
 }
 
+// The operator's public address for this platform, kept next to the channel so
+// the webhook registration survives a restart.
+function setPublicBase(db, businessId, kind, base) {
+  const row = get(db, businessId, kind);
+  if (!row) return null;
+  const clean = String(base || '').trim().replace(/\/+$/, '');
+  db.prepare('UPDATE channels SET public_base = ? WHERE id = ?').run(clean || null, row.id);
+  return get(db, businessId, kind);
+}
+
 // A message Meta accepted is proof the number id and the token work. The badge
 // should stop saying "saved, not verified" once a real message has left, and
 // the stored flag is the same one the connection check sets.
@@ -200,6 +210,7 @@ module.exports = {
   labelOf,
   hasCredentials,
   markWorking,
+  setPublicBase,
   list,
   get,
   save,
