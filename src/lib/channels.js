@@ -70,6 +70,10 @@ function list(db, businessId) {
     }
     return Object.assign({}, kind, row || {}, {
       kind: kind.key,
+      provider: (row && row.provider) || 'meta',
+      api_base: (row && row.api_base) || '',
+      auth_style: (row && row.auth_style) || ((row && row.provider) === 'kapso' ? 'x-api-key' : 'bearer'),
+      verify_signature: row && row.verify_signature != null ? Number(row.verify_signature) : 1,
       connected: kind.builtin ? true : Boolean(row && row.status === 'connected'),
       // sendable is the honest question the sender asks; connected only says a
       // check was run and passed, which is a display fact.
@@ -91,6 +95,10 @@ function get(db, businessId, kind) {
     appSecret: crypto.decrypt(row.app_secret_enc),
   });
   full.sendable = hasCredentials(full);
+  full.provider = full.provider || 'meta';
+  full.api_base = full.api_base || '';
+  full.auth_style = full.auth_style || (full.provider === 'kapso' ? 'x-api-key' : 'bearer');
+  full.verify_signature = full.verify_signature == null ? 1 : Number(full.verify_signature);
   return full;
 }
 
@@ -113,6 +121,12 @@ function save(db, businessId, kind, body) {
     if (text) return text;
     return previous == null || previous === '' ? null : previous;
   };
+  // Which host and how to authenticate to it. A blank base keeps the saved one
+  // and an empty base means "the provider's default".
+  const provider = String(data.provider || (before && before.provider) || 'meta') === 'kapso' ? 'kapso' : 'meta';
+  const apiBase = String(data.api_base || (before && before.api_base) || '').trim();
+  const authStyle = String(data.auth_style || (before && before.auth_style) || (provider === 'kapso' ? 'x-api-key' : 'bearer')) === 'x-api-key' ? 'x-api-key' : 'bearer';
+  const verifySignature = String(data.verify_signature == null ? (before && before.verify_signature != null ? before.verify_signature : 1) : data.verify_signature) === '0' ? 0 : 1;
   const values = [
     keep(data.phone_number_id, before && before.phone_number_id),
     keep(data.waba_id, before && before.waba_id),
@@ -122,17 +136,21 @@ function save(db, businessId, kind, body) {
     status,
     keep(data.display_phone, before && before.display_phone),
     keep(data.display_name, before && before.display_name),
+    provider,
+    apiBase || null,
+    authStyle,
+    verifySignature,
   ];
 
   if (before) {
     db.prepare(
       `UPDATE channels SET phone_number_id = ?, waba_id = ?, token_enc = ?, verify_token = ?, app_secret_enc = ?,
-         status = ?, display_phone = ?, display_name = ? WHERE id = ?`
+         status = ?, display_phone = ?, display_name = ?, provider = ?, api_base = ?, auth_style = ?, verify_signature = ? WHERE id = ?`
     ).run(...values, before.id);
   } else {
     db.prepare(
       `INSERT INTO channels (business_id, kind, phone_number_id, waba_id, token_enc, verify_token, app_secret_enc,
-         status, display_phone, display_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         status, display_phone, display_name, provider, api_base, auth_style, verify_signature) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(businessId, kind, ...values);
   }
   return get(db, businessId, kind);

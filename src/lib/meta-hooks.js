@@ -83,6 +83,11 @@ function describe(result) {
 async function override(row, base, options) {
   const opts = options || {};
   const callback = callbackOf(base);
+  // The registration belongs to Meta's own app configuration. A Cloud-API host
+  // like Kapso takes the webhook in its own dashboard, so this never runs there.
+  if (row && row.provider && row.provider !== 'meta') {
+    return { ok: false, error: 'هذي القناة مو على ميتا مباشرة — سجّل الرابط في لوحة المزوّد.', callback, reason: 'not_meta' };
+  }
   if (!channels.hasCredentials(row)) {
     return { ok: false, error: 'ما فيه توكن أو Phone number ID محفوظ.', callback, reason: 'no_credentials' };
   }
@@ -194,6 +199,7 @@ function bootCandidates(db) {
   return rows
     .filter((row) => isPublicHttps(callbackOf(row.public_base)))
     .map((row) => channels.get(db, row.business_id, 'whatsapp'))
+    .filter((row) => row && (row.provider || 'meta') === 'meta')
     .filter((row) => row && channels.hasCredentials(row) && row.waba_id && row.verify_token);
 }
 

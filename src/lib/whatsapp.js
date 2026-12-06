@@ -10,22 +10,58 @@ const channels = require('./channels');
 const optout = require('./optout');
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
+const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
+
+// Two Cloud API hosts behind one sender. Kapso's Meta proxy mirrors Meta's
+// request and response shapes (send returns messages[].id, errors keep
+// error.code), so the only differences are the base URL and the auth header:
+// Bearer for Meta, X-API-Key for Kapso. Their docs also accept Bearer, but the
+// API key is the documented way for a Kapso project.
+const PROVIDERS = {
+  meta: { key: 'meta', label: 'Meta مباشرة', base: GRAPH, auth: 'bearer', signature: 'x-hub-signature-256' },
+  kapso: { key: 'kapso', label: 'Kapso (وسيط رسمي)', base: KAPSO, auth: 'x-api-key', signature: 'x-webhook-signature' },
+};
+
+function providerOf(row) {
+  return PROVIDERS[(row && row.provider) || 'meta'] || PROVIDERS.meta;
+}
+
+function trimSlash(value) {
+  return String(value || '').trim().replace(/\/+$/, '');
+}
+
+function baseOf(row) {
+  const provider = providerOf(row);
+  return trimSlash((row && row.api_base) || provider.base) || provider.base;
+}
+
+// The header the host expects. A saved auth_style wins, so an operator can run
+// Kapso with a Bearer token if their project issues one.
+function authOf(row) {
+  const style = String((row && row.auth_style) || providerOf(row).auth);
+  const token = (row && row.token) || '';
+  if (!token) return {};
+  return style === 'x-api-key' ? { 'X-API-Key': token } : { Authorization: 'Bearer ' + token };
+}
 
 async function graph(path, options) {
   const opts = options || {};
   const fetchImpl = opts.fetchImpl || global.fetch;
   if (!fetchImpl) return { ok: false, error: 'ما فيه اتصال شبكة في هذي البيئة.' };
-  const init = { method: opts.method || 'GET', headers: {} };
-  if (opts.token) init.headers.Authorization = 'Bearer ' + opts.token;
+  const secret = opts.token || (opts.row && opts.row.token) || '';
+  const base = opts.base || (opts.row ? baseOf(opts.row) : GRAPH);
+  const init = { method: opts.method || 'GET', headers: Object.assign({}, opts.headers || {}) };
+  if (opts.row) Object.assign(init.headers, authOf(opts.row));
+  else if (opts.token) init.headers.Authorization = 'Bearer ' + opts.token;
   if (opts.body) {
     init.headers['content-type'] = 'application/json';
     init.body = JSON.stringify(opts.body);
   }
   let res;
   try {
-    res = await fetchImpl(GRAPH + path, init);
+    res = await fetchImpl(base + path, init);
   } catch (err) {
-    return { ok: false, error: 'تعذر الوصول لـMeta: ' + err.message };
+    return { ok: false, error: 'تعذر الوصول للمزوّد: ' + err.message };
   }
   let data = null;
   try {
@@ -34,10 +70,21 @@ async function graph(path, options) {
     data = null;
   }
   if (!res.ok) {
-    const meta = (data && data.error) || {};
-    const clean = (value) => (opts.token ? String(value).split(opts.token).join('••••') : String(value));
-    // The error itself keeps Meta's own wording, code included. The Arabic user
-    // message Meta sometimes attaches rides alongside, for the screen.
+    const raw = data && data.error;
+    const clean = (value) => (secret ? String(value).split(secret).join('••••') : String(value));
+    // Kapso answers 402 with { error: "text", code: "insufficient_credits" },
+    // Meta (and Kapso's other errors) with an error object carrying the code.
+    if (typeof raw === 'string') {
+      return {
+        ok: false, status: res.status, error: clean(raw), data,
+        code: data && data.code != null && Number.isFinite(Number(data.code)) ? Number(data.code) : null,
+        codeText: data && data.code != null && !Number.isFinite(Number(data.code)) ? String(data.code) : '',
+        subcode: null, type: '', trace: '', userTitle: '', userMessage: '',
+      };
+    }
+    const meta = raw || {};
+    // The error itself keeps the provider's own wording, code included. The
+    // Arabic user message Meta sometimes attaches rides alongside, for the screen.
     return {
       ok: false, status: res.status, error: clean(meta.message || ('HTTP ' + res.status)), data,
       // The provider's own identifiers, kept so a person can look the code up
@@ -59,7 +106,7 @@ async function check(row, options) {
   if (!row.token) return { ok: false, error: 'ما فيه توكن وصول محفوظ. أضف التوكن الدائم أول.' };
   const res = await graph(
     '/' + encodeURIComponent(row.phone_number_id) + '?fields=display_phone_number,verified_name,quality_rating,status',
-    { token: row.token, fetchImpl: options && options.fetchImpl }
+    { row, fetchImpl: options && options.fetchImpl }
   );
   if (!res.ok) return { ok: false, error: res.error, status: res.status };
   const data = res.data || {};
@@ -80,7 +127,7 @@ async function sendText(row, to, text, options) {
   if (!number) return { ok: false, error: 'رقم المستلم غير صحيح.' };
   const res = await graph('/' + encodeURIComponent(row.phone_number_id) + '/messages', {
     method: 'POST',
-    token: row.token,
+    row,
     fetchImpl: options && options.fetchImpl,
     body: {
       messaging_product: 'whatsapp',
@@ -93,6 +140,7 @@ async function sendText(row, to, text, options) {
     return {
       ok: false, status: res.status || 0, error: res.error, data: res.data,
       code: res.code == null ? null : res.code,
+      codeText: res.codeText || '',
       subcode: res.subcode == null ? null : res.subcode,
       userTitle: res.userTitle || '',
       userMessage: res.userMessage || '',
@@ -115,6 +163,7 @@ function describeFailure(out) {
   const bits = [];
   if (out.status) bits.push('HTTP ' + out.status);
   if (out.code != null) bits.push('خطأ ' + out.code + (out.subcode != null ? ' / ' + out.subcode : ''));
+  else if (out.codeText) bits.push('خطأ ' + out.codeText);
   // Meta's own Arabic line first when it sent one; the raw message carries the code.
   const text = String(out.userMessage || out.error || '').trim();
   if (text && text !== 'not_connected') bits.push(text);
@@ -170,6 +219,19 @@ function applyReceipt(db, status) {
     found.id
   );
   return next;
+}
+
+// Kapso signs the exact body with the secret_key of the webhook, hex encoded
+// and with no prefix, in X-Webhook-Signature.
+function verifyKapsoSignature(secret, rawBody, header) {
+  if (!secret) return true;
+  const received = String(header || '').trim();
+  if (!received || !rawBody) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(received, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 // Meta signs the raw body with the app secret; without a secret there is
@@ -408,7 +470,7 @@ async function sendTemplate(db, businessId, phone, name, params, options) {
   }
   const res = await graph('/' + encodeURIComponent(row.phone_number_id) + '/messages', {
     method: 'POST',
-    token: row.token,
+    row,
     fetchImpl: opts.fetchImpl,
     body: {
       messaging_product: 'whatsapp',
@@ -425,6 +487,7 @@ async function sendTemplate(db, businessId, phone, name, params, options) {
     return {
       ok: false, status: res.status || 0, error: res.error, data: res.data,
       code: res.code == null ? null : res.code,
+      codeText: res.codeText || '',
       subcode: res.subcode == null ? null : res.subcode,
       userMessage: res.userMessage || '',
       to: number,
@@ -439,6 +502,13 @@ module.exports = {
   graph,
   check,
   sendText,
+  GRAPH,
+  KAPSO,
+  PROVIDERS,
+  providerOf,
+  baseOf,
+  authOf,
+  verifyKapsoSignature,
   describeFailure,
   applyOutcome,
   applyReceipt,

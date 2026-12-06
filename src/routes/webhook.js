@@ -14,6 +14,14 @@ const router = express.Router();
 // GET: Meta asks us to prove we own the verify token.
 router.get('/', (req, res) => {
   const db = getDb();
+  // Kapso's meta-kind webhook has no verify-token handshake, so a plain GET from
+  // a browser or a health check must not read as a failure. Meta's handshake is
+  // unchanged and still decides when the hub parameters are present.
+  const mode = String((req.query && req.query['hub.mode']) || '');
+  if (!mode) {
+    const kapso = db.prepare("SELECT id FROM channels WHERE kind = 'whatsapp' AND provider = 'kapso' LIMIT 1").get();
+    if (kapso) return res.type('text/plain').send('Bot Studio webhook is up');
+  }
   const result = whatsapp.verifyChallenge(db, req.query);
   if (!result.ok) return res.status(403).type('text/plain').send(result.error);
   res.type('text/plain').send(result.challenge);
@@ -62,12 +70,27 @@ router.post('/', async (req, res) => {
     note('unknown_number');
     return res.status(404).json({ error: 'unknown_phone_number_id' });
   }
-  const secret = row.appSecret || process.env.WHATSAPP_APP_SECRET || '';
-  const signature = req.get('x-hub-signature-256') || '';
+  const provider = String(row.provider || 'meta');
+  const verifyOn = row.verify_signature == null ? 1 : Number(row.verify_signature);
+  const secret = row.appSecret || (provider === 'meta' ? (process.env.WHATSAPP_APP_SECRET || '') : '');
   const raw = req.rawBody || '';
 
-  if (secret) {
-    if (!whatsapp.verifySignature(secret, raw, signature)) {
+  if (!verifyOn) {
+    // Off on purpose, for a sandbox that does not sign. Said on every POST so it
+    // cannot be forgotten in production.
+    channels.logEvent(db, row.business_id, 'whatsapp', 'التحقق من التوقيع متوقف لهذي القناة — لا تتركه كذا في الإنتاج');
+  } else if (provider === 'kapso') {
+    // Kapso sends X-Webhook-Signature: hex HMAC-SHA256 over the exact body.
+    if (secret && !whatsapp.verifyKapsoSignature(secret, raw, req.get('x-webhook-signature'))) {
+      note('bad_signature');
+      channels.logEvent(db, row.business_id, 'whatsapp', 'توقيع Kapso مرفوض — ما نستلم الرسالة');
+      return res.status(403).json({ error: 'invalid_signature' });
+    }
+    if (!secret) {
+      channels.logEvent(db, row.business_id, 'whatsapp', 'Kapso بدون secret_key — التحقق من التوقيع متوقف');
+    }
+  } else if (secret) {
+    if (!whatsapp.verifySignature(secret, raw, req.get('x-hub-signature-256') || '')) {
       note('bad_signature');
       channels.logEvent(db, row.business_id, 'whatsapp', 'توقيع ويب هوك مرفوض — ما نستلم الرسالة');
       return res.status(403).json({ error: 'invalid_signature' });

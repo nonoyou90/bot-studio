@@ -641,6 +641,14 @@ function migrate(db) {
   // The public HTTPS base the operator gave us, so the platform can hand Meta
   // its own callback URL after a tunnel restart instead of a dashboard edit.
   add('channels', 'public_base', 'public_base TEXT');
+
+  // Which Cloud API host this channel talks to. Meta directly, or a
+  // Cloud-API-compatible host (Kapso) that mirrors Meta's shapes with its own
+  // base URL and auth header.
+  add('channels', 'provider', "provider TEXT NOT NULL DEFAULT 'meta'");
+  add('channels', 'api_base', 'api_base TEXT');
+  add('channels', 'auth_style', "auth_style TEXT DEFAULT 'bearer'");
+  add('channels', 'verify_signature', 'verify_signature INTEGER NOT NULL DEFAULT 1');
 }
 
 function open(dbPath) {

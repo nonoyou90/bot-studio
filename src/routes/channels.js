@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
@@ -45,7 +45,11 @@ function whatsappCard(db, scope, row, req) {
         ${field('WABA ID', input('waba_id', row.waba_id || '', { placeholder: '987654321098765' }))}
         ${field('Verify token (تختاره أنت)', input('verify_token', row.verify_token || '', { placeholder: 'bot-studio-verify' }))}
         ${field('التوكن الدائم', input('access_token', '', { type: 'password', placeholder: row.hasToken ? 'محفوظ — اتركه فاضي عشان يبقى' : 'EAAG...' }), 'ينحفظ مشفّر، وما ينعرض مرة ثانية.')}
-        ${field('App secret (اختياري)', input('app_secret', '', { type: 'password', placeholder: row.hasSecret ? 'محفوظ — اتركه فاضي عشان يبقى' : 'لتحقق توقيع الويب هوك' }))}
+        ${field('App secret / Webhook secret', input('app_secret', '', { type: 'password', placeholder: row.hasSecret ? 'محفوظ — اتركه فاضي عشان يبقى' : 'لتحقق توقيع الويب هوك' }))}
+        ${field('المزوّد', select('provider', [{ value: 'meta', label: 'Meta مباشرة' }, { value: 'kapso', label: 'Kapso (وسيط رسمي)' }], row.provider || 'meta'), 'Kapso يشغّل نفس Cloud API تحت حساب وسيط، وما يحتاج تحقق نشاط.')}
+        ${field('عنوان الـAPI', `<input class="input input-ltr" dir="ltr" name="api_base" value="${e(row.api_base || '')}" placeholder="${e(row.provider === 'kapso' ? 'https://api.kapso.ai/meta/whatsapp/v24.0' : 'https://graph.facebook.com/v21.0')}">`, 'اتركه فاضي عشان يستخدم العنوان الافتراضي للمزوّد.')}
+        ${field('طريقة المصادقة', select('auth_style', [{ value: 'bearer', label: 'Authorization: Bearer' }, { value: 'x-api-key', label: 'X-API-Key' }], row.auth_style || (row.provider === 'kapso' ? 'x-api-key' : 'bearer')), 'Meta تاخذ Bearer، وKapso تاخذ X-API-Key (وتقبل Bearer بعد).')}
+        ${field('التحقق من توقيع الويب هوك', select('verify_signature', [{ value: '1', label: 'مفعّل (موصى به)' }, { value: '0', label: 'متوقف — للساندبوكس اللي ما يوقّع' }], String(row.verify_signature == null ? 1 : row.verify_signature)), 'لو وقّفته، أي POST بينقبل بدون توقيع. ما تتركه كذا في الإنتاج.')}
       </div>
       <div class="btn-row" style="margin-top:12px">
         <button class="btn" type="submit">حفظ الإعدادات</button>
@@ -65,6 +69,36 @@ function whatsappCard(db, scope, row, req) {
   });
 }
 
+
+// Kapso takes the webhook in its own dashboard, per phone number, and forwards
+// Meta-shaped payloads to it. There is no verify-token handshake and no app
+// subscription, so this card is instructions and the exact URL, nothing else.
+function kapsoCard(db, scope, row, req) {
+  const base = (row && row.public_base) || metaHooks.detectedBase(req);
+  const callback = metaHooks.callbackOf(base);
+  const pid = (row && row.phone_number_id) || '{phone_number_id}';
+  const api = `curl -X POST 'https://api.kapso.ai/platform/v1/whatsapp/phone_numbers/${pid}/webhooks' \\
+  -H 'X-API-Key: <project key>' -H 'Content-Type: application/json' \\
+  -d '{"whatsapp_webhook":{"kind":"meta","url":"${callback}","secret_key":"<your secret>","active":true}}'`;
+  return card({
+    title: 'رابط الويب هوك في Kapso',
+    desc: 'Kapso تستقبل من ميتا وتمرر نفس الصيغة لعندنا. الرابط ينحط في لوحة Kapso مرة وحدة، وما يتغير مع النفق.',
+    actions: metaHooks.isPublicHttps(callback) ? badge('رابط عام', 'ok') : badge('ما فيه رابط عام', 'gold'),
+    body: `<p class="muted">الرابط اللي تحطه عند Kapso: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
+    <ol class="hook-steps">
+      <li>افتح Kapso ← WhatsApp ← الأرقام، واختار رقم الساندبوكس.</li>
+      <li>Edit ← Webhook destination URL، والصق الرابط اللي فوق.</li>
+      <li>اختار النوع <span class="mono">meta</span> (نفس صيغة ميتا، وهي اللي نقرأها)، وحدّد <span class="mono">secret_key</span> من عندك.</li>
+      <li>الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.</li>
+      <li>من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.</li>
+    </ol>
+    <details class="panel" style="margin-top:10px">
+      <summary><span class="panel-title">أو من الـAPI</span><span class="panel-sum">نفس الشي بأمر واحد</span></summary>
+      <div class="panel-body"><pre class="mono hook-curl" dir="ltr">${e(api)}</pre></div>
+    </details>
+    <p class="muted tiny">الساندبوكس يرسل نصوص ورسائل تفاعلية بس، وما يرسل قوالب، ويسمح بمستلم واحد — اللي فعّلته بكود التفعيل.</p>`,
+  });
+}
 
 // The callback URL treadmill: a quick tunnel changes hostname on every restart,
 // and Meta keeps posting to the dead one. Meta's app-level /subscriptions edge
@@ -237,7 +271,7 @@ function diagCard(db, scope, row) {
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">حالة آخر رسالة</button></div>
     </form>
     ${block('٣) حالة الرسالة عند Meta', status, statusText)}
-    ${metaCard(db, scope, row)}`,
+    ${(row.provider || 'meta') === 'meta' ? metaCard(db, scope, row) : ''}`,
   });
 }
 
@@ -283,7 +317,7 @@ router.get('/', (req, res) => {
     ])}
     ${cols(
       `${whatsappCard(db, scope, wa, req)}
-      ${hookCard(db, scope, wa, req)}
+      ${wa && wa.provider === 'kapso' ? kapsoCard(db, scope, wa, req) : hookCard(db, scope, wa, req)}
       ${diagCard(db, scope, wa)}`,
       `${card({
         title: 'بقية القنوات',

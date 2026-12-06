@@ -63,7 +63,7 @@ async function probe(row, options) {
   if (missing) return { action: 'probe', ok: false, http: 0, data: null, error: null, note: missing };
   const res = await whatsapp.graph(
     '/' + encodeURIComponent(row.phone_number_id) + '?fields=display_phone_number,verified_name,quality_rating,status,code_verification_status,platform_type',
-    { token: row.token, fetchImpl: options && options.fetchImpl }
+    { row, fetchImpl: options && options.fetchImpl }
   );
   const data = res.data || {};
   return pack('probe', res, {
@@ -83,7 +83,7 @@ async function sendTest(row, to, text, options) {
   if (!number) return { action: 'test_send', ok: false, http: 0, data: null, error: null, note: 'اكتب رقم المستقبل مع رمز الدولة.' };
   const res = await whatsapp.graph('/' + encodeURIComponent(row.phone_number_id) + '/messages', {
     method: 'POST',
-    token: row.token,
+    row,
     fetchImpl: options && options.fetchImpl,
     body: {
       messaging_product: 'whatsapp',
@@ -103,7 +103,7 @@ async function statusOf(row, messageId, options) {
   const id = String(messageId || '').trim();
   if (!id) return { action: 'status', ok: false, http: 0, data: null, error: null, note: 'اكتب معرّف الرسالة (يبدأ بـ wamid.).' };
   const res = await whatsapp.graph('/' + encodeURIComponent(id) + '?fields=status,errors,to,recipient_id', {
-    token: row.token,
+    row,
     fetchImpl: options && options.fetchImpl,
   });
   const data = res.data || {};
