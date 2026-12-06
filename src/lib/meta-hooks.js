@@ -155,7 +155,7 @@ async function selfCheck(base, verifyToken, options) {
   };
 }
 
-const ACTION_LABEL = { hook_override: 'تسجيل رابط الويب هوك', hook_check: 'فحص الرابط من برة' };
+const ACTION_LABEL = { hook_override: 'تسجيل رابط الويب هوك', hook_check: 'فحص الرابط من برة', kapso_register: 'تسجيل الويب هوك عند Kapso' };
 
 function record(db, businessId, action, result) {
   const out = result || {};

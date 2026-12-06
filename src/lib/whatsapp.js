@@ -8,9 +8,13 @@ const bot = require('./bot');
 const ai = require('./ai');
 const channels = require('./channels');
 const optout = require('./optout');
+const kapsoEvents = require('./kapso-events');
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
+// Kapso's platform API (webhook management), a different host from the
+// Meta-compatible sending proxy above.
+const KAPSO_PLATFORM = 'https://api.kapso.ai/platform/v1';
 
 // Two Cloud API hosts behind one sender. Kapso's Meta proxy mirrors Meta's
 // request and response shapes (send returns messages[].id, errors keep
@@ -292,6 +296,58 @@ function parseWebhook(body) {
   return { messages, statuses };
 }
 
+// One endpoint, two accepted payload shapes. The shape decides how a POST is
+// read, not the provider: a Kapso channel can receive either, because a
+// meta-kind webhook forwards Meta's exact body.
+function parseAny(body, headers) {
+  const native = kapsoEvents.normalize(body, headers);
+  if (native.matched) {
+    return { shape: 'kapso', event: native.event, messages: native.messages, statuses: native.statuses };
+  }
+  const meta = parseWebhook(body);
+  return { shape: 'meta', event: '', messages: meta.messages, statuses: meta.statuses };
+}
+
+// Registers our own callback URL with Kapso for this number, so the operator
+// does not have to walk their dashboard dialog. The body is Kapso's documented
+// one for a meta-kind receiver (their Meta-compatible payload):
+//   POST https://api.kapso.ai/platform/v1/whatsapp/phone_numbers/{id}/webhooks
+//   {"whatsapp_webhook":{"kind":"meta","url":...,"secret_key":...,"active":true}}
+// secret_key is required and is not generated for us, so it comes from the
+// channel's saved webhook secret.
+async function registerKapsoWebhook(row, url, options) {
+  const opts = options || {};
+  if (!row || !row.phone_number_id) return { ok: false, error: 'ما فيه phone number ID محفوظ.' };
+  if (!row.token) return { ok: false, error: 'ما فيه مفتاح Kapso محفوظ (التوكن الدائم).' };
+  if (!row.appSecret) return { ok: false, error: 'ما فيه secret_key محفوظ — Kapso يطلبه للتوقيع. الصقه في خانة App secret / Webhook secret.' };
+  if (!url) return { ok: false, error: 'ما فيه رابط عام https للويب هوك.' };
+  const res = await graph('/whatsapp/phone_numbers/' + encodeURIComponent(row.phone_number_id) + '/webhooks', {
+    row,
+    base: KAPSO_PLATFORM,
+    method: 'POST',
+    fetchImpl: opts.fetchImpl,
+    body: {
+      whatsapp_webhook: {
+        kind: 'meta',
+        url,
+        secret_key: row.appSecret,
+        active: true,
+      },
+    },
+  });
+  if (res.ok) {
+    const data = (res.data && res.data.data) || {};
+    return { ok: true, http: res.status, url, id: data.id || '', data: res.data };
+  }
+  return {
+    ok: false, http: res.status, url,
+    code: res.code == null ? null : res.code,
+    codeText: res.codeText || '',
+    error: res.error || '',
+    data: res.data || null,
+  };
+}
+
 // GET /webhook/whatsapp: Meta's subscribe handshake.
 function verifyChallenge(db, query) {
   const mode = String((query && query['hub.mode']) || '');
@@ -334,7 +390,7 @@ function lastMessageId(db, sessionId) {
 // chat uses, then send the replies back through the Graph API.
 async function handleInbound(db, payload, options) {
   const opts = options || {};
-  const parsed = parseWebhook(payload);
+  const parsed = parseAny(payload, opts.headers);
   const handled = [];
 
   for (const status of parsed.statuses) {
@@ -499,16 +555,17 @@ async function sendTemplate(db, businessId, phone, name, params, options) {
 
 module.exports = {
   GRAPH,
+  KAPSO,
+  KAPSO_PLATFORM,
   graph,
   check,
   sendText,
-  GRAPH,
-  KAPSO,
   PROVIDERS,
   providerOf,
   baseOf,
   authOf,
   verifyKapsoSignature,
+  registerKapsoWebhook,
   describeFailure,
   applyOutcome,
   applyReceipt,
@@ -516,6 +573,7 @@ module.exports = {
   templates,
   verifySignature,
   parseWebhook,
+  parseAny,
   verifyChallenge,
   sessionForPhone,
   simulatePayload,

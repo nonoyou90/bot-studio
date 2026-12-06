@@ -30,7 +30,9 @@ router.get('/', (req, res) => {
 router.post('/', async (req, res) => {
   const db = getDb();
   const payload = req.body || {};
-  const parsed = whatsapp.parseWebhook(payload);
+  // Either shape is accepted on this one endpoint: Meta's own payload, or a
+  // Kapso v2 event (which is what their dashboard dialog registers).
+  const parsed = whatsapp.parseAny(payload, req.headers);
   const first = parsed.messages[0] || null;
   const status = parsed.statuses[0] || null;
   const phoneNumberId = (first && first.phoneNumberId) || (status && status.phoneNumberId) || '';
@@ -74,34 +76,45 @@ router.post('/', async (req, res) => {
   const verifyOn = row.verify_signature == null ? 1 : Number(row.verify_signature);
   const secret = row.appSecret || (provider === 'meta' ? (process.env.WHATSAPP_APP_SECRET || '') : '');
   const raw = req.rawBody || '';
+  // The header on the request decides how it is checked, not the provider: a
+  // meta-kind webhook on a Kapso channel arrives with X-Webhook-Signature (hex,
+  // no prefix) while a payload straight from Meta carries X-Hub-Signature-256
+  // (sha256= prefix). Both are HMAC-SHA256 over the exact body, with the secret
+  // saved in this channel.
+  const hubSignature = req.get('x-hub-signature-256') || '';
+  const kapsoSignature = req.get('x-webhook-signature') || '';
 
   if (!verifyOn) {
     // Off on purpose, for a sandbox that does not sign. Said on every POST so it
     // cannot be forgotten in production.
     channels.logEvent(db, row.business_id, 'whatsapp', 'التحقق من التوقيع متوقف لهذي القناة — لا تتركه كذا في الإنتاج');
-  } else if (provider === 'kapso') {
-    // Kapso sends X-Webhook-Signature: hex HMAC-SHA256 over the exact body.
-    if (secret && !whatsapp.verifyKapsoSignature(secret, raw, req.get('x-webhook-signature'))) {
-      note('bad_signature');
-      channels.logEvent(db, row.business_id, 'whatsapp', 'توقيع Kapso مرفوض — ما نستلم الرسالة');
-      return res.status(403).json({ error: 'invalid_signature' });
-    }
-    if (!secret) {
-      channels.logEvent(db, row.business_id, 'whatsapp', 'Kapso بدون secret_key — التحقق من التوقيع متوقف');
-    }
-  } else if (secret) {
-    if (!whatsapp.verifySignature(secret, raw, req.get('x-hub-signature-256') || '')) {
+  } else if (secret && hubSignature) {
+    // Meta's own header, sha256= prefixed.
+    if (!whatsapp.verifySignature(secret, raw, hubSignature)) {
       note('bad_signature');
       channels.logEvent(db, row.business_id, 'whatsapp', 'توقيع ويب هوك مرفوض — ما نستلم الرسالة');
       return res.status(403).json({ error: 'invalid_signature' });
     }
+  } else if (secret && kapsoSignature) {
+    // Kapso's header, hex with no prefix, whatever shape the body carries.
+    if (!whatsapp.verifyKapsoSignature(secret, raw, kapsoSignature)) {
+      note('bad_signature');
+      channels.logEvent(db, row.business_id, 'whatsapp', 'توقيع Kapso مرفوض — ما نستلم الرسالة');
+      return res.status(403).json({ error: 'invalid_signature' });
+    }
+  } else if (secret) {
+    // Verification is on and a secret is saved, but the POST carried neither
+    // header, so there is nothing to check it against.
+    note('bad_signature');
+    channels.logEvent(db, row.business_id, 'whatsapp', 'ويب هوك بدون توقيع في الهيدر — ما نستلم الرسالة');
+    return res.status(403).json({ error: 'missing_signature' });
   } else {
-    channels.logEvent(db, row.business_id, 'whatsapp', 'ويب هوك بدون app secret — التحقق من التوقيع متوقف');
+    channels.logEvent(db, row.business_id, 'whatsapp', 'ويب هوك بدون secret محفوظ — التحقق من التوقيع متوقف');
   }
 
   note('received');
-  const result = await whatsapp.handleInbound(db, payload);
-  res.json({ received: true, messages: result.messages, handled: result.handled.length });
+  const result = await whatsapp.handleInbound(db, payload, { headers: req.headers });
+  res.json({ received: true, shape: parsed.shape, messages: result.messages, handled: result.handled.length });
 });
 
 module.exports = router;

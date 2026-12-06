@@ -70,9 +70,9 @@ function whatsappCard(db, scope, row, req) {
 }
 
 
-// Kapso takes the webhook in its own dashboard, per phone number, and forwards
-// Meta-shaped payloads to it. There is no verify-token handshake and no app
-// subscription, so this card is instructions and the exact URL, nothing else.
+// Kapso takes the webhook per phone number. There is no verify-token handshake
+// and no app subscription, so the platform can register its own URL with one
+// press, and the manual steps stay there for the day that call fails.
 function kapsoCard(db, scope, row, req) {
   const base = (row && row.public_base) || metaHooks.detectedBase(req);
   const callback = metaHooks.callbackOf(base);
@@ -80,21 +80,44 @@ function kapsoCard(db, scope, row, req) {
   const api = `curl -X POST 'https://api.kapso.ai/platform/v1/whatsapp/phone_numbers/${pid}/webhooks' \\
   -H 'X-API-Key: <project key>' -H 'Content-Type: application/json' \\
   -d '{"whatsapp_webhook":{"kind":"meta","url":"${callback}","secret_key":"<your secret>","active":true}}'`;
+  const lastReg = metaHooks.last(db, scope.businessId, 'kapso_register');
+  const bad = lastReg && (lastReg.http_status < 200 || lastReg.http_status >= 300);
+  const regBlock = !lastReg
+    ? '<p class="muted">التسجيل من هنا: ما جرّبناه بعد.</p>'
+    : `<div class="hook-result ${bad ? 'is-danger' : 'is-ok'}">
+      <div class="mono" dir="ltr">${e(stamp(lastReg.created_at))}${lastReg.http_status ? ' · HTTP ' + e(String(lastReg.http_status)) : ''}${lastReg.error_code ? ' · ' + e(String(lastReg.error_code)) : ''}</div>
+      <div>${e(lastReg.detail || '')}</div>
+    </div>`;
+  const ready = Boolean(row && row.hasToken && row.hasSecret && row.phone_number_id && metaHooks.isPublicHttps(callback));
+
   return card({
     title: 'رابط الويب هوك في Kapso',
-    desc: 'Kapso تستقبل من ميتا وتمرر نفس الصيغة لعندنا. الرابط ينحط في لوحة Kapso مرة وحدة، وما يتغير مع النفق.',
+    desc: 'سجّل الرابط عند Kapso بضغطة، أو انسخه وحطه في لوحتهم بنفسك. الرابط ينحط مرة وحدة، وما يتغير مع النفق.',
     actions: metaHooks.isPublicHttps(callback) ? badge('رابط عام', 'ok') : badge('ما فيه رابط عام', 'gold'),
-    body: `<p class="muted">الرابط اللي تحطه عند Kapso: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
-    <ol class="hook-steps">
-      <li>افتح Kapso ← WhatsApp ← الأرقام، واختار رقم الساندبوكس.</li>
-      <li>Edit ← Webhook destination URL، والصق الرابط اللي فوق.</li>
-      <li>اختار النوع <span class="mono">meta</span> (نفس صيغة ميتا، وهي اللي نقرأها)، وحدّد <span class="mono">secret_key</span> من عندك.</li>
-      <li>الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.</li>
-      <li>من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.</li>
-    </ol>
+    body: `<form method="post" action="${e(pages.link('/channels/whatsapp/register-kapso', scope))}">
+      <div class="form-grid">
+        ${field('الرابط العام للمنصة (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, 'الرابط اللي بينبني عليه عنوان الويب هوك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط التسجيل.')}
+      </div>
+      <p class="muted">الرابط اللي بينسجل عند Kapso: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" type="submit" ${ready ? '' : 'disabled'}>سجل الويب هوك عند Kapso</button>
+      </div>
+      ${ready ? '' : '<p class="muted tiny">الزر يحتاج Phone number ID ومفتاح Kapso وsecret_key محفوظين، ورابط HTTPS عام.</p>'}
+    </form>
+    ${regBlock}
     <details class="panel" style="margin-top:10px">
-      <summary><span class="panel-title">أو من الـAPI</span><span class="panel-sum">نفس الشي بأمر واحد</span></summary>
-      <div class="panel-body"><pre class="mono hook-curl" dir="ltr">${e(api)}</pre></div>
+      <summary><span class="panel-title">الطريقة اليدوية</span><span class="panel-sum">لو التسجيل من هنا فشل</span></summary>
+      <div class="panel-body">
+        <ol class="hook-steps">
+          <li>افتح Kapso ← WhatsApp ← الأرقام، واختار رقم الساندبوكس.</li>
+          <li>Edit ← Webhook destination URL، والصق الرابط اللي فوق.</li>
+          <li>اختار النوع <span class="mono">meta</span> (نفس صيغة ميتا)، وحدّد <span class="mono">secret_key</span> من عندك.</li>
+          <li>الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.</li>
+          <li>من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.</li>
+        </ol>
+        <p class="muted tiny">لو خليت النوع <span class="mono">kapso</span> بدل <span class="mono">meta</span> من لوحتهم، المنصة تقرا الحدث بعد: نفس الرقم والنص والحالة، بصيغة Kapso v2.</p>
+        <pre class="mono hook-curl" dir="ltr">${e(api)}</pre>
+      </div>
     </details>
     <p class="muted tiny">الساندبوكس يرسل نصوص ورسائل تفاعلية بس، وما يرسل قوالب، ويسمح بمستلم واحد — اللي فعّلته بكود التفعيل.</p>`,
   });
@@ -378,6 +401,43 @@ router.post('/whatsapp/hook-check', async (req, res) => {
     return res.redirect(pages.link('/channels', scope, { ok: 'الرابط يوصل للمنصة ويرجع hub.challenge صح: ' + result.callback }));
   }
   return res.redirect(pages.link('/channels', scope, { err: 'الرابط ما تحقق. ' + metaHooks.describe(result) }));
+});
+
+router.post('/whatsapp/register-kapso', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const row = channels.get(db, scope.businessId, 'whatsapp');
+  if (!row || String(row.provider || 'meta') !== 'kapso') {
+    return res.redirect(pages.link('/channels', scope, { err: 'التسجيل من هنا للقنوات اللي مزوّدها Kapso بس.' }));
+  }
+  const posted = String(req.body.public_base || '').trim();
+  const base = posted || row.public_base || metaHooks.detectedBase(req);
+  if (posted) channels.setPublicBase(db, scope.businessId, 'whatsapp', posted);
+  const callback = metaHooks.callbackOf(base);
+  if (!metaHooks.isPublicHttps(callback)) {
+    metaHooks.record(db, scope.businessId, 'kapso_register', {
+      ok: false, error: 'الرابط لازم يكون HTTPS عام (الحالي: ' + (callback || 'ما فيه') + ')', callback,
+    });
+    return res.redirect(pages.link('/channels', scope, { err: 'ما انسجل: الرابط لازم يكون HTTPS عام.' }));
+  }
+  const fresh = channels.get(db, scope.businessId, 'whatsapp');
+  const result = await whatsapp.registerKapsoWebhook(fresh, callback, {});
+  metaHooks.record(db, scope.businessId, 'kapso_register', result);
+  if (result.ok) {
+    return res.redirect(pages.link('/channels', scope, {
+      ok: 'سجلنا الويب هوك عند Kapso' + (result.id ? ' · ' + result.id : '') + ': ' + callback,
+    }));
+  }
+  // Kapso's own words, never a guess: HTTP status, their code, their message.
+  const why = [
+    result.http ? 'HTTP ' + result.http : '',
+    result.code != null ? 'خطأ ' + result.code : (result.codeText ? 'خطأ ' + result.codeText : ''),
+    result.error || '',
+  ].filter(Boolean).join(' · ');
+  return res.redirect(pages.link('/channels', scope, {
+    err: 'ما انسجل عند Kapso. ' + (why || 'ما رجع رد') + ' — تقدر تسجله يدوي من لوحة Kapso بالخطوات في نفس البطاقة.',
+  }));
 });
 
 router.post('/whatsapp/check', async (req, res) => {
