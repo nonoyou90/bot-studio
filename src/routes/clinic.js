@@ -11,6 +11,7 @@ const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
 const { saveHours } = require('../lib/hours');
+const botconfig = require('../lib/botconfig');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
@@ -848,26 +849,89 @@ router.get('/support', (req, res) => {
        FROM tickets t WHERE t.business_id = ? ORDER BY t.id DESC`
   ).all(biz.id);
 
+  // With no tickets yet, the space goes to the questions the bot could not
+  // answer: that is what a clinic would have opened a ticket about.
+  const gaps = db.prepare(
+    `SELECT kind, topic, created_at FROM insight_events
+      WHERE business_id = ? AND kind IN ('unsure', 'unmet_service', 'unmet_insurance', 'unknown_doctor')
+      ORDER BY id DESC LIMIT 6`
+  ).all(biz.id);
+  const GAP_LABEL = {
+    unsure: 'سؤال ما عرف يجاوبه',
+    unmet_service: 'خدمة مو موجودة',
+    unmet_insurance: 'سؤال عن التأمين',
+    unknown_doctor: 'دكتور غير موجود',
+  };
+
   const rows = list.length
     ? `<div class="panel-list">${list.map((row) => `<div class="att-row">
         <div class="att-tx"><b>${e(row.subject)}</b><span>${e(row.code)} · ${e(row.created_at)} · ${e(num(row.messages))} رسالة</span></div>
         <span class="chip ${row.status === 'closed' ? 'neu' : row.status === 'open' ? 'acc' : 'warn'}">${e(row.status === 'closed' ? 'مغلق' : row.status === 'open' ? 'مفتوح' : 'قيد المتابعة')}</span>
       </div>`).join('')}</div>`
-    : '<div class="empty fill"><span class="eic">◇</span><b>لا تذاكر بعد</b><p>أي مشكلة في البوت أو الحجوزات، افتح تذكرة وسيصلك رد المنصة هنا.</p></div>';
+    : `<div class="panel-list">
+        <div class="att-row"><div class="att-tx"><b>ما فتحت تذاكر بعد</b><span>لو صار شي، افتح تذكرة من النموذج ويسير هنا.</span></div></div>
+        ${gaps.length ? gaps.map((row) => `<div class="att-row">
+          <div class="att-tx"><b>${e(String(row.topic || '').slice(0, 70))}</b><span>${e(GAP_LABEL[row.kind] || row.kind)} · ${e(staff.agoLabel(row.created_at))}</span></div>
+          <span class="chip warn">يفتح تذكرة؟</span>
+        </div>`).join('') : ''}
+      </div>`;
+
+  const needs = db.prepare("SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND status = 'needs'").get(biz.id).c;
+  const openHandoffs = db.prepare("SELECT COUNT(*) c FROM handoffs WHERE business_id = ? AND status = 'open'").get(biz.id).c;
+  const openTickets = list.filter((row) => row.status !== 'closed').length;
+  const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(biz.id);
+  const subscription = db.prepare('SELECT * FROM subscriptions WHERE business_id = ?').get(biz.id);
+  const recentHandoffs = db.prepare(
+    `SELECT customer_name, customer_phone, reason, created_at FROM handoffs
+      WHERE business_id = ? ORDER BY id DESC LIMIT 4`
+  ).all(biz.id);
+
+  const handoffRows = recentHandoffs.length
+    ? recentHandoffs.map((row) => `<div class="att-row">
+        <div class="att-tx"><b>${e(row.customer_name || row.customer_phone || 'زائر')}</b><span>${e(row.reason || 'طلب موظف')}</span></div>
+        <span class="chip warn">${e(staff.agoLabel(row.created_at))}</span>
+      </div>`).join('')
+    : '<div class="empty"><b>ما فيه تحويلات</b><p>لو البوت ما عرف يجاوب، تظهر المحادثة هنا ومعها السبب.</p></div>';
 
   const body = `<div class="row2 side-340">
-    <section class="card fill"><div class="card-h"><h3>تذاكرك</h3><span class="sub">${e(num(list.length))} تذكرة</span></div>
-      <div class="fill-body">${rows}</div>
+    <section class="card"><div class="card-h"><h3>تذاكرك</h3><span class="sub">${e(num(list.length))} تذكرة · ${e(num(openTickets))} مفتوحة</span></div>
+      <div class="card-b">${rows}</div>
       <div class="pager"><span>الدعم يرد على التذاكر من منصة بوت ستوديو</span></div>
     </section>
-    <form class="card" method="post" action="/clinic/support">
-      <div class="card-h"><h3>تذكرة جديدة</h3></div>
-      <div class="card-b">
-        <div class="fld"><label>الموضوع</label><input class="in" name="subject" required placeholder="مثال: البوت لا يذكر خدمة الزراعة"></div>
-        <div class="fld" style="margin-top:10px"><label>التفاصيل</label><textarea class="in" name="body" rows="5" required placeholder="ماذا حدث، ومتى، ومع أي مريض؟"></textarea></div>
-      </div>
-      <div class="pager"><button class="btn btn-sm" type="submit">إرسال التذكرة</button></div>
-    </form>
+    <div class="sidecards">
+      <form class="card" method="post" action="/clinic/support">
+        <div class="card-h"><h3>تذكرة جديدة</h3></div>
+        <div class="card-b">
+          <div class="fld"><label>الموضوع</label><input class="in" name="subject" required placeholder="مثال: البوت لا يذكر خدمة الزراعة"></div>
+          <div class="fld" style="margin-top:10px"><label>التفاصيل</label><textarea class="in" name="body" rows="5" required placeholder="ماذا حدث، ومتى، ومع أي مريض؟"></textarea></div>
+        </div>
+        <div class="pager"><button class="btn btn-sm" type="submit">إرسال التذكرة</button></div>
+      </form>
+      <section class="card"><div class="card-h"><h3>حالة النظام</h3></div>
+        <div class="card-b"><div class="panel-list">
+          <div class="panel-row"><b>قناة واتساب</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
+          <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? subscription.plan_key : '—')} · ${e(subscription ? subscription.status : '—')}</span></div>
+          <div class="panel-row"><b>محادثات تحتاج تدخل</b><span class="v">${e(num(needs))}</span></div>
+          <div class="panel-row"><b>تحويلات مفتوحة</b><span class="v">${e(num(openHandoffs))}</span></div>
+        </div></div>
+        <div class="card-f"><a href="/clinic/settings">الإعدادات والاشتراك</a></div>
+      </section>
+    </div>
+  </div>
+  <div class="row2">
+    <section class="card"><div class="card-h"><h3>يحتاج تدخل الآن</h3><span class="sub">آخر ${e(num(recentHandoffs.length))} تحويل</span></div>
+      <div class="card-b">${handoffRows}</div>
+      <div class="card-f"><a href="/inbox?status=needs">افتح المحادثات</a></div>
+    </section>
+    <section class="card"><div class="card-h"><h3>قبل ما تفتح تذكرة</h3><span class="sub">أغلب المشاكل تنحل من هنا</span></div>
+      <div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>البوت ما يذكر خدمة أو سعر</b><a href="/clinic/services">أضف الخدمة وسعرها</a></div>
+        <div class="panel-row"><b>يسأل عن التأمين ويحوّل</b><a href="/bot?tab=knows">اكتب التأمين المقبول</a></div>
+        <div class="panel-row"><b>مواعيد مو موجودة أو غلط</b><a href="/clinic/hours">راجع الدوام والإجازات</a></div>
+        <div class="panel-row"><b>يرد بأسلوب ما يناسبك</b><a href="/bot?tab=style">اضبط الأسلوب واللهجة</a></div>
+      </div></div>
+      <div class="card-f"><a href="/bot">محرر البوت</a></div>
+    </section>
   </div>`;
 
   res.send(page(c, {
@@ -903,7 +967,22 @@ router.get('/settings', (req, res) => {
   const subscription = db.prepare('SELECT * FROM subscriptions WHERE business_id = ?').get(biz.id);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(biz.id);
 
+  const hourRows = db.prepare(
+    'SELECT weekday, is_open, start_time, end_time FROM business_hours WHERE business_id = ? ORDER BY weekday'
+  ).all(biz.id);
+  const hoursPanel = hourRows.length
+    ? hourRows.map((row) => `<div class="panel-row"><b>${e(AR_WEEKDAYS[row.weekday])}</b><span class="v mono">${row.is_open ? e(formatTimeAr(row.start_time)) + ' - ' + e(formatTimeAr(row.end_time)) : 'إجازة'}</span></div>`).join('')
+    : '<div class="empty"><b>الدوام ما انحدد</b><p>اضبط ساعات العيادة ليحجز البوت في الأوقات الصح.</p></div>';
+  const lastHandoff = db.prepare(
+    'SELECT customer_name, customer_phone, reason, created_at FROM handoffs WHERE business_id = ? ORDER BY id DESC LIMIT 1'
+  ).get(biz.id);
+  const lastBooking = db.prepare(
+    'SELECT patient_name, start_at FROM bookings WHERE business_id = ? ORDER BY id DESC LIMIT 1'
+  ).get(biz.id);
+  const teamCount = db.prepare('SELECT COUNT(*) c FROM doctors WHERE business_id = ? AND active = 1').get(biz.id).c;
+
   const body = `<div class="row2 side-340">
+    <div class="sidecards">
     <section class="card">
       <div class="card-h"><h3>بيانات المنشأة</h3></div>
       <div class="card-b"><div class="panel-list">
@@ -916,16 +995,37 @@ router.get('/settings', (req, res) => {
       </div></div>
       <div class="card-f"><a href="/portal">فتح بوابة العيادة القديمة</a></div>
     </section>
+    <form class="card" method="post" action="/clinic/settings">
+      <div class="card-h"><h3>التأمين وملاحظات البوت</h3><span class="sub">البوت يجاوب منها حرفيًا</span></div>
+      <div class="card-b">
+        <div class="fld"><label>شركات التأمين المقبولة</label>
+          <textarea class="in" name="insurance_info" rows="3" placeholder="مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.">${e(biz.insurance_info || '')}</textarea>
+          <span class="hint">لو تركته فاضي، البوت يقول إنه ما عنده علم ويحوّل المريض للاستقبال بدل ما يخمّن.</span></div>
+        <div class="fld" style="margin-top:10px"><label>ملاحظات العيادة</label>
+          <textarea class="in" name="bot_notes" rows="3" placeholder="مثال: ما نحجز لأطفال أقل من 6 سنوات بدون موافقة ولي الأمر.">${e(biz.bot_notes || '')}</textarea></div>
+      </div>
+      <div class="pager"><button class="btn btn-sm" type="submit">حفظ</button></div>
+    </form>
+    <section class="card"><div class="card-h"><h3>تغيير البيانات الأساسية</h3></div><div class="card-b">
+      <p class="muted" style="font-size:12px;margin:0">الاسم والرقم التسلسلي ورقم واتساب المنشأة تتغير من المنصة، لأن الرقم هو ما يُربط به البوت. افتح تذكرة من الدعم الفني وسيُحدَّث من هناك. التأمين والملاحظات فوق تقدر تعدّلها بنفسك.</p>
+    </div><div class="card-f"><a href="/clinic/support">الدعم الفني</a></div></section>
+    </div>
     <div class="sidecards">
+      <section class="card"><div class="card-h"><h3>دوام العيادة</h3><span class="sub">${e(num(teamCount))} طبيبًا</span></div>
+        <div class="card-b"><div class="panel-list">${hoursPanel}</div></div>
+        <div class="card-f"><a href="/clinic/hours">تعديل الساعات والخدمات</a></div>
+      </section>
+      <section class="card"><div class="card-h"><h3>آخر نشاط</h3></div><div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>آخر حجز</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(lastBooking.start_at.slice(0, 16)) : '—'}</span></div>
+        <div class="panel-row"><b>آخر تحويل</b><span class="v">${lastHandoff ? e(lastHandoff.reason || 'طلب موظف') : '—'}</span></div>
+        <div class="panel-row"><b>المحادثات</b><a href="/inbox">افتح صندوق المحادثات</a></div>
+      </div></div></section>
       <section class="card"><div class="card-h"><h3>الاشتراك</h3></div><div class="card-b"><div class="panel-list">
         <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? subscription.plan_key : '—')}</span></div>
         <div class="panel-row"><b>الحالة</b><span class="v">${e(subscription ? subscription.status : '—')}</span></div>
         <div class="panel-row"><b>القناة</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
       </div></div>
       <div class="card-f"><a href="/billing">الفواتير والخطة</a></div></section>
-      <section class="card"><div class="card-h"><h3>تغيير البيانات</h3></div><div class="card-b">
-        <p class="muted" style="font-size:12px;margin:0">تغيير الرقم التسلسلي أو الخطة أو رقم واتساب المنشأة يتم عبر المنصة، لأن الرقم هو ما يُربط به البوت. افتح تذكرة من الدعم الفني وسيُحدَّث من هناك.</p>
-      </div><div class="card-f"><a href="/clinic/support">الدعم الفني</a></div></section>
     </div>
   </div>`;
 
@@ -937,5 +1037,16 @@ router.get('/settings', (req, res) => {
   }));
 });
 
+
+router.post('/settings', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  const result = botconfig.saveConfig(db, biz.id, {
+    insurance_info: req.body.insurance_info,
+    bot_notes: req.body.bot_notes,
+  }, scope.name);
+  const message = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
+  res.redirect('/clinic/settings?ok=' + encodeURIComponent(message));
+});
 
 module.exports = router;

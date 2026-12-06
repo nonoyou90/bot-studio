@@ -178,12 +178,13 @@ function recordHandoff(db, biz, state, args) {
   const fields = handoffFields(db, biz, state, args);
   db.prepare(
     `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone,
-        service_name, suggested_times, patient_choice, followup)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        service_name, suggested_times, patient_choice, followup, reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     biz.id, state.sessionId, args.question || args.reason || 'طلب موظف',
     contextText, state.customer_name || null, state.customer_phone || null,
-    fields.service, fields.suggested, fields.choice, fields.followup
+    fields.service, fields.suggested, fields.choice, fields.followup,
+    String(args.reason || 'طلب التحدث مع موظف').slice(0, 160)
   );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
   notifications.emit(db, biz.id, {

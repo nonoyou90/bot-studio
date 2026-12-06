@@ -708,6 +708,14 @@ function migrate(db) {
   add('handoffs', 'patient_choice', 'patient_choice TEXT');
   add('handoffs', 'followup', 'followup TEXT');
   add('handoffs', 'handled_by', 'handled_by TEXT');
+  // The public demo clinic: one tenant, marked, never mixed with real data.
+  add('businesses', 'is_demo', 'is_demo INTEGER NOT NULL DEFAULT 0');
+  add('businesses', 'demo_seeded_at', 'demo_seeded_at TEXT');
+  // Why the bot handed the conversation over, so the inbox can show it.
+  add('handoffs', 'reason', 'reason TEXT');
+  // What the clinic answers about insurance. Empty means the bot says plainly
+  // that it does not know instead of guessing.
+  add('businesses', 'insurance_info', 'insurance_info TEXT');
 
   // notifications v2: who owns a conversation, who acted, what was muted,
   // what escalated, and the device push channel

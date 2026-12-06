@@ -168,7 +168,9 @@ test('an hours change inside 30 minutes of opening waits for the owner', async (
 
     // a start time 15 minutes from now, on today's weekday
     const now = nowParts('Asia/Riyadh');
-    const minutes = Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5)) + 15;
+    // Stay inside the same day: near midnight now+15 would wrap to 00:00 and
+    // the change would no longer sit inside the 30-minute window.
+    const minutes = Math.min(1439, Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5)) + 15);
     const soon = String(Math.floor(minutes / 60) % 24).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
     const weekday = weekdayOf(now.date);
 

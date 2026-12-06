@@ -90,7 +90,8 @@ app.get('/', (req, res) => {
     <h1>بوت واتساب عربي يحجز المواعيد<br>ويعرف أسعار عيادتك</h1>
     <p>منصة واحدة، منها تنشئ بوت جاهز لكل عيادة: خدمات بأسعارها، دكاترة بأوقات دوامهم، ومواعيد حقيقية بدون حجز مزدوج. بلا دفع، وبلا كارت، عشان تجربه قبل ما تشتري.</p>
     <div class="btn-row" style="margin-top:6px">
-      <a class="btn" href="/admin">لوحة المالك</a>
+      <a class="btn" href="/demo">العرض التجريبي</a>
+      <a class="btn btn-ghost" href="/admin">لوحة المالك</a>
       <a class="btn btn-ghost" href="/chat${demo ? '?b=' + encodeURIComponent(demo.slug) : ''}">جرّب المحادثة</a>
     </div>
   </div>
@@ -273,6 +274,7 @@ app.use('/waitlist', require('./src/routes/waitlist'));
 app.use('/notifications', require('./src/routes/notifications'));
 app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
+app.use('/demo', require('./src/routes/demo'));
 
 app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));
 

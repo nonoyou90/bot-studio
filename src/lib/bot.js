@@ -27,6 +27,71 @@ const RE_RESET = /(الغاء|الغي|ابدا من جديد|من جديد|رج
 const RE_ANY = /(اي وقت|اي دكتور|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
 const RE_CANCEL_APPOINTMENT = /(الغ|الغي|إلغاء|الغاء|ألغ|الغ موعدي|ما اقدر اجي|ما أقدر أجي|ما راح اجي|ما بحضر|ماراح اجي|مو جاي)/;
 
+// Intent patterns written in the shape normalizeArabic() produces: hamza forms
+// collapse to alef, ta-marbuta to ha, alef-maqsura to ya.
+const RE_RESCHEDULE = /(اجل موعد|ااجل|تاجيل|تاجل موعدي|اقدم موعدي|موعد بدال|بدال موعدي|اغير موعدي|غير موعدي|اعدل الموعد|تعديل الموعد|موعدي متعارض|reschedul)/;
+const RE_COMPLAINT = /(سيي|زفت|مو زين|ما عجبني|عجبني|انتظرت|انتظار طويل|تاخير|تاخرت|سوء|شكوي|اشتكي|مضايق|مزعج|غير محترم|مو محترم|زهقت|تعبان من|ما رضي)/;
+const RE_INSURANCE = /(تامين|التامين|بوبا|bupa|تعاونيه|تعاونية|ملاذ|ميدغلف|medgulf|سايكو|وقايه|وقايه|insurance|شركه التامين)/;
+
+// Time-of-day words narrow the slots instead of dead-ending the flow.
+const DAYPARTS = [
+  { key: 'صباح', label: 'الصباح', from: '06:00', to: '12:00', words: ['صباح', 'الصباح', 'الصبح', 'صبح', 'بدري', 'بكور', 'الفجر'] },
+  { key: 'ظهر', label: 'الظهر', from: '12:00', to: '15:00', words: ['الظهر', 'ظهر'] },
+  { key: 'عصر', label: 'العصر', from: '15:00', to: '18:00', words: ['بعد الظهر', 'العصر', 'عصر'] },
+  { key: 'مساء', label: 'المساء', from: '18:00', to: '23:59', words: ['المساء', 'مساء', 'بالليل', 'الليل', 'ليل', 'المغرب', 'مغرب'] },
+];
+
+const SERVICE_LABELS = {
+  زراعه: 'زراعة الأسنان',
+  تقويم: 'التقويم',
+  تبييض: 'التبييض',
+  حشو: 'الحشو',
+  تنظيف: 'التنظيف',
+  خلع: 'الخلع',
+  ليزر: 'الليزر',
+  بشره: 'العناية بالبشرة',
+  فيلر: 'الفيلر والبوتوكس',
+  كشف: 'الكشف',
+  جلسه: 'الجلسات',
+};
+
+const DOCTOR_STOPWORDS = [
+  'اسنان', 'الاسنان', 'عام', 'تقويم', 'جلديه', 'باطنيه', 'نساء', 'ولاده',
+  'جراحه', 'اطفال', 'الاطفال', 'اي', 'ايش', 'اللي', 'متاح', 'موجود', 'شاطر',
+];
+
+function parseDayPart(text) {
+  const t = normalizeArabic(text);
+  for (const part of DAYPARTS) {
+    if (part.words.some((w) => t.includes(normalizeArabic(w)))) return part;
+  }
+  return null;
+}
+
+// A service the patient named that this clinic does not have. Returns the
+// normalised keyword so the reply can say plainly what is missing.
+function unmatchedServiceWord(services, text) {
+  const t = normalizeArabic(text);
+  for (const [key, synonyms] of SERVICE_KEYWORDS) {
+    const mentioned = t.includes(key) || synonyms.some((syn) => t.includes(normalizeArabic(syn)));
+    if (!mentioned) continue;
+    if (services.some((s) => normalizeArabic(s.name).includes(key))) continue;
+    return key;
+  }
+  return null;
+}
+
+// The name the patient used after "د." / "دكتور". Used to say plainly that we
+// do not have that doctor instead of quietly booking someone else.
+function doctorAttempt(text) {
+  const t = normalizeArabic(text);
+  const m = /(?:^|\s)(?:د\.?\s*|دكتوره?\s+|دكتر\s+|طبيب\s+|طبيبه\s+)([\u0621-\u064A]{2,}(?:\s+[\u0621-\u064A]{2,})?)/.exec(t);
+  if (!m) return null;
+  const name = m[1].trim();
+  if (DOCTOR_STOPWORDS.includes(name.split(' ')[0])) return null;
+  return name;
+}
+
 const SERVICE_KEYWORDS = [
   ['تنظيف', ['تنظيف', 'تنظيفه', 'جير', 'تلميع', 'سكيلينج']],
   ['حشو', ['حشو', 'حشوه', 'حشوات', 'تسوس']],
@@ -47,6 +112,12 @@ function money(biz, amount) {
   const n = Number(amount || 0);
   const label = CUR[biz.currency] || biz.currency || 'ريال';
   return `${n.toLocaleString('en-US')} ${label}`;
+}
+
+// A zero price is a free consultation, not "0 ريال".
+function priceLabel(biz, amount) {
+  const n = Number(amount || 0);
+  return n > 0 ? money(biz, n) : 'مجانًا';
 }
 
 function servicesOf(db, businessId) {
@@ -99,20 +170,100 @@ function slotsText(slots) {
 
 function listServicesText(biz, services) {
   if (!services.length) return 'ما عندنا خدمات مضافة حاليًا.';
-  const lines = services.map((s, i) => `${i + 1}) ${s.name} - ${money(biz, s.price)} (${s.duration_minutes} دقيقة)`);
+  const lines = services.map((s, i) => {
+    const dur = s.duration_minutes ? ` (${s.duration_minutes} دقيقة)` : '';
+    return `${i + 1}) ${s.name} - ${priceLabel(biz, s.price)}${dur}`;
+  });
   return `هذي خدماتنا وأسعارها:\n${lines.join('\n')}`;
 }
 
-function hoursText(db, businessId) {
-  const rows = db.prepare(
+// The clinic's own hours first: business_hours is what the owner typed on the
+// settings screen. Doctor hours are only a fallback for older clinics.
+function weeklyHoursRows(db, businessId) {
+  const own = db.prepare(
+    'SELECT weekday, is_open, start_time, end_time FROM business_hours WHERE business_id = ? ORDER BY weekday'
+  ).all(businessId);
+  if (own.length) {
+    return own
+      .filter((r) => r.is_open !== 0 && r.start_time && r.end_time)
+      .map((r) => ({ weekday: r.weekday, open: r.start_time, close: r.end_time }));
+  }
+  return db.prepare(
     `SELECT h.weekday, MIN(h.start_time) AS open, MAX(h.end_time) AS close
        FROM doctor_hours h JOIN doctors d ON d.id = h.doctor_id
       WHERE d.business_id = ? AND d.active = 1
       GROUP BY h.weekday ORDER BY h.weekday`
   ).all(businessId);
-  if (!rows.length) return 'الدوام ينحدد بعد.';
+}
+
+function openState(db, biz) {
+  const rows = weeklyHoursRows(db, biz.id);
+  const now = nowParts(biz.timezone);
+  if (!rows.length) return { known: false, open: true, now, today: null };
+  const today = rows.find((r) => r.weekday === now.weekday) || null;
+  if (!today) return { known: true, open: false, now, today: null };
+  return { known: true, open: now.time >= today.open && now.time < today.close, now, today };
+}
+
+function nextOpenDayLabel(db, biz, now) {
+  const rows = weeklyHoursRows(db, biz.id);
+  if (!rows.length) return '';
+  for (let i = 1; i <= 7; i++) {
+    const wd = (now.weekday + i) % 7;
+    const row = rows.find((r) => r.weekday === wd);
+    if (row) return `${AR_WEEKDAYS[wd]} ${formatTimeAr(row.open)}`;
+  }
+  return '';
+}
+
+// Said once, plainly, when the clinic is closed right now. The bot still takes
+// the booking; it just does not pretend somebody is at the desk.
+function closedNote(db, biz) {
+  const state = openState(db, biz);
+  if (!state.known || state.open) return null;
+  const next = nextOpenDayLabel(db, biz, state.now);
+  if (state.today) {
+    return `الحين مقفولين، دوامنا اليوم ${formatTimeAr(state.today.open)} - ${formatTimeAr(state.today.close)}` +
+      (next ? `، وأقرب دوام ${next}.` : '.');
+  }
+  return 'اليوم ما فيه دوام' + (next ? `، وأقرب دوام ${next}.` : '.');
+}
+
+function hoursText(db, bizOrId) {
+  const biz = (bizOrId && typeof bizOrId === 'object')
+    ? bizOrId
+    : db.prepare('SELECT * FROM businesses WHERE id = ?').get(bizOrId);
+  if (!biz) return 'الدوام ما انحدد بعد.';
+  const rows = weeklyHoursRows(db, biz.id);
+  if (!rows.length) return 'الدوام ما انحدد بعد. الاستقبال يفيدك بأوقات الدوام.';
   const lines = rows.map((r) => `${AR_WEEKDAYS[r.weekday]}: ${formatTimeAr(r.open)} - ${formatTimeAr(r.close)}`);
-  return `أوقات الدوام:\n${lines.join('\n')}`;
+  const state = openState(db, biz);
+  let todayLine;
+  if (state.open) todayLine = `الحين مفتوحين، ونقفل ${formatTimeAr(state.today.close)}.`;
+  else if (state.today) todayLine = `الحين مقفولين. دوام اليوم ${formatTimeAr(state.today.open)} - ${formatTimeAr(state.today.close)}.`;
+  else todayLine = 'الحين مقفولين، وما فيه دوام اليوم.';
+  return `أوقات الدوام:\n${lines.join('\n')}\n${todayLine}`;
+}
+
+function doctorLines(ctx) {
+  return ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`).join('\n');
+}
+
+function doctorsReply(ctx) {
+  if (!ctx.doctors.length) return ['ما فيه دكاترة مسجلين حاليًا.'];
+  return ['فريقنا:\n' + doctorLines(ctx), 'تبغى تحجز مع أحدهم؟'];
+}
+
+function locationText(biz) {
+  return `${biz.name} في ${biz.city || ''}${biz.address ? ' - ' + biz.address : ''}`.trim();
+}
+
+function greetingReply(db, biz) {
+  const lines = [biz.greeting || `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`];
+  const note = closedNote(db, biz);
+  if (note) lines.push(note);
+  lines.push('تقدر تسألني عن الأسعار، الدوام، أو تحجز موعد.');
+  return lines;
 }
 
 function bookingSummary(biz, bookingRow, service, doctor) {
@@ -120,12 +271,12 @@ function bookingSummary(biz, bookingRow, service, doctor) {
     `الخدمة: ${service.name}\n` +
     `الدكتور: ${doctor.name}\n` +
     `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}\n` +
-    `السعر: ${money(biz, service.price)}\n` +
+    `السعر: ${priceLabel(biz, service.price)}\n` +
     `باسم: ${bookingRow.patient_name}\n\n` +
     `رقم الحجز: ${bookingRow.id}\nننتظرك في ${biz.name} - ${biz.city || ''}`.trim();
 }
 
-function handoff(db, biz, state, text, ctx) {
+function handoff(db, biz, state, text, ctx, reason) {
   const staff = ctx.staff;
   const recent = db.prepare(
     'SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 6'
@@ -138,21 +289,23 @@ function handoff(db, biz, state, text, ctx) {
   const wanted = b.serviceId ? ctx.services.find((s) => s.id === b.serviceId) : null;
   const suggested = (b.slots || []).slice(0, 4).map((t) => formatTimeAr(t)).join(' · ');
   const choice = b.time ? `${formatDateAr(b.date)} — ${formatTimeAr(b.time)}` : (b.date ? formatDateAr(b.date) : '');
+  // Why the bot gave up, in one line the reception can read at a glance.
+  const why = String(reason || 'طلب التحدث مع موظف').slice(0, 160);
 
   db.prepare(
     `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone,
-        service_name, suggested_times, patient_choice, followup)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        service_name, suggested_times, patient_choice, followup, reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     biz.id, state.sessionId, text, contextText, state.customer_name || null, state.customer_phone || null,
-    wanted ? wanted.name : null, suggested || null, choice || null, String(text || '').slice(0, 200)
+    wanted ? wanted.name : null, suggested || null, choice || null, String(text || '').slice(0, 200), why
   );
   crm.ensureCustomer(db, biz.id, { name: state.customer_name, phone: state.customer_phone });
 
   notifications.emit(db, biz.id, {
     kind: 'handoff',
     title: 'مريض يحتاج تدخل',
-    body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + String(text || '').slice(0, 120),
+    body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + why.slice(0, 120),
     entityType: 'session',
     entityId: state.sessionId,
     href: '/inbox/c/' + state.sessionId,
@@ -174,29 +327,56 @@ function handoff(db, biz, state, text, ctx) {
     lines.push(`أو كلمنا على ${biz.phone || biz.whatsapp || 'رقم الاستقبال'}`);
   }
   state.step = 'idle';
+  state.booking = {};
+  state.misses = 0;
   return lines;
 }
 
-function startBooking(db, biz, state, ctx, service) {
-  state.booking = { serviceId: service ? service.id : null };
+function startBooking(db, biz, state, ctx, service, doctor, when) {
+  const w = when || {};
+  state.booking = {
+    serviceId: service ? service.id : null,
+    doctorId: doctor ? doctor.id : null,
+    date: w.date || null,
+    dayPart: w.dayPart || null,
+  };
+  const note = closedNote(db, biz);
   if (!service) {
     state.step = 'service';
-    return ['تمام، نبدأ الحجز. أي خدمة تبغى؟\n' + listServicesText(biz, ctx.services)];
+    const lead = doctor ? `تمام، مع ${doctor.name}. أي خدمة تبغى؟` : 'تمام، نبدأ الحجز. أي خدمة تبغى؟';
+    const lines = [lead + '\n' + listServicesText(biz, ctx.services)];
+    if (note) lines.push(note);
+    return lines;
   }
-  return afterServiceChosen(db, biz, state, ctx);
+  const chosen = afterServiceChosen(db, biz, state, ctx);
+  if (note) chosen.push(note);
+  return chosen;
 }
 
 function afterServiceChosen(db, biz, state, ctx) {
   const service = ctx.services.find((s) => s.id === state.booking.serviceId);
+  // The patient already named a doctor: do not ask again.
+  const named = state.booking.doctorId
+    ? ctx.doctors.find((d) => d.id === state.booking.doctorId)
+    : null;
+  if (named) {
+    if (state.booking.date) return showSlotsFor(db, biz, state, ctx, state.booking.date);
+    state.step = 'date';
+    return [
+      `${service.name} مع ${named.name} (${priceLabel(biz, service.price)}).`,
+      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)',
+    ];
+  }
   if (!ctx.doctors.length) {
     state.step = 'idle';
     return ['ما فيه دكاترة متاحين للحجز حاليًا، حولتك للاستقبال.'];
   }
   if (ctx.doctors.length === 1) {
     state.booking.doctorId = ctx.doctors[0].id;
+    if (state.booking.date) return showSlotsFor(db, biz, state, ctx, state.booking.date);
     state.step = 'date';
     return [
-      `${service.name} مع ${ctx.doctors[0].name} (${money(biz, service.price)}).`,
+      `${service.name} مع ${ctx.doctors[0].name} (${priceLabel(biz, service.price)}).`,
       'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)',
     ];
   }
@@ -221,6 +401,20 @@ function showSlotsFor(db, biz, state, ctx, date) {
   }
   state.booking.date = date;
   state.step = 'slot';
+  // A time of day the patient already mentioned ("بكرة الصبح") narrows the list.
+  const wanted = state.booking.dayPart
+    ? DAYPARTS.find((part) => part.key === state.booking.dayPart)
+    : null;
+  if (wanted) {
+    const inWindow = slots.filter((s) => toMinutes(s.time) >= toMinutes(wanted.from) && toMinutes(s.time) < toMinutes(wanted.to));
+    if (inWindow.length) {
+      state.booking.slots = inWindow.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
+      return [
+        `مواعيد ${wanted.label} ${formatDateAr(date)} مع ${doctor.name}:\n${slotsText(inWindow.slice(0, MAX_SLOTS_SHOWN))}`,
+        'اختر رقم الموعد أو اكتب الوقت.',
+      ];
+    }
+  }
   state.booking.slots = slots.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
   return [
     `المواعيد المتاحة ${formatDateAr(date)} مع ${doctor.name}:\n${slotsText(slots.slice(0, MAX_SLOTS_SHOWN))}`,
@@ -235,81 +429,293 @@ function parseChoiceIndex(text, length) {
   return n >= 1 && n <= length ? n - 1 : null;
 }
 
-function runStep(db, biz, state, rawText, ctx) {
+// The read-back the patient approves before anything is created.
+function reviewSummary(ctx, b) {
+  const service = ctx.services.find((s) => s.id === b.serviceId);
+  const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
+  return [
+    `أراجع معك:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}`,
+    'أحجز لك؟ (نعم / لا)',
+  ];
+}
+
+// A patient often types their name or number before being asked. Keep it
+// instead of counting it as a miss.
+function captureIdentity(rawText) {
   const text = normalizeArabic(rawText);
-  const b = state.booking || {};
-
-  if (RE_RESET.test(text) && state.step !== 'idle') {
-    state.step = 'idle';
-    state.booking = {};
-    return ['خلاص، ألغيت الحجز الجاري. كيف أقدر أساعدك؟'];
+  const out = {};
+  const trimmed = String(rawText).trim();
+  const digits = trimmed.replace(/[^\d+]/g, '');
+  if (/^[\d+\s()\-]+$/.test(trimmed) && digits.replace(/\D/g, '').length >= 8) {
+    out.phone = digits;
   }
+  const m = /(?:^|\s)(?:اسمي|انا|معك|باسم)\s+([\u0621-\u064A]+(?:\s+[\u0621-\u064A]+)?)/.exec(text);
+  if (m) {
+    const name = m[1].trim();
+    if (name.length >= 2 && name.split(' ').length <= 3) out.name = name;
+  }
+  return Object.keys(out).length ? out : null;
+}
 
+const STEP_PROMPTS = {
+  service: 'اختر رقم الخدمة من القائمة أو اكتب اسمها.',
+  doctor: 'اختر رقم الدكتور من القائمة أو اكتب اسمه.',
+  date: 'اكتب اليوم اللي يناسبك: اليوم، بكرة، السبت، أو تاريخ مثل 12/5.',
+  slot: 'اختر رقم الموعد من القائمة أو اكتب الوقت مثل 10:00.',
+  name: 'اكتب اسمك لو تكرمت.',
+  phone: 'اكتب رقم جوالك كامل (مثلًا 0551234567).',
+  confirm: 'اكتب "نعم" للتأكيد أو "لا" للتغيير.',
+  cancel_phone: 'اكتب رقم الجوال اللي محجوز فيه الموعد.',
+  reschedule_phone: 'اكتب رقم الجوال اللي محجوز فيه الموعد.',
+  reschedule_pick: 'اختر رقم الموعد اللي تبغى تأجله.',
+  reschedule_date: 'اكتب اليوم الجديد اللي يناسبك.',
+  reschedule_confirm: 'اكتب "نعم" لتأكيد التأجيل أو "لا" للتغيير.',
+};
+
+const STEP_LABELS = {
+  service: 'اختيار الخدمة', doctor: 'اختيار الدكتور', date: 'اختيار اليوم', slot: 'اختيار الوقت',
+  name: 'كتابة الاسم', phone: 'كتابة الجوال', confirm: 'تأكيد الحجز',
+  cancel_phone: 'إلغاء موعد', reschedule_phone: 'تأجيل موعد', reschedule_pick: 'اختيار الموعد',
+  reschedule_date: 'اختيار اليوم الجديد', reschedule_confirm: 'تأكيد التأجيل',
+};
+
+// The step's own question, repeated with whatever list the patient needs to see.
+function retryText(db, biz, state, ctx) {
+  const step = state.step;
+  if (step === 'service') return 'ما لقيت الخدمة اللي تقصدها.\n' + listServicesText(biz, ctx.services);
+  if (step === 'doctor') return 'اختر دكتور من القائمة:\n' + doctorLines(ctx);
+  if (step === 'date' || step === 'reschedule_date') {
+    return 'ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5';
+  }
+  if (step === 'slot') {
+    const slots = (state.booking && state.booking.slots) || [];
+    if (!slots.length) return 'اكتب الوقت اللي يناسبك مثل 10:00.';
+    return 'اختر رقم الموعد من القائمة أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
+  }
+  if (step === 'reschedule_pick') {
+    const list = state.rescheduleList || [];
+    const lines = list.map((r, i) => `${i + 1}) ${r.service_name} — ${formatDateAr(r.start_at.slice(0, 10))} ${formatTimeAr(r.start_at.slice(11, 16))}`);
+    return 'اختر رقم الموعد:\n' + lines.join('\n');
+  }
+  return STEP_PROMPTS[step] || 'ما فهمت عليك، تقدر تعيد؟';
+}
+
+// Price of one service, or a plain "we do not have that" instead of a menu dump.
+function priceReply(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  const service = findService(ctx.services, text);
+  if (service) {
+    const price = Number(service.price || 0);
+    const head = price > 0 ? `سعر ${service.name} ${money(biz, price)}` : `${service.name} بدون رسوم`;
+    const dur = service.duration_minutes ? `، ومدة الجلسة ${service.duration_minutes} دقيقة` : '';
+    return [`${head}${dur}.`, 'تبغى تحجز؟'];
+  }
+  if (!ctx.services.length) return ['ما عندنا قائمة أسعار حاليًا، حولتك للاستقبال.'];
+  const missing = unmatchedServiceWord(ctx.services, text);
+  if (missing) {
+    insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId, detail: missing });
+    return [
+      `ما عندنا ${SERVICE_LABELS[missing] || missing} في خدمات ${biz.name}، وما أبغى أعطيك سعر غلط.`,
+      listServicesText(biz, ctx.services),
+      'لو تبي خدمة غير المذكورة، أقدر أحولك للاستقبال.',
+    ];
+  }
+  insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId });
+  return [listServicesText(biz, ctx.services), 'تبغى تحجز أي خدمة؟'];
+}
+
+function insuranceReply(db, biz, state, rawText, ctx) {
+  const info = String(biz.insurance_info || '').trim();
+  if (info) return [`التأمين: ${info}`, 'تبغى أحجز لك موعد؟'];
+  insights.logEvent(db, biz.id, 'unmet_insurance', rawText, { sessionId: state.sessionId });
+  return ['ما عندي معلومات عن التأمين المسموح في العيادة، وما أبغى أعطيك معلومة غلط.']
+    .concat(handoff(db, biz, state, rawText, ctx, 'سؤال عن التأمين — ما فيه معلومات تأمين مسجلة'));
+}
+
+function complaintReply(db, biz, state, rawText, ctx) {
+  insights.logEvent(db, biz.id, 'complaint', rawText, { sessionId: state.sessionId });
+  return ['آسفين على هذي التجربة، وملاحظتك وصلت للإدارة.']
+    .concat(handoff(db, biz, state, rawText, ctx, 'شكوى — تحتاج متابعة من الإدارة'));
+}
+
+function cancelForPhone(db, biz, state, phone) {
+  const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+  if (!upcoming.length) {
+    state.step = 'idle';
+    return ['ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.'];
+  }
+  const one = upcoming[0];
+  const result = booking.cancelBooking(db, one.id, biz.id);
+  if (!result.ok) return ['ما قدرنا نلغي الموعد. حوّلتك للاستقبال.'];
+  state.step = 'idle';
+  state.booking = {};
+  return [
+    `تم إلغاء موعدك: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+    'لو تبغى موعد ثاني اكتب "أبغى موعد"، ونساعدك تختار.',
+  ];
+}
+
+function pickReschedule(db, biz, state, phone) {
+  const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+  if (!upcoming.length) {
+    state.step = 'idle';
+    return ['ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى موعد جديد اكتب "أبغى موعد".'];
+  }
+  if (upcoming.length === 1) {
+    const one = upcoming[0];
+    state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
+    state.step = 'reschedule_date';
+    return [
+      `موعدك الحالي: ${one.service_name} مع ${one.doctor_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+      'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
+    ];
+  }
+  state.rescheduleList = upcoming.slice(0, 6).map((r) => ({
+    id: r.id, service_id: r.service_id, doctor_id: r.doctor_id,
+    service_name: r.service_name, start_at: r.start_at,
+  }));
+  state.step = 'reschedule_pick';
+  const lines = state.rescheduleList.map((r, i) => `${i + 1}) ${r.service_name} — ${formatDateAr(r.start_at.slice(0, 10))} ${formatTimeAr(r.start_at.slice(11, 16))}`);
+  return ['عندك أكثر من موعد. أي واحد تبغى تأجله؟\n' + lines.join('\n')];
+}
+
+function startReschedule(db, biz, state) {
+  const phone = state.customer_phone || '';
+  state.booking = {};
+  if (phone) return pickReschedule(db, biz, state, phone);
+  state.step = 'reschedule_phone';
+  return ['أبشر، نأجل لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'];
+}
+
+// The window the patient asked for is full: show the nearest day that has one
+// instead of leaving them stuck.
+function offerNextDay(db, biz, state, ctx, part) {
+  const service = ctx.services.find((s) => s.id === state.booking.serviceId);
+  const duration = service ? service.duration_minutes : 30;
+  const current = state.booking.date;
+  const days = booking.nextOpenDays(db, {
+    businessId: biz.id, doctorId: state.booking.doctorId, durationMinutes: duration, count: 5,
+  });
+  for (const day of days) {
+    if (day.date === current) continue;
+    const inWindow = part
+      ? day.slots.filter((s) => toMinutes(s.time) >= toMinutes(part.from) && toMinutes(s.time) < toMinutes(part.to))
+      : day.slots;
+    if (!inWindow.length) continue;
+    state.booking.date = day.date;
+    state.booking.slots = inWindow.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
+    state.step = 'slot';
+    return [
+      `ما فيه مواعيد ${part ? part.label + ' ' : ''}${formatDateAr(current)}. أقرب مواعيد ${formatDateAr(day.date)}:\n${slotsText(inWindow.slice(0, MAX_SLOTS_SHOWN))}`,
+      'اختر رقم الموعد أو اكتب الوقت.',
+    ];
+  }
+  state.step = 'date';
+  return ['ما فيه مواعيد فاضية قريبة. اكتب يوم ثاني وأشوف لك.'];
+}
+
+// One attempt at the current step. Returns the replies, or null when this text
+// is not an answer to the step (the caller then tries side questions, then a
+// retry, then a handoff).
+function stepAnswer(db, biz, state, rawText, text, ctx, b) {
+  const now = nowParts(biz.timezone);
   switch (state.step) {
     case 'service': {
-      const service = findService(ctx.services, text) ||
-        (RE_ANY.test(text) ? ctx.services[0] : null);
+      const anyPick = RE_ANY.test(text) || RE_YES.test(text);
+      const service = findService(ctx.services, text) || (anyPick ? ctx.services[0] : null);
       const idx = parseChoiceIndex(text, ctx.services.length);
       const chosen = service || (idx != null ? ctx.services[idx] : null);
-      if (!chosen) {
-        return ['ما لقيت الخدمة. اختر رقم من القائمة:\n' + listServicesText(biz, ctx.services)];
-      }
+      if (!chosen) return null;
       b.serviceId = chosen.id;
       state.booking = b;
       return afterServiceChosen(db, biz, state, ctx);
     }
     case 'doctor': {
-      const doctor = findDoctor(ctx.doctors, text) || (RE_ANY.test(text) ? ctx.doctors[0] : null);
+      const anyPick = RE_ANY.test(text) || RE_YES.test(text);
+      const doctor = findDoctor(ctx.doctors, text) || (anyPick ? ctx.doctors[0] : null);
       const idx = parseChoiceIndex(text, ctx.doctors.length);
       const chosen = doctor || (idx != null ? ctx.doctors[idx] : null);
-      if (!chosen && parseDate(text, nowParts(biz.timezone).date)) {
-        // customer answered with a day instead of a doctor: take the first doctor and keep going
+      const date = parseDate(text, now.date);
+      if (!chosen && date) {
+        // answered with a day instead of a doctor: take the first doctor and keep going
         b.doctorId = ctx.doctors[0].id;
         state.booking = b;
-        return showSlotsFor(db, biz, state, ctx, parseDate(text, nowParts(biz.timezone).date));
+        return showSlotsFor(db, biz, state, ctx, date);
       }
-      if (!chosen) {
-        const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
-        return ['اختر دكتور من القائمة:\n' + lines.join('\n')];
-      }
+      if (!chosen) return null;
       b.doctorId = chosen.id;
       state.booking = b;
+      if (b.date) return showSlotsFor(db, biz, state, ctx, b.date);
       state.step = 'date';
       return ['أي يوم يناسبك؟ (اليوم، بكرة، أو تاريخ مثل 12/5)'];
     }
     case 'date': {
-      const date = parseDate(text, nowParts(biz.timezone).date);
-      if (!date) return ['ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5'];
+      const date = parseDate(text, now.date);
+      if (!date) return null;
       return showSlotsFor(db, biz, state, ctx, date);
     }
     case 'slot': {
       const slots = (b.slots || []).map((t) => ({ time: t }));
       const idx = parseChoiceIndex(text, slots.length);
-      let time = idx != null ? slots[idx].time : parseTime(text);
-      if (!time) return ['اختر رقم من المواعيد المتاحة أو اكتب الوقت مثل 10:00.'];
-      // re-validate against live availability (slot may have been taken meanwhile)
+      const picked = idx != null ? slots[idx].time : parseTime(text);
+      const part = picked ? null : parseDayPart(text);
       const service = ctx.services.find((s) => s.id === b.serviceId);
+      const duration = service ? service.duration_minutes : 30;
       const live = booking.getSlots(db, {
-        businessId: biz.id, doctorId: b.doctorId, date: b.date,
-        durationMinutes: service ? service.duration_minutes : 30,
+        businessId: biz.id, doctorId: b.doctorId, date: b.date, durationMinutes: duration,
       });
-      if (!live.some((s) => s.time === time)) {
-        const free = live.slice(0, MAX_SLOTS_SHOWN);
-        if (!free.length) {
-          state.step = 'date';
-          return ['للأسف هذا الوقت انحجز. ما بقى مواعيد في هذا اليوم، اختر يوم ثاني.'];
+
+      // "العصر" / "بعد الظهر" / "الصبح": narrow the list instead of dead-ending.
+      if (part) {
+        const inWindow = live.filter((s) => toMinutes(s.time) >= toMinutes(part.from) && toMinutes(s.time) < toMinutes(part.to));
+        if (inWindow.length) {
+          state.booking.slots = inWindow.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
+          state.step = 'slot';
+          return [
+            `مواعيد ${part.label} ${formatDateAr(b.date)}:\n${slotsText(inWindow.slice(0, MAX_SLOTS_SHOWN))}`,
+            'اختر رقم الموعد أو اكتب الوقت.',
+          ];
         }
+        return offerNextDay(db, biz, state, ctx, part);
+      }
+      if (!picked) return null;
+
+      if (!live.some((s) => s.time === picked)) {
+        const free = live.slice(0, MAX_SLOTS_SHOWN);
+        if (!free.length) return offerNextDay(db, biz, state, ctx, null);
         state.booking.slots = free.map((s) => s.time);
         return ['للأسف هذا الوقت انحجز قبلك. هذي المواعيد الفاضية:\n' + slotsText(free)];
       }
-      b.time = time;
+      b.time = picked;
+      b.dayPart = null;
       state.booking = b;
+      if (b.rescheduleOf) {
+        const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
+        state.step = 'reschedule_confirm';
+        return [
+          `أراجع معك التأجيل:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد الجديد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}`,
+          'أأجل موعدك؟ (نعم / لا)',
+        ];
+      }
+      if (b.name && b.phone) {
+        state.step = 'confirm';
+        return reviewSummary(ctx, b);
+      }
+      if (b.name) {
+        state.step = 'phone';
+        return [`تمام ${b.name}. و رقم جوالك للتأكيد؟`];
+      }
       state.step = 'name';
       return ['تمام. باسم مين الحجز؟'];
     }
     case 'name': {
-      const name = rawText.trim().slice(0, 80);
-      if (name.length < 2) return ['اكتب اسمك لو تكرمت.'];
+      const name = String(rawText).trim()
+        .replace(/^(اسمي|انا|أنا|معك|باسم)\s+/, '')
+        .slice(0, 80);
+      const looksLikeQuestion = /[?؟]/.test(name) || name.split(' ').length > 4 ||
+        RE_PRICE.test(text) || RE_HOURS.test(text) || RE_SERVICES.test(text) ||
+        RE_DOCTORS.test(text) || RE_INSURANCE.test(text);
+      if (looksLikeQuestion || name.length < 2) return null;
       b.name = name;
       state.booking = b;
       state.step = 'phone';
@@ -317,23 +723,23 @@ function runStep(db, biz, state, rawText, ctx) {
     }
     case 'phone': {
       const digits = String(rawText).replace(/[^\d+]/g, '');
-      if (digits.replace(/\D/g, '').length < 8) return ['الرقم ناقص، اكتب رقم الجوال كامل (مثلًا 0551234567).'];
+      if (digits.replace(/\D/g, '').length < 8) return null;
       b.phone = digits;
       state.booking = b;
+      if (!b.time) {
+        // they gave the number before picking a time: go back to the times
+        state.step = 'slot';
+        return ['تمام، سجلت جوالك.', retryText(db, biz, state, ctx)];
+      }
       state.step = 'confirm';
-      const service = ctx.services.find((s) => s.id === b.serviceId);
-      const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
-      return [
-        `أراجع معك:\nالخدمة: ${service.name}\nالدكتور: ${doctor.name}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}`,
-        'أحجز لك؟ (نعم / لا)',
-      ];
+      return reviewSummary(ctx, b);
     }
     case 'confirm': {
       if (RE_NO.test(text)) {
         state.step = 'date';
         return ['تمام، اختر يوم ثاني.'];
       }
-      if (!RE_YES.test(text)) return ['اكتب "نعم" للتأكيد أو "لا" للتغيير.'];
+      if (!RE_YES.test(text)) return null;
       const result = booking.createBooking(db, {
         businessId: biz.id, doctorId: b.doctorId, serviceId: b.serviceId,
         patientName: b.name, patientPhone: b.phone, date: b.date, time: b.time, source: 'chat',
@@ -354,95 +760,222 @@ function runStep(db, biz, state, rawText, ctx) {
       state.booking = {};
       return [bookingSummary(biz, result.booking, result.service, result.doctor), 'تبغى شي ثاني؟'];
     }
+    case 'cancel_phone': {
+      const digits = String(rawText).replace(/[^\d+]/g, '');
+      if (digits.replace(/\D/g, '').length < 8) return null;
+      state.customer_phone = digits;
+      db.prepare('UPDATE chat_sessions SET customer_phone = ? WHERE id = ?').run(digits, state.sessionId);
+      return cancelForPhone(db, biz, state, digits);
+    }
+    case 'reschedule_phone': {
+      const digits = String(rawText).replace(/[^\d+]/g, '');
+      if (digits.replace(/\D/g, '').length < 8) return null;
+      state.customer_phone = digits;
+      db.prepare('UPDATE chat_sessions SET customer_phone = ? WHERE id = ?').run(digits, state.sessionId);
+      return pickReschedule(db, biz, state, digits);
+    }
+    case 'reschedule_pick': {
+      const list = state.rescheduleList || [];
+      const idx = parseChoiceIndex(text, list.length);
+      if (idx == null) {
+        // "العصر" or "الصبح" narrows which appointment they mean.
+        const part = parseDayPart(text);
+        if (part) {
+          const inWindow = list.filter((r) => {
+            const mins = toMinutes(r.start_at.slice(11, 16));
+            return mins != null && mins >= toMinutes(part.from) && mins < toMinutes(part.to);
+          });
+          if (inWindow.length === 1) {
+            const one = inWindow[0];
+            state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
+            state.step = 'reschedule_date';
+            return [
+              `موعدك الحالي: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+              'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
+            ];
+          }
+          if (inWindow.length > 1) {
+            state.rescheduleList = inWindow;
+            const lines = inWindow.map((r, i) => `${i + 1}) ${r.service_name} — ${formatDateAr(r.start_at.slice(0, 10))} ${formatTimeAr(r.start_at.slice(11, 16))}`);
+            return [`مواعيد ${part.label}:\n` + lines.join('\n'), 'اختر رقم الموعد.'];
+          }
+        }
+        return null;
+      }
+      const one = list[idx];
+      state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
+      state.step = 'reschedule_date';
+      return [
+        `موعدك الحالي: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+        'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
+      ];
+    }
+    case 'reschedule_date': {
+      const date = parseDate(text, now.date);
+      if (!date) return null;
+      return showSlotsFor(db, biz, state, ctx, date);
+    }
+    case 'reschedule_confirm': {
+      if (RE_NO.test(text)) {
+        state.step = 'reschedule_date';
+        return ['تمام، اختر يوم ثاني.'];
+      }
+      if (!RE_YES.test(text)) return null;
+      const result = booking.rescheduleBooking(db, {
+        businessId: biz.id, bookingId: b.rescheduleOf, doctorId: b.doctorId, date: b.date, time: b.time,
+      });
+      if (!result.ok) {
+        if (result.error === 'slot_unavailable' || result.error === 'slot_taken') {
+          state.step = 'reschedule_date';
+          return ['للأسف هذا الوقت انحجز قبلك. اختر يوم أو وقت ثاني.'];
+        }
+        state.step = 'idle';
+        state.booking = {};
+        return ['ما قدرنا نأجل الموعد. حوّلتك للاستقبال.'];
+      }
+      state.step = 'idle';
+      state.booking = {};
+      const row = result.booking;
+      return [
+        `تم تأجيل موعدك ✓\nالخدمة: ${row.service_name || ''}\nالموعد الجديد: ${formatDateAr(row.start_at.slice(0, 10))} - ${formatTimeAr(row.start_at.slice(11, 16))}\nرقم الحجز: ${row.id}`,
+        'ننتظرك، ولو احتجت شي ثاني أنا موجودة.',
+      ];
+    }
     default:
       return null;
   }
 }
 
+// A question that does not belong to the current step but must not be ignored.
+function sideAnswer(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  if (RE_THANKS.test(text)) return ['العفو، حياك الله.'];
+  if (RE_INSURANCE.test(text)) return insuranceReply(db, biz, state, rawText, ctx);
+  if (RE_PRICE.test(text)) return priceReply(db, biz, state, rawText, ctx);
+  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
+  if (RE_SERVICES.test(text)) return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
+  if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
+  if (RE_LOCATION.test(text)) return [locationText(biz)];
+  if (RE_GREETING.test(text)) return greetingReply(db, biz);
+  return null;
+}
+
+function runStep(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  const b = state.booking || {};
+
+  if (RE_RESET.test(text)) {
+    state.step = 'idle';
+    state.booking = {};
+    state.misses = 0;
+    return ['خلاص، ألغيت الحجز الجاري. كيف أقدر أساعدك؟'];
+  }
+
+  const direct = stepAnswer(db, biz, state, rawText, text, ctx, b);
+  if (direct) {
+    state.misses = 0;
+    return direct;
+  }
+
+  // The patient asked something else in the middle of the flow: answer it and
+  // come back to the step instead of repeating the same prompt forever.
+  const side = sideAnswer(db, biz, state, rawText, ctx);
+  if (side) {
+    const again = STEP_PROMPTS[state.step];
+    return again ? side.concat([again]) : side;
+  }
+
+  // Name or phone volunteered before it was asked for: keep it, do not miss.
+  const captured = captureIdentity(rawText);
+  if (captured) {
+    const merged = Object.assign({}, state.booking || {}, captured);
+    state.booking = merged;
+    if (captured.name) state.customer_name = captured.name;
+    if (captured.phone) state.customer_phone = captured.phone;
+    const ack = captured.name && captured.phone
+      ? `تمام ${captured.name}، سجلت اسمك وجوالك.`
+      : (captured.name ? `تمام ${captured.name}.` : 'تمام، سجلت جوالك.');
+    if (merged.serviceId && merged.doctorId && merged.date && merged.time) {
+      state.step = 'confirm';
+      return [ack].concat(reviewSummary(ctx, merged));
+    }
+    state.misses = 0;
+    return [ack, retryText(db, biz, state, ctx)];
+  }
+
+  state.misses = (state.misses || 0) + 1;
+  if (state.misses >= 2) {
+    const step = state.step;
+    state.misses = 0;
+    insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId, detail: step });
+    return handoff(db, biz, state, rawText, ctx,
+      'البوت ما قدر يكمل المحادثة: توقف عند ' + (STEP_LABELS[step] || step));
+  }
+  return [retryText(db, biz, state, ctx)];
+}
+
 function runIntent(db, biz, state, rawText, ctx) {
   const text = normalizeArabic(rawText);
-  const now = nowParts(biz.timezone);
-
-  if (RE_THANKS.test(text)) return ['العفو، حياك الله في أي وقت.'];
 
   // Cancelling an appointment frees the slot, and the waitlist takes it from there.
   if (RE_CANCEL_APPOINTMENT.test(text)) {
     const phone = state.customer_phone || '';
-    if (!phone) return ['اكتب لي رقم الجوال اللي محجوز فيه الموعد عشان ألغيه لك.'];
-    const upcoming = booking.upcomingForPhone(db, biz.id, phone);
-    if (!upcoming.length) return ['ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.'];
-    const one = upcoming[0];
-    const result = booking.cancelBooking(db, one.id, biz.id);
-    if (!result.ok) return ['ما قدرنا نلغي الموعد. حوّلتك للاستقبال.'];
-    state.step = 'idle';
-    state.booking = {};
-    return [
-      `تم إلغاء موعدك: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
-      'لو تبغى موعد ثاني اكتب "أبغى موعد"، ونساعدك تختار.',
-    ];
+    if (phone) return cancelForPhone(db, biz, state, phone);
+    state.step = 'cancel_phone';
+    return ['أبشر، ألغي لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'];
   }
+
+  // Moving an existing booking, not making a second one.
+  if (RE_RESCHEDULE.test(text)) return startReschedule(db, biz, state);
 
   if (RE_BOOKING.test(text)) {
     const service = findService(ctx.services, text);
-    return startBooking(db, biz, state, ctx, service);
-  }
-
-  if (RE_PRICE.test(text)) {
-    const service = findService(ctx.services, text);
-    if (service) {
-      return [`سعر ${service.name} ${money(biz, service.price)}، ومدة الجلسة ${service.duration_minutes} دقيقة.`, 'تبغى تحجز؟'];
+    const named = findDoctor(ctx.doctors, text);
+    const attempt = doctorAttempt(text);
+    if (attempt && !findDoctor(ctx.doctors, attempt) && !service) {
+      insights.logEvent(db, biz.id, 'unknown_doctor', rawText, { sessionId: state.sessionId, detail: attempt });
+      return [
+        `ما لقيت دكتور باسم «${attempt}» عندنا.`,
+        'فريقنا:\n' + doctorLines(ctx),
+        'لو تبي دكتور غير المذكور، أقدر أحولك للاستقبال.',
+      ];
     }
-    if (!ctx.services.length) return ['ما عندنا قائمة أسعار حاليًا، حولتك للاستقبال.'];
-    insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId });
-    return [listServicesText(biz, ctx.services), 'تبغى تحجز أي خدمة؟'];
+    const when = {
+      date: parseDate(text, nowParts(biz.timezone).date) || null,
+      dayPart: (parseDayPart(text) || {}).key || null,
+    };
+    return startBooking(db, biz, state, ctx, service, named, when);
   }
 
-  if (RE_SERVICES.test(text)) {
-    return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
-  }
+  if (RE_INSURANCE.test(text)) return insuranceReply(db, biz, state, rawText, ctx);
 
-  if (RE_HOURS.test(text)) {
-    return [hoursText(db, biz.id)];
-  }
+  if (RE_PRICE.test(text)) return priceReply(db, biz, state, rawText, ctx);
 
-  if (RE_DOCTORS.test(text)) {
-    if (!ctx.doctors.length) return ['ما فيه دكاترة مسجلين حاليًا.'];
-    const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
-    return ['فريقنا:\n' + lines.join('\n'), 'تبغى تحجز مع أحدهم؟'];
-  }
+  if (RE_SERVICES.test(text)) return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
 
-  if (RE_LOCATION.test(text)) {
-    return [`${biz.name} في ${biz.city || ''}${biz.address ? ' - ' + biz.address : ''}`.trim()];
-  }
+  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
 
-  if (RE_GREETING.test(text)) {
-    return [
-      biz.greeting || `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`,
-      'تقدر تسألني عن الأسعار، الدوام، أو تحجز موعد.',
-    ];
-  }
+  if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
+
+  if (RE_LOCATION.test(text)) return [locationText(biz)];
+
+  if (RE_GREETING.test(text)) return greetingReply(db, biz);
+
+  if (RE_THANKS.test(text)) return ['العفو، حياك الله في أي وقت.'];
 
   if (RE_YES.test(text) || RE_NO.test(text)) {
     return ['تبغى تحجز موعد؟ اكتب "أبغى موعد" وأنا أساعدك خطوة بخطوة.'];
   }
 
-  // Fallback: after two misses, hand off to a human.
+  // Fallback: after two misses, hand off to a human with the reason recorded.
   state.misses = (state.misses || 0) + 1;
   if (state.misses >= 2) {
     state.misses = 0;
     insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId });
-    notifications.emit(db, biz.id, {
-      kind: 'unanswered',
-      title: 'سؤال ما عرف يجاوبه البوت',
-      body: String(rawText || '').slice(0, 140),
-      entityType: 'session',
-      entityId: state.sessionId,
-      href: '/inbox/c/' + state.sessionId,
-      patientName: state.customer_name || null,
-    }, { dedupeKey: 'unanswered:' + state.sessionId + ':' + String(rawText || '').slice(0, 40) });
-    return handoff(db, biz, state, rawText, ctx);
+    return ['أعتذر، هذي ما عندي معلومة عنها.']
+      .concat(handoff(db, biz, state, rawText, ctx, 'سؤال خارج معلومات العيادة — البوت ما عرف يجاوب'));
   }
-  return ['ما فهمت عليك تمام. تقدر تسألني عن الأسعار أو الدوام، أو اكتب "أبغى موعد".'];
+  return ['ما فهمت عليك تمام. أقدر أساعدك بالحجز، الأسعار، الدوام، أو أحولك للاستقبال.'];
 }
 
 function buildContext(db, biz) {
@@ -457,8 +990,25 @@ function respond(db, biz, state, rawText) {
   const ctx = buildContext(db, biz);
   const text = normalizeArabic(rawText);
 
+  // A complaint is not a generic handoff: it gets its own apology and reason.
+  if (RE_COMPLAINT.test(text)) return complaintReply(db, biz, state, rawText, ctx);
+
   // Human handoff always wins.
-  if (RE_HANDOFF.test(text)) return handoff(db, biz, state, rawText, ctx);
+  if (RE_HANDOFF.test(text)) return handoff(db, biz, state, rawText, ctx, 'طلب التحدث مع موظف');
+
+  // A cancel or reschedule request in the middle of a booking starts that flow
+  // instead of being swallowed by the step we are on.
+  if (state.step && state.step !== 'idle') {
+    // A bare "إلغاء" mid-booking cancels what we were doing. Only a request
+    // that names the appointment cancels a real booking.
+    const wantsCancel = RE_CANCEL_APPOINTMENT.test(text) && state.step !== 'cancel_phone' &&
+      /موعد|حجز|موعدي|حجزي/.test(text);
+    const wantsReschedule = RE_RESCHEDULE.test(text) && !/^reschedule/.test(state.step);
+    if (wantsCancel || wantsReschedule) {
+      state.booking = {};
+      state.step = 'idle';
+    }
+  }
 
   if (state.step && state.step !== 'idle') {
     const stepped = runStep(db, biz, state, rawText, ctx);

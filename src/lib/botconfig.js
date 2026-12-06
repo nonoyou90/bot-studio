@@ -215,6 +215,12 @@ function saveConfig(db, businessId, body, createdBy) {
     if (value !== before.notes) changes.push('ملاحظات العيادة');
     sets.push('bot_notes = ?'); values.push(value || null);
   }
+  if (Object.prototype.hasOwnProperty.call(body, 'insurance_info')) {
+    const value = String(body.insurance_info || '').trim().slice(0, 600);
+    const current = String(biz.insurance_info || '');
+    if (value !== current) changes.push('التأمين');
+    sets.push('insurance_info = ?'); values.push(value || null);
+  }
   if (Object.prototype.hasOwnProperty.call(body, 'tone') && TONES.includes(body.tone)) {
     if (body.tone !== before.tone) changes.push('النبرة');
     sets.push('tone = ?'); values.push(body.tone);

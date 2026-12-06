@@ -261,6 +261,7 @@ router.get('/c/:id', (req, res) => {
         ${openHandoff ? badge('مفتوح', 'warn') : badge('مقفول', 'muted')}
         <span class="muted">${e(staff.agoLabel(latestHandoff.created_at))}${latestHandoff.handled_by ? ' · آخره ' + e(latestHandoff.handled_by) : ''}</span>
       </div>
+      ${latestHandoff.reason ? `<p class="handoff-reason"><strong>سبب التحويل:</strong> ${e(latestHandoff.reason)}</p>` : ''}
       <form method="post" action="/inbox/c/${e(data.session.id)}/handoff" class="form-grid handoff-form">
         ${field('الخدمة المطلوبة', input('service_name', latestHandoff.service_name || '', { placeholder: 'تنظيف الأسنان' }))}
         ${field('الأوقات اللي اقترحها البوت', input('suggested_times', latestHandoff.suggested_times || '', { placeholder: '9:00 ص · 10:30 ص' }))}

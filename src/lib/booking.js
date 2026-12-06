@@ -131,6 +131,56 @@ function upcomingForPhone(db, businessId, phone) {
   ).all(businessId).filter((row) => crm.phoneKey(row.patient_phone) === key);
 }
 
+// Moving an existing appointment instead of making a second one. The row keeps
+// its id, the old slot frees, and the new slot has to be genuinely free.
+function rescheduleBooking(db, opts) {
+  const { businessId, bookingId, doctorId, date, time } = opts || {};
+  const row = db.prepare(
+    `SELECT bk.*, s.name AS service_name, s.duration_minutes AS duration, d.name AS doctor_name
+       FROM bookings bk
+       JOIN services s ON s.id = bk.service_id
+       JOIN doctors d ON d.id = bk.doctor_id
+      WHERE bk.id = ? AND bk.business_id = ?`
+  ).get(bookingId, businessId);
+  if (!row) return { ok: false, error: 'not_found' };
+  if (row.status !== 'confirmed') return { ok: false, error: 'not_confirmed', status: row.status };
+  const targetDoctor = doctorId || row.doctor_id;
+  const same = targetDoctor === row.doctor_id && `${date} ${time}` === row.start_at;
+  if (same) return { ok: true, booking: row, unchanged: true };
+
+  const slots = getSlots(db, {
+    businessId, doctorId: targetDoctor, date, durationMinutes: row.duration || 30,
+  });
+  const slot = slots.find((s) => s.time === time);
+  if (!slot) return { ok: false, error: 'slot_unavailable' };
+
+  const startAt = `${date} ${slot.time}`;
+  const endAt = `${date} ${slot.end}`;
+  try {
+    db.prepare('UPDATE bookings SET start_at = ?, end_at = ?, doctor_id = ? WHERE id = ?')
+      .run(startAt, endAt, targetDoctor, bookingId);
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
+    throw err;
+  }
+  const moved = db.prepare(
+    `SELECT bk.*, s.name AS service_name, d.name AS doctor_name
+       FROM bookings bk JOIN services s ON s.id = bk.service_id JOIN doctors d ON d.id = bk.doctor_id
+      WHERE bk.id = ?`
+  ).get(bookingId);
+  notifications.emit(db, businessId, {
+    kind: 'booking',
+    title: 'تأجيل موعد',
+    body: `${moved.patient_name} — ${moved.service_name} — من ${row.start_at.slice(0, 16)} إلى ${startAt.slice(0, 16)}`,
+    entityType: 'booking',
+    entityId: moved.id,
+    href: '/bookings',
+    patientName: moved.patient_name,
+    serviceName: moved.service_name,
+  }, { dedupeKey: 'reschedule:' + moved.id + ':' + startAt, actorStaffId: opts.actorStaffId });
+  return { ok: true, booking: moved, previous: row };
+}
+
 function cancelBooking(db, bookingId, businessId, options) {
   const opts = options || {};
   const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
@@ -161,4 +211,7 @@ function cancelBooking(db, bookingId, businessId, options) {
   return { ok: true, booking: row, recovery };
 }
 
-module.exports = { getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, isDayOff, upcomingForPhone };
+module.exports = {
+  getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
+  isDayOff, upcomingForPhone,
+};

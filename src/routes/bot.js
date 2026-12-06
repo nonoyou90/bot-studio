@@ -122,8 +122,15 @@ function knowsTab(db, scope, cfg) {
       <span><strong>${e(b.name)}</strong> <span class="muted">${b.entries} معلومة</span></span>
     </label>`).join('');
 
+  const bizRow = db.prepare('SELECT insurance_info FROM businesses WHERE id = ?').get(scope.businessId) || {};
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
     <input type="hidden" name="tab" value="knows">
+    ${card({
+      title: 'التأمين المقبول',
+      desc: 'البوت يجاوب سؤال التأمين من هنا بالحرف. لو تركته فاضي، يقول إنه ما عنده علم ويحوّل المريض للاستقبال.',
+      body: `${field('شركات التأمين', textarea('insurance_info', bizRow.insurance_info || '', { rows: 3, placeholder: 'مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.' }), 'يكتب هنا نفس الجواب اللي يبي المريض يسمعه.')}
+        <button class="btn" type="submit">حفظ التأمين</button>`,
+    })}
     ${card({
       title: 'ملاحظات العيادة',
       desc: 'أي شي لازم البوت يعرفه عن العيادة: مواقف، تعليمات، أشياء ممنوعة',
