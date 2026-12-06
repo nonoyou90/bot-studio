@@ -105,7 +105,7 @@
 .seg .on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--sh-1); }
 
 /* --- the four-number band, design size ---------------------------------- */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); flex: none; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s4); flex: none; }
 .kpi-t { display: flex; align-items: center; gap: var(--s3); }
 .kpi-l { font-size: 12px; color: var(--muted); font-weight: 500; }
 .kpi-v { display: flex; align-items: baseline; gap: 5px; }
