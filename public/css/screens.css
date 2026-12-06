@@ -123,7 +123,7 @@
   width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
   font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent-ink); flex: none;
 }
-.ava.img { background: linear-gradient(140deg, var(--accent), #0A5C64); color: #fff; }
+.ava.img { background: var(--accent); color: var(--on-brand); }
 .att-row {
   display: flex; align-items: center; gap: 9px; padding: 0 9px; height: 46px; flex: none;
   border: var(--hair) solid var(--line-soft); border-radius: var(--r-md); background: var(--surface-2);
@@ -305,8 +305,8 @@
 
 /* --- skeletons ---------------------------------------------------------- */
 .sk {
-  background: linear-gradient(90deg, var(--surface-3) 0%, var(--line-soft) 45%, var(--surface-3) 90%);
-  background-size: 220% 100%; border-radius: 6px; display: block;
+  background: var(--surface-3); border-radius: var(--r-sm); display: block;
+  animation: sk-pulse 2s ease-in-out infinite;
 }
 
 /* --- modal inside a page ------------------------------------------------ */

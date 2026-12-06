@@ -38,24 +38,25 @@
   --danger: #AB332A;  --danger-soft: #FBEBE9;  --danger-line: #F0CFCB;
   --info: #2A5FA8;    --info-soft: #EAF1FA;
 
-  /* depth */
-  --sh-1: 0 1px 2px rgba(12, 42, 50, .05);
-  --sh-2: 0 1px 2px rgba(12, 42, 50, .04), 0 4px 12px -4px rgba(12, 42, 50, .06);
-  --sh-hover: 0 2px 3px rgba(12, 42, 50, .05), 0 10px 24px -8px rgba(12, 42, 50, .14);
-  --sh-pop: 0 12px 32px -12px rgba(12, 42, 50, .18), 0 2px 6px rgba(12, 42, 50, .05);
+  /* depth: a border does the work; shadow is reserved for what floats above
+     the page (a popover, a modal), and nothing else casts one. */
+  --sh-1: none;
+  --sh-2: none;
+  --sh-hover: none;
+  --sh-pop: 0 12px 32px -12px rgba(12, 42, 50, .16), 0 2px 6px rgba(12, 42, 50, .04);
 
-  /* shape */
-  --r-xl: 16px; --r-lg: 13px; --r-md: 10px; --r-sm: 8px; --r-chip: 6px; --r-pill: 999px;
+  /* shape: one radius scale, four steps and a pill. Nothing invents a fifth. */
+  --r-xl: 16px; --r-lg: 12px; --r-md: 8px; --r-sm: 4px; --r-chip: 4px; --r-pill: 999px;
 
-  /* space: the 4/6/8/10/12/14/16/20/24 scale */
-  --s1: 4px; --s2: 6px; --s3: 8px; --s4: 10px; --s5: 12px;
-  --s6: 14px; --s7: 16px; --s8: 20px; --s9: 24px;
+  /* space: one 4/8 scale, and nothing else. 4 8 12 16 20 24 32 40 48 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px;
+  --s6: 24px; --s7: 32px; --s8: 40px; --s9: 48px;
 
   /* type */
   --f: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   --fn: "Inter", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --fs-kpi: 28px; --fs-title: 19px; --fs-card: 13.5px; --fs-body: 12.5px;
-  --fs-meta: 10.5px; --fs-chip: 10.8px;
+  --fs-kpi: 28px; --fs-title: 20px; --fs-card: 14px; --fs-body: 12.5px;
+  --fs-meta: 11px; --fs-chip: 11px;
   --lh: 1.6;
 
   /* motion (motion.css reads these) */
@@ -96,10 +97,10 @@ html[data-theme="dark"] {
   --danger: #F08A7E;  --danger-soft: #2C1A18;  --danger-line: #45251F;
   --info: #7FA9E8;    --info-soft: #131F2E;
 
-  --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
-  --sh-2: 0 2px 10px -2px rgba(0, 0, 0, .5);
-  --sh-hover: 0 2px 10px -2px rgba(0, 0, 0, .6);
-  --sh-pop: 0 16px 40px -16px rgba(0, 0, 0, .7);
+  --sh-1: none;
+  --sh-2: none;
+  --sh-hover: none;
+  --sh-pop: 0 16px 40px -16px rgba(0, 0, 0, .6);
 
   --rail-bg: var(--surface);
   --rail-ink: var(--muted);
@@ -125,13 +126,14 @@ html[data-theme="dark"] {
   --shadow-pop: var(--sh-pop);
   --font: var(--f);
   --font-mono: var(--fn);
+  /* type: six steps, one per level. 11 12.5 14 16 20 28 */
   --fs-xs: 11px;
-  --fs-sm: 12px;
+  --fs-sm: 12.5px;
   --fs-base: 12.5px;
-  --fs-md: 13.5px;
-  --fs-lg: 17px;
-  --fs-xl: 19px;
-  --fs-2xl: 26px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 28px;
   --dur-1: 120ms; --dur-2: 160ms; --dur-3: 240ms; --dur-4: 320ms;
   --stagger: 35ms;
 }

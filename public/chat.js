@@ -28,6 +28,12 @@
   function bubble(role, text, who) {
     var el = document.createElement('div');
     el.className = 'msg ' + (role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot');
+    // The visitor is the patient here, keyed by the session so their face stays
+    // the same for as long as the conversation lasts.
+    var av = window.BSAvatar
+      ? BSAvatar.nextHtml(log, role, { name: role === 'user' ? 'أنت' : (who || ''), phone: sessionId || slug })
+      : '';
+    if (av) el.insertAdjacentHTML('afterbegin', av);
     if (who) {
       var label = document.createElement('span');
       label.className = 'msg-who';

@@ -346,3 +346,59 @@ calendar interface, and a captured HTTP layer for both Google providers. Real Gm
 real service-account share, and a real OAuth grant can only be proven against Google and a real mail
 server. The STARTTLS upgrade is the one line a local fake cannot exercise, because it needs a
 certificate.
+
+## 10. Sender avatars
+
+One component draws the sender beside a message: `public/js/avatar.js`. It is served to the browser as
+`/assets/js/avatar.js` and re-exported by `src/lib/avatar.js`, so the server-rendered thread and the
+live chats cannot disagree about who is who. It is used in the inbox conversation (which is also the
+clinic panel's conversation view), the demo chat, and the public chat page.
+
+### 10.1 The three sides
+
+- **Patient.** An uploaded photo if there is one, then the assigned illustration, then the initial on a
+  colour chip. The chip colour comes from a fixed palette of eleven tuned hues, never the teal band.
+- **Staff.** Same order, but the shape and the fallback colour are the clinic's: a rounded square in the
+  accent teal, so a person from the front desk never reads as the bot.
+- **Bot.** Always the bot mark. Never a face, never an initial, never a colour chip with a letter. If the
+  picture fails to load, an inline mark is drawn instead, so a broken file cannot turn the bot into a person.
+
+### 10.2 What decides which avatar
+
+| Who | Key | Consequence |
+| --- | --- | --- |
+| Patient | phone, reduced to its last nine digits | `0551234567` and `+966551234567` are the same person |
+| Patient with recorded gender | the same key, inside that gender's half of the set | a woman never lands on a bearded face |
+| Staff | the staff row id, name as fallback | one receptionist keeps one face |
+| Bot | constant | there is only one bot |
+
+The key is hashed with the same small string hash in the browser and on the server. Gender is read from
+`customers.gender` and used only when it is actually recorded; nothing infers it from a name.
+
+### 10.3 When it is drawn
+
+On the first message of a run and again whenever the sender changes: a run of three bot replies carries
+one avatar. A system line ends the run, so the next speaker is named again. The avatar sits in a fixed
+42px gutter on the inline-start edge of the bubble, so it never covers text, the bubbles keep one
+straight edge in RTL, and a message without an avatar does not shift the column.
+
+### 10.4 It is decoration, not a portrait
+
+The thread already prints who spoke, so the avatar is `aria-hidden`, has no `alt` text and no tooltip.
+Nothing in it may read as a claim about a patient's age, gender or appearance.
+
+### 10.5 The artwork slot is empty on purpose
+
+The first cartoon set was rejected. Until a set is approved the product shows the monogram: the initial
+in a tuned chip, with the bot as the only mark. Dropping files into `public/avatars/64/` and
+`public/avatars/256/` and filling the arrays in `SET` is the whole change; the rules above do not move.
+`public/avatars/README.md` states the filenames and sizes.
+
+Columns the component reads, none of which has a screen yet: `staff_contacts.photo` (an uploaded staff
+picture), `customers.gender`. `chat_messages.author` is written for real, on every staff reply.
+
+### 10.6 What is not proven here
+
+No approved artwork set exists, so the illustration branch is tested against a temporary set installed by
+the test, not against delivered files. There is no upload screen for a staff photo, and no screen records
+a patient's gender. Both are read if present and skipped if not.

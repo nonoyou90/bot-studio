@@ -61,6 +61,48 @@
 .msg-state.is-warn { color: var(--warn); }
 .msg-state.is-muted { color: var(--muted-2); }
 .msg-state.is-alert { color: var(--danger); font-weight: 600; }
+/* ---------------- sender avatars ----------------
+   One component for the inbox thread, the demo chat and the public chat. The
+   avatar sits in a fixed gutter on the inline-start edge of the bubble: the
+   text never runs under it, the bubbles keep one straight edge in RTL, and a
+   message whose sender has not changed leaves the gutter empty instead of
+   shifting the bubble. */
+.msg { position: relative; }
+.has-av .msg { margin-inline-start: 42px; }
+.has-av .msg > .av { position: absolute; inset-block-start: 0; inset-inline-start: -42px; }
+.av {
+  width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%;
+  display: grid; place-items: center; overflow: hidden;
+  font-size: 12.5px; font-weight: 700; line-height: 1; letter-spacing: 0;
+  background: hsl(var(--av-h, 205) 52% 91%);
+  color: hsl(var(--av-h, 205) 42% 28%);
+  box-shadow: inset 0 0 0 1px hsl(var(--av-h, 205) 34% 80%);
+  user-select: none;
+}
+/* the initial is the last fallback, and only when no picture loaded */
+.av::after { content: attr(data-initial); }
+.av-img::after { content: none; }
+.av-img { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); }
+.av-pic { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* staff: a person, but never the same shape as a patient */
+.av-staff { border-radius: 9px; }
+/* no picture: staff keep the clinic teal, patients keep their own colour */
+.av-staff:not(.av-img) { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+/* the bot: never a face, never an initial */
+.av-bot {
+  background: var(--accent-soft); color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.av-bot .av-fallback { width: 88%; height: 88%; display: none; }
+.av-bot:not(.av-img) .av-fallback { display: block; }
+html[data-theme="dark"] .av {
+  background: hsl(var(--av-h, 205) 26% 22%);
+  color: hsl(var(--av-h, 205) 44% 84%);
+  box-shadow: inset 0 0 0 1px hsl(var(--av-h, 205) 24% 36%);
+}
+html[data-theme="dark"] .av-img { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); }
+html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+
 .typing { display: inline-flex; gap: 3px; align-items: center; }
 .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted-2); animation: type-dot 1.1s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: 0.15s; }
@@ -301,3 +343,55 @@
 .demo-side .kpi-value { font-size: 18px; font-variant-numeric: tabular-nums; }
 .demo-side .table { font-size: var(--fs-sm); }
 @media (max-width: 980px) { .demo-grid { grid-template-columns: 1fr; } }
+
+/* A literal value shown to the reader on its own line: a name to search for, an
+   address to paste, a variable to set. Latin inside an Arabic sentence reorders
+   the text around it, so the value never sits inside the sentence. */
+.step-code {
+  display: block; margin: 6px 0 2px; padding: 6px 9px;
+  background: var(--surface-3); border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm); font-family: var(--font-mono);
+  font-size: 12px; line-height: 1.5; letter-spacing: 0;
+  direction: ltr; text-align: left; unicode-bidi: isolate; color: var(--ink);
+}
+.step-path { display: block; margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+/* ---------------- the conversation list ----------------
+   A receptionist reads this all day: one line per conversation, the person on
+   the start edge with their monogram, what they last said, when, and the one
+   state that matters. No column headers, no per-row pills. */
+.conv-list { display: flex; flex-direction: column; }
+.conv {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s4); text-decoration: none; color: inherit;
+  border-bottom: var(--hair) solid var(--line-soft);
+}
+.conv:last-child { border-bottom: 0; }
+.conv:hover { background: var(--surface-2); text-decoration: none; }
+.conv .av { flex: 0 0 30px; }
+.conv-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.conv-top { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; }
+.conv-name { font-size: var(--fs-md); font-weight: 600; color: var(--ink); white-space: nowrap; }
+.conv.is-needs .conv-name::after {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--danger); margin-inline-start: var(--s2); vertical-align: middle;
+}
+.conv-time { font-size: var(--fs-xs); color: var(--muted-2); margin-inline-start: auto; white-space: nowrap; }
+.conv-prev {
+  font-size: var(--fs-sm); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conv-clinic { color: var(--muted-2); }
+.conv-clinic::after { content: " · "; }
+.conv-state {
+  flex: 0 0 auto; font-size: var(--fs-xs); padding: 2px var(--s2);
+  border-radius: var(--r-pill); border: var(--hair) solid var(--danger-line);
+  background: var(--danger-soft); color: var(--danger);
+}
+.conv-state.is-handoff { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+.conv-more {
+  display: block; text-align: center; padding: var(--s3);
+  font-size: var(--fs-sm); color: var(--accent-ink); text-decoration: none;
+  border-top: var(--hair) solid var(--line-soft);
+}
+.conv-more:hover { background: var(--surface-2); text-decoration: none; }

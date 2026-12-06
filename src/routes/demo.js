@@ -11,6 +11,7 @@ const demo = require('../lib/demo');
 const ai = require('../lib/ai');
 const bot = require('../lib/bot');
 const { nowParts, addDays, formatDateAr, formatTimeAr } = require('../lib/time');
+const avatar = require('../lib/avatar');
 
 const router = express.Router();
 
@@ -89,12 +90,12 @@ function statusChip(status) {
 
 // One bubble, built exactly like the inbox thread's: who said it, the message,
 // and when. The demo chat and the real inbox should read the same.
-function bubbleHtml(message) {
+function bubbleHtml(message, avatarHtml) {
   if (message.role === 'system') return `<div class="msg-system">${e(message.body)}</div>`;
   const who = message.role === 'user' ? 'المريض' : message.role === 'staff' ? 'الاستقبال' : 'البوت';
   const cls = message.role === 'user' ? 'msg-user' : message.role === 'staff' ? 'msg-staff' : 'msg-bot';
   const when = formatTimeAr(String(message.created_at || '').slice(11, 16));
-  return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(when)}</span></div>`;
+  return `<div class="msg ${cls}">${avatarHtml || ''}<span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(when)}</span></div>`;
 }
 
 function page(db, req, message) {
@@ -106,7 +107,16 @@ function page(db, req, message) {
   const current = sessionId ? bot.getSession(db, sessionId) : null;
   const history = current ? bot.messagesOf(db, current.id) : [];
 
-  const bubbles = history.map(bubbleHtml).join('');
+  // The same avatars the clinic sees in the inbox: the demo has to show the
+  // real thread, not a look-alike of it.
+  const avatars = avatar.threadAvatars(history, (message) => {
+    if (message.role === 'user') {
+      return { name: (current && current.customer_name) || 'المريض', phone: (current && current.customer_phone) || sessionId };
+    }
+    if (message.role === 'staff') return { name: message.author || '' };
+    return {};
+  });
+  const bubbles = history.map((message, i) => bubbleHtml(message, avatars[i])).join('');
   const kpis = [
     ['حجوزات هذا الشهر', n(s.bookings)],
     ['إيراد محقق', money(s.revenue, biz.currency)],
@@ -171,7 +181,7 @@ function page(db, req, message) {
           <span class="chat-badge">تجريبي</span>
         </div>
       </header>
-      <div class="chat-log" id="log">${bubbles}</div>
+      <div class="chat-log has-av" id="log">${bubbles}</div>
       <div class="chips">
         <button class="chip" type="button" data-try="كم سعر التبييض؟">كم سعر التبييض؟</button>
         <button class="chip" type="button" data-try="أبغى أحجز تنظيف بكرة الصبح">أبغى أحجز</button>
@@ -205,6 +215,7 @@ function page(db, req, message) {
     </aside>
   </div>
 </div>
+<script src="/assets/js/avatar.js"></script>
 <script>
 (function () {
   var shell = document.getElementById('chat');
@@ -224,6 +235,11 @@ function page(db, req, message) {
   function bubble(text, mine) {
     var el = document.createElement('div');
     el.className = 'msg ' + (mine ? 'msg-user' : 'msg-bot');
+    // Read the log before the bubble lands in it: the avatar opens a run.
+    var av = window.BSAvatar
+      ? BSAvatar.nextHtml(log, mine ? 'user' : 'bot', mine ? { name: 'المريض', phone: shell.getAttribute('data-session') } : {})
+      : '';
+    if (av) el.insertAdjacentHTML('afterbegin', av);
     var who = document.createElement('span');
     who.className = 'msg-who';
     who.textContent = mine ? 'المريض' : 'البوت';

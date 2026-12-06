@@ -13,6 +13,7 @@ const waitlist = require('../lib/waitlist');
 const notifications = require('../lib/notifications');
 const security = require('../lib/security');
 const { inboundLine } = require('../views/inbound');
+const avatar = require('../lib/avatar');
 
 const router = express.Router();
 
@@ -97,26 +98,34 @@ router.get('/', (req, res) => {
     ? db.prepare('SELECT id, name FROM services WHERE business_id = ? ORDER BY sort, id').all(scope.businessId)
     : [];
 
-  const rowList = rows.map((row) => {
+  // One row per conversation: who, what they last said, when, and the one state
+  // that matters. Everything else lives in the thread.
+  const shown = String(req.query.all) === '1' ? rows : rows.slice(0, 9);
+  const rowList = shown.map((row) => {
     const who = row.customer_name || row.customer_phone || 'زائر';
-    const phone = row.customer_phone ? `<span class="mono">${e(row.customer_phone)}</span>` : '';
-    const last = String(row.last_body || '').replace(/\s+/g, ' ').slice(0, 60);
+    const last = String(row.last_body || '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/tel:\S+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 90);
     const speaker = row.last_role === 'user' ? 'العميل' : row.last_role === 'staff' ? 'الاستقبال' : 'البوت';
-    const handoffLine = row.handoff_summary
-      ? `<div class="row-handoff">${e(row.handoff_summary)}</div>`
-      : '';
-    return `<tr>
-      <td>
-        <a class="row-link" href="/inbox/c/${e(row.session_id)}">${e(who)}</a>
-        <div class="muted">${phone}</div>
-      </td>
-      <td>${e(last)}<div class="muted">${e(speaker)} · ${e(staff.agoLabel(row.last_at))}</div>${handoffLine}</td>
-      ${scope.isAdmin ? `<td>${e(row.clinic_name)}</td>` : ''}
-      <td>${channelBadge(row.channel)}</td>
-      <td>${row.needs ? badge('يحتاج تدخلك', 'danger') : badge('تم', 'ok')}${row.open_handoff_id ? ' ' + badge('تحويل', 'warn') : ''}</td>
-      <td><a class="btn btn-sm" href="/inbox/c/${e(row.session_id)}">فتح</a></td>
-    </tr>`;
-  });
+    const av = avatar.html(avatar.actor('user', { name: who, phone: row.customer_phone || '' }));
+    // The tab already says they need you, so the row does not repeat it: only a
+    // state the tab does not carry gets a chip.
+    const state = row.open_handoff_id
+      ? '<span class="conv-state is-handoff">تحويل</span>'
+      : row.needs && tab !== 'needs' ? '<span class="conv-state is-needs">يحتاج تدخلك</span>' : '';
+    const clinic = scope.isAdmin ? `<span class="conv-clinic">${e(row.clinic_name)}</span>` : '';
+    return `<a class="conv${row.needs ? ' is-needs' : ''}" href="/inbox/c/${e(row.session_id)}">
+      ${av}
+      <span class="conv-main">
+        <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at))}</span></span>
+        <span class="conv-prev">${clinic}${e(speaker)}: ${e(last)}</span>
+      </span>
+      ${state}
+    </a>`;
+  }).join('');
 
   const filters = `<form class="inbox-filters" method="get" action="/inbox">
     <input type="hidden" name="tab" value="${e(tab)}">
@@ -185,12 +194,6 @@ router.get('/', (req, res) => {
     tabs: tabItems,
     body: `${flash(req)}
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
-    ${band([
-      { label: 'يحتاج تدخلك', value: String(counts.needs) },
-      { label: 'تم', value: String(counts.done) },
-      { label: 'الكل', value: String(counts.all) },
-      { label: 'قيد التحويل في هذي القائمة', value: String(openHandoffs) },
-    ])}
     ${panel({
       key: 'filters',
       title: 'فلترة',
@@ -198,23 +201,25 @@ router.get('/', (req, res) => {
       body: filters,
     })}
     ${card({
-      title: 'قائمة المحادثات',
-      desc: showAll ? 'كل المحادثات في هذا التاب.' : 'أول ٤ محادثات — اضغط الاسم تفتح المحادثة كاملة.',
-      body: showAll
-        ? table(headers, rowList, 'ما فيه محادثات في هذا التاب.')
-        : topTable(headers, rowList, 'ما فيه محادثات في هذا التاب.', { limit: 4, href: showAllHref, label: 'عرض كل المحادثات' }),
+      title: 'المحادثات',
+      desc: showAll ? 'كل المحادثات في هذا التاب.' : 'أول ٩ محادثات — اضغط أي محادثة تفتحها كاملة.',
+      body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
+        + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
     })}`,
   }));
 });
 
 /* ---------------- one conversation ---------------- */
 
-function bubbleFor(message) {
+// The avatar opens a run and comes back when the sender changes; the rule
+// lives in src/lib/avatar.js. The bubble keeps its own speaker label, so the
+// avatar is the face only and never repeats the name.
+function bubbleFor(message, avatarHtml) {
   const role = message.role === 'user' ? 'user' : message.role === 'staff' ? 'staff' : message.role === 'system' ? 'system' : 'bot';
   if (role === 'system') return `<div class="msg-system sysline">${e(message.body)}</div>`;
   const who = role === 'user' ? 'المريض' : role === 'staff' ? 'الاستقبال' : 'البوت';
   const cls = role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot';
-  return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}${deliveryNote(message)}</span></div>`;
+  return `<div class="msg ${cls}">${avatarHtml || ''}<span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}${deliveryNote(message)}</span></div>`;
 }
 
 // What actually happened to a message that had to leave the platform. The web
@@ -272,6 +277,28 @@ router.get('/c/:id', (req, res) => {
       ${latestHandoff.question ? `<p class="handoff-quote">«${e(latestHandoff.question)}»</p>` : ''}
       ${data.contacts.length ? `<p class="muted">${data.contacts.map((c) => `${e(c.name)}: <a href="https://wa.me/${crm.digits(c.phone)}" target="_blank" rel="noopener">واتساب</a> · <a href="tel:${crm.digits(c.phone)}">اتصال</a>`).join(' · ')}</p>` : ''}
     </section>` : '';
+
+  // Who is behind each bubble. A patient is keyed by phone, a staff member by
+  // name plus their picture when one is on file, and the bot never gets a person.
+  const staffRows = new Map();
+  db.prepare('SELECT id, name, photo FROM staff_contacts WHERE business_id = ?').all(data.session.business_id)
+    .forEach((row) => { if (row && row.name) staffRows.set(row.name, row); });
+  const patientGender = data.customer ? data.customer.gender : null;
+  const threadAvatars = avatar.threadAvatars(data.messages, (message) => {
+    if (message.role === 'staff') {
+      const name = message.author || scope.staffName || scope.name || '';
+      const row = staffRows.get(name) || null;
+      // The staff id decides the face, so one receptionist keeps one face even
+      // if she is typed differently in the label.
+      return { name, staffId: row ? row.id : name, photo: row ? row.photo : '' };
+    }
+    if (message.role === 'user') {
+      return { name: data.session.customer_name || '', phone: data.session.customer_phone || '', gender: patientGender };
+    }
+    return {};
+  });
+  const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i])).join('')
+    || '<p class="muted">ما فيه رسائل.</p>';
 
   const patientPhone = data.session.customer_phone || '';
   const upcoming = patientPhone ? booking.upcomingForPhone(db, data.session.business_id, patientPhone) : [];
@@ -348,7 +375,7 @@ router.get('/c/:id', (req, res) => {
         desc: '',
         body: `${data.failedCount ? `<div class="notice notice-warn"><strong>${data.failedCount} رد ما انرسل على واتساب.</strong>
           <p>الرسالة محفوظة في المحادثة، لكن Meta ما قبلها. السبب ورمزه تحت كل رسالة، من رد Meta نفسه.</p></div>` : ''}
-          <div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
+          <div class="thread has-av">${threadHtml}</div>`,
       })}`,
       `${card({
       title: 'ردّك على المريض',

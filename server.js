@@ -204,7 +204,7 @@ app.get('/chat', (req, res) => {
     </div>
     ${scope.isAdmin ? '<a href="/chat">تغيير</a>' : ''}
   </header>
-  <div class="chat-log" id="log"></div>
+  <div class="chat-log has-av" id="log"></div>
   <div class="chips" id="chips">
     <button class="chip" type="button">كم سعر التنظيف؟</button>
     <button class="chip" type="button">أوقات الدوام؟</button>
@@ -217,6 +217,7 @@ app.get('/chat', (req, res) => {
   </form>
   <div class="chat-note">تجربة محلية — البوت يقرأ من بيانات العيادة في قاعدة البيانات</div>
 </div>
+<script src="/assets/js/avatar.js"></script>
 <script src="/assets/chat.js"></script>
 </body>
 </html>`);

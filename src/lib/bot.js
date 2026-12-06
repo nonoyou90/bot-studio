@@ -1136,7 +1136,7 @@ function getSession(db, sessionId) {
 }
 
 function messagesOf(db, sessionId) {
-  return db.prepare('SELECT role, body, created_at FROM chat_messages WHERE session_id = ? ORDER BY id').all(sessionId);
+  return db.prepare('SELECT role, body, created_at, author FROM chat_messages WHERE session_id = ? ORDER BY id').all(sessionId);
 }
 
 function addMessage(db, sessionId, role, body, extra) {

@@ -735,6 +735,14 @@ function migrate(db) {
   add('chat_sessions', 'handled_at', 'handled_at TEXT');
   add('chat_sessions', 'channel', "channel TEXT NOT NULL DEFAULT 'chat'");
   add('chat_sessions', 'last_staff_reply_at', 'last_staff_reply_at TEXT');
+  // Who said it, for staff replies: the thread draws their avatar from it.
+  add('chat_messages', 'author', 'author TEXT');
+  // A staff member's own picture. No upload screen yet: the column is what
+  // the avatar resolver reads first, and it stays empty until one exists.
+  add('staff_contacts', 'photo', 'photo TEXT');
+  // Recorded gender, read by the avatar set so a woman never lands on a
+  // bearded face. Null means unknown, and unknown means no filtering.
+  add('customers', 'gender', 'gender TEXT');
 
   // the bot editor
   add('businesses', 'bot_notes', 'bot_notes TEXT');

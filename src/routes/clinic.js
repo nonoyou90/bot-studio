@@ -1110,8 +1110,8 @@ router.get('/integrations', (req, res) => {
     <div class="card-h"><h3>البريد الإلكتروني</h3><span class="sub">التأكيد والتذكير والإلغاء، من بريد العيادة</span>
       <div class="r">${stateChip(mailState.state, mailState.last_error)}</div></div>
     <div class="card-b">
-      ${mailState.state === 'working' ? `<div class="banner ok" style="margin-bottom:10px"><span>✓</span><div>آخر رسالة وصلت عبر ${e(mailState.sender ? mailState.sender.from : '')}.</div></div>` : ''}
-      ${mailState.state === 'failing' ? `<div class="banner err" style="margin-bottom:10px"><span>!</span><div>آخر محاولة فشلت: ${e(String(mailState.last_error || '').slice(0, 160))}. الحجوزات ما تأثرت، الرسالة بس ما طلعت.</div></div>` : ''}
+      ${mailState.state === 'working' ? `<div class="banner ok" style="margin-bottom:10px"><span>✓</span><div>آخر رسالة وصلت بنجاح من هذا العنوان:<span class="step-code">${e(mailState.sender ? mailState.sender.from : '')}</span></div></div>` : ''}
+      ${mailState.state === 'failing' ? `<div class="banner err" style="margin-bottom:10px"><span>!</span><div>آخر محاولة فشلت، والحجوزات ما تأثرت — الرسالة بس ما طلعت. ردّ الخادم:<span class="step-code">${e(String(mailState.last_error || '').slice(0, 160))}</span></div></div>` : ''}
       ${mailState.state === 'unverified' ? '<div class="banner info" style="margin-bottom:10px"><span>ℹ</span><div>الإعدادات محفوظة، وما أرسلنا رسالة فعلية بعد. جرّب الإرسال تحت.</div></div>' : ''}
       <form method="post" action="/clinic/integrations/email" class="form-grid" style="align-items:end">
         <label class="field"><span class="field-label">خادم SMTP</span><input class="input input-ltr" name="host" dir="ltr" value="${e(secret.host || '')}" placeholder="smtp.provider.com"></label>
@@ -1137,12 +1137,20 @@ router.get('/integrations', (req, res) => {
     <div class="card-h"><h3>تقويم جوجل — مسار التجربة</h3><span class="sub">حساب خدمة تشاركه العيادة معنا، بدون موافقة أو مراجعة</span>
       <div class="r">${calRow && calRow.provider === 'google-service' ? stateChip(calRow.status, calRow.last_error) : stateChip('off')}</div></div>
     <div class="card-b">
-      <ol class="steps" style="margin:0 0 10px;padding-inline-start:18px;font-size:12.5px;line-height:1.9">
-        <li>في Google Cloud: مشروع جديد، وفعّل <span class="code">Google Calendar API</span>.</li>
-        <li>أنشئ <b>حساب خدمة</b>، وأنشئ له مفتاح <span class="code">JSON</span> ونزّله.</li>
-        <li>الصق <span class="code">client_email</span> والمفتاح الخاص تحت.</li>
-        <li>في تقويم العيادة: الإعدادات ← مشاركة مع أشخاص معيّنين ← أضف نفس <span class="code">client_email</span> بصلاحية «إجراء تغييرات على الأحداث».</li>
-        <li>اضغط «اختبار التقويم». إذا رجع اسم التقويم، فالربط شغال.</li>
+      <ol class="steps" style="margin:0 0 12px;padding-inline-start:18px;font-size:12.5px;line-height:1.9">
+        <li>افتح لوحة جوجل كلاود، وأنشئ مشروعاً جديداً.
+          <span class="step-code">Google Cloud Console</span></li>
+        <li>من مكتبة الواجهات في المشروع، فعّل واجهة التقويم.
+          <span class="step-code">Google Calendar API</span></li>
+        <li>أنشئ حساب خدمة داخل المشروع، ثم أنشئ له مفتاحاً، ونزّل ملف المفتاح.
+          <span class="step-code">JSON</span></li>
+        <li>افتح ملف المفتاح وانسخ منه بريد حساب الخدمة، والصقه في خانة «بريد حساب الخدمة» أسفل الصفحة.
+          <span class="step-code">client_email</span></li>
+        <li>افتح إعدادات التقويم في تقويم جوجل، وأضف بريد حساب الخدمة نفسه بصلاحية التعديل على الأحداث.
+          <span class="step-path">الإعدادات ← المشاركة ← إضافة أشخاص</span>
+          <span class="step-code">client_email</span>
+          <span class="step-path">الصلاحية المطلوبة: إجراء تغييرات على الأحداث</span></li>
+        <li>ارجع لهذه الصفحة واضغط زر «اختبار التقويم». إذا رجع اسم التقويم، فالربط شغال.</li>
       </ol>
       <form method="post" action="/clinic/integrations/calendar/service" class="form-grid" style="align-items:end">
         <label class="field"><span class="field-label">بريد حساب الخدمة</span><input class="input input-ltr" name="client_email" dir="ltr" value="${e(calSecret.client_email || '')}" placeholder="bot@project.iam.gserviceaccount.com"></label>
@@ -1155,7 +1163,7 @@ router.get('/integrations', (req, res) => {
         <form method="post" action="/clinic/integrations/calendar/test"><button class="btn btn-sm" type="submit">اختبار التقويم</button></form>
         <form method="post" action="/clinic/integrations/calendar/disconnect"><button class="btn btn-sm btn-ghost" type="submit">فصل التقويم</button></form>
       </div>
-      <div class="hint-box" style="margin-top:10px">هذا مسار التجربة (pilot): يشتغل لعميل واحد أو عشرة بدون انتظار مراجعة. مسار OAuth تحت يحل محله بعد مراجعة جوجل، وبنفس السلوك من ناحية الحجز.</div>
+      <div class="hint-box" style="margin-top:10px">هذا مسار تجريبي: يشتغل لعميل واحد أو عشرة بدون انتظار مراجعة. مسار OAuth تحت يحل محله بعد مراجعة جوجل، وبنفس السلوك من ناحية الحجز.</div>
     </div></section>`;
 
   const oauthCard = `<section class="card">
@@ -1164,7 +1172,7 @@ router.get('/integrations', (req, res) => {
     <div class="card-b">
       ${testing ? '<div class="banner warn" style="margin-bottom:10px"><span>⚠</span><div>التطبيق في وضع الاختبار عند جوجل: الحساب لازم يكون في قائمة المستخدمين التجريبيين، وإلا راح ترفض جوجل الربط. صلاحية التقويم تحتاج مراجعة قبل الاستخدام التجاري.</div></div>' : ''}
       ${googleReady ? '<form method="get" action="/clinic/integrations/google/connect"><button class="btn btn-primary" type="submit">ربط حساب جوجل</button></form>'
-        : '<div class="banner info"><span>ℹ</span><div>غير مضبوط على هذه النسخة: يحتاج <span class="code">GOOGLE_CLIENT_ID</span> و <span class="code">GOOGLE_CLIENT_SECRET</span> من مشروع جوجل. المسار جاهز في الكود، ويشتغل أول ما ينضافوا.</div></div>'}
+        : '<div class="banner info"><span>ℹ</span><div>غير مضبوط على هذه النسخة. المسار جاهز في الكود، ويحتاج مفتاحي مشروع جوجل في متغيرات البيئة:<span class="step-code">GOOGLE_CLIENT_ID</span><span class="step-code">GOOGLE_CLIENT_SECRET</span></div></div>'}
       <div class="hint-box" style="margin-top:10px">الفصل يلغي التفويض عند جوجل ويمسح التوكن من عندنا، وما يبقى أي أثر له في السجلات.</div>
     </div></section>`;
 

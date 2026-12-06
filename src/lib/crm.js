@@ -244,7 +244,7 @@ function getConversation(db, sessionId, businessId) {
   if (businessId && session.business_id !== businessId) return null;
 
   const messages = db.prepare(
-    `SELECT id, role, body, created_at, channel, status, wa_message_id, error_code, error_text
+    `SELECT id, role, body, created_at, channel, status, wa_message_id, error_code, error_text, author
        FROM chat_messages WHERE session_id = ? ORDER BY id`
   ).all(sessionId);
   const handoffs = db.prepare(
@@ -278,8 +278,10 @@ function addStaffReply(db, sessionId, businessId, text, staffName) {
   const body = String(text || '').trim().slice(0, 2000);
   if (!body) return null;
 
-  const inserted = db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status) VALUES (?, 'staff', ?, ?, ?)")
-    .run(sessionId, body, session.channel === 'whatsapp' ? 'whatsapp' : null, session.channel === 'whatsapp' ? 'pending' : 'local');
+  // The name goes on the row: two receptionists replying in one thread have to
+  // be two different faces, not one anonymous reception.
+  const inserted = db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status, author) VALUES (?, 'staff', ?, ?, ?, ?)")
+    .run(sessionId, body, session.channel === 'whatsapp' ? 'whatsapp' : null, session.channel === 'whatsapp' ? 'pending' : 'local', staffName || null);
   const messageId = Number(inserted.lastInsertRowid);
   db.prepare(
     "UPDATE chat_sessions SET status = 'done', handled_at = datetime('now'), last_staff_reply_at = datetime('now'), updated_at = datetime('now') WHERE id = ?"
