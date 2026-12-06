@@ -117,7 +117,7 @@ router.get('/', (req, res) => {
       ? '<span class="conv-state is-handoff">تحويل</span>'
       : row.needs && tab !== 'needs' ? '<span class="conv-state is-needs">يحتاج تدخلك</span>' : '';
     const clinic = scope.isAdmin ? `<span class="conv-clinic">${e(row.clinic_name)}</span>` : '';
-    return `<a class="conv${row.needs ? ' is-needs' : ''}" href="/inbox/c/${e(row.session_id)}">
+    return `<a class="conv${row.last_role === 'user' ? ' is-waiting' : ''}" href="/inbox/c/${e(row.session_id)}">
       ${av}
       <span class="conv-main">
         <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at))}</span></span>
@@ -194,12 +194,14 @@ router.get('/', (req, res) => {
     tabs: tabItems,
     body: `${flash(req)}
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
-    ${panel({
-      key: 'filters',
-      title: 'فلترة',
-      summary: filterSummary,
-      body: filters,
-    })}
+    ${filterBits.length || String(req.query.filters) === '1'
+      ? panel({
+        key: 'filters',
+        title: 'فلترة',
+        summary: filterSummary,
+        body: filters,
+      })
+      : `<div class="conv-filterline"><a href="/inbox?tab=${e(tab)}&filters=1">فلترة وبحث</a></div>`}
     ${card({
       title: 'المحادثات',
       desc: showAll ? 'كل المحادثات في هذا التاب.' : 'أول ٩ محادثات — اضغط أي محادثة تفتحها كاملة.',

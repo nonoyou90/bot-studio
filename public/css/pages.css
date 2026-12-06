@@ -362,17 +362,20 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
    state that matters. No column headers, no per-row pills. */
 .conv-list { display: flex; flex-direction: column; }
 .conv {
-  display: flex; align-items: center; gap: var(--s3);
-  padding: var(--s3) var(--s4); text-decoration: none; color: inherit;
+  display: flex; align-items: center; gap: var(--s3); min-height: 56px;
+  padding: var(--s2) var(--s4); text-decoration: none; color: inherit;
   border-bottom: var(--hair) solid var(--line-soft);
 }
+.conv-filterline { padding: 0 var(--s4) var(--s3); }
+.conv-filterline a { font-size: var(--fs-sm); color: var(--muted); text-decoration: none; }
+.conv-filterline a:hover { color: var(--accent-ink); text-decoration: none; }
 .conv:last-child { border-bottom: 0; }
 .conv:hover { background: var(--surface-2); text-decoration: none; }
 .conv .av { flex: 0 0 30px; }
 .conv-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .conv-top { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; }
 .conv-name { font-size: var(--fs-md); font-weight: 600; color: var(--ink); white-space: nowrap; }
-.conv.is-needs .conv-name::after {
+.conv.is-waiting .conv-name::after {
   content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
   background: var(--danger); margin-inline-start: var(--s2); vertical-align: middle;
 }
@@ -384,7 +387,8 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .conv-clinic { color: var(--muted-2); }
 .conv-clinic::after { content: " · "; }
 .conv-state {
-  flex: 0 0 auto; font-size: var(--fs-xs); padding: 2px var(--s2);
+  flex: 0 0 auto; min-width: 74px; text-align: center;
+  font-size: var(--fs-xs); padding: 2px var(--s2);
   border-radius: var(--r-pill); border: var(--hair) solid var(--danger-line);
   background: var(--danger-soft); color: var(--danger);
 }
