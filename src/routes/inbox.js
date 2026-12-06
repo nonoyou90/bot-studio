@@ -345,7 +345,7 @@ router.get('/c/:id', (req, res) => {
       <button class="btn btn-sm btn-ghost" type="submit">${e(label)}</button>
     </form>`;
   const convFlags = `<div class="conv-flags">
-    ${assignee ? `<span class="notif-flag is-soft">مسندة إلى ${e(assignee.name)}</span>` : '<span class="notif-flag">مو مسندة لأحد</span>'}
+    ${assignee ? `<span class="notif-flag is-soft">مسندة إلى ${e(assignee.name)}</span>` : ''}
     <form method="post" action="/notifications/assign">
       <input type="hidden" name="session_id" value="${e(String(data.session.id))}">
       <input type="hidden" name="back" value="${e(convHref)}">

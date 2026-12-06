@@ -246,13 +246,13 @@ router.get('/', (req, res) => {
     actions: `<form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إشعار تجريبي</button></form>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/notifications')}
-    ${band([
-      { label: 'غير مقروء', value: String(unread) },
-      { label: 'إشعارات اليوم', value: String(todayCount) },
-      { label: 'قنوات جاهزة', value: liveCount + ' من 4' },
-      { label: 'أرقام مؤكدة', value: vsum.verified + ' من ' + vsum.total },
-      { label: 'أجهزة الإشعار', value: String(devices) },
-    ])}
+    <div class="head-facts">
+      ${unread ? `<span>غير مقروء <b>${e(String(unread))}</b></span>` : ''}
+      ${todayCount ? `<span>إشعارات اليوم <b>${e(String(todayCount))}</b></span>` : ''}
+      <span>قنوات جاهزة <b>${e(liveCount + ' من 4')}</b></span>
+      <span>أرقام مؤكدة <b>${e(vsum.verified + ' من ' + vsum.total)}</b></span>
+      ${devices ? `<span>أجهزة الإشعار <b>${e(String(devices))}</b></span>` : ''}
+    </div>
     ${cols(
       `${eventsCard}
       ${teamPanel}`,

@@ -105,7 +105,7 @@ router.get('/', (req, res) => {
   const recentList = recent.slice(0, 5).map((row) => `<a class="mini-row" href="${e(pages.link('/inbox', scope, { session: row.id }))}">
     <span class="mini-main">
       <strong>${e(row.customer_name || (row.channel === 'whatsapp' ? '\u0632\u0627\u0626\u0631 \u0648\u0627\u062a\u0633\u0627\u0628' : '\u0632\u0627\u0626\u0631 \u0627\u0644\u0645\u0648\u0642\u0639'))}</strong>
-      <span class="muted">${e(row.channel === 'whatsapp' ? '\u0648\u0627\u062a\u0633\u0627\u0628' : '\u0627\u0644\u0645\u0648\u0642\u0639')} \u00b7 ${e(String(row.updated_at || '').slice(11, 16))}</span>
+      <span class="muted">${row.customer_name ? e(row.channel === 'whatsapp' ? '\u0648\u0627\u062a\u0633\u0627\u0628' : '\u0627\u0644\u0645\u0648\u0642\u0639') + ' \u00b7 ' : ''}${e(String(row.updated_at || '').slice(11, 16))}</span>
     </span>
     ${statusOf(row)}
   </a>`).join('');

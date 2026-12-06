@@ -181,7 +181,7 @@ function page(db, req, message) {
           <span class="chat-badge">تجريبي</span>
         </div>
       </header>
-      <div class="chat-log has-av" id="log">${bubbles}</div>
+      <div class="chat-log has-av" id="log">${bubbles}${history.length <= 1 ? '<div class="chat-hint">هذه محادثة تجريبية: اكتب سؤالك أو اختر واحداً من الأسفل، والبوت يرد بنفس منطق العيادة الحقيقي.</div>' : ''}</div>
       <div class="chips">
         <button class="chip" type="button" data-try="كم سعر التبييض؟">كم سعر التبييض؟</button>
         <button class="chip" type="button" data-try="أبغى أحجز تنظيف بكرة الصبح">أبغى أحجز</button>

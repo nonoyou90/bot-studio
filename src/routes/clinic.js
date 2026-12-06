@@ -109,7 +109,8 @@ function whenLabel(startAt, today) {
 function statusChip(status) {
   if (status === 'pending') return '<span class="chip acc">بانتظار التأكيد</span>';
   if (platform.isCanceled(status)) return '<span class="chip dgr">ملغى</span>';
-  if (status === 'confirmed') return '<span class="chip ok">مؤكد</span>';
+  // Confirmed is the normal case; only a state that is not the default earns a chip.
+  if (status === 'confirmed') return '';
   return '<span class="chip neu">' + e(status) + '</span>';
 }
 

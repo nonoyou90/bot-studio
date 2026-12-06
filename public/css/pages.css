@@ -24,6 +24,7 @@
 .mini-main { min-width: 0; }
 .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-xs); }
 
+.chat-hint { color: var(--muted-2); font-size: var(--fs-sm); padding: var(--s5) var(--s4); text-align: center; }
 .chat-shell {
   display: flex; flex-direction: column; gap: var(--s3);
   background: var(--surface); border: var(--hair) solid var(--line);
@@ -194,7 +195,10 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .inv { width: 100%; }
 .inv-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .inv-total { font-weight: 600; font-variant-numeric: tabular-nums; }
-.usage-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); }
+/* The bar spans the card and the count sits under it; side by side the bar
+   collapsed to nothing and left the card half empty. */
+.usage-line { display: block; font-size: var(--fs-sm); }
+.usage-line .usage-bar { margin-bottom: var(--s2); }
 .usage-bar { height: 6px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
 .usage-bar > span, .usage-bar > i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
 .usage-text { font-size: var(--fs-xs); color: var(--muted); }
