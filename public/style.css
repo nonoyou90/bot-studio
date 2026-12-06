@@ -1079,3 +1079,10 @@ pre.raw { direction: ltr; text-align: left; background: var(--panel); border-rad
 .meta-verdict.is-ok { background: #f6fef9; color: #067647; }
 .meta-verdict.is-warn { background: #fffaeb; color: #b54708; }
 .meta-verdict.is-danger { background: #fef3f2; color: #b42318; }
+
+/* What happened to a message that had to leave the platform: sent, delivered,
+   read, or failed with the code Meta gave. The web chat carries none. */
+.msg-state { display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.msg-state.is-ok { background: #dcfae6; color: #067647; }
+.msg-state.is-danger { background: #fee4e2; color: #b42318; }
+.msg-state.is-gold { background: #fef3c7; color: #92400e; }

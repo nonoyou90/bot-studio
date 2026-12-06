@@ -35,10 +35,20 @@ async function graph(path, options) {
   }
   if (!res.ok) {
     const meta = (data && data.error) || {};
-    let message = meta.error_user_msg || meta.message || ('HTTP ' + res.status);
-    // Meta echoes the token back in some errors; it must never reach a page or a log.
-    if (opts.token) message = String(message).split(opts.token).join('••••');
-    return { ok: false, status: res.status, error: message, data };
+    const clean = (value) => (opts.token ? String(value).split(opts.token).join('••••') : String(value));
+    // The error itself keeps Meta's own wording, code included. The Arabic user
+    // message Meta sometimes attaches rides alongside, for the screen.
+    return {
+      ok: false, status: res.status, error: clean(meta.message || ('HTTP ' + res.status)), data,
+      // The provider's own identifiers, kept so a person can look the code up
+      // and so the screen never has to invent a reason.
+      code: meta.code == null ? null : Number(meta.code),
+      subcode: meta.error_subcode == null ? null : Number(meta.error_subcode),
+      type: meta.type || '',
+      trace: meta.fbtrace_id || '',
+      userTitle: meta.error_user_title ? clean(meta.error_user_title) : '',
+      userMessage: meta.error_user_msg ? clean(meta.error_user_msg) : '',
+    };
   }
   return { ok: true, status: res.status, data };
 }
@@ -63,7 +73,9 @@ async function check(row, options) {
 }
 
 async function sendText(row, to, text, options) {
-  if (!row || !row.phone_number_id || !row.token) return { ok: false, error: 'القناة مو مربوطة.' };
+  // Only the two things a Graph send needs decide this. The stored "connected"
+  // flag is a record of a past check, not a permission to send.
+  if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const number = String(to || '').replace(/[^\d]/g, '');
   if (!number) return { ok: false, error: 'رقم المستلم غير صحيح.' };
   const res = await graph('/' + encodeURIComponent(row.phone_number_id) + '/messages', {
@@ -77,9 +89,87 @@ async function sendText(row, to, text, options) {
       text: { body: String(text || '').slice(0, 4000), preview_url: false },
     },
   });
-  if (!res.ok) return { ok: false, error: res.error };
+  if (!res.ok) {
+    return {
+      ok: false, status: res.status || 0, error: res.error, data: res.data,
+      code: res.code == null ? null : res.code,
+      subcode: res.subcode == null ? null : res.subcode,
+      userTitle: res.userTitle || '',
+      userMessage: res.userMessage || '',
+      trace: res.trace || '',
+      to: number,
+    };
+  }
   const list = (res.data && res.data.messages) || [];
-  return { ok: true, messageId: (list[0] && list[0].id) || null };
+  return { ok: true, messageId: (list[0] && list[0].id) || null, to: number };
+}
+
+// What went wrong, in one line a person can act on: our attempt, then Meta's
+// own answer with its code. "not connected" is only ever said when the token
+// or the number id really is missing.
+function describeFailure(out) {
+  if (!out) return '';
+  if (out.error === 'not_connected') {
+    return 'ما فيه توكن أو Phone number ID محفوظ — اربط واتساب من صفحة القنوات';
+  }
+  const bits = [];
+  if (out.status) bits.push('HTTP ' + out.status);
+  if (out.code != null) bits.push('خطأ ' + out.code + (out.subcode != null ? ' / ' + out.subcode : ''));
+  // Meta's own Arabic line first when it sent one; the raw message carries the code.
+  const text = String(out.userMessage || out.error || '').trim();
+  if (text && text !== 'not_connected') bits.push(text);
+  return bits.join(' · ') || 'ما رجع رد من Meta';
+}
+
+// One place writes the provider's answer onto the message it belongs to.
+// Nothing is marked sent unless Meta answered with a wamid.
+function applyOutcome(db, messageId, out) {
+  if (!messageId) return null;
+  const ok = Boolean(out && out.ok);
+  if (ok) {
+    db.prepare(
+      `UPDATE chat_messages SET channel = 'whatsapp', status = 'sent', wa_message_id = ?,
+         error_code = NULL, error_text = NULL, sent_at = datetime('now') WHERE id = ?`
+    ).run(out.messageId || null, messageId);
+    return 'sent';
+  }
+  db.prepare(
+    `UPDATE chat_messages SET channel = 'whatsapp', status = 'failed',
+       error_code = ?, error_text = ? WHERE id = ?`
+  ).run(
+    out && out.code != null ? Number(out.code) : null,
+    String((out && (out.userMessage || out.error || out.reason)) || 'ما انرسلت').slice(0, 400),
+    messageId
+  );
+  return 'failed';
+}
+
+// A delivery receipt moves the message it names. Receipts only move forward: a
+// late "sent" never overwrites "read", and a failure always wins.
+const RECEIPT_RANK = { local: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
+function applyReceipt(db, status) {
+  const id = status && status.messageId;
+  const next = status && RECEIPT_RANK[status.status] != null ? status.status : null;
+  if (!id || !next) return null;
+  const found = db.prepare('SELECT id, status FROM chat_messages WHERE wa_message_id = ?').get(id);
+  if (!found) return null;
+  const current = found.status || 'local';
+  if (next !== 'failed' && (RECEIPT_RANK[current] || 0) > RECEIPT_RANK[next]) return current;
+  const error = (status.errors && status.errors[0]) || null;
+  db.prepare(
+    `UPDATE chat_messages SET status = ?,
+       delivered_at = CASE WHEN ? IN ('delivered','read') THEN datetime('now') ELSE delivered_at END,
+       error_code = CASE WHEN ? = 'failed' THEN ? ELSE error_code END,
+       error_text = CASE WHEN ? = 'failed' THEN ? ELSE error_text END
+     WHERE id = ?`
+  ).run(
+    next,
+    next,
+    next, error ? Number(error.code) : null,
+    next, error ? String(error.message || error.title || '').slice(0, 400) : null,
+    found.id
+  );
+  return next;
 }
 
 // Meta signs the raw body with the app secret; without a secret there is
@@ -130,6 +220,9 @@ function parseWebhook(body) {
           messageId: s.id || null,
           status: s.status || '',
           to: s.recipient_id || '',
+          // Meta puts the reason a delivery failed here; it is the only honest
+          // source for that answer.
+          errors: Array.isArray(s.errors) ? s.errors : [],
         });
       }
     }
@@ -168,6 +261,13 @@ function sessionForPhone(db, businessId, phone, name) {
   return db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(id);
 }
 
+// The newest message in a conversation, used as a watermark so each reply the
+// brain writes can be matched to the send that carried it.
+function lastMessageId(db, sessionId) {
+  const row = db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE session_id = ?').get(sessionId);
+  return (row && row.id) || 0;
+}
+
 // A webhook payload in: answer every message with the same pipeline the web
 // chat uses, then send the replies back through the Graph API.
 async function handleInbound(db, payload, options) {
@@ -177,7 +277,13 @@ async function handleInbound(db, payload, options) {
 
   for (const status of parsed.statuses) {
     const row = channels.findByPhoneNumberId(db, status.phoneNumberId);
-    if (row) channels.logEvent(db, row.business_id, 'whatsapp', 'حالة رسالة: ' + status.status);
+    const moved = applyReceipt(db, status);
+    if (row) {
+      channels.logEvent(
+        db, row.business_id, 'whatsapp',
+        'حالة رسالة: ' + status.status + (moved ? ' → ' + moved : '') + ' · ' + String(status.messageId || '')
+      );
+    }
   }
 
   for (const message of parsed.messages) {
@@ -197,22 +303,36 @@ async function handleInbound(db, payload, options) {
       const ack = 'تم، ما بنرسل لك رسائل تسويقية بعد. لو احتجت موعد كلمنا.';
       const thread = sessionForPhone(db, row.business_id, message.from, message.name);
       bot.addMessage(db, thread.id, 'user', message.text);
-      bot.addMessage(db, thread.id, 'bot', ack);
+      const ackId = bot.addMessage(db, thread.id, 'bot', ack);
       const sent = await sendText(row, message.from, ack, opts);
+      applyOutcome(db, ackId, sent);
       channels.logEvent(db, row.business_id, 'whatsapp', 'العميل طلب إيقاف الرسائل: ' + message.from);
       handled.push({ ok: true, businessId: row.business_id, sessionId: thread.id, engine: 'optout', replies: [ack], sent: [sent] });
       continue;
     }
     const session = sessionForPhone(db, row.business_id, message.from, message.name);
+    // Everything the brain writes during this turn lands above this watermark,
+    // so each reply keeps the outcome of its own send instead of a guess.
+    const watermark = lastMessageId(db, session.id);
     const result = await ai.handleMessageWithAI(db, session.id, message.text, opts.deps);
     const replies = result.replies || result.messages || [];
+    const created = db.prepare(
+      "SELECT id FROM chat_messages WHERE session_id = ? AND role = 'bot' AND id > ? ORDER BY id"
+    ).all(session.id, watermark);
     const sent = [];
-    for (const reply of replies) {
-      sent.push(await sendText(row, message.from, reply, opts));
+    for (let i = 0; i < replies.length; i++) {
+      const out = await sendText(row, message.from, replies[i], opts);
+      sent.push(out);
+      if (created[i]) applyOutcome(db, created[i].id, out);
     }
+    // The channel log carries Meta's own reason for a reply that did not leave,
+    // so the events table on the channels page answers the question by itself.
+    if (sent.some((entry) => entry.ok)) channels.markWorking(db, row.id);
+    const refused = sent.find((entry) => !entry.ok) || null;
     channels.logEvent(
       db, row.business_id, 'whatsapp',
       'واردة من ' + message.from + ' · الرد: ' + (result.engine || 'rules') + ' · ' + sent.filter((s) => s.ok).length + '/' + sent.length + ' انرسلت'
+      + (refused ? ' · ' + describeFailure(refused) : '')
     );
     handled.push({
       ok: true,
@@ -252,12 +372,14 @@ function simulatePayload(phoneNumberId, from, name, text) {
   };
 }
 
-// Outbound for staff replies and automations: only when the clinic has a
-// connected WhatsApp channel with a token.
+// Outbound for staff replies and automations. The credentials are the gate; a
+// Graph refusal comes back as Meta's own code and text.
 async function sendToCustomer(db, businessId, phone, text, options) {
   const row = channels.get(db, businessId, 'whatsapp');
-  if (!row || !row.connected || !row.token) return { ok: false, error: 'not_connected' };
-  return sendText(row, phone, text, options);
+  if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
+  const out = await sendText(row, phone, text, options);
+  if (out.ok) channels.markWorking(db, row.id);
+  return out;
 }
 
 // A business-initiated WhatsApp message needs a template Meta approved. The two
@@ -275,7 +397,7 @@ function templates(db, businessId) {
 
 async function sendTemplate(db, businessId, phone, name, params, options) {
   const row = channels.get(db, businessId, 'whatsapp');
-  if (!row || !row.connected || !row.token) return { ok: false, error: 'not_connected' };
+  if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const opts = options || {};
   const number = String(phone || '').replace(/[^\d]/g, '');
   if (!number) return { ok: false, error: 'رقم المستلم غير صحيح.' };
@@ -299,9 +421,17 @@ async function sendTemplate(db, businessId, phone, name, params, options) {
       },
     },
   });
-  if (!res.ok) return { ok: false, error: res.error };
+  if (!res.ok) {
+    return {
+      ok: false, status: res.status || 0, error: res.error, data: res.data,
+      code: res.code == null ? null : res.code,
+      subcode: res.subcode == null ? null : res.subcode,
+      userMessage: res.userMessage || '',
+      to: number,
+    };
+  }
   const list = (res.data && res.data.messages) || [];
-  return { ok: true, messageId: (list[0] && list[0].id) || null };
+  return { ok: true, messageId: (list[0] && list[0].id) || null, to: number };
 }
 
 module.exports = {
@@ -309,6 +439,9 @@ module.exports = {
   graph,
   check,
   sendText,
+  describeFailure,
+  applyOutcome,
+  applyReceipt,
   sendTemplate,
   templates,
   verifySignature,

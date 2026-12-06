@@ -481,8 +481,11 @@ function messagesOf(db, sessionId) {
   return db.prepare('SELECT role, body, created_at FROM chat_messages WHERE session_id = ? ORDER BY id').all(sessionId);
 }
 
-function addMessage(db, sessionId, role, body) {
-  db.prepare('INSERT INTO chat_messages (session_id, role, body) VALUES (?, ?, ?)').run(sessionId, role, body);
+function addMessage(db, sessionId, role, body, extra) {
+  const more = extra || {};
+  const info = db.prepare('INSERT INTO chat_messages (session_id, role, body, channel, status) VALUES (?, ?, ?, ?, ?)')
+    .run(sessionId, role, body, more.channel || null, more.status || 'local');
+  return Number(info.lastInsertRowid);
 }
 
 function handleMessage(db, sessionId, rawText) {

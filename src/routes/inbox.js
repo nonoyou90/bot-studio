@@ -210,7 +210,26 @@ function bubbleFor(message) {
   if (role === 'system') return `<div class="msg-system">${e(message.body)}</div>`;
   const who = role === 'user' ? 'المريض' : role === 'staff' ? 'الاستقبال' : 'البوت';
   const cls = role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot';
-  return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}</span></div>`;
+  return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}${deliveryNote(message)}</span></div>`;
+}
+
+// What actually happened to a message that had to leave the platform. The web
+// chat says nothing, because nothing was ever supposed to go anywhere.
+const DELIVERY = {
+  pending: { label: 'قيد الإرسال', tone: 'gold' },
+  sent: { label: 'انرسلت', tone: 'ok' },
+  delivered: { label: 'وصلت', tone: 'ok' },
+  read: { label: 'انقرأت', tone: 'ok' },
+  failed: { label: 'ما انرسلت', tone: 'danger' },
+};
+
+function deliveryNote(message) {
+  if (message.channel !== 'whatsapp') return '';
+  const info = DELIVERY[message.status];
+  if (!info) return '';
+  const why = message.status === 'failed' && message.error_code ? ' · خطأ ' + message.error_code : '';
+  const title = message.error_text ? ` title="${e(message.error_text)}"` : '';
+  return `<span class="msg-state is-${info.tone}"${title}>${e(info.label)}${e(why)}</span>`;
 }
 
 router.get('/c/:id', (req, res) => {
@@ -303,7 +322,7 @@ router.get('/c/:id', (req, res) => {
 
   res.send(shell({
     title: data.session.customer_name || patientPhone || 'محادثة',
-    subtitle: `${data.session.clinic_name} · ${data.needs ? 'يحتاج تدخلك' : 'تم'} · ${data.messages.length} رسالة`,
+    subtitle: `${data.session.clinic_name} · ${data.needs ? 'يحتاج تدخلك' : data.failedCount ? data.failedCount + ' رد ما انرسل' : 'تم'} · ${data.messages.length} رسالة`,
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
@@ -311,7 +330,7 @@ router.get('/c/:id', (req, res) => {
     body: `${flash(req)}
     ${band([
       { label: 'رسائل', value: String(data.messages.length) },
-      { label: 'الحالة', value: data.needs ? 'يحتاجتك' : 'تم' },
+      { label: 'الحالة', value: data.needs ? 'يحتاجتك' : data.failedCount ? data.failedCount + ' ما انرسل' : 'تم' },
       { label: 'مواعيد قادمة', value: String(upcoming.length) },
       { label: 'آخر تحويل', value: latestHandoff ? staff.agoLabel(latestHandoff.created_at) : '—' },
     ])}
@@ -320,7 +339,9 @@ router.get('/c/:id', (req, res) => {
       `${card({
         title: 'المحادثة',
         desc: '',
-        body: `<div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
+        body: `${data.failedCount ? `<div class="notice notice-warn"><strong>${data.failedCount} رد ما انرسل على واتساب.</strong>
+          <p>الرسالة محفوظة في المحادثة، لكن Meta ما قبلها. السبب ورمزه تحت كل رسالة، من رد Meta نفسه.</p></div>` : ''}
+          <div class="thread">${data.messages.map(bubbleFor).join('') || '<p class="muted">ما فيه رسائل.</p>'}</div>`,
       })}`,
       `${card({
       title: 'ردّك على المريض',
@@ -360,12 +381,16 @@ router.post('/c/:id/reply', async (req, res) => {
     const whatsapp = require('../lib/whatsapp');
     const channels = require('../lib/channels');
     const out = await whatsapp.sendToCustomer(db, session.business_id, session.customer_phone, req.body.text);
+    whatsapp.applyOutcome(db, result.messageId, out);
     if (out.ok) {
-      channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف انرسل لـ' + session.customer_phone);
+      channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف انرسل لـ' + session.customer_phone + ' · ' + (out.messageId || ''));
       return res.redirect(back + '?ok=' + encodeURIComponent('وصل ردك على واتساب.'));
     }
-    channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف ما انرسل: ' + (out.error || ''));
-    return res.redirect(back + '?err=' + encodeURIComponent('انحفظ الرد في المحادثة، بس ما انرسل على واتساب: ' + (out.error === 'not_connected' ? 'القناة مو مربوطة' : out.error)));
+    // The banner carries Meta's own answer: HTTP status, error code, subcode and
+    // text. "القناة مو مربوطة" is only said when the token or number id is missing.
+    const why = whatsapp.describeFailure(out);
+    channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف ما انرسل: ' + why);
+    return res.redirect(back + '?err=' + encodeURIComponent('انحفظ الرد في المحادثة، بس ما انرسل على واتساب. السبب: ' + why));
   }
   res.redirect(back + '?ok=' + encodeURIComponent('وصل ردك للمريض.'));
 });

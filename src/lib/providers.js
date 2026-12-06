@@ -41,7 +41,9 @@ function whatsappState(db, businessId) {
   } catch (err) {
     row = null;
   }
-  if (!row || !row.connected || !row.token) {
+  // The credentials decide: a saved number id and token is a live line, even
+  // before anyone pressed the connection check.
+  if (!channels.hasCredentials(row)) {
     return { live: false, reason: 'needs_meta', missing: 'ربط واتساب من صفحة القنوات (Meta)' };
   }
   const templates = whatsapp.templates ? whatsapp.templates(db, businessId) : { auth: null, alert: null };

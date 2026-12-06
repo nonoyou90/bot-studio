@@ -626,6 +626,17 @@ function migrate(db) {
   add('notification_settings', 'wa_template_alert', 'wa_template_alert TEXT');
   add('handoffs', 'handled_at', 'handled_at TEXT');
   add('handoffs', 'updated_at', 'updated_at TEXT');
+
+  // What actually happened to each outbound message. A WhatsApp reply is not
+  // "done" because we stored it: it is sent when Meta answered with a wamid,
+  // delivered when the receipt arrives, and failed with the code Meta gave.
+  add('chat_messages', 'channel', 'channel TEXT');
+  add('chat_messages', 'status', "status TEXT NOT NULL DEFAULT 'local'");
+  add('chat_messages', 'wa_message_id', 'wa_message_id TEXT');
+  add('chat_messages', 'error_code', 'error_code INTEGER');
+  add('chat_messages', 'error_text', 'error_text TEXT');
+  add('chat_messages', 'sent_at', 'sent_at TEXT');
+  add('chat_messages', 'delivered_at', 'delivered_at TEXT');
 }
 
 function open(dbPath) {
@@ -642,6 +653,7 @@ function open(dbPath) {
   db.exec(`CREATE INDEX IF NOT EXISTS ix_sessions_business ON chat_sessions(business_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_sessions_status ON chat_sessions(business_id, status);
 CREATE INDEX IF NOT EXISTS ix_messages_session ON chat_messages(session_id, id);
+CREATE INDEX IF NOT EXISTS ix_messages_wamid ON chat_messages(wa_message_id);
 CREATE INDEX IF NOT EXISTS ix_bookings_created ON bookings(business_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_handoffs_business ON handoffs(business_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_insight_events_created ON insight_events(business_id, created_at);`);

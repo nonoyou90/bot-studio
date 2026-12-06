@@ -208,7 +208,9 @@ router.get('/', (req, res) => {
   const wa = list.find((row) => row.kind === 'whatsapp');
   const events = channels.events(db, scope.businessId, 8);
 
-  const linked = list.filter((row) => row.connected).length;
+  // A channel counts as linked when it can actually send, not only when a
+  // connection check was run: the credentials are the line.
+  const linked = list.filter((row) => row.sendable).length;
 
   const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel">
     <div><strong>${e(row.label)}</strong><div class="muted">${e(row.note)}</div></div>
@@ -231,7 +233,7 @@ router.get('/', (req, res) => {
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
     ${pages.switcher(scope, '/channels')}
     ${band([
-      { label: 'واتساب', value: wa && wa.connected ? 'مربوطة' : (wa && wa.hasToken ? 'محفوظة' : 'غير مربوطة') },
+      { label: 'واتساب', value: wa && wa.sendable ? (wa.connected ? 'مربوطة' : 'محفوظة، ما اتأكدنا') : 'غير مربوطة' },
       { label: 'قنوات مربوطة', value: String(linked) + ' من ' + String(list.length) },
       { label: 'آخر فحص', value: wa && wa.checked_at ? stamp(wa.checked_at) : '—' },
       { label: 'أحداث مسجلة', value: String(events.length) },

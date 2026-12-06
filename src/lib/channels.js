@@ -46,6 +46,15 @@ function labelOf(key) {
   return (KIND_MAP[key] || {}).label || key || 'قناة';
 }
 
+// What a Graph send actually needs: the number id and the token. The stored
+// status flag only records that a connection check succeeded once, so it can
+// never gate sending: a clinic that saved its credentials and never pressed
+// the check has a working line, and refusing to send on it was the live bug
+// (inbound worked, outbound said "not connected").
+function hasCredentials(row) {
+  return Boolean(row && row.phone_number_id && row.token);
+}
+
 // Every channel of a clinic, whether or not a row exists yet.
 function list(db, businessId) {
   const rows = db.prepare('SELECT * FROM channels WHERE business_id = ?').all(businessId);
@@ -62,6 +71,9 @@ function list(db, businessId) {
     return Object.assign({}, kind, row || {}, {
       kind: kind.key,
       connected: kind.builtin ? true : Boolean(row && row.status === 'connected'),
+      // sendable is the honest question the sender asks; connected only says a
+      // check was run and passed, which is a display fact.
+      sendable: kind.builtin ? true : Boolean(raw && raw.phone_number_id && raw.token_enc),
       hasToken: Boolean(raw && raw.token_enc),
       hasSecret: Boolean(raw && raw.app_secret_enc),
     });
@@ -71,13 +83,15 @@ function list(db, businessId) {
 function get(db, businessId, kind) {
   const row = db.prepare('SELECT * FROM channels WHERE business_id = ? AND kind = ?').get(businessId, kind);
   if (!row) return null;
-  return Object.assign({}, row, {
+  const full = Object.assign({}, row, {
     connected: row.status === 'connected',
     hasToken: Boolean(row.token_enc),
     hasSecret: Boolean(row.app_secret_enc),
     token: crypto.decrypt(row.token_enc),
     appSecret: crypto.decrypt(row.app_secret_enc),
   });
+  full.sendable = hasCredentials(full);
+  return full;
 }
 
 // A blank token or secret keeps the saved one: we never show it back, so the
@@ -139,6 +153,14 @@ function setCheck(db, businessId, kind, result) {
   return get(db, businessId, kind);
 }
 
+// A message Meta accepted is proof the number id and the token work. The badge
+// should stop saying "saved, not verified" once a real message has left, and
+// the stored flag is the same one the connection check sets.
+function markWorking(db, id) {
+  if (!id) return;
+  db.prepare("UPDATE channels SET status = 'connected' WHERE id = ?").run(id);
+}
+
 function findByPhoneNumberId(db, phoneNumberId) {
   const row = db.prepare('SELECT * FROM channels WHERE phone_number_id = ? AND kind = ? LIMIT 1')
     .get(String(phoneNumberId || ''), 'whatsapp');
@@ -147,6 +169,7 @@ function findByPhoneNumberId(db, phoneNumberId) {
     connected: row.status === 'connected',
     token: crypto.decrypt(row.token_enc),
     appSecret: crypto.decrypt(row.app_secret_enc),
+    sendable: Boolean(row.phone_number_id && row.token_enc),
   });
 }
 
@@ -175,6 +198,8 @@ module.exports = {
   KINDS,
   KIND_MAP,
   labelOf,
+  hasCredentials,
+  markWorking,
   list,
   get,
   save,

@@ -244,7 +244,8 @@ function getConversation(db, sessionId, businessId) {
   if (businessId && session.business_id !== businessId) return null;
 
   const messages = db.prepare(
-    'SELECT id, role, body, created_at FROM chat_messages WHERE session_id = ? ORDER BY id'
+    `SELECT id, role, body, created_at, channel, status, wa_message_id, error_code, error_text
+       FROM chat_messages WHERE session_id = ? ORDER BY id`
   ).all(sessionId);
   const handoffs = db.prepare(
     'SELECT * FROM handoffs WHERE session_id = ? ORDER BY id DESC'
@@ -255,6 +256,8 @@ function getConversation(db, sessionId, businessId) {
   return {
     session,
     messages,
+    // A reply that never left is the one thing this page must not call done.
+    failedCount: messages.filter((row) => row.status === 'failed').length,
     handoffs,
     contacts,
     customer,
@@ -275,13 +278,15 @@ function addStaffReply(db, sessionId, businessId, text, staffName) {
   const body = String(text || '').trim().slice(0, 2000);
   if (!body) return null;
 
-  db.prepare("INSERT INTO chat_messages (session_id, role, body) VALUES (?, 'staff', ?)").run(sessionId, body);
+  const inserted = db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status) VALUES (?, 'staff', ?, ?, ?)")
+    .run(sessionId, body, session.channel === 'whatsapp' ? 'whatsapp' : null, session.channel === 'whatsapp' ? 'pending' : 'local');
+  const messageId = Number(inserted.lastInsertRowid);
   db.prepare(
     "UPDATE chat_sessions SET status = 'done', handled_at = datetime('now'), last_staff_reply_at = datetime('now'), updated_at = datetime('now') WHERE id = ?"
   ).run(sessionId);
   db.prepare("UPDATE handoffs SET status = 'done' WHERE session_id = ? AND status = 'open'").run(sessionId);
   if (session.customer_phone) ensureCustomer(db, session.business_id, { name: session.customer_name, phone: session.customer_phone });
-  return { ok: true, staff_name: staffName || 'الاستقبال' };
+  return { ok: true, staff_name: staffName || 'الاستقبال', messageId };
 }
 
 function markDone(db, sessionId, businessId) {
