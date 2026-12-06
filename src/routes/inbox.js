@@ -122,8 +122,9 @@ router.get('/', (req, res) => {
     const state = row.open_handoff_id
       ? '<span class="conv-state is-handoff">تحويل</span>'
       : row.needs && tab !== 'needs' ? '<span class="conv-state is-needs">يحتاج تدخلك</span>' : '';
+    const waiting = row.last_role === 'user' && tab !== 'needs';
     const clinic = scope.isAdmin ? `<span class="conv-clinic">${e(row.clinic_name)}</span>` : '';
-    return `<a class="conv${row.last_role === 'user' ? ' is-waiting' : ''}" href="/inbox/c/${e(row.session_id)}">
+    return `<a class="conv${waiting ? ' is-waiting' : ''}" href="/inbox/c/${e(row.session_id)}">
       ${av}
       <span class="conv-main">
         <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at))}</span></span>
@@ -211,6 +212,7 @@ router.get('/', (req, res) => {
     ${card({
       title: 'المحادثات',
       desc: showAll ? '' : 'أول ٩ محادثات.',
+      className: 'fill-card',
       body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
         + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
     })}`,
@@ -370,14 +372,6 @@ router.get('/c/:id', (req, res) => {
     userName: scope.name,
     actions,
     body: `${flash(req)}
-    ${band([
-      { label: 'رسائل', value: String(data.messages.length) },
-      { label: 'الحالة', value: data.needs ? 'يحتاجتك' : data.failedCount ? data.failedCount + ' ما انرسل' : 'تم' },
-      { label: 'مواعيد قادمة', value: String(upcoming.length) },
-      { label: 'آخر تحويل', value: latestHandoff ? staff.agoLabel(latestHandoff.created_at) : '—' },
-    // A zero or a dash tells the receptionist nothing, so the strip keeps only
-    // the readings that carry a value.
-    ].filter((c) => c.value !== '0' && c.value !== '—'))}
     ${convFlags}
     ${cols(
       `${card({
