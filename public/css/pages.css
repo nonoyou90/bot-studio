@@ -14,7 +14,12 @@
 .inbox-tab:hover { color: var(--ink); text-decoration: none; }
 .inbox-tab.is-active { background: var(--surface); color: var(--brand-strong); box-shadow: var(--shadow-1); font-weight: 600; }
 
-.conv-flags { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+/* The thread's flags sit on their own line under the page actions, so they never
+   wrap up against the header buttons on a narrower screen. */
+.conv-flags {
+  display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center;
+  margin-top: var(--s3); padding-top: var(--s3); border-top: var(--hair) solid var(--line);
+}
 .mini-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .mini-main { min-width: 0; }
 .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-xs); }
@@ -346,8 +351,10 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   max-width: 88%; width: fit-content; align-self: flex-start;
 }
 .demo-side { display: grid; gap: 18px; }
-.demo-side .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 var(--s4) var(--s4); }
-.demo-side .kpi { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: var(--hair) solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.demo-side .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s4); padding: 0 var(--s4) var(--s4); }
+/* The demo's figures are readings, not six boxes: a label over a number, one
+   hairline per cell. Six empty boxes for six short numbers reads as a mockup. */
+.demo-side .kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border: 0; border-top: var(--hair) solid var(--line); border-radius: 0; background: none; }
 .demo-side .kpi-label { font-size: var(--fs-xs); color: var(--muted); }
 .demo-side .kpi-value { font-size: 18px; font-variant-numeric: tabular-nums; }
 .demo-side .table { font-size: var(--fs-sm); }
