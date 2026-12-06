@@ -106,6 +106,19 @@ function loginStaff(db, serial, phone) {
   };
 }
 
+// One conversation, read only if it belongs to the clinic in scope. Every route
+// that takes a conversation id in its URL goes through this, so a crafted id
+// cannot reach another clinic's thread.
+function sessionInScope(db, scope, sessionId) {
+  if (!scope) return null;
+  const id = String(sessionId || '').trim();
+  if (!id) return null;
+  const row = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(id);
+  if (!row) return null;
+  if (scope.businessId && row.business_id !== scope.businessId) return null;
+  return row;
+}
+
 function agoLabel(value) {
   const text = String(value || '').trim();
   if (!text) return '';
@@ -120,4 +133,4 @@ function agoLabel(value) {
   return `قبل ${days} يوم`;
 }
 
-module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, staffNav, loginStaff, agoLabel };
+module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, sessionInScope, staffNav, loginStaff, agoLabel };

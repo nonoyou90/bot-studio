@@ -4,6 +4,8 @@ const { getDb } = require('../store');
 const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr, nowParts } = require('../lib/time');
 
+const security = require('../lib/security');
+
 const router = express.Router();
 
 const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
@@ -67,7 +69,9 @@ router.get('/login', (req, res) => {
   }));
 });
 
-router.post('/login', (req, res) => {
+const loginLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 20 });
+
+router.post('/login', loginLimit, (req, res) => {
   const db = getDb();
   const serial = String(req.body.serial || '').trim().toUpperCase();
   const biz = db.prepare('SELECT * FROM businesses WHERE UPPER(serial) = ?').get(serial);

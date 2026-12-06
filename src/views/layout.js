@@ -7,7 +7,10 @@ function e(value) {
 }
 
 const THEME_SCRIPT = `<script>
-(function(){try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+(function(){try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);
+var m=localStorage.getItem('bs-motion');
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.setAttribute('data-motion', (m==='off'||reduce)?'off':'on');}catch(e){}})();
 </script>`;
 
 
@@ -31,6 +34,23 @@ const ICON = {
   bell: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15z"/><path d="M10 21h4"/></svg>',
   spark: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 16l.9 2.2L21 19l-2.1.8L18 22l-.9-2.2L15 19l2.1-.8z"/></svg>',
 };
+
+
+// The theme switch, in the same place on every screen: a two-state segmented
+// control (the design system's component), remembered in localStorage and read
+// before the first paint by THEME_SCRIPT so there is no flash of the wrong mode.
+function viewControls() {
+  return `<div class="theme-switch" role="group" aria-label="الوضع">
+      <button class="ts-opt ts-light" type="button" data-theme-set="light" aria-pressed="false">
+        <span class="ts-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></span>
+        <span>فاتح</span>
+      </button>
+      <button class="ts-opt ts-dark" type="button" data-theme-set="dark" aria-pressed="false">
+        <span class="ts-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z"/></svg></span>
+        <span>داكن</span>
+      </button>
+    </div>`;
+}
 
 function navLink(href, label, active, icon) {
   return `<a class="nav-link${active ? ' is-active' : ''}" href="${e(href)}">
@@ -84,7 +104,7 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, body, active, nav, userName, actions, tabs, eyebrow, plain, live }) {
+function shell({ title, subtitle, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live }) {
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
   const q = clinic ? '?' + clinic[0] : '';
@@ -104,19 +124,23 @@ ${THEME_SCRIPT}
 </head>
 <body data-user="${e(userName || '')}"${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
 <div class="app${plain ? ' app-plain' : ''}">
-  ${plain ? '' : `<aside class="rail">
-    <a class="rail-brand" href="/dashboard" aria-label="Bot Studio"><span class="rail-mark">BS</span></a>
+  ${plain ? '' : `<aside class="rail side">
+    <a class="rail-brand" href="/dashboard" aria-label="Bot Studio">
+      <span class="rail-mark">BS</span>
+      <span class="rail-brand-text"><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
+    </a>
     <nav class="rail-nav">${rail}</nav>
     <div class="rail-foot">
-      <form method="post" action="/inbox/logout"><button class="rail-exit" type="submit" title="خروج">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
-      </button></form>
       <span class="rail-avatar" title="${e(userName || '')}">${e(initials(userName))}<i class="rail-avatar-dot"></i></span>
+      <span class="rail-who"><strong>${e(userName || 'المستخدم')}</strong><small>${e(roleLabel || '')}</small></span>
+      <form method="post" action="/inbox/logout"><button class="rail-exit" type="submit" title="خروج" aria-label="خروج">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
+      </button></form>
     </div>
   </aside>`}
   <main class="main">
     ${tabsBar(tabs)}
-    <header class="page-head">
+    <header class="page-head top">
       <div class="page-head-main">
         <span class="head-icon">${ICON[key === 'agents' ? 'bot' : (RAIL.find((r) => r.key === key) || {}).icon] || ICON.grid}</span>
         <div class="page-head-text">
@@ -125,7 +149,7 @@ ${THEME_SCRIPT}
           ${subtitle ? `<p class="page-sub">${e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}<button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${viewControls()}<button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
         <span class="bell-count" data-bell-count hidden>0</span>
       </button>${actions || ''}</div>
@@ -149,6 +173,7 @@ ${THEME_SCRIPT}
 </div>
 <script src="/assets/app.js"></script>
 <script src="/assets/notif.js"></script>
+<script src="/assets/motion.js"></script>
 ${live ? '<script src="/assets/live.js"></script>' : ''}
 </body>
 </html>`;
@@ -174,7 +199,9 @@ ${THEME_SCRIPT}
     ${subtitle ? `<p class="auth-sub">${e(subtitle)}</p>` : ''}
     ${body}
   </div>
+  <div class="auth-foot">${viewControls()}</div>
   <script src="/assets/app.js"></script>
+  <script src="/assets/motion.js"></script>
 </body>
 </html>`;
 }
@@ -188,9 +215,9 @@ function card({ title, desc, body, className, actions }) {
 
 // key ties the number to the metrics layer so the live refresh can update it
 function stat(label, value, hint, key) {
-  return `<div class="stat">
+  return `<div class="stat kpi">
     <div class="stat-label">${e(label)}</div>
-    <div class="stat-value"${key ? ` data-live="${e(key)}"` : ''}>${e(value)}</div>
+    <div class="stat-value"${key ? ` data-live="${e(key)}"` : ''}${countAttr(value)}>${e(value)}</div>
     ${hint ? `<div class="stat-hint">${e(hint)}</div>` : ''}
   </div>`;
 }
@@ -199,9 +226,9 @@ function stat(label, value, hint, key) {
 function band(items) {
   const list = (items || []).filter(Boolean);
   if (!list.length) return '';
-  return `<div class="band">${list.map((item) => `<div class="stat band-stat">
+  return `<div class="band kpis">${list.map((item) => `<div class="stat kpi band-stat">
     <div class="stat-label">${e(item.label)}${item.unit ? `<span class="kpi-unit">${e(item.unit)}</span>` : ''}</div>
-    <div class="stat-value"${item.liveKey ? ` data-live="${e(item.liveKey)}"` : ''}>${e(item.value)}</div>
+    <div class="stat-value"${item.liveKey ? ` data-live="${e(item.liveKey)}"` : ''}${countAttr(item.value)}>${e(item.value)}</div>
     ${item.delta ? `<div class="kpi-meta"><span class="kpi-delta is-${item.tone || 'flat'}">${e(item.delta)}</span>${item.prev != null ? `<span class="kpi-prev">عن السابق ${e(item.prev)}</span>` : ''}</div>` : ''}
   </div>`).join('')}</div>`;
 }
@@ -255,7 +282,7 @@ function sparkline(values, opts) {
     return x.toFixed(1) + ',' + y.toFixed(1);
   });
   return '<svg class="kpi-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h +
-    '" aria-hidden="true"><polyline points="' + points.join(' ') +
+    '" aria-hidden="true"><polyline class="chart-line" points="' + points.join(' ') +
     '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 }
 
@@ -271,7 +298,7 @@ function kpi(spec) {
     : '<span class="' + cls + '">' + e(text) + '</span>');
   return `<div class="stat kpi">
     <div class="stat-label">${e(spec.label)}${spec.unit ? `<span class="kpi-unit">${e(spec.unit)}</span>` : ''}</div>
-    <div class="stat-value"${spec.liveKey ? ` data-live="${e(spec.liveKey)}"` : ''}>${e(spec.value)}</div>
+    <div class="stat-value"${spec.liveKey ? ` data-live="${e(spec.liveKey)}"` : ''}${countAttr(spec.value)}>${e(spec.value)}</div>
     <div class="kpi-meta">
       ${delta ? live(spec.deltaKey, delta, 'kpi-delta is-' + tone) : '<span class="kpi-delta is-flat">—</span>'}
       ${spec.prev != null ? `<span class="kpi-prev">عن الفترة السابقة ${live(spec.prevKey, spec.prev, 'kpi-prev-value')}</span>` : ''}
@@ -279,6 +306,22 @@ function kpi(spec) {
     ${spec.series ? sparkline(spec.series) : ''}
     ${spec.hint ? `<div class="stat-hint">${e(spec.hint)}</div>` : ''}
   </div>`;
+}
+
+// A figure counts up from zero when it is a plain number; anything else (a
+// dash, a date, an Arabic word) is printed as it is.
+function countAttr(value) {
+  const text = String(value == null ? '' : value).replace(/,/g, '');
+  return /^\d+(\.\d+)?$/.test(text) ? ` data-count="${text}"` : '';
+}
+
+// A loading placeholder in the same shape as the content it stands in for, so a
+// slow query shows structure instead of an empty box.
+function skeleton(lines) {
+  const n = Math.max(1, Number(lines) || 2);
+  let out = '<div class="skeleton" aria-hidden="true">';
+  for (let i = 0; i < n; i++) out += '<div class="sk-line' + (i === n - 1 ? ' is-short' : '') + '"></div>';
+  return out + '</div>';
 }
 
 function badge(text, kind) {
@@ -316,7 +359,7 @@ function table(headers, rows, emptyText) {
   if (!clean.length) return `<div class="empty">${e(emptyText || 'لا يوجد شيء بعد.')}</div>`;
   return `<div class="table-wrap"><table class="table">
     <thead><tr>${headers.map((h) => `<th>${e(h)}</th>`).join('')}</tr></thead>
-    <tbody>${clean.join('')}</tbody>
+    <tbody data-stagger>${clean.join('')}</tbody>
   </table></div>`;
 }
 
@@ -350,4 +393,4 @@ function flash(req) {
   </div>`;
 }
 
-module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };

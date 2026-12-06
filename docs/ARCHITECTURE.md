@@ -1,0 +1,207 @@
+# Bot Studio — architecture
+
+**In one line.** A multi-tenant Arabic (RTL) WhatsApp booking and support platform for Gulf
+clinics: one Node process, one SQLite file, one design system, and every clinic's data kept
+apart from every other clinic's by a single scope rule.
+
+**ملخص بالعربي.** منصة واحدة تشغّل بوت واتساب لكل عيادة: عربي RTL من الأساس، قاعدة بيانات
+واحدة، وتصميم واحد. كل عيادة تشوف بياناتها بس، ومالك المنصة يشوف الكل. الملف ده يشرح وين
+كل حاجة، وما هي القواعد، وكيف تبني وتختبر.
+
+---
+
+## 1. One canonical structure
+
+```
+server.js                  the only entry point: middleware, routes, boot banner, timers
+seed.js                    creates the demo clinics (idempotent, --reset wipes first)
+public/
+  style.css                imports the five stylesheets below, in this order
+  css/fonts.css            IBM Plex Sans Arabic + Inter, embedded (works offline)
+  css/tokens.css           every colour, radius, space, size, shadow, duration
+  css/base.css             reset, type, the shell, and shared components
+  css/pages.css            blocks that belong to one or two screens
+  css/motion.css           the motion layer (design handover, plus a marked app section)
+  motion.js                count-up, stagger index, chart lengths, toasts, handoff
+  app.js                   theme switch, modals, toast dismissal, panel memory
+  notif.js, live.js, chat.js, sw.js   notifications, live numbers, web chat, service worker
+src/
+  db.js                    schema + additive migrations, in one place
+  store.js                 the single database handle
+  lib/                     the rules; nothing here renders HTML except views/
+  routes/                  one file per screen area; they read scope, call lib, render
+  views/                   layout.js (the shell and every shared component), inbound.js
+docs/ARCHITECTURE.md       this file
+test/                      one file per area; node:test, no framework
+```
+
+### Naming rules
+
+- **Files** are lower-case, hyphenated where two words are needed: `meta-hooks.js`,
+  `kapso-events.js`, `wa-diag.js`. A lib file is named after the concept it owns, not the screen
+  that uses it.
+- **One concept, one module.** WhatsApp sending, signatures and the inbound brain live in
+  `lib/whatsapp.js`. Provider payload shapes live in `lib/kapso-events.js`. The callback-URL
+  registration lives in `lib/meta-hooks.js`. If a second file needs the same fact, it imports it.
+- **Tables** are plural snake_case (`chat_sessions`, `knowledge_entries`); columns are singular
+  snake_case (`business_id`, `created_at`). Every tenant-owned table carries `business_id` and a
+  foreign key with `ON DELETE CASCADE`.
+- **Arabic in the UI, English in the code.** Identifiers, comments, log lines and the console
+  stay ASCII; every string a person reads is Arabic and lives next to the code that shows it.
+  The Windows console prints ASCII only, by rule.
+- **CSS** is BEM-ish but flat: `.card`, `.card-head`, `.msg`, `.msg-who`, state as `.is-active`,
+  `.is-busy`, `.is-danger`. No nesting deeper than two words.
+- **Tests** are named after the bug they would catch, in a sentence:
+  `a clinic cannot mark another clinic's conversation done`.
+
+### Where a new thing goes
+
+| The thing | Its home |
+| --- | --- |
+| A new screen | `src/routes/<area>.js` + a nav entry in `lib/staff.js` |
+| A new shared block | `views/layout.js` (component), `css/base.css` (style) |
+| A rule about data | `src/lib/<concept>.js`; routes never write SQL they could import |
+| A new column | an `add(...)` migration at the bottom of `src/db.js` |
+| A new channel provider | `PROVIDERS` in `lib/whatsapp.js` + a payload reader in `lib/kapso-events.js` |
+| A new animation | `css/motion.css`, using the tokens' easings; never an inline transition |
+| A new colour or size | `css/tokens.css` only |
+
+---
+
+## 2. The tenant and permission model
+
+Three principals, one rule.
+
+| Principal | Session key | Sees | How they log in |
+| --- | --- | --- | --- |
+| Platform owner | `session.admin` | every clinic, every conversation | password (`ADMIN_PASSWORD`) |
+| Clinic staff | `session.staffBusinessId` (+ `staffId`, `staffName`, `staffOwner`) | only their clinic | clinic serial + a phone on file |
+| Client portal | `session.portalBusinessId` | only their clinic's settings, hours, services, bookings | clinic serial + clinic phone |
+
+The rule is one function: **`staff.effectiveScope(db, req)`** returns
+`{ isAdmin, businessId, business, staffId, … }`, and **`staff.sessionInScope(db, scope, id)`**
+returns a conversation only when it belongs to `scope.businessId` (or the caller is the platform
+owner). Every route that takes an id in its URL goes through those two; a thread that is not the
+caller's answers exactly like a thread that does not exist.
+
+The owner may narrow his view to one clinic with `?clinic=<id>`; staff cannot move at all.
+Reads that cross clinics are only ever written by the owner's own pages (`/admin`,
+`/search` with no clinic chosen).
+
+---
+
+## 3. Request lifecycle
+
+```
+request
+  → security.headers            (nosniff, DENY framing, CSP, referrer)
+  → security.requireSameOrigin  (a cross-site POST is refused here, before any route)
+  → express.json/urlencoded     (raw body kept for webhook signatures)
+  → express-session             (httpOnly, sameSite=lax, secure over https)
+  → route                       reads scope → calls lib → renders a template
+  → views/layout.js             shell({…}) with the shared components
+```
+
+Route files never talk to the network directly: `lib/whatsapp.js` owns every outbound call and
+takes an injectable `fetchImpl`, which is how the tests assert URLs, headers and bodies without a
+network.
+
+The webhook (`/webhook/whatsapp`) is the one public write path. It accepts two payload shapes
+(Meta's and Kapso's v2), decides the shape from the payload, checks the signature header that
+arrived (`X-Hub-Signature-256` or `X-Webhook-Signature`), dedupes the delivery, and only then runs
+the brain.
+
+---
+
+## 4. Data
+
+One SQLite file, `data/botstudio.db`, opened once in `src/store.js`. Schema and migrations live in
+`src/db.js`: `CREATE TABLE IF NOT EXISTS` for new installs, then a list of additive `add(table,
+column, sql)` calls for existing ones. Nothing destructive is ever applied automatically.
+
+Ownership: every row that belongs to a clinic carries `business_id`. The exceptions are the
+platform's own tables (`users`, `channels` is per clinic, `webhook_seen` is keyed by message,
+`channel_events` carries `business_id` too). Deleting a clinic cascades.
+
+Secrets: channel tokens and app secrets are encrypted with AES-256-GCM (`lib/crypto.js`) and never
+read back to a screen; the UI shows only "محفوظ" plus the last four characters.
+
+---
+
+## 5. The design system
+
+Direction A, "عيادة": white cards on a soft grey-teal surface, one calm teal accent (`#0E7C86`),
+IBM Plex Sans Arabic, 13px card radii, hairline borders. Dark mode is a deep teal-black surface
+with a lighter teal accent. Arabic RTL is the default direction; Latin digits.
+
+- **Tokens** (`css/tokens.css`) are the only place a raw value is written, including the motion
+  easings and durations. Older screens use short aliases (`--brand`, `--radius`) that resolve to
+  the same values, so there is one palette and not two.
+- **Components** (`css/base.css`): the shell (250px sidebar with words, top bar, theme switch),
+  cards, KPI blocks, tables, forms, buttons, badges, chips, toasts, modals, empty states,
+  skeletons.
+- **Motion** (`css/motion.css` + `motion.js`, from the design handover): page entrance, sidebar
+  slide, KPI rise with a 30ms stagger, KPI count-up (only when the value changed), chart draw-in,
+  table-row stagger, hover/press, skeleton shimmer, toast in/hold/out with a timer bar, modal
+  scrim, handoff pop. The markup exposes the hooks the layer targets: `.side`, `.top`, `.kpi`,
+  `.chart-line`, `[data-stagger]`, `.sk`, `.scrim`, `.handoff-bar`, `.sysline`, `.msg.new`.
+- **Reduced motion**: everything collapses to a 120ms fade, counters jump to their final value,
+  charts draw complete, no shimmer. Verified by emulating `prefers-reduced-motion: reduce`.
+- **Theme** is chosen by the person, remembered in `localStorage`, and applied before first paint
+  by an inline script so there is no flash of the wrong mode.
+
+---
+
+## 6. Security controls (and where each lives)
+
+| Control | Where | Test |
+| --- | --- | --- |
+| Tenant isolation | `staff.effectiveScope`, `staff.sessionInScope` | a clinic cannot read or write another's thread |
+| Cross-site POST refusal | `security.requireSameOrigin` | a POST with a foreign Origin gets 403 |
+| Login rate limiting | `security.limiter` on `/admin/login`, `/inbox/login`, `/portal/login` | 11th attempt is 429 |
+| Constant-time password check | `security.safeEqual` | length and content differences |
+| Session cookie hardening | `express-session` options in `server.js` | httpOnly, sameSite, secure behind TLS |
+| Response headers + CSP | `security.headers` | nosniff, DENY, `frame-ancestors 'none'` |
+| Webhook signatures | `lib/whatsapp.js` (`verifySignature`, `verifyKapsoSignature`) | bad header 403, missing header 403 |
+| Delivery dedupe | `lib/dedupe.js` + `webhook_seen` | a repeat answers once, and is logged |
+| HTML escaping | `views/layout.js` `e()`, used for every interpolated value | a `<script>` in a message renders as text |
+| SQL safety | fixed column lists (`crm.js`, `botconfig.js`), bound parameters everywhere | a crafted field name cannot reach the SQL |
+| Secret handling | `lib/crypto.js`, `security.weakSettings()` at boot | defaults are named at boot, values never printed |
+
+Known limits, stated plainly: the CSP allows inline scripts because the app ships a small inline
+theme bootstrap, so escaping remains the primary XSS control; rate limiting is in-process (one
+instance, one SQLite file), so it does not survive a multi-process deployment.
+
+---
+
+## 7. Build and test story
+
+```
+npm ci                     # exact dependencies from package-lock.json
+npm test                   # node:test, no framework, no network
+npm run seed               # demo clinics, idempotent
+npm run reset              # wipe and reseed
+node server.js             # PORT, ADMIN_PASSWORD, SESSION_SECRET, CHANNEL_KEY, PUBLIC_BASE
+```
+
+- Every test file is runnable alone: `node --test test/security.test.js`.
+- Tests never touch the network: outbound calls take an injected `fetchImpl`; route tests spin a
+  real `http` server on port 0 against a temporary SQLite file.
+- `.env` is read by `lib/env.js` (real environment variables win). The boot banner names every
+  weak setting without printing any secret.
+- The console prints ASCII only, by rule; the Arabic belongs in the interface.
+
+---
+
+## 8. What is built, and what is not
+
+Built: the shell and design system on every existing screen, both modes; the motion layer; the
+security pass above; the owner's cross-clinic search; the WhatsApp provider layer (Meta or Kapso,
+one sender), the Kapso v2 payload reader, the one-press webhook registration, delivery dedupe and
+batching.
+
+Not built yet (the design exists, the screens do not): the businesses list, business detail,
+bookings list and day view, the review queue, support tickets, analytics, the settings screen with
+activation serials, and the client panel's hours/services/revenue screens beyond what the portal
+already has. Those are the next build item, screen by screen, against the same tokens and
+components.

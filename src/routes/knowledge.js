@@ -80,7 +80,7 @@ router.get('/', (req, res) => {
       desc: 'كل قاعدة تجمع معلومات البوت. اربطها بالبوت من هنا أو من محرر البوت.',
       body: `${cards ? `<div class="kb-grid">${cards}</div>` : '<div class="empty">ما فيه قواعد بعد. أنشئ أول قاعدة من تحت.</div>'}`,
     })}
-    <div class="modal-overlay" id="kb-new" hidden>
+    <div class="modal-overlay scrim" id="kb-new" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kb-new-title">
         <form method="post" action="${e(pages.link('/knowledge/create', scope))}">
           <div class="modal-head">

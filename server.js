@@ -9,9 +9,18 @@ const { e } = require('./src/views/layout');
 const bot = require('./src/lib/bot');
 const ai = require('./src/lib/ai');
 const llm = require('./src/lib/llm');
+const security = require('./src/lib/security');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+
+// Every response carries the same baseline headers, and every state-changing
+// request has to come from a page this app served. Both are here, not in the
+// routes, so no route can forget them.
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.use(security.headers);
+app.use(security.requireSameOrigin);
 
 // Keep the raw body: the WhatsApp webhook verifies Meta's signature over it.
 app.use(express.json({
@@ -21,11 +30,15 @@ app.use(express.json({
   },
 }));
 app.use(express.urlencoded({ extended: true }));
+// httpOnly keeps the cookie out of reach of any script; sameSite=lax keeps it
+// off cross-site requests; secure turns on by itself when the app is reached
+// over HTTPS (a tunnel terminates TLS in front of the process, hence proxy).
 app.use(session({
   secret: process.env.SESSION_SECRET || 'bot-studio-dev-secret',
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax' },
+  proxy: true,
+  cookie: { httpOnly: true, maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax', secure: 'auto' },
 }));
 if (process.env.QUERY_STATS) {
   const { getDb } = require('./src/store');
@@ -268,7 +281,13 @@ if (require.main === module) {
     console.log('');
     console.log('  Bot Studio is running: http://localhost:' + PORT);
     if (lan) console.log('  Same wifi:             http://' + lan + ':' + PORT);
-    console.log('  Owner panel:   http://localhost:' + PORT + '/admin   (password: ' + (process.env.ADMIN_PASSWORD || 'admin123') + ')');
+    console.log('  Owner panel:   http://localhost:' + PORT + '/admin');
+    const weak = security.weakSettings();
+    if (weak.length) {
+      console.log('');
+      console.log('  Before this is reachable from the internet:');
+      for (const line of weak) console.log('   - ' + line);
+    }
     console.log('  Client portal: http://localhost:' + PORT + '/portal');
     console.log('  Test chat:     http://localhost:' + PORT + '/chat');
     console.log('  Bot editor:    http://localhost:' + PORT + '/bot');

@@ -11,6 +11,7 @@ const staff = require('../lib/staff');
 const booking = require('../lib/booking');
 const waitlist = require('../lib/waitlist');
 const notifications = require('../lib/notifications');
+const security = require('../lib/security');
 const { inboundLine } = require('../views/inbound');
 
 const router = express.Router();
@@ -31,7 +32,10 @@ function loginPage(req) {
 
 router.get('/login', (req, res) => res.send(loginPage(req)));
 
-router.post('/login', (req, res) => {
+// A serial plus a phone number is guessable at volume, so the login is limited.
+const loginLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 20 });
+
+router.post('/login', loginLimit, (req, res) => {
   const db = getDb();
   const result = staff.loginStaff(db, req.body.serial, req.body.phone);
   if (!result.ok) {
@@ -207,7 +211,7 @@ router.get('/', (req, res) => {
 
 function bubbleFor(message) {
   const role = message.role === 'user' ? 'user' : message.role === 'staff' ? 'staff' : message.role === 'system' ? 'system' : 'bot';
-  if (role === 'system') return `<div class="msg-system">${e(message.body)}</div>`;
+  if (role === 'system') return `<div class="msg-system sysline">${e(message.body)}</div>`;
   const who = role === 'user' ? 'المريض' : role === 'staff' ? 'الاستقبال' : 'البوت';
   const cls = role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot';
   return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}${deliveryNote(message)}</span></div>`;
@@ -251,7 +255,7 @@ router.get('/c/:id', (req, res) => {
 
   const openHandoff = data.handoffs.find((h) => h.status === 'open') || null;
   const latestHandoff = data.handoffs[0] || null;
-  const handoffCard = latestHandoff ? `<section class="handoff-card">
+  const handoffCard = latestHandoff ? `<section class="handoff-card handoff-bar">
       <div class="handoff-head">
         <strong>ملخص التحويل</strong>
         ${openHandoff ? badge('مفتوح', 'warn') : badge('مقفول', 'muted')}
@@ -371,9 +375,12 @@ router.get('/c/:id', (req, res) => {
 router.post('/c/:id/reply', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
-  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
-  const result = crm.addStaffReply(db, req.params.id, scope.businessId, req.body.text, scope.staffName || scope.name);
+  const session = staff.sessionInScope(db, scope, req.params.id);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
+  // A thread that is not this clinic's answers exactly like one that does not
+  // exist: back to the inbox, with no detail about why.
+  if (!session) return res.redirect('/inbox');
+  const result = crm.addStaffReply(db, req.params.id, scope.businessId, req.body.text, scope.staffName || scope.name);
   if (!result) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نرسل الرد. اكتب نص أول.'));
 
   // On WhatsApp the reply has to leave through the Graph API, not just the thread.
@@ -417,10 +424,9 @@ router.post('/c/:id/bot', (req, res) => {
 router.post('/c/:id/handoff', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
-  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const session = staff.sessionInScope(db, scope, req.params.id);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!session) return res.redirect('/inbox');
-  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
   const handoff = db.prepare('SELECT * FROM handoffs WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(session.id);
   if (!handoff) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه تحويل في هذي المحادثة'));
 
@@ -440,10 +446,9 @@ router.post('/c/:id/handoff', (req, res) => {
 router.post('/c/:id/waitlist', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
-  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const session = staff.sessionInScope(db, scope, req.params.id);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!session) return res.redirect('/inbox');
-  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
   if (!session.customer_phone) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه رقم جوال لهذا المريض'));
 
   const added = waitlist.addEntry(db, session.business_id, {
@@ -459,10 +464,9 @@ router.post('/c/:id/waitlist', (req, res) => {
 router.post('/c/:id/bookings/:bid/cancel', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
-  const session = db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(req.params.id);
+  const session = staff.sessionInScope(db, scope, req.params.id);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!session) return res.redirect('/inbox');
-  if (scope.businessId && session.business_id !== scope.businessId) return res.redirect('/inbox');
 
   const result = booking.cancelBooking(db, req.params.bid, session.business_id, { actorStaffId: staff.viewerOf(scope).staffId });
   if (!result.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نلغي هذا الموعد'));

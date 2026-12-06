@@ -1,0 +1,133 @@
+/* ---------------------------------------------------------------------------
+   tokens.css — the design system's values, from design-tokens-v2.md (Direction
+   A). One place for every colour, radius, space, type size, shadow and motion
+   constant. Nothing else in the app writes a raw colour.
+
+   The names below are the design system's own names (accent, surface-3,
+   accent-line…). The short aliases at the bottom let older screens keep working
+   without a second vocabulary.
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* surfaces and ink */
+  --bg: #F3F7F8;
+  --surface: #FFFFFF;
+  --surface-2: #FAFCFC;
+  --surface-3: #F1F6F7;
+  --ink: #0C2A32;
+  --ink-2: #2E4E56;
+  --muted: #6B8489;
+  --muted-2: #8CA1A5;
+  --line: #E1E9EB;
+  --line-soft: #EDF3F4;
+
+  /* the one accent */
+  --accent: #0E7C86;
+  --accent-ink: #075A62;
+  --accent-soft: #E7F3F4;
+  --accent-soft-2: #F2F9F9;
+  --accent-line: #BFE0E2;
+
+  /* meaning, only for meaning */
+  --ok: #0F7A56;      --ok-soft: #E7F4EE;      --ok-line: #C6E6D8;
+  --warn: #9A6410;    --warn-soft: #FBF3E2;    --warn-line: #EEDCB5;
+  --danger: #AB332A;  --danger-soft: #FBEBE9;  --danger-line: #F0CFCB;
+  --info: #2A5FA8;    --info-soft: #EAF1FA;
+
+  /* depth */
+  --sh-1: 0 1px 2px rgba(12, 42, 50, .05);
+  --sh-2: 0 1px 2px rgba(12, 42, 50, .04), 0 4px 12px -4px rgba(12, 42, 50, .06);
+  --sh-hover: 0 2px 3px rgba(12, 42, 50, .05), 0 10px 24px -8px rgba(12, 42, 50, .14);
+  --sh-pop: 0 12px 32px -12px rgba(12, 42, 50, .18), 0 2px 6px rgba(12, 42, 50, .05);
+
+  /* shape */
+  --r-xl: 16px; --r-lg: 13px; --r-md: 10px; --r-sm: 8px; --r-chip: 6px; --r-pill: 999px;
+
+  /* space: the 4/6/8/10/12/14/16/20/24 scale */
+  --s1: 4px; --s2: 6px; --s3: 8px; --s4: 10px; --s5: 12px;
+  --s6: 14px; --s7: 16px; --s8: 20px; --s9: 24px;
+
+  /* type */
+  --f: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --fn: "Inter", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-kpi: 28px; --fs-title: 19px; --fs-card: 13.5px; --fs-body: 12.5px;
+  --fs-meta: 10.5px; --fs-chip: 10.8px;
+  --lh: 1.6;
+
+  /* motion (motion.css reads these) */
+  --ease-std: cubic-bezier(.2, 0, 0, 1);
+  --ease-in: cubic-bezier(.16, 1, .3, 1);
+  --ease-out: cubic-bezier(.4, 0, 1, 1);
+  --ease-pop: cubic-bezier(.34, 1.4, .64, 1);
+  --d-fast: 140ms; --d-base: 240ms; --d-enter: 320ms; --d-exit: 160ms; --d-pop: 420ms;
+
+  /* the sidebar is a light surface in this direction, not a dark rail */
+  --rail-bg: var(--surface);
+  --rail-ink: var(--muted);
+  --rail-ink-strong: var(--accent-ink);
+  --rail-line: var(--line-soft);
+}
+
+html[data-theme="dark"] {
+  --bg: #0A1418;
+  --surface: #101E23;
+  --surface-2: #14252B;
+  --surface-3: #163038;
+  --ink: #E8F1F2;
+  --ink-2: #B9CBCE;
+  --muted: #8AA0A4;
+  --muted-2: #71898D;
+  --line: #1D3238;
+  --line-soft: #182A2F;
+
+  --accent: #41BAC4;
+  --accent-ink: #7BD3DA;
+  --accent-soft: #12312F;
+  --accent-soft-2: #0E262A;
+  --accent-line: #1F4A4E;
+
+  --ok: #48C79A;      --ok-soft: #102C25;      --ok-line: #1D4638;
+  --warn: #E0B063;    --warn-soft: #2A2317;    --warn-line: #3E3320;
+  --danger: #F08A7E;  --danger-soft: #2C1A18;  --danger-line: #45251F;
+  --info: #7FA9E8;    --info-soft: #131F2E;
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --sh-2: 0 2px 10px -2px rgba(0, 0, 0, .5);
+  --sh-hover: 0 2px 10px -2px rgba(0, 0, 0, .6);
+  --sh-pop: 0 16px 40px -16px rgba(0, 0, 0, .7);
+
+  --rail-bg: var(--surface);
+  --rail-ink: var(--muted);
+  --rail-ink-strong: var(--accent-ink);
+  --rail-line: var(--line-soft);
+}
+
+/* Aliases: the screens written before the design system use these names. They
+   resolve to the same values, so there is one palette, not two. */
+:root, html[data-theme="dark"] {
+  --brand: var(--accent);
+  --brand-strong: var(--accent-ink);
+  --brand-soft: var(--accent-soft);
+  --brand-ring: var(--accent-line);
+  --on-brand: #FFFFFF;
+  --radius: var(--r-lg);
+  --radius-sm: var(--r-md);
+  --radius-lg: var(--r-xl);
+  --radius-pill: var(--r-pill);
+  --hair: 1px;
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
+  --shadow-pop: var(--sh-pop);
+  --font: var(--f);
+  --font-mono: var(--fn);
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 12.5px;
+  --fs-md: 13.5px;
+  --fs-lg: 17px;
+  --fs-xl: 19px;
+  --fs-2xl: 26px;
+  --dur-1: 120ms; --dur-2: 160ms; --dur-3: 240ms; --dur-4: 320ms;
+  --stagger: 35ms;
+}
+html[data-theme="dark"] { --on-brand: #04191B; }

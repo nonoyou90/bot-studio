@@ -29,14 +29,22 @@
     }, 4200 + i * 200);
   });
 
-  var btn = document.querySelector('[data-theme-toggle]');
-  if (btn) {
-    btn.addEventListener('click', function () {
-      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', cur);
-      try { localStorage.setItem('bs-theme', cur); } catch (e) {}
+  // Theme: two explicit choices rather than a toggle, so the control always
+  // shows which mode is on.
+  function paintTheme(mode) {
+    document.documentElement.setAttribute('data-theme', mode);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-set]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-set') === mode ? 'true' : 'false');
     });
   }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-set]'), function (b) {
+    b.addEventListener('click', function () {
+      var mode = b.getAttribute('data-theme-set') === 'dark' ? 'dark' : 'light';
+      paintTheme(mode);
+      try { localStorage.setItem('bs-theme', mode); } catch (e) {}
+    });
+  });
+  paintTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
   // Secondary blocks stay the way this user left them, per page and per block.
   var who = document.body.getAttribute('data-user') || '';

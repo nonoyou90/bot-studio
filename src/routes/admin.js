@@ -6,10 +6,13 @@ const { e, shell, authShell, card, stat, badge, field, input, textarea, select, 
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 
+const security = require('../lib/security');
+
 const router = express.Router();
 
 const ADMIN_NAV = (active) => [
   navLink('/admin', 'لوحة التحكم', active === 'home', ICON.grid),
+  navLink('/search', 'بحث شامل', active === 'search', ICON.search),
   navLink('/inbox', 'المحادثات', active === 'inbox', ICON.chat),
   navLink('/customers', 'المرضى', active === 'customers', ICON.grid),
   navLink('/bot', 'محرر البوت', active === 'bot', ICON.bot),
@@ -105,9 +108,14 @@ router.get('/login', (req, res) => {
   }));
 });
 
-router.post('/login', (req, res) => {
+// A password guess costs time: ten tries per fifteen minutes per address, and
+// the comparison is constant time so a wrong password reveals nothing about how
+// wrong it was.
+const loginLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 10 });
+
+router.post('/login', loginLimit, (req, res) => {
   const expected = process.env.ADMIN_PASSWORD || 'admin123';
-  if (String(req.body.password || '') === expected) {
+  if (security.safeEqual(req.body.password || '', expected)) {
     req.session.admin = true;
     return res.redirect('/admin');
   }
