@@ -27,6 +27,9 @@ const STATUS = {
 };
 
 function chipOf(status) {
+  // A confirmed booking is the normal case; printing it on every row turns the
+  // column into decoration. Only a state that is not the default gets a chip.
+  if (status === 'confirmed') return '';
   const meta = STATUS[status] || { label: status, chip: 'neu' };
   return `<span class="chip ${meta.chip}"><span class="d"></span>${e(meta.label)}</span>`;
 }

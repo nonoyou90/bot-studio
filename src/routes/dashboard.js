@@ -84,8 +84,6 @@ router.get('/', (req, res) => {
     </div>
     <div class="decision-grid">${topCards.map((card) => `<article class="decision-card is-compact">
       <h3>${e(card.title)}</h3>
-      <div class="decision-number">${e(card.number)}</div>
-      <div class="decision-sub">${e(card.numberLabel)}</div>
       <p class="decision-why">${e(card.why)}</p>
       <div class="btn-row decision-actions">
         ${card.action ? `<form method="post" action="${e(pages.link('/reports/decisions/act', scope))}">
@@ -100,8 +98,9 @@ router.get('/', (req, res) => {
     </article>`).join('')}</div>
   </section>` : '';
 
-  const statusOf = (row) => (row.status === 'needs' ? badge('\u064a\u062d\u062a\u0627\u062c \u062a\u062f\u062e\u0644\u0643', 'warn')
-    : row.status === 'done' ? badge('\u062a\u0645', 'ok') : badge('\u0645\u0641\u062a\u0648\u062d\u0629', 'muted'));
+  // Only a row that needs a person carries a word; "تم" on every line is a column
+  // of identical chips that says nothing.
+  const statusOf = (row) => (row.status === 'needs' ? badge('\u064a\u062d\u062a\u0627\u062c \u062a\u062f\u062e\u0644\u0643', 'warn') : '');
 
   const recentList = recent.slice(0, 5).map((row) => `<a class="mini-row" href="${e(pages.link('/inbox', scope, { session: row.id }))}">
     <span class="mini-main">
@@ -133,7 +132,7 @@ router.get('/', (req, res) => {
     <div class="card-b">${upcoming.length ? `<div class="panel-list">${upcoming.map((row) => `<div class="panel-row">
         <b>${e(row.patient_name)} · ${e(row.service_name)}</b>
         <span class="v">${e(whenLabel(row.start_at))} · ${e(row.doctor_name)}</span>
-        ${row.status === 'pending' ? '<span class="chip acc">بانتظار التأكيد</span>' : '<span class="chip ok">مؤكد</span>'}
+        ${row.status === 'pending' ? '<span class="chip acc">بانتظار التأكيد</span>' : ''}
       </div>`).join('')}</div>`
       : '<div class="empty fill"><b>لا مواعيد قادمة</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>'}</div>
   </section>`;
@@ -170,17 +169,18 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
-    ${band([
-      { label: 'محادثات اليوم', value: String(report.conversations), liveKey: 'conversations' },
-      { label: 'يحتاج تدخلك', value: String(live.needs), liveKey: 'needs' },
-      { label: 'مفتوحة الآن', value: String(live.open_sessions), liveKey: 'open_sessions' },
-      { label: 'حجوزات اليوم', value: String(report.bookings.confirmed), liveKey: 'confirmed' },
-    ])}
+    <div class="head-facts">
+      <span>محادثات اليوم <b data-live="conversations">${e(String(report.conversations))}</b></span>
+      <span>يحتاج تدخلك <b data-live="needs">${e(String(live.needs))}</b></span>
+      <span>مفتوحة الآن <b data-live="open_sessions">${e(String(live.open_sessions))}</b></span>
+      <span>حجوزات اليوم <b data-live="confirmed">${e(String(report.bookings.confirmed))}</b></span>
+    </div>
     ${report.conversations === 0
       ? `<div class="flash flash-info">ما فيه محادثات اليوم بعد. أول ما يراسل عميل، اللي يحتاج تدخلك يطلع هنا.</div>`
       : ''}
     ${cols(
       `${decisionBlock}
+      ${upcomingCard}
       ${panel({
         key: 'setup',
         title: '\u062e\u0637\u0648\u0627\u062a \u0627\u0644\u062a\u0634\u063a\u064a\u0644',
@@ -189,7 +189,7 @@ router.get('/', (req, res) => {
       })}`,
       `${card({
         title: '\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643 \u0648\u0627\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645',
-        desc: state.plan.name + ' \u2014 ' + state.label,
+        desc: state.plan.name + ' \u00b7 ' + state.label,
         body: `<div class="usage-line">
         <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
         <div class="usage-text">${e(String(state.used.conversations))} \u0645\u0646 ${e(String(state.limits.conversations))} \u0645\u062d\u0627\u062f\u062b\u0629</div>
@@ -202,9 +202,9 @@ router.get('/', (req, res) => {
         desc: '',
         actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">\u0643\u0644 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a</a>`,
         body: recentList || '<div class="empty">\u0645\u0627 \u0641\u064a\u0647 \u0645\u062d\u0627\u062f\u062b\u0627\u062a \u0628\u0639\u062f.</div>',
-      })}`
-    )}
-    <div class="row2" style="margin-top:var(--s5)">${upcomingCard}${weekCard}</div>`,
+      })}
+      ${weekCard}`
+    )}`,
   }));
 });
 

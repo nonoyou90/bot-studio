@@ -241,7 +241,17 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .decision-card.is-thin { padding: var(--s3); }
 .decision-number { font-size: var(--fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
 .decision-sub { font-size: var(--fs-xs); color: var(--muted); }
-.decision-why { font-size: var(--fs-sm); color: var(--ink-2); }
+.decision-why {
+  font-size: var(--fs-sm); color: var(--ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* The header's readings: one quiet line of numbers, no boxes. */
+.head-facts {
+  display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5);
+  font-size: var(--fs-sm); color: var(--muted);
+  padding-bottom: var(--s3); border-bottom: var(--hair) solid var(--line);
+}
+.head-facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
 .decision-facts { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
 .decision-actions { display: flex; gap: 6px; margin-top: auto; }
 
