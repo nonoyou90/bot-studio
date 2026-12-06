@@ -91,6 +91,7 @@ const ACTIVE_TO_RAIL = {
   channels: 'connections', connections: 'connections',
   reports: 'pages', campaigns: 'pages', billing: 'pages', onboarding: 'pages',
   portal: 'pages', admin: 'pages', new: 'pages',
+  integrations: 'integrations',
 };
 
 function railKey(active) {

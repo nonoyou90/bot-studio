@@ -1,6 +1,8 @@
 'use strict';
 const crm = require('./crm');
 const notifications = require('./notifications');
+const mailEvents = require('./mail/events');
+const calendar = require('./calendar');
 const { nowParts, weekdayOf, toMinutes, fromMinutes } = require('./time');
 
 function getBusiness(db, businessId) {
@@ -76,7 +78,7 @@ function nextOpenDays(db, { businessId, doctorId, durationMinutes, count, nowOve
 function createBooking(db, opts) {
   const {
     businessId, doctorId, serviceId, patientName, patientPhone,
-    date, time, source = 'chat', notes = null, nowOverride,
+    date, time, source = 'chat', notes = null, nowOverride, patientEmail = null,
   } = opts;
 
   const service = db.prepare('SELECT * FROM services WHERE id = ? AND business_id = ?').get(serviceId, businessId);
@@ -94,9 +96,10 @@ function createBooking(db, opts) {
   const endAt = `${date} ${slot.end}`;
   try {
     const info = db.prepare(
-      `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`
-    ).run(businessId, doctorId, serviceId, patientName, patientPhone, startAt, endAt, source, notes);
+      `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, patient_email, start_at, end_at, status, source, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`
+    ).run(businessId, doctorId, serviceId, patientName, patientPhone,
+      patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, source, notes);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
     const customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
     notifications.emit(db, businessId, {
@@ -109,6 +112,21 @@ function createBooking(db, opts) {
       patientName,
       serviceName: service.name,
     }, { dedupeKey: 'booking:' + booking.id, actorStaffId: opts.actorStaffId });
+    // The confirmation went out on WhatsApp above, where it always goes. Email is
+    // the copy and the reminder, it runs after the booking is safe, and a mail
+    // server having a bad morning cannot cost the patient their appointment.
+    try {
+      mailEvents.bookingCreated(db, businessId, booking);
+    } catch (err) {
+      console.error('[mail] booking hook failed:', err.message);
+    }
+    // Same rule for the calendar: the booking is already committed, and the event
+    // is a copy of it that can fail on its own.
+    try {
+      calendar.bookingCreated(db, businessId, booking);
+    } catch (err) {
+      console.error('[calendar] booking hook failed:', err.message);
+    }
     return { ok: true, booking, service, doctor, customer };
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
@@ -178,6 +196,16 @@ function rescheduleBooking(db, opts) {
     patientName: moved.patient_name,
     serviceName: moved.service_name,
   }, { dedupeKey: 'reschedule:' + moved.id + ':' + startAt, actorStaffId: opts.actorStaffId });
+  try {
+    mailEvents.bookingRescheduled(db, businessId, moved, row);
+  } catch (err) {
+    console.error('[mail] reschedule hook failed:', err.message);
+  }
+  try {
+    calendar.bookingMoved(db, businessId, moved);
+  } catch (err) {
+    console.error('[calendar] reschedule hook failed:', err.message);
+  }
   return { ok: true, booking: moved, previous: row };
 }
 
@@ -196,6 +224,16 @@ function cancelBooking(db, bookingId, businessId, options) {
     href: '/waitlist',
     patientName: row.patient_name,
   }, { dedupeKey: 'cancellation:' + bookingId, actorStaffId: opts.actorStaffId });
+  try {
+    mailEvents.bookingCancelled(db, row.business_id, row);
+  } catch (err) {
+    console.error('[mail] cancel hook failed:', err.message);
+  }
+  try {
+    calendar.bookingCancelled(db, row.business_id, row);
+  } catch (err) {
+    console.error('[calendar] cancel hook failed:', err.message);
+  }
 
   // The freed slot goes to the waitlist, unless the caller is a bulk cleanup.
   let recovery = null;

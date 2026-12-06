@@ -171,7 +171,36 @@ function parseTime(input) {
   return null;
 }
 
+// A clinic writes a booking as a wall-clock time in its own timezone ('2026-12-07
+// 16:30'). A reminder needs the instant that corresponds to, so a mail that goes
+// out at 16:30 minus a day lands a day before the appointment wherever the clinic
+// is. Two passes settle the daylight-saving edge.
+function tzOffsetMs(instant, timezone) {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+  const parts = {};
+  for (const part of dtf.formatToParts(new Date(instant))) parts[part.type] = part.value;
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+    Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
+  return asUtc - instant;
+}
+
+function toInstant(wall, timezone) {
+  const text = String(wall || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(text)) return null;
+  const naive = Date.parse(text.replace(' ', 'T').slice(0, 16) + ':00Z');
+  if (!Number.isFinite(naive)) return null;
+  if (!timezone) return new Date(naive).toISOString();
+  let guess = naive;
+  for (let i = 0; i < 2; i += 1) guess = naive - tzOffsetMs(guess, timezone);
+  return new Date(guess).toISOString();
+}
+
 module.exports = {
+  toInstant,
   normalizeDigits, normalizeArabic, nowParts, weekdayOf, addDays, toMinutes,
   fromMinutes, formatDateAr, formatTimeAr, parseDate, parseTime, isValidDate, weekdayFromText,
   AR_WEEKDAYS, AR_MONTHS,

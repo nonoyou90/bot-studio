@@ -9,6 +9,7 @@ const {
 const booking = require('./booking');
 const insights = require('./insights');
 const notifications = require('./notifications');
+const mailEvents = require('./mail/events');
 
 const MAX_SLOTS_SHOWN = 8;
 
@@ -441,11 +442,22 @@ function parseChoiceIndex(text, length) {
 }
 
 // The read-back the patient approves before anything is created.
+// Email is only worth asking for when this clinic can actually send. A clinic
+// that never configured a sender never sees the question.
+function emailEnabled(db, biz) {
+  try {
+    return mailEvents.settings(db, biz.id).enabled;
+  } catch (err) {
+    return false;
+  }
+}
+
 function reviewSummary(ctx, b) {
   const service = ctx.services.find((s) => s.id === b.serviceId);
   const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
+  const emailLine = b.email ? `\nالبريد: ${b.email}` : '';
   return [
-    `أراجع معك:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}`,
+    `أراجع معك:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}${emailLine}`,
     'أحجز لك؟ (نعم / لا)',
   ];
 }
@@ -766,6 +778,23 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         state.step = 'slot';
         return ['تمام، سجلت جوالك.', retryText(db, biz, state, ctx)];
       }
+      // One short question, once, and only when it can lead somewhere. Any
+      // answer that is not an address moves straight on to the review.
+      if (!b.emailAsked && emailEnabled(db, biz)) {
+        b.emailAsked = true;
+        state.booking = b;
+        state.step = 'email';
+        return ['تحب يوصلك التأكيد والتذكير على بريدك؟ اكتب البريد، أو «تخطى».'];
+      }
+      state.step = 'confirm';
+      return reviewSummary(ctx, b);
+    }
+    case 'email': {
+      const typed = String(rawText).trim();
+      const looksLikeEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed);
+      b.email = looksLikeEmail ? typed.toLowerCase() : null;
+      b.emailAsked = true;
+      state.booking = b;
       state.step = 'confirm';
       return reviewSummary(ctx, b);
     }
@@ -777,7 +806,8 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       if (!RE_YES.test(text)) return null;
       const result = booking.createBooking(db, {
         businessId: biz.id, doctorId: b.doctorId, serviceId: b.serviceId,
-        patientName: b.name, patientPhone: b.phone, date: b.date, time: b.time, source: 'chat',
+        patientName: b.name, patientPhone: b.phone, patientEmail: b.email || null,
+        date: b.date, time: b.time, source: 'chat',
       });
       if (!result.ok) {
         if (result.error === 'slot_unavailable' || result.error === 'slot_taken') {

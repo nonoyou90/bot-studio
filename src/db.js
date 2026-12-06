@@ -668,6 +668,62 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_password_resets ON password_resets(address, state);
+
+-- One connection a clinic made to an outside service: a calendar, a mail sender.
+-- The secret column holds an encrypted JSON blob (tokens or an SMTP password) and
+-- is never selected into a page, a log or a report. One row per (clinic, kind,
+-- provider), so a clinic can hold its own Google account and its own SMTP.
+CREATE TABLE IF NOT EXISTS integrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'off',
+  account TEXT,
+  secret TEXT,
+  meta TEXT,
+  last_error TEXT,
+  last_checked_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, kind, provider)
+);
+CREATE INDEX IF NOT EXISTS ix_integrations ON integrations(business_id, kind);
+
+-- Everything the platform tried to send, and what the provider answered. The
+-- action that triggered a message never depends on this table succeeding.
+CREATE TABLE IF NOT EXISTS mail_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  booking_id INTEGER,
+  recipient TEXT NOT NULL,
+  subject TEXT,
+  sender TEXT,
+  state TEXT NOT NULL DEFAULT 'pending',
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_mail_log ON mail_log(business_id, created_at);
+
+-- Messages that must go out at a time that has not come yet: reminders above
+-- all. The row is the promise, so a restart, a crash or a night with the box off
+-- loses nothing: the sweep reads what is due from the table, not from memory.
+CREATE TABLE IF NOT EXISTS mail_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  dedupe_key TEXT NOT NULL UNIQUE,
+  recipient TEXT NOT NULL,
+  payload TEXT,
+  due_at TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'queued',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  sent_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_mail_queue_due ON mail_queue(state, due_at);
 `;
 
 function migrate(db) {
@@ -713,6 +769,18 @@ function migrate(db) {
   add('businesses', 'demo_seeded_at', 'demo_seeded_at TEXT');
   // Why the bot handed the conversation over, so the inbox can show it.
   add('handoffs', 'reason', 'reason TEXT');
+  // The clinic's own calendar, reflected on the booking it belongs to. 'off'
+  // means the clinic connected no calendar; 'pending' is a push in flight.
+  add('bookings', 'calendar_state', "calendar_state TEXT NOT NULL DEFAULT 'off'");
+  add('bookings', 'calendar_error', 'calendar_error TEXT');
+  add('bookings', 'calendar_event_id', 'calendar_event_id TEXT');
+  add('bookings', 'calendar_synced_at', 'calendar_synced_at TEXT');
+  // Email is the extra copy, never the confirmation itself: a booking carries
+  // whatever the patient chose to give us, and its own state for the screen.
+  add('bookings', 'patient_email', 'patient_email TEXT');
+  add('bookings', 'email_state', "email_state TEXT NOT NULL DEFAULT 'off'");
+  add('bookings', 'email_error', 'email_error TEXT');
+  add('mail_log', 'booking_id', 'booking_id INTEGER');
   // What the clinic answers about insurance. Empty means the bot says plainly
   // that it does not know instead of guessing.
   add('businesses', 'insurance_info', 'insurance_info TEXT');

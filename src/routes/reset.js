@@ -14,6 +14,7 @@ const { getDb } = require('../store');
 const { e, authShell, flash } = require('../views/layout');
 const security = require('../lib/security');
 const ownerPassword = require('../lib/ownerPassword');
+const mail = require('../lib/mail');
 
 const router = express.Router();
 
@@ -62,7 +63,7 @@ router.get('/', (req, res) => {
 
 const requestLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 5 });
 
-router.post('/', requestLimit, (req, res) => {
+router.post('/', requestLimit, async (req, res) => {
   const db = getDb();
   const address = String(req.body.address || '').trim().toLowerCase();
   const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
@@ -79,15 +80,35 @@ router.post('/', requestLimit, (req, res) => {
   ).run(address, tokenHash(token), '+' + LIFE_MINUTES + ' minutes');
 
   const link = '/reset/' + token;
+  const absolute = String(req.protocol || 'http') + '://' + String(req.get('host') || 'localhost:3000') + link;
   const match = !known || known === address;
+
+  // If a sender is configured the link leaves in an email and stays off the
+  // screen. If none is, or the send failed, the screen keeps showing it: the
+  // owner must always have a way back into their own account.
+  let mailed = null;
+  if (match) {
+    try {
+      mailed = await mail.send(db, null, 'password_reset', address, { business: { name: 'Bot Studio' }, link: absolute });
+    } catch (err) {
+      mailed = { ok: false, error: err.message };
+    }
+  }
+  const sent = !!(mailed && mailed.ok);
+  const failed = !!(mailed && mailed.state === 'failed');
+
   res.send(authShell({
     title: 'تحقق من بريدك',
     subtitle: 'أرسلنا رابط تعيين كلمة المرور إذا كان البريد مسجّلاً على حساب المالك.',
-    body: `<div class="banner info" style="margin-bottom:12px"><span>ℹ</span><div>لا يوجد بريد مُعدّ في هذه النسخة، فالرابط يظهر هنا مرة واحدة بدل أن يصل رسالة. حين يُربط البريد، يصلك الرابط على بريدك نفسه ولا يظهر على الشاشة.</div></div>
-      ${match ? `<p class="muted" style="font-size:12.5px;margin-bottom:8px">الرابط صالح ٣٠ دقيقة ويعمل مرة واحدة:</p>
+    body: `${sent
+      ? '<div class="banner ok" style="margin-bottom:12px"><span>✓</span><div>أرسلنا رابط تعيين كلمة المرور على بريدك. الرابط يعمل مرة واحدة ولمدة ٣٠ دقيقة.</div></div>'
+      : `<div class="banner info" style="margin-bottom:12px"><span>ℹ</span><div>${failed
+        ? 'ما قدرنا نرسل الرسالة: ' + e(String(mailed.error || '').slice(0, 120)) + '. الرابط يظهر هنا مرة واحدة بدل الرسالة.'
+        : 'لا يوجد بريد مُعدّ في هذه النسخة، فالرابط يظهر هنا مرة واحدة بدل أن يصل رسالة. حين يُربط البريد، يصلك الرابط على بريدك نفسه ولا يظهر على الشاشة.'}</div></div>`}
+      ${match && !sent ? `<p class="muted" style="font-size:12.5px;margin-bottom:8px">الرابط صالح ٣٠ دقيقة ويعمل مرة واحدة:</p>
       <div class="serial" style="font-size:12px;letter-spacing:0;word-break:break-all;padding:12px"><a href="${e(link)}" style="color:var(--accent-ink);text-decoration:none">${e(link)}</a></div>
       <a class="btn btn-primary" href="${e(link)}" style="width:100%;margin-top:12px">تعيين كلمة مرور جديدة</a>`
-        : '<p class="muted" style="font-size:12.5px">إذا كان هذا البريد مسجّلاً على حساب العيادة فسيصلك رابط. تأكد من البريد الذي سجّلته العيادة عند التفعيل، أو تواصل مع الدعم.</p>'}
+        : match ? '' : '<p class="muted" style="font-size:12.5px">إذا كان هذا البريد مسجّلاً على حساب العيادة فسيصلك رابط. تأكد من البريد الذي سجّلته العيادة عند التفعيل، أو تواصل مع الدعم.</p>'}
       <p style="text-align:center;margin-top:14px"><a href="/admin/login" style="color:var(--accent);font-weight:600">رجوع لتسجيل الدخول</a></p>`,
   }));
 });

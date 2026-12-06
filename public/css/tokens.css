@@ -20,6 +20,10 @@
   --muted-2: #8CA1A5;
   --line: #E1E9EB;
   --line-soft: #EDF3F4;
+  /* The border every input, select and textarea draws. It was referenced by
+     .input from the first day and never defined, so every field in the product
+     rendered as bare text with no box around it. */
+  --line-strong: #C9D8DB;
 
   /* the one accent */
   --accent: #0E7C86;
@@ -79,6 +83,7 @@ html[data-theme="dark"] {
   --muted-2: #71898D;
   --line: #1D3238;
   --line-soft: #182A2F;
+  --line-strong: #27414A;
 
   --accent: #41BAC4;
   --accent-ink: #7BD3DA;

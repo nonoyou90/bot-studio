@@ -12,6 +12,10 @@ const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
 const { saveHours } = require('../lib/hours');
 const botconfig = require('../lib/botconfig');
+const integrations = require('../lib/integrations');
+const mail = require('../lib/mail');
+const calendar = require('../lib/calendar');
+const mailEvents = require('../lib/mail/events');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
@@ -29,6 +33,7 @@ const CLINIC_RAIL = [
   { key: 'revenue', href: '/clinic/revenue', label: 'الإيرادات والإحصاءات', icon: 'chart' },
   { key: 'support', href: '/clinic/support', label: 'الدعم الفني', icon: 'mail' },
   { key: 'settings', href: '/clinic/settings', label: 'الإعدادات', icon: 'bolt' },
+  { key: 'integrations', href: '/clinic/integrations', label: 'الربط والتكاملات', icon: 'panel' },
 ];
 
 function ctx(req, res) {
@@ -551,6 +556,22 @@ router.get('/team', (req, res) => {
 
 /* ------------------------------- bookings ------------------------------- */
 
+// Where a booking stands with the outside world, on the booking itself: the
+// calendar event and the email that were made from it, and the reason when
+// either failed. A booking with nothing connected shows nothing at all.
+function syncChips(row) {
+  const parts = [];
+  const cal = String(row.calendar_state || 'off');
+  if (cal === 'synced') parts.push('<span class="chip ok" title="التقويم محدّث">تقويم ✓</span>');
+  else if (cal === 'pending') parts.push('<span class="chip warn" title="جارٍ الإرسال للتقويم">تقويم …</span>');
+  else if (cal === 'failed') parts.push(`<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم ✕</span>`);
+  const mail = String(row.email_state || 'off');
+  if (mail === 'sent') parts.push('<span class="chip ok" title="وصلت رسالة البريد">بريد ✓</span>');
+  else if (mail === 'pending') parts.push('<span class="chip warn" title="جارٍ إرسال البريد">بريد …</span>');
+  else if (mail === 'failed') parts.push(`<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد ✕</span>`);
+  return parts.length ? parts.join(' ') : '<span class="muted">—</span>';
+}
+
 function bookingsView(c, view, tab, rows, counts, extra) {
   const { biz, today, db } = c;
   const seg = `<div class="seg">
@@ -561,12 +582,13 @@ function bookingsView(c, view, tab, rows, counts, extra) {
 
   if (view === 'list') {
     const body = rows.length
-      ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الموعد</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody data-stagger>${rows.map((row) => `<tr>
+      ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الموعد</th><th>السعر</th><th>الحالة</th><th>المزامنة</th><th>إجراءات</th></tr></thead><tbody data-stagger>${rows.map((row) => `<tr>
           <td><div class="cell"><span class="ava">${e(String(row.patient_name || '؟').slice(0, 1))}</span><b>${e(row.patient_name)}</b></div></td>
           <td>${e(row.service_name)}</td>
           <td>${e(whenLabel(row.start_at, today))}</td>
           <td class="svc-price">${e(num(row.price))}</td>
           <td>${statusChip(row.status)}</td>
+          <td>${syncChips(row)}</td>
           <td>${row.status === 'pending'
             ? `<form method="post" action="/clinic/bookings/${row.id}/confirm"><button class="btn btn-sm" type="submit">تأكيد</button></form>`
             : `<a class="btn btn-sm btn-ghost" href="/clinic/bookings?view=day&date=${e(row.start_at.slice(0, 10))}">اليوم</a>`}</td>
@@ -1047,6 +1069,250 @@ router.post('/settings', (req, res) => {
   }, scope.name);
   const message = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
   res.redirect('/clinic/settings?ok=' + encodeURIComponent(message));
+});
+
+/* --------------------------- integrations ------------------------------- */
+// What this clinic has connected to the outside world, and whether it works.
+// The screen never claims more than the product knows: mail is one of three
+// states, and the calendar says which route it is on and what it needs next.
+
+function stateChip(state, error) {
+  const map = {
+    working: ['ok', 'يعمل'],
+    unverified: ['warn', 'مضبوط، ما جرّبناه بعد'],
+    not_configured: ['', 'غير مضبوط'],
+    failing: ['err', 'فيه خطأ'],
+    connected: ['ok', 'متصل'],
+    error: ['err', 'خطأ'],
+    off: ['', 'غير متصل'],
+    pending: ['warn', 'قيد الإرسال'],
+  };
+  const pair = map[state] || ['', state];
+  const title = error ? ` title="${e(String(error).slice(0, 200))}"` : '';
+  return `<span class="chip ${pair[0]}"${title}>${e(pair[1])}</span>`;
+}
+
+router.get('/integrations', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  if (!scope.isOwner) return res.redirect('/clinic');
+
+  const mailRow = integrations.connectable(db, biz.id, 'email', 'smtp');
+  const mailState = mail.status(db, biz.id);
+  const conf = mailEvents.settings(db, biz.id);
+  const calRow = integrations.active(db, biz.id, 'calendar');
+  const googleReady = calendar.configured();
+  const testing = String(process.env.GOOGLE_OAUTH_TESTING || '') === 'true';
+  const secret = (mailRow && mailRow.secret) || {};
+  const calSecret = (calRow && calRow.secret) || {};
+
+  const mailCard = `<section class="card">
+    <div class="card-h"><h3>البريد الإلكتروني</h3><span class="sub">التأكيد والتذكير والإلغاء، من بريد العيادة</span>
+      <div class="r">${stateChip(mailState.state, mailState.last_error)}</div></div>
+    <div class="card-b">
+      ${mailState.state === 'working' ? `<div class="banner ok" style="margin-bottom:10px"><span>✓</span><div>آخر رسالة وصلت عبر ${e(mailState.sender ? mailState.sender.from : '')}.</div></div>` : ''}
+      ${mailState.state === 'failing' ? `<div class="banner err" style="margin-bottom:10px"><span>!</span><div>آخر محاولة فشلت: ${e(String(mailState.last_error || '').slice(0, 160))}. الحجوزات ما تأثرت، الرسالة بس ما طلعت.</div></div>` : ''}
+      ${mailState.state === 'unverified' ? '<div class="banner info" style="margin-bottom:10px"><span>ℹ</span><div>الإعدادات محفوظة، وما أرسلنا رسالة فعلية بعد. جرّب الإرسال تحت.</div></div>' : ''}
+      <form method="post" action="/clinic/integrations/email" class="form-grid" style="align-items:end">
+        <label class="field"><span class="field-label">خادم SMTP</span><input class="input input-ltr" name="host" dir="ltr" value="${e(secret.host || '')}" placeholder="smtp.provider.com"></label>
+        <label class="field"><span class="field-label">المنفذ</span><input class="input input-ltr" name="port" dir="ltr" value="${e(String(secret.port || 587))}"></label>
+        <label class="field"><span class="field-label">المستخدم</span><input class="input input-ltr" name="user" dir="ltr" value="${e(secret.user || '')}" autocomplete="off"></label>
+        <label class="field"><span class="field-label">كلمة المرور</span><input class="input input-ltr" name="pass" type="password" dir="ltr" placeholder="${secret.pass ? 'محفوظة — اتركها فاضية لتبقى' : ''}" autocomplete="new-password"></label>
+        <label class="field"><span class="field-label">اسم المرسل</span><input class="input" name="from_name" value="${e(secret.from_name || biz.name)}"></label>
+        <label class="field"><span class="field-label">بريد المرسل</span><input class="input input-ltr" name="from_address" dir="ltr" value="${e(secret.from_address || '')}" placeholder="clinic@example.com"></label>
+        <label class="field"><span class="field-label">التذكير قبل الموعد (ساعات)</span><input class="input input-ltr" name="reminder_hours" dir="ltr" value="${e(String(conf.reminder_hours || 24))}"></label>
+        <label class="field"><span class="field-label">بريد استقبال إشعارات الحجز</span><input class="input input-ltr" name="notify_address" dir="ltr" value="${e((mailRow && mailRow.meta && mailRow.meta.notify_address) || '')}" placeholder="front-desk@example.com"></label>
+        <label class="field" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-direction:row"><input type="checkbox" name="notify" value="1" ${conf.notify ? 'checked' : ''}><span class="field-label" style="margin:0">أرسل إشعار حجز جديد لهذا البريد</span></label>
+        <button class="btn btn-primary" type="submit" style="justify-self:start">حفظ إعدادات البريد</button>
+      </form>
+      <div class="row-actions" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <form method="post" action="/clinic/integrations/email/test"><input type="hidden" name="to" value="${e((mailRow && mailRow.account) || secret.from_address || '')}">
+          <button class="btn btn-sm" type="submit">إرسال رسالة تجريبية</button></form>
+        <form method="post" action="/clinic/integrations/email/disconnect"><button class="btn btn-sm btn-ghost" type="submit">فصل البريد</button></form>
+      </div>
+      <div class="hint-box" style="margin-top:10px">كلمة المرور تنحفظ مشفّرة، وما تُعرض على أي شاشة بعد الحفظ. البريد رسالة إضافية للتأكيد والتذكير، وتأكيد واتساب يبقى الأساسي.</div>
+    </div></section>`;
+
+  const saCard = `<section class="card">
+    <div class="card-h"><h3>تقويم جوجل — مسار التجربة</h3><span class="sub">حساب خدمة تشاركه العيادة معنا، بدون موافقة أو مراجعة</span>
+      <div class="r">${calRow && calRow.provider === 'google-service' ? stateChip(calRow.status, calRow.last_error) : stateChip('off')}</div></div>
+    <div class="card-b">
+      <ol class="steps" style="margin:0 0 10px;padding-inline-start:18px;font-size:12.5px;line-height:1.9">
+        <li>في Google Cloud: مشروع جديد، وفعّل <span class="code">Google Calendar API</span>.</li>
+        <li>أنشئ <b>حساب خدمة</b>، وأنشئ له مفتاح <span class="code">JSON</span> ونزّله.</li>
+        <li>الصق <span class="code">client_email</span> والمفتاح الخاص تحت.</li>
+        <li>في تقويم العيادة: الإعدادات ← مشاركة مع أشخاص معيّنين ← أضف نفس <span class="code">client_email</span> بصلاحية «إجراء تغييرات على الأحداث».</li>
+        <li>اضغط «اختبار التقويم». إذا رجع اسم التقويم، فالربط شغال.</li>
+      </ol>
+      <form method="post" action="/clinic/integrations/calendar/service" class="form-grid" style="align-items:end">
+        <label class="field"><span class="field-label">بريد حساب الخدمة</span><input class="input input-ltr" name="client_email" dir="ltr" value="${e(calSecret.client_email || '')}" placeholder="bot@project.iam.gserviceaccount.com"></label>
+        <label class="field"><span class="field-label">معرّف التقويم</span><input class="input input-ltr" name="calendar_id" dir="ltr" value="${e(calSecret.calendar_id || '')}" placeholder="clinic@group.calendar.google.com"></label>
+        <label class="field" style="grid-column:1/-1"><span class="field-label">المفتاح الخاص (من ملف JSON)</span>
+          <textarea class="input input-ltr" name="private_key" dir="ltr" rows="4" placeholder="${calSecret.private_key ? 'محفوظ — اتركه فاضياً ليبقى' : '-----BEGIN PRIVATE KEY-----'}"></textarea></label>
+        <button class="btn btn-primary" type="submit" style="justify-self:start">حفظ حساب الخدمة</button>
+      </form>
+      <div class="row-actions" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <form method="post" action="/clinic/integrations/calendar/test"><button class="btn btn-sm" type="submit">اختبار التقويم</button></form>
+        <form method="post" action="/clinic/integrations/calendar/disconnect"><button class="btn btn-sm btn-ghost" type="submit">فصل التقويم</button></form>
+      </div>
+      <div class="hint-box" style="margin-top:10px">هذا مسار التجربة (pilot): يشتغل لعميل واحد أو عشرة بدون انتظار مراجعة. مسار OAuth تحت يحل محله بعد مراجعة جوجل، وبنفس السلوك من ناحية الحجز.</div>
+    </div></section>`;
+
+  const oauthCard = `<section class="card">
+    <div class="card-h"><h3>تقويم جوجل — OAuth</h3><span class="sub">كل عيادة تربط حسابها بزر، بعد مراجعة جوجل</span>
+      <div class="r">${calRow && calRow.provider === 'google' ? stateChip(calRow.status, calRow.last_error) : stateChip('off')}</div></div>
+    <div class="card-b">
+      ${testing ? '<div class="banner warn" style="margin-bottom:10px"><span>⚠</span><div>التطبيق في وضع الاختبار عند جوجل: الحساب لازم يكون في قائمة المستخدمين التجريبيين، وإلا راح ترفض جوجل الربط. صلاحية التقويم تحتاج مراجعة قبل الاستخدام التجاري.</div></div>' : ''}
+      ${googleReady ? '<form method="get" action="/clinic/integrations/google/connect"><button class="btn btn-primary" type="submit">ربط حساب جوجل</button></form>'
+        : '<div class="banner info"><span>ℹ</span><div>غير مضبوط على هذه النسخة: يحتاج <span class="code">GOOGLE_CLIENT_ID</span> و <span class="code">GOOGLE_CLIENT_SECRET</span> من مشروع جوجل. المسار جاهز في الكود، ويشتغل أول ما ينضافوا.</div></div>'}
+      <div class="hint-box" style="margin-top:10px">الفصل يلغي التفويض عند جوجل ويمسح التوكن من عندنا، وما يبقى أي أثر له في السجلات.</div>
+    </div></section>`;
+
+  const recent = mail.recent(db, biz.id, 6);
+  const logCard = `<section class="card">
+    <div class="card-h"><h3>آخر الرسائل</h3><span class="sub">كل محاولة، ونتيجتها كما رجّعها المزوّد</span></div>
+    <div class="fill-body"><table class="tbl"><thead><tr><th>النوع</th><th>إلى</th><th>الحالة</th><th>الوقت</th></tr></thead>
+      <tbody>${recent.length ? recent.map((r) => `<tr>
+        <td>${e(r.kind)}</td><td class="code">${e(r.recipient)}</td>
+        <td>${r.state === 'sent' ? '<span class="chip ok">تم</span>' : r.state === 'skipped' ? '<span class="chip">لا مرسل</span>' : `<span class="chip err">فشل</span> <small class="muted">${e(String(r.error || '').slice(0, 60))}</small>`}</td>
+        <td class="num">${e(String(r.created_at || ''))}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">ما أرسلنا شي بعد.</td></tr>'}</tbody></table></div></section>`;
+
+  const body = `<div style="display:flex;flex-direction:column;gap:14px;flex:1;min-height:0">${mailCard}${saCard}${oauthCard}${logCard}</div>`;
+
+  res.send(page(c, { active: 'integrations', title: 'الربط والتكاملات', subtitle: 'البريد الإلكتروني وتقويم جوجل لهذي العيادة', body: flash(req) + body }));
+});
+
+function ownerOnly(req, res) {
+  const c = ctx(req, res);
+  if (!c) return null;
+  if (!c.scope.isOwner) { res.redirect('/clinic'); return null; }
+  return c;
+}
+
+router.post('/integrations/email', (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const { db, biz } = c;
+  const current = integrations.connectable(db, biz.id, 'email', 'smtp');
+  const secret = Object.assign({}, (current && current.secret) || {});
+  secret.host = String(req.body.host || '').trim();
+  secret.port = Number(req.body.port || 587);
+  secret.user = String(req.body.user || '').trim();
+  if (String(req.body.pass || '').length) secret.pass = String(req.body.pass);
+  secret.from_name = String(req.body.from_name || biz.name).trim();
+  secret.from_address = String(req.body.from_address || '').trim().toLowerCase();
+  const hours = Number(req.body.reminder_hours);
+  const ready = secret.host && secret.from_address;
+  integrations.save(db, biz.id, 'email', 'smtp', {
+    status: ready ? 'connected' : 'off',
+    account: secret.from_address || null,
+    secret,
+    meta: {
+      reminder_hours: Number.isFinite(hours) && hours > 0 ? hours : 24,
+      notify: String(req.body.notify || '') === '1',
+      notify_address: String(req.body.notify_address || '').trim() || secret.from_address || null,
+    },
+    last_error: ready ? null : 'الإعدادات ناقصة',
+  });
+  res.redirect('/clinic/integrations?ok=' + encodeURIComponent('تم حفظ إعدادات البريد.'));
+});
+
+router.post('/integrations/email/test', async (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const { db, biz } = c;
+  const to = String(req.body.to || '').trim();
+  if (!to) return res.redirect('/clinic/integrations?err=' + encodeURIComponent('حدد بريداً للاختبار.'));
+  const result = await mail.sendTest(db, biz.id, to);
+  const message = result.ok
+    ? 'الرسالة التجريبية طلعت. تحقق من الصندوق.'
+    : 'فشلت الرسالة: ' + String(result.error || '').slice(0, 120);
+  res.redirect('/clinic/integrations?' + (result.ok ? 'ok=' : 'err=') + encodeURIComponent(message));
+});
+
+router.post('/integrations/email/disconnect', (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  integrations.remove(c.db, c.biz.id, 'email', 'smtp');
+  res.redirect('/clinic/integrations?ok=' + encodeURIComponent('فصلنا البريد. الحجوزات ما تأثرت.'));
+});
+
+router.post('/integrations/calendar/service', (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const { db, biz } = c;
+  const current = integrations.connectable(db, biz.id, 'calendar', 'google-service');
+  const secret = Object.assign({}, (current && current.secret) || {});
+  secret.client_email = String(req.body.client_email || '').trim();
+  secret.calendar_id = String(req.body.calendar_id || '').trim();
+  if (String(req.body.private_key || '').trim()) secret.private_key = String(req.body.private_key).trim();
+  const ready = secret.client_email && secret.calendar_id && secret.private_key;
+  integrations.save(db, biz.id, 'calendar', 'google-service', {
+    status: ready ? 'connected' : 'off',
+    account: secret.calendar_id || null,
+    secret,
+    last_error: ready ? null : 'الإعدادات ناقصة',
+  });
+  res.redirect('/clinic/integrations?ok=' + encodeURIComponent('تم حفظ حساب الخدمة. اضغط «اختبار التقويم».'));
+});
+
+router.post('/integrations/calendar/test', async (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const result = await calendar.test(c.db, c.biz.id);
+  const message = result.ok
+    ? 'التقويم متاح' + (result.account ? ': ' + result.account : '') + '.'
+    : 'ما قدرنا نوصل التقويم: ' + String(result.error || '').slice(0, 140);
+  res.redirect('/clinic/integrations?' + (result.ok ? 'ok=' : 'err=') + encodeURIComponent(message));
+});
+
+router.post('/integrations/calendar/disconnect', async (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const row = integrations.active(c.db, c.biz.id, 'calendar');
+  // Revoking is best effort: the local row goes either way, so nothing is left
+  // behind that could still reach the clinic's calendar from here.
+  if (row && row.provider === 'google' && row.secret && row.secret.refresh_token) {
+    try {
+      await require('../lib/calendar/google').revoke(row.secret.refresh_token);
+    } catch (err) {
+      console.error('[calendar] revoke failed:', err.message);
+    }
+  }
+  integrations.remove(c.db, c.biz.id, 'calendar', row ? row.provider : 'google');
+  integrations.remove(c.db, c.biz.id, 'calendar', 'google-service');
+  res.redirect('/clinic/integrations?ok=' + encodeURIComponent('فصلنا التقويم ومسحنا المفاتيح.'));
+});
+
+router.get('/integrations/google/connect', (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  if (!calendar.configured()) return res.redirect('/clinic/integrations?err=' + encodeURIComponent('OAuth غير مضبوط على هذه النسخة.'));
+  const google = require('../lib/calendar/google');
+  const creds = calendar.credentials();
+  const redirectUri = String(req.protocol || 'http') + '://' + String(req.get('host')) + '/clinic/integrations/google/callback';
+  const state = require('crypto').randomBytes(16).toString('hex');
+  req.session.googleState = { state, businessId: c.biz.id };
+  res.redirect(google.authorizeUrl({ clientId: creds.clientId, redirectUri, state }));
+});
+
+router.get('/integrations/google/callback', async (req, res) => {
+  const c = ownerOnly(req, res); if (!c) return;
+  const stored = req.session.googleState || {};
+  const fail = (message) => res.redirect('/clinic/integrations?err=' + encodeURIComponent(message));
+  if (!stored.state || stored.state !== String(req.query.state || '')) return fail('الطلب ما يطابق الجلسة. ابدأ الربط من جديد.');
+  if (stored.businessId !== c.biz.id) return fail('الجلسة لعيادة ثانية.');
+  if (req.query.error) return fail('جوجل رفضت الربط: ' + String(req.query.error).slice(0, 80));
+  const google = require('../lib/calendar/google');
+  const creds = calendar.credentials();
+  const redirectUri = String(req.protocol || 'http') + '://' + String(req.get('host')) + '/clinic/integrations/google/callback';
+  const out = await google.exchangeCode({ clientId: creds.clientId, clientSecret: creds.clientSecret, redirectUri, code: String(req.query.code || '') });
+  delete req.session.googleState;
+  if (!out.ok) return fail('تبادل الكود فشل: ' + String(out.error || '').slice(0, 120));
+  integrations.save(c.db, c.biz.id, 'calendar', 'google', {
+    status: 'connected',
+    account: String(req.query.email || '') || null,
+    secret: {
+      refresh_token: out.refresh_token,
+      access_token: out.access_token,
+      expires_at: Date.now() + out.expires_in * 1000,
+      calendar_id: 'primary',
+    },
+  });
+  res.redirect('/clinic/integrations?ok=' + encodeURIComponent('تم ربط حساب جوجل. اضغط «اختبار التقويم».'));
 });
 
 module.exports = router;

@@ -220,9 +220,129 @@ Deferred on purpose, so it is on the record rather than discovered later:
   build has three. There is no table, no screen and no field anywhere for referral sources, so a
   fourth tab would be an empty screen dressed as a feature. It stays deferred until the data model
   exists; the other three tabs are backed by their own tables.
-- **Sending the reset link by email.** `POST /reset` issues a one-time, 30-minute token and shows the
-  link on screen, saying plainly that this build has no mail server rather than claiming an email
-  went out. A real deployment needs an email provider and a verified sender domain; the first thing
-  to wire is that sender, then the same token in the message body. Nothing else about the flow
-  changes, because the token, its hash, its expiry and its single use are already what they need to
-  be.
+- ~~**Sending the reset link by email.**~~ Built this round: `POST /reset` now sends the link through
+  whichever sender is configured and keeps the on-screen link as the fallback. See section 9.
+
+
+## 9. Integrations: mail and calendars
+
+Both integrations follow one shape, because they fail in the same way: a booking is written first,
+and the copy of it that leaves the building (an email, a calendar event) is made afterwards, from a
+row that already exists. Nothing outside the process can fail a booking, a reschedule or a
+cancellation.
+
+### 9.1 Where a connection lives
+
+One table, `integrations`, one row per `(business_id, kind, provider)`, where `kind` is `email` or
+`calendar`. The row holds the state (`off`, `connected`, `error`), the account or calendar it points
+at, a small `meta` object for settings that are not secrets, and `secret`, which is the encrypted
+blob: an SMTP password, a refresh token, a service-account private key.
+
+- `integrations.view()` is the only shape a page or a log receives. It never contains the secret and
+  never contains the ciphertext.
+- `integrations.connectable()` adds the decrypted secret, and is called only by the code that is
+  about to speak to the provider.
+- Disconnecting deletes the row, so the secret goes with it. The Google OAuth route also calls the
+  revoke endpoint first, best effort: if Google is unreachable, the local row still goes, so nothing
+  left here can reach the clinic's calendar.
+- The encryption key comes from the environment (`SECRET_KEY`), the same one the product already uses
+  for its other stored secrets. A deployment that loses that key has to reconnect both integrations;
+  that is the correct failure, not a bug.
+
+Tenant isolation is structural rather than a check that can be forgotten: the provider is resolved
+from `(business_id, kind)`, and the provider is handed nothing but that row's secret. A clinic cannot
+address another clinic's calendar because no code path passes a calendar id that did not come from
+its own row. `test/calendar.test.js` holds the two-tenant case in one database: two clinics, two
+providers, a booking in each, and neither provider ever sees the other's secret.
+
+### 9.2 Mail
+
+`src/lib/mail/` is the whole mail path.
+
+- `smtp.js` is the wire: a small SMTP client over `net`/`tls` with EHLO, STARTTLS, AUTH LOGIN and
+  `DATA`. It refuses to authenticate over a clear channel (`smtp_needs_tls`) rather than downgrade.
+- `index.js` resolves the sender: the clinic's own SMTP first, the platform default
+  (`BOTSTUDIO_SMTP_*`) only as a fallback. `send()` never throws and writes one `mail_log` row per
+  attempt: `sent`, `failed` with the provider's own words, or `skipped` when nothing is configured.
+- `templates.js` renders six Arabic messages, plain text plus a small RTL HTML alternative: booking
+  confirmation, reminder, cancellation, password reset, the clinic's new-booking notice, and a test
+  message.
+- `events.js` is what a booking does to mail: a copy to the patient if they gave an address, a notice
+  to the front desk if the clinic asked for one, and a reminder row.
+- `queue.js` is the reminder scheduler, and the reason a reminder survives a restart. A reminder is a
+  row in `mail_queue` with a `due_at`, not a timer in memory. A sweep runs at boot and every minute,
+  reads what is due, and sends it; the boot run is the catch-up. A process that was down across the
+  due time sends the overdue reminder on its first sweep. A send that keeps failing is retried three
+  times and then marked `failed` with the last reason.
+
+The patient's address is optional everywhere: the chat asks once, only when the clinic has a sender
+configured, and any answer that is not an address is a skip. The WhatsApp confirmation stays the
+primary confirmation; email is the copy and the reminder. The booking carries its own
+`email_state` and `email_error`, so the bookings list and the inbox show it on the row.
+
+### 9.3 Calendars, and the two Google routes
+
+`src/lib/calendar/index.js` is the interface: `bookingCreated`, `bookingMoved`, `bookingCancelled`,
+`test`. The booking code calls those four and knows nothing about providers. A provider implements
+`apply({secret, credentials, booking, business, action})` and `probe()`. Two are registered today,
+and the booking code did not change when the second one was added.
+
+**Route 1, service account (the pilot route, the default).** One Google Cloud project, one service
+account with the `calendar.events` role, and the clinic adds that account's address as someone who
+can change events on the calendar it wants bookings on. We store the calendar id. There is no consent
+screen, no app review and no user cap, so this is what a pilot clinic uses today. The token is an
+RS256 JWT the account signs for itself; `test/calendar.test.js` verifies the signature against the
+public key rather than trusting that it was built.
+
+**Route 2, OAuth per clinic (the sanctioned route, ready and gated).** Each clinic connects its own
+Google account from Settings. The code is complete: authorize URL, code exchange, refresh without a
+user present, revoke on disconnect. What gates it is Google's review, not our code:
+
+- `calendar.events` is a sensitive scope. Shipping it to real clinics needs brand verification plus a
+  sensitive-scope review: a homepage on a domain we own, a privacy policy on that domain, domain
+  ownership proof, and a demo video. Google's own estimates are 2-3 business days for brand and up to
+  10 business days for the scope review.
+- Testing status is not a workaround: 100 test users, but their refresh tokens expire after 7 days, so
+  a clinic would re-consent weekly. An unverified app in production has a hard lifetime cap of 100 new
+  users that cannot be reset.
+- The connect screen says plainly when the app is in testing mode (`GOOGLE_OAUTH_TESTING=true`) instead
+  of failing silently, and the callback reports Google's own refusal in words.
+
+A third route, `calendar.app.created`, is reported as non-sensitive because the app only manages a
+secondary calendar it created. It is not built. The interface does not design it out: it would be one
+more provider module and one line in the registry.
+
+### 9.4 Failure modes, and what each one looks like
+
+| What failed | What the clinic sees | What still works |
+| --- | --- | --- |
+| No mail sender configured | "غير مضبوط" | Bookings, WhatsApp confirmation, the on-screen reset link |
+| Sender configured, never used | "مضبوط، ما جرّبناه بعد" | Everything; the test button moves it to working |
+| SMTP auth or connection refused | "فيه خطأ" with the provider's code, `mail_log` row, `email_error` on the booking | The booking, every time |
+| SMTP without STARTTLS and a password set | `smtp_needs_tls`, no password sent | The booking |
+| Calendar not connected | `calendar_state = 'off'` | The booking |
+| Calendar token expired | Refreshed before the call, no user present | The booking |
+| Calendar returns 401 / revoked | `failed` with `google_unauthorized`; the clinic reconnects | The booking |
+| Calendar event deleted by hand | A later move re-creates it (404 on PATCH falls through to POST) | The booking |
+
+### 9.5 What a real deployment must configure
+
+- `SECRET_KEY`: encrypts every stored secret. Set it before the first clinic connects anything.
+- `PUBLIC_BASE`: the reset link and the OAuth redirect are absolute URLs.
+- Mail: either `BOTSTUDIO_SMTP_HOST`, `BOTSTUDIO_SMTP_PORT`, `BOTSTUDIO_SMTP_USER`,
+  `BOTSTUDIO_SMTP_PASS`, `BOTSTUDIO_SMTP_FROM` for the platform default, or per-clinic SMTP from the
+  settings screen. A domain you control with SPF, DKIM and DMARC is the real gate on deliverability,
+  not the provider: Resend, Mailgun, Brevo and Mailjet all speak SMTP.
+- Calendar: for the pilot route, nothing in the environment; the clinic supplies the service-account
+  JSON and calendar id. For OAuth, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the redirect URI
+  `https://<host>/clinic/integrations/google/callback` registered in the Google project.
+- `GOOGLE_OAUTH_TESTING=true` while the app is unverified, so the connect screen tells the truth.
+
+### 9.6 What is not proven here
+
+No Google account and no mail account exist in this environment, so every test runs against a fake:
+a capture transport for mail, a local SMTP server for the wire, a registered fake provider for the
+calendar interface, and a captured HTTP layer for both Google providers. Real Gmail SMTP delivery, a
+real service-account share, and a real OAuth grant can only be proven against Google and a real mail
+server. The STARTTLS upgrade is the one line a local fake cannot exercise, because it needs a
+certificate.

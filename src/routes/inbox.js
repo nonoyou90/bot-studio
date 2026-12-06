@@ -278,10 +278,12 @@ router.get('/c/:id', (req, res) => {
   const bookingsCard = upcoming.length ? card({
     title: 'مواعيد المريض القادمة',
     desc: 'لو ألغيت موعد، الموعد يروح تلقائيًا لقائمة الانتظار قبل ما يضيع.',
-    body: table(['الخدمة', 'الدكتور', 'الموعد', ''], upcoming.slice(0, 5).map((row) => `<tr>
+    body: table(['الخدمة', 'الدكتور', 'الموعد', 'المزامنة', ''], upcoming.slice(0, 5).map((row) => `<tr>
       <td>${e(row.service_name)}</td>
       <td>${e(row.doctor_name)}</td>
       <td class="mono">${e(row.start_at)}</td>
+      <td>${row.calendar_state === 'synced' ? '<span class="chip ok" title="التقويم محدّث">تقويم ✓</span>' : row.calendar_state === 'failed' ? `<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم ✕</span>` : row.calendar_state === 'pending' ? '<span class="chip warn">تقويم …</span>' : ''}
+        ${row.email_state === 'sent' ? '<span class="chip ok" title="وصلت رسالة البريد">بريد ✓</span>' : row.email_state === 'failed' ? `<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد ✕</span>` : ''}</td>
       <td><form method="post" action="/inbox/c/${e(data.session.id)}/bookings/${row.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">إلغاء</button></form></td>
     </tr>`)),
   }) : '';

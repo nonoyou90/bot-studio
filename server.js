@@ -365,6 +365,16 @@ if (require.main === module) {
     }
   }, 2500);
 
+  // Queued mail. The run at boot is the catch-up: a reminder that came due while
+  // this process was down goes out on the first sweep after it starts.
+  const mailQueue = require('./src/lib/mail/queue');
+  const mailSweep = mailQueue.start(getDb());
+  mailSweep.first.then((out) => {
+    if (out && (out.sent || out.failed || out.skipped)) {
+      console.log('[mail] queue: ' + out.sent + ' sent, ' + out.failed + ' failed, ' + out.skipped + ' waiting for a sender');
+    }
+  }).catch((err) => console.error('[mail] queue failed:', err.message));
+
   // Post-chat automations: one sweep a minute, each trigger fires once.
   const automations = require('./src/lib/automations');
   setInterval(async () => {
