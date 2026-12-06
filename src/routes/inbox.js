@@ -211,8 +211,7 @@ router.get('/', (req, res) => {
       : `<div class="conv-filterline"><a href="/inbox?tab=${e(tab)}&filters=1">فلترة وبحث</a></div>`}
     ${card({
       title: 'المحادثات',
-      desc: showAll ? '' : 'أول ٩ محادثات.',
-      className: 'fill-card',
+      desc: '',
       body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
         + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
     })}`,

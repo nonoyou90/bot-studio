@@ -391,8 +391,8 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   content: ""; position: absolute; inset-inline-start: 0; top: 12px; bottom: 12px;
   width: 3px; border-radius: 2px; background: var(--danger);
 }
-.fill-card { height: calc(100vh - 330px); display: flex; flex-direction: column; }
-.fill-card > .card-body { flex: 1; }
+.conv-filterline { margin: 0; padding-bottom: 0; }
+.conv-list { margin-top: calc(-1 * var(--s2)); }
 .conv-time { font-size: var(--fs-xs); color: var(--muted-2); margin-inline-start: auto; white-space: nowrap; }
 .conv-prev {
   font-size: var(--fs-sm); color: var(--muted);
