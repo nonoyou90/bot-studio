@@ -113,6 +113,9 @@ router.get('/', (req, res) => {
       <div class="kpi-v"><b data-count="${value}">${e(String(value))}</b><i>ر.س</i></div></div>
   </div>`;
 
+  // A status column where every row says the same thing is a column of nothing,
+  // so it is drawn only when some row is not confirmed.
+  const showStatus = rows.some((b) => b.status !== 'confirmed');
   const tableRows = rows.map((b) => `<tr>
     <td><div class="cell"><span class="ava">${e((b.patient_name || '؟').charAt(0))}</span>
       <div><b>${e(b.patient_name)}</b><small><span dir="ltr">${e(b.patient_phone)}</span></small></div></div></td>
@@ -120,7 +123,7 @@ router.get('/', (req, res) => {
     <td>${e(b.doctor_name)}</td>
     <td>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))}</td>
     <td class="svc-price">${e(String(b.price || 0))}</td>
-    <td>${chipOf(b.status)}</td>
+    ${showStatus ? `<td>${chipOf(b.status)}</td>` : ''}
     <td>${b.status === 'pending' ? `<form method="post" action="/bookings/${b.id}/confirm"><button class="btn btn-sm btn-primary" type="submit">تأكيد</button></form>` : ''}</td>
   </tr>`).join('');
 
@@ -146,7 +149,7 @@ router.get('/', (req, res) => {
     ${toolbar}
     <div class="fill-body">
       ${rows.length
-        ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th><th>السعر (ر.س)</th><th>الحالة</th><th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
+        ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th><th>السعر (ر.س)</th>${showStatus ? '<th>الحالة</th>' : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
         : `<div class="empty fill"><span class="eic">⌁</span><b>لا حجوزات في هذه الفترة</b><p>غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.</p></div>`}
     </div>
     <div class="pager"><span>عرض ${e(String(rows.length))} من ${e(String(week.length))}</span><div class="pg"><b class="on">1</b></div></div>
