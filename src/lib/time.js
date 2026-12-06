@@ -99,6 +99,20 @@ const WEEKDAY_WORDS = [
   { key: 'السبت', day: 6 }, { key: 'سبت', day: 6 },
 ];
 
+// Which weekday a message is about ("والجمعة؟"), or null. The long forms are
+// checked first so "الأحد" is not read as "احد" inside another word.
+function weekdayFromText(input) {
+  const text = normalizeDigits(normalizeArabic(input)).toLowerCase();
+  if (!text) return null;
+  for (const w of WEEKDAY_WORDS) {
+    if (w.key.startsWith('ال') && text.includes(w.key)) return w.day;
+  }
+  for (const w of WEEKDAY_WORDS) {
+    if (new RegExp('(^|[\\s،,.؟?!])' + w.key + '([\\s،,.؟?!]|$)').test(text)) return w.day;
+  }
+  return null;
+}
+
 // Parse a date the customer typed. Returns YYYY-MM-DD or null.
 function parseDate(input, todayStr) {
   const today = todayStr || nowParts('UTC').date;
@@ -108,7 +122,7 @@ function parseDate(input, todayStr) {
   if (!text) return null;
   if (/(^|\s)اليوم(\s|$)/.test(text)) return today;
   if (/بعد\s*بكر|بعد\s*بكره/.test(text)) return addDays(today, 2);
-  if (/بكر|غدا|غداً|باجر/.test(text)) return addDays(today, 1);
+  if (/بكر|باكر|غدا|غداً|باجر/.test(text)) return addDays(today, 1);
 
   const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
   if (iso) {
@@ -159,6 +173,6 @@ function parseTime(input) {
 
 module.exports = {
   normalizeDigits, normalizeArabic, nowParts, weekdayOf, addDays, toMinutes,
-  fromMinutes, formatDateAr, formatTimeAr, parseDate, parseTime, isValidDate,
+  fromMinutes, formatDateAr, formatTimeAr, parseDate, parseTime, isValidDate, weekdayFromText,
   AR_WEEKDAYS, AR_MONTHS,
 };

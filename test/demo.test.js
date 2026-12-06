@@ -174,3 +174,33 @@ test('الحجز داخل العرض التجريبي ينزل في العياد
     server.close();
   }
 });
+
+test('المحادثات التجريبية مكتوبة بمحرك البوت الحالي، بلا حلقات ولا نهايات ميتة', () => {
+  const biz = demo.demoBusiness(db);
+  assert.ok(biz, 'the demo clinic is not seeded');
+  const sessions = db.prepare(
+    "SELECT id, customer_name FROM chat_sessions WHERE business_id = ? AND id LIKE 'cs_demo_%' ORDER BY id"
+  ).all(biz.id);
+  assert.ok(sessions.length >= 12, 'not enough seeded threads: ' + sessions.length);
+  const STEP = /^(اختر رقم|اكتب اسمك|اكتب رقم جوالك|اكتب اليوم|أي يوم يناسبك)/;
+  let readBacks = 0;
+  let prices = 0;
+  for (const session of sessions) {
+    const messages = db.prepare('SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id').all(session.id);
+    assert.ok(messages.length >= 2, 'empty thread: ' + session.customer_name);
+    const last = messages[messages.length - 1];
+    assert.ok(!(last.role === 'bot' && STEP.test(last.body.trim())), 'thread ends on a step prompt: ' + session.customer_name);
+    for (let i = 1; i < messages.length; i += 1) {
+      if (messages[i].role === 'bot' && messages[i - 1].role === 'bot') {
+        assert.notStrictEqual(messages[i].body, messages[i - 1].body, 'repeated bot line: ' + session.customer_name);
+      }
+    }
+    for (const message of messages) {
+      if (/أراجع معك/.test(message.body)) readBacks += 1;
+      if (/ريال/.test(message.body)) prices += 1;
+      assert.ok(!/^الحين (مقفولين|مفتوحين)/.test(message.body.trim()), 'live state inside history: ' + session.customer_name);
+    }
+  }
+  assert.ok(readBacks > 0, 'no thread shows the read-back before a booking');
+  assert.ok(prices > 0, 'no thread quotes a real price');
+});

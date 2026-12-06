@@ -4,7 +4,7 @@ const crm = require('./crm');
 const crypto = require('crypto');
 const {
   normalizeArabic, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
-  toMinutes, AR_WEEKDAYS,
+  toMinutes, AR_WEEKDAYS, weekdayFromText,
 } = require('./time');
 const booking = require('./booking');
 const insights = require('./insights');
@@ -12,10 +12,12 @@ const notifications = require('./notifications');
 
 const MAX_SLOTS_SHOWN = 8;
 
-const RE_HANDOFF = /(موظف|موظفه|انسان|بشري|حد يرد|احد يرد|شخص حقيقي|كلمني|اتصلوا|اتصال|مسؤول|مسئول|شكوى|اشتكي|مدير|representative|human|agent)/;
+const RE_HANDOFF = /(موظف|موظفه|انسان|بشري|حد يرد|احد يرد|شخص حقيقي|كلمني|اتصلوا|اتصال|مسؤول|مسئول|شكوى|اشتكي|مدير|استقبال|حولوني|حولني|representative|human|agent)/;
 const RE_GREETING = /^(السلام عليكم|سلام عليكم|السلام|سلام|هلا|هلا والله|مرحبا|مرحبا بك|اهلا|اهلين|صباح الخير|مساء الخير|hi|hello|hey)/;
 const RE_PRICE = /(^|\s)(كم|بكم|بكام|بكمه|كمه)(\s|$)|سعر|اسعار|سعره|تكلفه|كلفه|price|cost/;
 const RE_SERVICES = /(خدمات|الخدمات|وش عندكم|ايش عندكم|ايش تقدمون|وش تقدمون|العلاجات|الخدمه)/;
+// "عندكم تبييض؟" / "تسوون تنظيف؟": a service named inside a yes/no question.
+const RE_HAS_SERVICE = /(عندكم|تسوون|تسوون|تقدمون|توفرون|فيه)/;
 const RE_HOURS = /(دوام|ساعات العمل|مواعيد العمل|متى تفتح|متى تسكر|متى تغلق|وقت العمل|تفتحون|فتحكم|تسكرون)/;
 const RE_DOCTORS = /(دكتور|دكتوره|دكاتره|طبيب|اطباء|مين عندكم)/;
 const RE_LOCATION = /(وين|فين|العنوان|موقعكم|الموقع|مكانكم|فرعكم)/;
@@ -227,6 +229,15 @@ function closedNote(db, biz) {
       (next ? `، وأقرب دوام ${next}.` : '.');
   }
   return 'اليوم ما فيه دوام' + (next ? `، وأقرب دوام ${next}.` : '.');
+}
+
+// One weekday's hours, or plainly that it is a day off. Used when the patient
+// names a day on its own ("والجمعة؟") instead of asking for the whole week.
+function dayHoursText(db, biz, weekday) {
+  const day = AR_WEEKDAYS[weekday];
+  const row = weeklyHoursRows(db, biz.id).find((r) => r.weekday === weekday);
+  if (!row) return `${day} إجازة، ما فيه دوام.`;
+  return `${day}: ${formatTimeAr(row.open)} - ${formatTimeAr(row.close)}.`;
 }
 
 function hoursText(db, bizOrId) {
@@ -500,9 +511,30 @@ function retryText(db, biz, state, ctx) {
   return STEP_PROMPTS[step] || 'ما فهمت عليك، تقدر تعيد؟';
 }
 
+// The step's own question plus the list it needs, without the "I did not find
+// it" wording that only fits a failed answer.
+function stepQuestion(db, biz, state, ctx) {
+  const step = state.step;
+  if (step === 'doctor') return 'اختر دكتور من القائمة:\n' + doctorLines(ctx);
+  if (step === 'slot') {
+    const slots = (state.booking && state.booking.slots) || [];
+    if (slots.length) return 'اختر رقم الموعد من القائمة أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
+  }
+  return STEP_PROMPTS[step] || '';
+}
+
+// The closing question a full answer ends with ("تبغى تحجز؟"). Inside a step it
+// is dropped: the step's own question comes next, and two questions in a row
+// read as a bot talking to itself.
+const CLOSER_LINES = ['تبغى تحجز؟', 'تبغى أحجز لك موعد؟', 'تبغى تحجز مع أحدهم؟', 'تبغى تحجز أي خدمة؟'];
+function withoutCloser(lines) {
+  return lines.filter((line) => !CLOSER_LINES.includes(String(line).trim()));
+}
+
 // Price of one service, or a plain "we do not have that" instead of a menu dump.
 function priceReply(db, biz, state, rawText, ctx) {
   const text = normalizeArabic(rawText);
+  state.unmetService = false;
   const service = findService(ctx.services, text);
   if (service) {
     const price = Number(service.price || 0);
@@ -513,6 +545,8 @@ function priceReply(db, biz, state, rawText, ctx) {
   if (!ctx.services.length) return ['ما عندنا قائمة أسعار حاليًا، حولتك للاستقبال.'];
   const missing = unmatchedServiceWord(ctx.services, text);
   if (missing) {
+    // The flow in progress was for another service: the caller starts over.
+    state.unmetService = true;
     insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId, detail: missing });
     return [
       `ما عندنا ${SERVICE_LABELS[missing] || missing} في خدمات ${biz.name}، وما أبغى أعطيك سعر غلط.`,
@@ -520,6 +554,7 @@ function priceReply(db, biz, state, rawText, ctx) {
       'لو تبي خدمة غير المذكورة، أقدر أحولك للاستقبال.',
     ];
   }
+  state.unmetService = true;
   insights.logEvent(db, biz.id, 'unmet_service', rawText, { sessionId: state.sessionId });
   return [listServicesText(biz, ctx.services), 'تبغى تحجز أي خدمة؟'];
 }
@@ -853,6 +888,8 @@ function sideAnswer(db, biz, state, rawText, ctx) {
   if (RE_INSURANCE.test(text)) return insuranceReply(db, biz, state, rawText, ctx);
   if (RE_PRICE.test(text)) return priceReply(db, biz, state, rawText, ctx);
   if (RE_HOURS.test(text)) return [hoursText(db, biz)];
+  const askedDay = weekdayFromText(text);
+  if (askedDay != null) return [dayHoursText(db, biz, askedDay)];
   if (RE_SERVICES.test(text)) return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
   if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
   if (RE_LOCATION.test(text)) return [locationText(biz)];
@@ -881,8 +918,19 @@ function runStep(db, biz, state, rawText, ctx) {
   // come back to the step instead of repeating the same prompt forever.
   const side = sideAnswer(db, biz, state, rawText, ctx);
   if (side) {
-    const again = STEP_PROMPTS[state.step];
-    return again ? side.concat([again]) : side;
+    const replies = withoutCloser(side);
+    // A service this clinic does not offer means the booking in progress is not
+    // what they want: start the choice again from the real list instead of
+    // pushing on with a doctor for a service they never asked about.
+    if (state.unmetService) {
+      state.unmetService = false;
+      state.booking = {};
+      state.step = 'service';
+      return replies.concat(['أي خدمة من اللي عندنا تحب تحجز؟']);
+    }
+    state.misses = 0;
+    const again = state.step && state.step !== 'idle' ? stepQuestion(db, biz, state, ctx) : '';
+    return again ? replies.concat([again]) : replies;
   }
 
   // Name or phone volunteered before it was asked for: keep it, do not miss.
@@ -914,9 +962,10 @@ function runStep(db, biz, state, rawText, ctx) {
   return [retryText(db, biz, state, ctx)];
 }
 
-function runIntent(db, biz, state, rawText, ctx) {
-  const text = normalizeArabic(rawText);
-
+// One clear answer to a plain question, or null when nothing here matches. The
+// caller owns the miss counter, so an answered question does not leave a mark
+// that pushes the next one into a handoff.
+function intentAnswer(db, biz, state, rawText, text, ctx) {
   // Cancelling an appointment frees the slot, and the waitlist takes it from there.
   if (RE_CANCEL_APPOINTMENT.test(text)) {
     const phone = state.customer_phone || '';
@@ -953,7 +1002,25 @@ function runIntent(db, biz, state, rawText, ctx) {
 
   if (RE_SERVICES.test(text)) return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
 
+  // "عندكم تبييض؟" — a service named inside a yes/no question is a price
+  // question. A question about children or pregnancy is not: the bot does not
+  // know the clinic's rule for that case, so it says so and hands off.
+  const special = /اطفال|طفل|عمر|سن |حامل|حمل/.test(text) ? findService(ctx.services, text) : null;
+  if (special) {
+    insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId, detail: 'special_case' });
+    return [`ما عندي معلومات عن ${special.name} للأطفال أو الحالات الخاصة، وما أبغى أعطيك جواب غلط.`]
+      .concat(handoff(db, biz, state, rawText, ctx, 'سؤال عن حالة خاصة (أطفال أو حمل) — يحتاج تأكيد من الاستقبال'));
+  }
+  if (RE_HAS_SERVICE.test(text)) {
+    const named = findService(ctx.services, text);
+    if (named) return priceReply(db, biz, state, rawText, ctx);
+  }
+
   if (RE_HOURS.test(text)) return [hoursText(db, biz)];
+
+  // A weekday on its own ("والجمعة؟"): answer that day's hours, do not go blank.
+  const askedDay = weekdayFromText(text);
+  if (askedDay != null) return [dayHoursText(db, biz, askedDay)];
 
   if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
 
@@ -965,6 +1032,17 @@ function runIntent(db, biz, state, rawText, ctx) {
 
   if (RE_YES.test(text) || RE_NO.test(text)) {
     return ['تبغى تحجز موعد؟ اكتب "أبغى موعد" وأنا أساعدك خطوة بخطوة.'];
+  }
+
+  return null;
+}
+
+function runIntent(db, biz, state, rawText, ctx) {
+  const text = normalizeArabic(rawText);
+  const answer = intentAnswer(db, biz, state, rawText, text, ctx);
+  if (answer) {
+    state.misses = 0;
+    return answer;
   }
 
   // Fallback: after two misses, hand off to a human with the reason recorded.

@@ -5,10 +5,9 @@
 // reads or writes another clinic's rows.
 
 const crm = require('./crm');
-const insights = require('./insights');
-const notifications = require('./notifications');
 const metrics = require('./metrics');
-const { nowParts, addDays } = require('./time');
+const { nowParts, addDays, toMinutes } = require('./time');
+const bot = require('./bot');
 
 const SLUG = 'demo-clinic';
 const MARK = 'عرض تجريبي';
@@ -54,145 +53,99 @@ const CUSTOMERS = [
   ['سارة المطيري', '0553344556'],
   ['تركي العنزي', '0566655443'],
   ['لمى الحارثي', '0504455667'],
+  ['سلطان المالكي', '0503334455'],
 ];
 
-// Real conversations, the way patients actually write them.
+// Real conversations, the way patients actually write them. Only the patient's
+// side is written here: the bot's answers are produced at seed time by the same
+// engine that answers WhatsApp, against the demo clinic's own rows. So the demo
+// can never show behaviour the product no longer has, and a change to the engine
+// shows up in the demo the next time it is seeded.
 const CONVERSATIONS = [
   {
-    name: 'سعد الحربي', phone: '0551234567', status: 'closed', daysAgo: 2,
-    turns: [
-      ['user', 'السلام عليكم، أبغى أحجز تنظيف'],
-      ['bot', 'وعليكم السلام ورحمة الله، حياك الله في عيادة الابتسامة. أنا سارة، كيف أقدر أساعدك؟'],
-      ['user', 'أبغى موعد تنظيف بكرة الصبح'],
-      ['bot', 'تنظيف وتلميع مع د. سارة العتيبي (350 ريال).\nأي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)'],
-      ['user', 'بكرة الصبح'],
-      ['bot', 'مواعيد الصباح مع د. سارة العتيبي:\n1) 9:00 ص\n2) 9:45 ص\n3) 10:30 ص\nاختر رقم الموعد أو اكتب الوقت.'],
-      ['user', '2'],
-      ['bot', 'أراجع معك:\nالخدمة: تنظيف وتلميع\nالدكتور: د. سارة العتيبي\nالموعد: 10:00 ص\nالاسم: سعد\nالجوال: 0551234567\nأحجز لك؟ (نعم / لا)'],
-      ['user', 'نعم'],
-      ['bot', 'تم الحجز بنجاح ✓\nالخدمة: تنظيف وتلميع\nالسعر: 350 ريال\nننتظرك في عيادة الابتسامة - الرياض'],
-    ],
+    name: 'سعد الحربي', phone: '0551234567', daysAgo: 2,
+    say: ['السلام عليكم', 'أبغى أحجز تنظيف بكرة الصبح', 'مع د. سارة', '1', 'اسمي سعد', '0551234567', 'نعم', 'شكرا'],
   },
   {
-    name: 'نورة العتيبي', phone: '0554443322', status: 'closed', daysAgo: 1,
-    turns: [
-      ['user', 'كم سعر التبييض؟'],
-      ['bot', 'سعر تبييض بالليزر 1,200 ريال، ومدة الجلسة 60 دقيقة.'],
-      ['user', 'طيب أبغى أحجز'],
-      ['bot', 'مع أي دكتور تبغى تبييض بالليزر؟\n1) د. سارة العتيبي - طبيبة أسنان عام\n2) د. ريم القحطاني - أخصائية علاج عصب'],
-      ['user', 'د. ريم'],
-      ['bot', 'تمام، مع د. ريم القحطاني. أي يوم يناسبك؟'],
-      ['user', 'الخميس'],
-      ['bot', 'المواعيد المتاحة الخميس مع د. ريم القحطاني:\n1) 9:00 ص\n2) 10:00 ص\n3) 11:00 ص'],
-      ['user', '1'],
-      ['bot', 'أراجع معك: الخدمة تبييض بالليزر، الخميس 9:00 ص، باسم نورة، جوال 0554443322. أحجز؟'],
-      ['user', 'ايوه'],
-      ['bot', 'تم الحجز بنجاح ✓ رقم الحجز محفوظ، وننتظرك.'],
-    ],
+    name: 'نورة العتيبي', phone: '0554443322', daysAgo: 1,
+    say: ['كم سعر التبييض؟', 'طيب أبغى أحجز', 'تبييض بالليزر', 'د. ريم', 'بكرة', '1', 'اسمي نورة', '0554443322', 'نعم'],
   },
   {
-    name: 'فهد الدوسري', phone: '0567778888', status: 'needs', daysAgo: 0,
-    turns: [
-      ['user', 'هل تقبلون تأمين بوبا؟'],
-      ['bot', 'ما عندي معلومات عن التأمين المسموح في العيادة، وما أبغى أعطيك معلومة غلط.'],
-      ['bot', 'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.'],
-    ],
-    handoff: { reason: 'سؤال عن التأمين — ما فيه معلومات تأمين مسجلة', question: 'هل تقبلون تأمين بوبا؟' },
+    name: 'فهد الدوسري', phone: '0567778888', daysAgo: 0,
+    say: ['هل تقبلون تأمين بوبا؟', 'وميدغلف؟', 'شكرا'],
   },
   {
-    name: 'منى الزهراني', phone: '0541122334', status: 'needs', daysAgo: 0,
-    turns: [
-      ['user', 'خدمتكم سيئة جدًا، انتظرت ساعة كاملة أمس'],
-      ['bot', 'آسفين على هذي التجربة، وملاحظتك وصلت للإدارة.'],
-      ['bot', 'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.'],
-    ],
-    handoff: { reason: 'شكوى — تحتاج متابعة من الإدارة', question: 'خدمتكم سيئة جدًا، انتظرت ساعة كاملة أمس' },
+    name: 'منى الزهراني', phone: '0541122334', daysAgo: 0,
+    say: ['خدمتكم سيئة جدًا، انتظرت ساعة كاملة أمس'],
   },
   {
-    name: 'عبدالله الشمري', phone: '0533216547', status: 'closed', daysAgo: 3,
-    turns: [
-      ['user', 'متى تفتحون؟'],
-      ['bot', 'أوقات الدوام:\nالأحد: 9:00 ص - 9:00 م\nالإثنين: 9:00 ص - 9:00 م\nالثلاثاء: 9:00 ص - 9:00 م\nالأربعاء: 9:00 ص - 9:00 م\nالخميس: 9:00 ص - 9:00 م\nالسبت: 10:00 ص - 6:00 م'],
-      ['user', 'والجمعة؟'],
-      ['bot', 'الجمعة إجازة، ونفتح السبت 10:00 ص.'],
-    ],
+    name: 'عبدالله الشمري', phone: '0533216547', daysAgo: 3,
+    say: ['متى تفتحون؟', 'والجمعة؟', 'شكرا'],
   },
   {
-    name: 'ريم القحطاني', phone: '0509876543', status: 'closed', daysAgo: 2,
-    turns: [
-      ['user', 'أبغى أأجل موعدي'],
-      ['bot', 'أبشر، نأجل لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'],
-      ['user', '0509876543'],
-      ['bot', 'موعدك الحالي: حشو تجميلي مع د. سارة العتيبي — 12:00 م. أي يوم يناسبك بداله؟'],
-      ['user', 'بكرة'],
-      ['bot', 'المواعيد المتاحة مع د. سارة العتيبي:\n1) 9:00 ص\n2) 10:30 ص\n3) 1:30 م'],
-      ['user', '3'],
-      ['bot', 'تم تأجيل موعدك ✓ الموعد الجديد: 1:30 م.'],
-    ],
+    name: 'ريم القحطاني', phone: '0509876543', daysAgo: 2,
+    say: ['أبغى أأجل موعدي', 'بكرة', '1', 'نعم'],
   },
   {
-    name: 'خالد العمري', phone: '0598765432', status: 'closed', daysAgo: 4,
-    turns: [
-      ['user', 'ما أقدر أجي اليوم، ألغوا موعدي'],
-      ['bot', 'أبشر، ألغي لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'],
-      ['user', '0598765432'],
-      ['bot', 'تم إلغاء موعدك: كشف وتشخيص — 6:30 م.'],
-      ['user', 'شكرا'],
-      ['bot', 'العفو، حياك الله في أي وقت.'],
-    ],
+    name: 'خالد العمري', phone: '0598765432', daysAgo: 4,
+    say: ['ما أقدر أجي، ألغوا موعدي', 'شكرا'],
   },
   {
-    name: 'هند السبيعي', phone: '0555667788', status: 'needs', daysAgo: 1,
-    turns: [
-      ['user', 'وش رايك في مباراة الهلال أمس؟'],
-      ['bot', 'ما فهمت عليك تمام. أقدر أساعدك بالحجز، الأسعار، الدوام، أو أحولك للاستقبال.'],
-      ['user', 'طيب عندكم تبييض؟'],
-      ['bot', 'سعر تبييض بالليزر 1,200 ريال، ومدة الجلسة 60 دقيقة. تبغى تحجز؟'],
-    ],
+    name: 'هند السبيعي', phone: '0555667788', daysAgo: 1,
+    say: ['وش رايك في مباراة الهلال أمس؟', 'طيب عندكم تبييض؟', 'شكرا'],
   },
   {
-    name: 'ماجد الغامدي', phone: '0501234567', status: 'closed', daysAgo: 5,
-    turns: [
-      ['user', 'أبغى موعد مع د. خالد'],
-      ['bot', 'تمام، مع د. خالد الدوسري. أي خدمة تبغى؟'],
-      ['user', 'تقويم شفاف'],
-      ['bot', 'تقويم شفاف (استشارة) مع د. خالد الدوسري (مجانًا). أي يوم يناسبك؟'],
-      ['user', 'الأحد'],
-      ['bot', 'المواعيد المتاحة الأحد:\n1) 10:00 ص\n2) 11:00 ص\n3) 12:00 م'],
-      ['user', '1'],
-      ['bot', 'تم الحجز بنجاح ✓ الاستشارة بدون رسوم.'],
-    ],
+    name: 'ماجد الغامدي', phone: '0501234567', daysAgo: 5,
+    say: ['أبغى موعد مع د. خالد', 'تقويم شفاف', 'الأحد', '1', 'اسمي ماجد', '0501234567', 'نعم'],
   },
   {
-    name: 'سارة المطيري', phone: '0553344556', status: 'needs', daysAgo: 0,
-    turns: [
-      ['user', 'كم سعر الزراعة؟'],
-      ['bot', 'ما عندنا زراعة الأسنان في خدمات عيادة الابتسامة، وما أبغى أعطيك سعر غلط.'],
-      ['bot', 'لو تبي خدمة غير المذكورة، أقدر أحولك للاستقبال.'],
-    ],
-    handoff: { reason: 'سؤال عن خدمة غير متوفرة: زراعة الأسنان', question: 'كم سعر الزراعة؟' },
+    name: 'سارة المطيري', phone: '0553344556', daysAgo: 0,
+    say: ['كم سعر الزراعة؟'],
   },
   {
-    name: 'تركي العنزي', phone: '0566655443', status: 'needs', daysAgo: 1,
-    turns: [
-      ['user', 'هل تسوون تقويم للأطفال عمر ٧ سنوات؟'],
-      ['bot', 'ما عندي معلومة عن تقويم الأطفال في النظام، وما أبغى أعطيك جواب غلط.'],
-      ['bot', 'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال.'],
-    ],
-    handoff: { reason: 'سؤال خارج معلومات العيادة — تقويم أطفال', question: 'هل تسوون تقويم للأطفال عمر ٧ سنوات؟' },
+    name: 'تركي العنزي', phone: '0566655443', daysAgo: 1,
+    say: ['أبغى موعد مع د. فهد', 'طيب حولوني على الاستقبال'],
   },
   {
-    name: 'لمى الحارثي', phone: '0504455667', status: 'closed', daysAgo: 6,
-    turns: [
-      ['user', 'أبغى موعد كشف بكرة العصر'],
-      ['bot', 'كشف وتشخيص مع د. سارة العتيبي (150 ريال). مواعيد العصر:\n1) 3:00 م\n2) 3:30 م\n3) 4:00 م'],
-      ['user', '2'],
-      ['bot', 'أراجع معك: كشف وتشخيص، بكرة 3:30 م، باسم لمى. أحجز؟'],
-      ['user', 'نعم'],
-      ['bot', 'تم الحجز بنجاح ✓'],
-    ],
+    name: 'سلطان المالكي', phone: '0503334455', daysAgo: 2,
+    say: ['هل تسوون تقويم للأطفال عمر ٧ سنوات؟'],
+  },
+  {
+    name: 'لمى الحارثي', phone: '0504455667', daysAgo: 1,
+    say: ['أبغى أحجز كشف بكرة العصر', 'أبغى أكلم موظف'],
+  },
+  {
+    name: 'ناصر الشهري', phone: '0501112233', daysAgo: 6,
+    say: ['ابغى احجز تنظيف باكر', 'مع د سارة', '1', 'ناصر', '0501112233', 'ايوه'],
   },
 ];
+
+// The engine says things that are true right now ("we are closed at the
+// moment"). A thread dated days back must not carry them, so those lines are
+// dropped from the seeded history; the live chat still gets them.
+function withoutLiveState(body) {
+  const kept = String(body).split('\n').filter((line) => {
+    const t = line.trim();
+    return !/^الحين (مقفولين|مفتوحين)/.test(t) && !/^اليوم ما فيه دوام/.test(t);
+  });
+  return kept.join('\n').trim();
+}
+
+// A timestamp in the clinic's own clock, `minutesAgo` minutes before now. The
+// seeded threads are dated backwards from this moment, so a thread is never
+// stamped in the future and never says "just now".
+function stampAgo(timezone, minutesAgo) {
+  const when = new Date(Date.now() - Math.round(minutesAgo) * 60000);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(when).reduce((acc, part) => {
+    acc[part.type] = part.value;
+    return acc;
+  }, {});
+  const hour = parts.hour === '24' ? '00' : parts.hour;
+  return `${parts.year}-${parts.month}-${parts.day} ${hour}:${parts.minute}`;
+}
 
 function demoBusiness(db) {
   return db.prepare('SELECT * FROM businesses WHERE is_demo = 1 ORDER BY id LIMIT 1').get() || null;
@@ -268,6 +221,24 @@ function seed(db) {
   // Bookings across the last three weeks and the next two.
   const random = rng(20261206);
   const used = new Set();
+
+  // Two pinned appointments, so the reschedule and cancel threads work on a
+  // real booking the visitor can find in the demo clinic.
+  const pin = (patient, phone, daysAhead, time, serviceName, doctorName) => {
+    const serviceIndex = SERVICES.findIndex((row) => row[0] === serviceName);
+    const doctorIndex = DOCTORS.findIndex((row) => row[0] === doctorName);
+    const service = SERVICES[serviceIndex];
+    const date = addDays(today, daysAhead);
+    const minutes = toMinutes(time);
+    used.add(doctorIds[doctorIndex] + ':' + date + ':' + minutes);
+    db.prepare(
+      `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', 'chat')`
+    ).run(bizId, doctorIds[doctorIndex], serviceIds[serviceIndex], patient, phone,
+      stamp(date, minutes), stamp(date, minutes + service[2]));
+  };
+  pin('ريم القحطاني', '0509876543', 3, '13:00', 'حشو تجميلي', 'د. سارة العتيبي');
+  pin('خالد العمري', '0598765432', 4, '18:30', 'كشف وتشخيص', 'د. سارة العتيبي');
   const pick = (list) => list[Math.floor(random() * list.length)];
   let inserted = 0;
   for (let offset = -21; offset <= 14; offset++) {
@@ -305,45 +276,38 @@ function seed(db) {
     }
   }
 
-  // Conversations, with the handoff cards the inbox shows.
+  // Conversations: the patient's script goes through the real engine, and the
+  // bot's answers are whatever it answers today. Nothing on the bot side is
+  // written by hand.
   CONVERSATIONS.forEach((convo, index) => {
-    const created = stamp(addDays(today, -convo.daysAgo), 9 * 60 + index * 37);
+    const startAgo = convo.daysAgo * 1440 + 45 + index * 13;
     const sessionId = 'cs_demo_' + String(index + 1).padStart(2, '0');
     db.prepare(
       `INSERT INTO chat_sessions (id, business_id, state, customer_name, customer_phone, created_at, updated_at, status)
-       VALUES (?, ?, '{}', ?, ?, ?, ?, ?)`
-    ).run(sessionId, bizId, convo.name, convo.phone, created, created, convo.status);
-    convo.turns.forEach((turn, i) => {
-      db.prepare(
-        'INSERT INTO chat_messages (session_id, role, body, created_at) VALUES (?, ?, ?, ?)'
-      ).run(sessionId, turn[0], turn[1], stamp(addDays(today, -convo.daysAgo), 9 * 60 + index * 37 + i * 2));
-    });
-    if (convo.handoff) {
-      db.prepare(
-        `INSERT INTO handoffs (business_id, session_id, question, context, customer_name, customer_phone, reason, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        bizId, sessionId, convo.handoff.question,
-        convo.turns.map((t) => `${t[0] === 'user' ? 'العميل' : 'البوت'}: ${t[1]}`).join('\n'),
-        convo.name, convo.phone, convo.handoff.reason, 'open', created
-      );
-      notifications.emit(db, bizId, {
-        kind: 'handoff',
-        title: 'مريض يحتاج تدخل',
-        body: convo.name + ' — ' + convo.handoff.reason,
-        entityType: 'session',
-        entityId: sessionId,
-        href: '/inbox/c/' + sessionId,
-        patientName: convo.name,
-      }, { dedupeKey: 'demo-handoff:' + sessionId });
-    }
-  });
+       VALUES (?, ?, '{}', ?, ?, ?, ?, 'closed')`
+    ).run(sessionId, bizId, convo.name, convo.phone, stampAgo('Asia/Riyadh', startAgo), stampAgo('Asia/Riyadh', startAgo));
+    for (const text of convo.say) bot.handleMessage(db, sessionId, text);
 
-  // The questions the clinic keeps missing, so the reports have something real.
-  insights.logEvent(db, bizId, 'unmet_service', 'كم سعر الزراعة؟', { detail: 'زراعة' });
-  insights.logEvent(db, bizId, 'unmet_insurance', 'هل تقبلون تأمين ميدغلف؟', { detail: 'تأمين' });
-  insights.logEvent(db, bizId, 'unknown_doctor', 'أبغى موعد مع د. فهد', { detail: 'فهد' });
-  insights.logEvent(db, bizId, 'unsure', 'هل تسوون تقويم للأطفال؟', { detail: 'children' });
+    // The engine stamped these "now"; the thread happened days ago.
+    let clock = startAgo;
+    const rows = db.prepare('SELECT id, role, body FROM chat_messages WHERE session_id = ? ORDER BY id').all(sessionId);
+    for (const row of rows) {
+      const body = row.role === 'bot' ? withoutLiveState(row.body) : row.body;
+      if (!body) {
+        db.prepare('DELETE FROM chat_messages WHERE id = ?').run(row.id);
+        continue;
+      }
+      if (body !== row.body) db.prepare('UPDATE chat_messages SET body = ? WHERE id = ?').run(body, row.id);
+      db.prepare('UPDATE chat_messages SET created_at = ? WHERE id = ?').run(stampAgo('Asia/Riyadh', clock), row.id);
+      clock -= row.role === 'user' ? 1 : 2;
+    }
+    const last = stampAgo('Asia/Riyadh', clock);
+    db.prepare('UPDATE handoffs SET created_at = ? WHERE session_id = ?').run(last, sessionId);
+    const handed = db.prepare('SELECT id FROM handoffs WHERE session_id = ?').get(sessionId);
+    // The name on the profile, not the first name the bot wrote down.
+    db.prepare('UPDATE chat_sessions SET status = ?, updated_at = ?, customer_name = ?, customer_phone = ? WHERE id = ?')
+      .run(handed ? 'needs' : 'closed', last, convo.name, convo.phone, sessionId);
+  });
 
   // A few people waiting for a slot to open.
   const waitlist = db.prepare(

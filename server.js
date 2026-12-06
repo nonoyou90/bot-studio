@@ -10,6 +10,7 @@ const bot = require('./src/lib/bot');
 const ai = require('./src/lib/ai');
 const llm = require('./src/lib/llm');
 const security = require('./src/lib/security');
+const staff = require('./src/lib/staff');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -73,7 +74,6 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.get('/', (req, res) => {
   const db = getDb();
   const clinics = db.prepare('SELECT * FROM businesses ORDER BY id').all();
-  const demo = clinics[0];
   res.send(`<!doctype html>
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
@@ -92,7 +92,6 @@ app.get('/', (req, res) => {
     <div class="btn-row" style="margin-top:6px">
       <a class="btn" href="/demo">العرض التجريبي</a>
       <a class="btn btn-ghost" href="/admin">لوحة المالك</a>
-      <a class="btn btn-ghost" href="/chat${demo ? '?b=' + encodeURIComponent(demo.slug) : ''}">جرّب المحادثة</a>
     </div>
   </div>
 
@@ -110,7 +109,7 @@ app.get('/', (req, res) => {
     <div class="landing-card">
       <h3>محادثة الواتساب</h3>
       <p>نفس شكل الواتساب، بلهجة خليجية: يسأل عن السعر، يحجز موعد، ولو احتاج شي يحوّل لموظف.</p>
-      <a class="btn btn-sm btn-ghost" href="/chat${demo ? '?b=' + encodeURIComponent(demo.slug) : ''}">جرّبها الآن</a>
+      <a class="btn btn-sm btn-ghost" href="/demo">جرّبها الآن</a>
     </div>
   </div>
 
@@ -128,14 +127,42 @@ app.get('/', (req, res) => {
 </html>`);
 });
 
-/* ---------------- chat page ---------------- */
+/* ---------------- chat page: the owner's preview ---------------- */
+
+// Who is previewing. Staff (owner or reception) and the client portal both
+// count; an anonymous visitor does not. The preview chat writes real bookings,
+// so it is a signed-in tool and never a public page.
+function previewScope(req) {
+  const scope = staff.sessionScope(req);
+  if (scope) return scope;
+  const portalId = req.session && req.session.portalBusinessId ? Number(req.session.portalBusinessId) : 0;
+  if (portalId) {
+    return { isAdmin: false, businessId: portalId, name: 'مالك العيادة', staffName: null, staffId: null, isOwner: true, viaPortal: true };
+  }
+  return null;
+}
+
+// The clinic this preview talks to. A slug is only honoured for the platform
+// owner: everyone else gets the clinic their own session is scoped to, so a
+// crafted ?b= cannot point the preview at someone else's clinic.
+function previewBusiness(db, scope, wanted) {
+  if (!scope) return null;
+  const w = wanted || {};
+  const byId = (id) => db.prepare('SELECT * FROM businesses WHERE id = ?').get(Number(id)) || null;
+  if (!scope.isAdmin) return byId(scope.businessId);
+  if (w.slug) return db.prepare('SELECT * FROM businesses WHERE slug = ?').get(String(w.slug)) || null;
+  if (w.id) return byId(w.id);
+  return db.prepare('SELECT * FROM businesses ORDER BY id LIMIT 1').get() || null;
+}
 
 app.get('/chat', (req, res) => {
   const db = getDb();
-  const slug = String(req.query.b || '');
-  const biz = slug ? db.prepare('SELECT * FROM businesses WHERE slug = ?').get(slug) : null;
+  const scope = previewScope(req);
+  if (!scope) return res.redirect('/inbox/login');
+  const biz = previewBusiness(db, scope, { slug: req.query.b, id: req.query.clinic });
 
   if (!biz) {
+    if (!scope.isAdmin) return res.redirect('/inbox');
     const clinics = db.prepare('SELECT * FROM businesses ORDER BY id').all();
     const items = clinics.map((c) => `<a class="picker-item" href="/chat?b=${encodeURIComponent(c.slug)}">
       <span class="chat-avatar">${e(c.name.slice(0, 1))}</span>
@@ -150,7 +177,7 @@ app.get('/chat', (req, res) => {
 </head><body class="chat-body" style="display:block">
 <div class="picker">
   <h1>جرّب محادثة الواتساب</h1>
-  <p>اختر عيادة وابدأ تكتب زي العميل بالضبط.</p>
+  <p>معاينة بوت أي عيادة، بنفس محادثة الواتساب. الحجز اللي تسويه هنا ينزل في العيادة نفسها.</p>
   <div class="picker-list">${items || '<div class="empty">ما فيه عيادات بعد. أضف عيادة من لوحة المالك.</div>'}</div>
   <p style="margin-top:20px"><a href="/">← رجوع للرئيسية</a></p>
 </div>
@@ -175,7 +202,7 @@ app.get('/chat', (req, res) => {
       <span>${e(biz.bot_name)} · متصل الآن</span>
       <span class="chat-badge">${e(llm.getConfig().configured ? 'AI · ' + llm.getConfig().provider : 'ردود جاهزة')}</span>
     </div>
-    <a href="/chat">تغيير</a>
+    ${scope.isAdmin ? '<a href="/chat">تغيير</a>' : ''}
   </header>
   <div class="chat-log" id="log"></div>
   <div class="chips" id="chips">
@@ -197,14 +224,23 @@ app.get('/chat', (req, res) => {
 
 /* ---------------- chat api ---------------- */
 
+// The preview API carries the same guard as the page: signed-in staff only, and
+// the clinic comes from the session, not from the request body.
 app.get('/api/clinics', (req, res) => {
   const db = getDb();
-  res.json(db.prepare('SELECT id, name, slug, city, bot_enabled FROM businesses ORDER BY id').all());
+  const scope = previewScope(req);
+  if (!scope) return res.status(401).json({ error: 'not_signed_in' });
+  const rows = scope.isAdmin
+    ? db.prepare('SELECT id, name, slug, city, bot_enabled FROM businesses ORDER BY id').all()
+    : db.prepare('SELECT id, name, slug, city, bot_enabled FROM businesses WHERE id = ?').all(scope.businessId);
+  res.json(rows);
 });
 
 app.post('/api/sessions', (req, res) => {
   const db = getDb();
-  const biz = db.prepare('SELECT * FROM businesses WHERE slug = ?').get(String(req.body.slug || ''));
+  const scope = previewScope(req);
+  if (!scope) return res.status(401).json({ error: 'not_signed_in' });
+  const biz = previewBusiness(db, scope, { slug: req.body.slug });
   if (!biz) return res.status(404).json({ error: 'clinic_not_found' });
   const id = bot.createSession(db, biz.id);
   res.json({ sessionId: id, business: { id: biz.id, name: biz.name, city: biz.city, botName: biz.bot_name, botEnabled: !!biz.bot_enabled } });
@@ -212,7 +248,9 @@ app.post('/api/sessions', (req, res) => {
 
 app.get('/api/sessions/:id', (req, res) => {
   const db = getDb();
-  const s = bot.getSession(db, req.params.id);
+  const scope = previewScope(req);
+  if (!scope) return res.status(401).json({ error: 'not_signed_in' });
+  const s = staff.sessionInScope(db, scope, req.params.id);
   if (!s) return res.status(404).json({ error: 'session_not_found' });
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(s.business_id);
   res.json({
@@ -225,6 +263,9 @@ app.get('/api/sessions/:id', (req, res) => {
 
 app.post('/api/sessions/:id/messages', async (req, res) => {
   const db = getDb();
+  const scope = previewScope(req);
+  if (!scope) return res.status(401).json({ error: 'not_signed_in' });
+  if (!staff.sessionInScope(db, scope, req.params.id)) return res.status(404).json({ error: 'session_not_found' });
   const text = String(req.body.text || '').trim();
   if (!text) return res.status(400).json({ error: 'empty_message' });
   try {
@@ -301,7 +342,7 @@ if (require.main === module) {
       for (const line of weak) console.log('   - ' + line);
     }
     console.log('  Client portal: http://localhost:' + PORT + '/portal');
-    console.log('  Test chat:     http://localhost:' + PORT + '/chat');
+    console.log('  Owner preview: http://localhost:' + PORT + '/chat  (signed-in staff only)');
     console.log('  Bot editor:    http://localhost:' + PORT + '/bot');
     if (!count) console.log('\n  Note: no clinics in the database yet. Run "npm run seed" (or the launcher) to add the demo clinic.\n');
     console.log('');

@@ -295,3 +295,55 @@ test('إلغاء الحجز الجاري بكلمة الغاء وحدها يرج
   assert.match(say(db, sessionId, 'إلغاء'), /ألغيت الحجز الجاري/);
   assert.strictEqual(bookings(db, biz).length, 0);
 });
+
+test('سؤال جانبي داخل خطوة الدكتور يجاوب مرة وحدة ويرجع للخطوة', () => {
+  const { db, sessionId } = fixture({ insurance: 'نتعامل مع بوبا وتكافل الراجحي.' });
+  say(db, sessionId, 'أبغى موعد تنظيف');
+  const side = say(db, sessionId, 'هل تقبلون تأمين بوبا؟');
+  assert.match(side, /بوبا/, 'the insurance question went unanswered');
+  assert.match(side, /اختر دكتور من القائمة/, 'the doctor step did not come back');
+  assert.ok(!/تبغى أحجز لك موعد/.test(side), 'two questions back to back: ' + side);
+  say(db, sessionId, '1');
+  assert.match(say(db, sessionId, 'بكرة'), /اختر رقم الموعد/);
+});
+
+test('خدمة مو موجودة داخل الحجز ترجع لاختيار الخدمة بدل ما تعلق', () => {
+  const { db, sessionId } = fixture();
+  say(db, sessionId, 'أبغى موعد تنظيف');
+  const reply = say(db, sessionId, 'كم سعر الزراعة؟');
+  assert.match(reply, /ما عندنا زراعة الأسنان/);
+  assert.match(reply, /أي خدمة من اللي عندنا تحب تحجز/);
+  assert.ok(!/اختر دكتور/.test(reply), 'asked for a doctor for a service the clinic does not offer');
+  assert.match(say(db, sessionId, 'تبييض'), /مع أي دكتور|أي يوم يناسبك/);
+});
+
+test('سؤال عن يوم واحد يجاوب دوامه', () => {
+  const { db, sessionId } = fixture();
+  assert.match(say(db, sessionId, 'متى تفتحون؟'), /أوقات الدوام/);
+  const friday = say(db, sessionId, 'والجمعة؟');
+  assert.match(friday, /الجمعة/);
+  assert.ok(!/ما فهمت/.test(friday), 'a plain weekday question went blank: ' + friday);
+});
+
+test('"عندكم تبييض؟" سؤال سعر مو قائمة خدمات', () => {
+  const { db, sessionId } = fixture();
+  const reply = say(db, sessionId, 'طيب عندكم تبييض؟');
+  assert.match(reply, /900 ريال/);
+  assert.ok(!/هذي خدماتنا/.test(reply), 'a price question got the whole menu');
+});
+
+test('miss واحد ما يدفع المحادثة للتحويل', () => {
+  const { db, biz, sessionId } = fixture();
+  say(db, sessionId, 'وش رايك في مباراة الهلال أمس؟');
+  assert.match(say(db, sessionId, 'كم سعر التنظيف؟'), /200 ريال/);
+  assert.strictEqual(handoffs(db, biz).length, 0, 'one off-topic line pushed the patient to a handoff');
+});
+
+test('سؤال عن حالة خاصة يتحول بسبب مكتوب بدل ما يخمّن', () => {
+  const { db, biz, sessionId } = fixture();
+  const reply = say(db, sessionId, 'هل تسوون تقويم للأطفال عمر 7 سنوات؟');
+  assert.match(reply, /ما عندي معلومات/);
+  const rows = handoffs(db, biz);
+  assert.strictEqual(rows.length, 1, 'no handoff for a case the bot cannot answer');
+  assert.match(String(rows[0].reason), /حالة خاصة/);
+});

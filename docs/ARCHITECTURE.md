@@ -167,10 +167,18 @@ with a lighter teal accent. Arabic RTL is the default direction; Latin digits.
 | HTML escaping | `views/layout.js` `e()`, used for every interpolated value | a `<script>` in a message renders as text |
 | SQL safety | fixed column lists (`crm.js`, `botconfig.js`), bound parameters everywhere | a crafted field name cannot reach the SQL |
 | Secret handling | `lib/crypto.js`, `security.weakSettings()` at boot | defaults are named at boot, values never printed |
+| No public write path | `/demo` resolves the demo tenant itself; `/chat` and `/api/sessions*` require a signed-in staff or owner session and take the clinic from that session | an anonymous `POST /api/sessions` is refused; an owner's preview ignores `?b=` |
 
 Known limits, stated plainly: the CSP allows inline scripts because the app ships a small inline
 theme bootstrap, so escaping remains the primary XSS control; rate limiting is in-process (one
 instance, one SQLite file), so it does not survive a multi-process deployment.
+
+**The preview chat is an owner tool, not a public widget.** `/chat` writes real bookings, so it
+requires an owner or staff session and resolves the clinic from that session; only the platform
+owner may point it at a clinic by slug. Until v20 the page resolved any clinic by `?b=<slug>` for
+anyone, which let an anonymous visitor write bookings into a real clinic. Making it a
+patient-facing widget later is a deliberate feature with its own abuse controls (rate limits, a
+per-clinic switch, and a booking source that can be traced and cleaned up), not a loosened check.
 
 ---
 

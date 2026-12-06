@@ -39,13 +39,14 @@ function demoSession(db, req) {
   }
   const sessionId = bot.createSession(db, biz.id);
   // The visitor should land on a real conversation, not an empty box.
-  bot.addMessage(db, sessionId, 'bot', biz.greeting ||
-    `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`);
+  const greeting = biz.greeting ||
+    `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`;
+  bot.addMessage(db, sessionId, 'bot', greeting + '\nتقدر تسألني عن الأسعار، أوقات الدوام، أو تحجز موعد.');
   if (req.session) req.session.demoSid = sessionId;
   return { biz, sessionId };
 }
 
-function stats(db, biz) {
+function stats(db, biz, skipSessionId) {
   const today = nowParts(biz.timezone).date;
   const monthStart = today.slice(0, 8) + '01';
   const bookings = db.prepare(
@@ -68,9 +69,15 @@ function stats(db, biz) {
   ).all(biz.id, `${today} ${nowParts(biz.timezone).time}`);
   const conversations = db.prepare(
     `SELECT cs.id, cs.customer_name, cs.status, cs.created_at,
-            (SELECT body FROM chat_messages m WHERE m.session_id = cs.id ORDER BY m.id DESC LIMIT 1) AS last
-       FROM chat_sessions cs WHERE cs.business_id = ? ORDER BY cs.created_at DESC LIMIT 5`
-  ).all(biz.id);
+            (SELECT body FROM chat_messages m
+              WHERE m.session_id = cs.id AND m.body NOT LIKE '%wa.me%' AND m.body NOT LIKE '%tel:%'
+                AND m.body NOT LIKE '%تواصل معهم مباشرة%'
+              ORDER BY m.id DESC LIMIT 1) AS last
+       FROM chat_sessions cs
+      WHERE cs.business_id = ? AND cs.id != ?
+        AND (SELECT COUNT(*) FROM chat_messages m2 WHERE m2.session_id = cs.id) > 1
+      ORDER BY cs.created_at DESC LIMIT 5`
+  ).all(biz.id, String(skipSessionId || ''));
   return { bookings, revenue, sessions, openHandoffs, services, doctors, upcoming, conversations, today };
 }
 
@@ -80,15 +87,26 @@ function statusChip(status) {
   return '<span class="badge badge-ok">مفتوح</span>';
 }
 
+// One bubble, built exactly like the inbox thread's: who said it, the message,
+// and when. The demo chat and the real inbox should read the same.
+function bubbleHtml(message) {
+  if (message.role === 'system') return `<div class="msg-system">${e(message.body)}</div>`;
+  const who = message.role === 'user' ? 'المريض' : message.role === 'staff' ? 'الاستقبال' : 'البوت';
+  const cls = message.role === 'user' ? 'msg-user' : message.role === 'staff' ? 'msg-staff' : 'msg-bot';
+  const when = formatTimeAr(String(message.created_at || '').slice(11, 16));
+  return `<div class="msg ${cls}"><span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(when)}</span></div>`;
+}
+
 function page(db, req, message) {
   const biz = demo.ensure(db);
-  const s = stats(db, biz);
-  // Create the demo session here so the page and the chat share one.
+  // Create the demo session first: the page and the chat share one, and the
+  // visitor's own live thread stays out of the list below.
   const sessionId = demoSession(db, req).sessionId;
+  const s = stats(db, biz, sessionId);
   const current = sessionId ? bot.getSession(db, sessionId) : null;
   const history = current ? bot.messagesOf(db, current.id) : [];
 
-  const bubbles = history.map((m) => `<div class="msg${m.role === 'user' ? '' : ' bubble-bot'}">${e(m.body)}</div>`).join('');
+  const bubbles = history.map(bubbleHtml).join('');
   const kpis = [
     ['حجوزات هذا الشهر', n(s.bookings)],
     ['إيراد محقق', money(s.revenue, biz.currency)],
@@ -157,6 +175,7 @@ function page(db, req, message) {
       <div class="chips">
         <button class="chip" type="button" data-try="كم سعر التبييض؟">كم سعر التبييض؟</button>
         <button class="chip" type="button" data-try="أبغى أحجز تنظيف بكرة الصبح">أبغى أحجز</button>
+        <button class="chip" type="button" data-try="مع د. سارة">مع د. سارة</button>
         <button class="chip" type="button" data-try="هل تقبلون تأمين بوبا؟">تأمين بوبا</button>
         <button class="chip" type="button" data-try="كم سعر الزراعة؟">خدمة مو موجودة</button>
         <button class="chip" type="button" data-try="أبغى أكلم موظف">أبغى موظف</button>
@@ -194,11 +213,26 @@ function page(db, req, message) {
   var input = document.getElementById('text');
   var busy = false;
 
+  function nowLabel() {
+    var d = new Date();
+    var h = d.getHours();
+    var suffix = h < 12 ? 'ص' : 'م';
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + suffix;
+  }
+
   function bubble(text, mine) {
     var el = document.createElement('div');
-    el.className = 'msg' + (mine ? '' : ' bubble-bot');
-    el.textContent = text;
-    el.style.whiteSpace = 'pre-line';
+    el.className = 'msg ' + (mine ? 'msg-user' : 'msg-bot');
+    var who = document.createElement('span');
+    who.className = 'msg-who';
+    who.textContent = mine ? 'المريض' : 'البوت';
+    el.appendChild(who);
+    el.appendChild(document.createTextNode(text));
+    var time = document.createElement('span');
+    time.className = 'msg-time';
+    time.textContent = nowLabel();
+    el.appendChild(time);
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
   }
