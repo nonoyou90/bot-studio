@@ -1,0 +1,941 @@
+'use strict';
+// /clinic — the clinic's own panel, as the S2 design draws it: today at a
+// glance, the week's hours, services and prices, the bookings list and revenue.
+// Every number is a real query on this clinic's rows; the scope comes from the
+// session, so a staff login only ever reaches its own clinic.
+
+const express = require('express');
+const { getDb } = require('../store');
+const { e, shell, flash } = require('../views/layout');
+const staff = require('../lib/staff');
+const pages = require('../lib/botpages');
+const platform = require('../lib/platform');
+const { saveHours } = require('../lib/hours');
+const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
+
+const router = express.Router();
+router.use(staff.requireStaff);
+
+const VERTICAL = {
+  clinic: 'عيادة أسنان', dental: 'عيادة أسنان', derma: 'عيادة جلدية',
+  beauty: 'مركز تجميل', physio: 'علاج طبيعي',
+};
+
+const CLINIC_RAIL = [
+  { key: 'overview', href: '/clinic', label: 'نظرة عامة', icon: 'grid' },
+  { key: 'bookings', href: '/clinic/bookings', label: 'الحجوزات', icon: 'book' },
+  { key: 'hours', href: '/clinic/hours', label: 'الساعات والخدمات', icon: 'panel' },
+  { key: 'revenue', href: '/clinic/revenue', label: 'الإيرادات والإحصاءات', icon: 'chart' },
+  { key: 'support', href: '/clinic/support', label: 'الدعم الفني', icon: 'mail' },
+  { key: 'settings', href: '/clinic/settings', label: 'الإعدادات', icon: 'bolt' },
+];
+
+function ctx(req, res) {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) { res.redirect('/inbox/login'); return null; }
+  if (!scope.businessId) { res.redirect('/admin'); return null; }
+  const biz = platform.getBusiness(db, scope.businessId);
+  if (!biz) { res.redirect('/admin'); return null; }
+  const now = nowParts(biz.timezone || 'Asia/Riyadh');
+  return { db, scope, biz, today: now.date, nowTime: now.time };
+}
+
+function page(c, o) {
+  const brandSub = [VERTICAL[c.biz.vertical] || 'منشأة', c.biz.city].filter(Boolean).join(' · ');
+  return shell({
+    title: o.title,
+    subtitle: o.subtitle,
+    body: o.body,
+    active: o.active,
+    actions: o.actions,
+    userName: c.scope.name,
+    roleLabel: c.scope.isOwner ? 'مدير العيادة' : 'فريق الاستقبال',
+    brandName: c.biz.name,
+    brandSub,
+    brandHref: '/clinic',
+    railItems: CLINIC_RAIL,
+  });
+}
+
+/* ------------------------------- helpers -------------------------------- */
+
+const num = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const curLabel = (biz) => (biz.currency === 'SAR' ? 'ر.س' : biz.currency || 'ر.س');
+const money = (v, biz) => num(v) + ' ' + curLabel(biz);
+
+function bookingsBetween(db, bizId, from, to) {
+  return db.prepare(
+    `SELECT b.*, s.name AS service_name, s.price AS price, s.duration_minutes, d.name AS doctor_name
+       FROM bookings b
+       JOIN services s ON s.id = b.service_id
+       JOIN doctors d ON d.id = b.doctor_id
+      WHERE b.business_id = ? AND b.start_at >= ? AND b.start_at <= ?
+      ORDER BY b.start_at`
+  ).all(bizId, from + ' 00:00', to + ' 23:59');
+}
+
+function daySeries(db, bizId, from, to) {
+  const rows = db.prepare(
+    `SELECT substr(start_at, 1, 10) AS d, COUNT(*) AS c FROM bookings
+      WHERE business_id = ? AND start_at >= ? AND start_at <= ?
+        AND status NOT IN ('cancelled','canceled','no_show','noshow')
+      GROUP BY d`
+  ).all(bizId, from + ' 00:00', to + ' 23:59');
+  const seen = new Map(rows.map((r) => [r.d, r.c]));
+  const out = [];
+  let day = from;
+  while (day <= to) {
+    out.push({ day, count: seen.get(day) || 0 });
+    day = addDays(day, 1);
+  }
+  return out;
+}
+
+function whenLabel(startAt, today) {
+  const day = startAt.slice(0, 10);
+  const time = formatTimeAr(startAt.slice(11, 16));
+  if (day === today) return 'اليوم ' + time;
+  if (day === addDays(today, 1)) return 'غداً ' + time;
+  return formatDateAr(day) + ' · ' + time;
+}
+
+function statusChip(status) {
+  if (status === 'pending') return '<span class="chip acc">بانتظار التأكيد</span>';
+  if (platform.isCanceled(status)) return '<span class="chip dgr">ملغى</span>';
+  if (status === 'confirmed') return '<span class="chip ok">مؤكد</span>';
+  return '<span class="chip neu">' + e(status) + '</span>';
+}
+
+function deltaChip(current, before) {
+  const diff = Number(current || 0) - Number(before || 0);
+  if (!diff) return '';
+  return `<span class="delta ${diff > 0 ? 'up' : 'dn'}" dir="ltr"><span>${diff > 0 ? '+' : '-'}${num(Math.abs(diff))}</span></span>`;
+}
+
+function pctChip(current, before) {
+  if (!before) return '';
+  const pct = Math.round(((current - before) / before) * 100);
+  if (!pct) return '';
+  return `<span class="delta ${pct > 0 ? 'up' : 'dn'}" dir="ltr"><span>${pct > 0 ? '+' : ''}${pct}%</span></span>`;
+}
+
+function areaChart(series) {
+  const width = 700, height = 190, pad = 14;
+  const values = series.map((point) => point.count);
+  const max = Math.max(1, ...values);
+  const step = (width - pad * 2) / Math.max(1, values.length - 1);
+  const y = (value) => height - 26 - (value / max) * (height - 46);
+  const points = values.map((value, index) => `${(pad + index * step).toFixed(1)},${y(value).toFixed(1)}`);
+  const labels = series.map((point, index) => (index % 2 === 0
+    ? `<text x="${(pad + index * step).toFixed(1)}" y="${height - 8}" font-size="9" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">${e(point.day.slice(8, 10))}/${e(point.day.slice(5, 7))}</text>`
+    : '')).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" style="display:block;overflow:visible">
+    <defs><linearGradient id="clinic-area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <line x1="${pad}" y1="${height - 26}" x2="${width - pad}" y2="${height - 26}" stroke="var(--line-soft)" stroke-width="1"/>
+    <line x1="${pad}" y1="${y(max)}" x2="${width - pad}" y2="${y(max)}" stroke="var(--line-soft)" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="${pad}" y="${y(max) - 5}" font-size="9.5" fill="var(--muted-2)" font-family="Inter">${e(String(max))}</text>
+    <path d="M ${points[0]} L ${points[points.length - 1]} L ${(pad + (values.length - 1) * step).toFixed(1)},${height - 26} L ${pad},${height - 26} Z" fill="url(#clinic-area)"/>
+    <polyline class="chart-line" points="${points.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${labels}
+  </svg>`;
+}
+
+/* ------------------------------- overview ------------------------------- */
+
+router.get('/', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today, nowTime } = c;
+  const days = [7, 14].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
+  const from = addDays(today, -(days - 1));
+
+  const live = (rows) => rows.filter((r) => !platform.isCanceled(r.status));
+  const sum = (rows) => rows.reduce((total, r) => total + Number(r.price || 0), 0);
+
+  const todayRows = live(bookingsBetween(db, biz.id, today, today));
+  const yesterdayRows = live(bookingsBetween(db, biz.id, addDays(today, -1), addDays(today, -1)));
+  const pending = db.prepare("SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status = 'pending'").get(biz.id).c;
+  const sessionsToday = db.prepare('SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND substr(updated_at, 1, 10) = ?').get(biz.id, today).c;
+  const sessionsYesterday = db.prepare('SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND substr(updated_at, 1, 10) = ?').get(biz.id, addDays(today, -1)).c;
+
+  const upcoming = db.prepare(
+    `SELECT b.*, s.name AS service_name, d.name AS doctor_name
+       FROM bookings b JOIN services s ON s.id = b.service_id JOIN doctors d ON d.id = b.doctor_id
+      WHERE b.business_id = ? AND b.start_at >= ?
+        AND b.status NOT IN ('cancelled','canceled','no_show','noshow')
+      ORDER BY b.start_at LIMIT 7`
+  ).all(biz.id, today + ' ' + nowTime);
+
+  const monthFrom = platform.monthStart(today);
+  const monthRows = live(bookingsBetween(db, biz.id, monthFrom, today));
+  const byService = new Map();
+  for (const row of monthRows) {
+    const key = row.service_name;
+    const entry = byService.get(key) || { name: key, count: 0, revenue: 0 };
+    entry.count += 1;
+    entry.revenue += Number(row.price || 0);
+    byService.set(key, entry);
+  }
+  const topServices = [...byService.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  const maxService = Math.max(1, ...topServices.map((s) => s.count));
+
+  const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(biz.id);
+  const week = platform.hours(db, biz.id);
+  const todayHours = week[weekdayOf(today)] || null;
+  const pendingReviews = db.prepare("SELECT COUNT(*) c FROM review_requests WHERE business_id = ? AND status = 'pending'").get(biz.id).c;
+  const unanswered = db.prepare(
+    `SELECT COUNT(*) c FROM chat_sessions s
+      WHERE s.business_id = ? AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role <> 'user')`
+  ).get(biz.id).c;
+
+  const kpis = `<div class="kpis">
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">حجوزات اليوم</span></div>
+      <div class="kpi-v"><b>${e(num(todayRows.length))}</b>${deltaChip(todayRows.length, yesterdayRows.length)}</div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">بانتظار تأكيدك</span></div>
+      <div class="kpi-v"><b>${e(num(pending))}</b>${pending ? '<span class="delta dn"><span>يحتاج قرارك</span></span>' : ''}</div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">إيراد اليوم المتوقع</span></div>
+      <div class="kpi-v"><b>${e(num(sum(todayRows)))}</b><i>${e(curLabel(biz))}</i>${pctChip(sum(todayRows), sum(yesterdayRows))}</div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">محادثات البوت اليوم</span></div>
+      <div class="kpi-v"><b>${e(num(sessionsToday))}</b>${deltaChip(sessionsToday, sessionsYesterday)}</div></div>
+  </div>`;
+
+  const upcomingRows = upcoming.length
+    ? upcoming.map((row) => `<div class="att-row">
+        <span class="ava">${e(String(row.patient_name || '؟').slice(0, 1))}</span>
+        <div class="att-tx"><b>${e(row.patient_name)} · ${e(row.service_name)}</b><span>${e(whenLabel(row.start_at, today))} · ${e(row.doctor_name)}</span></div>
+        ${statusChip(row.status)}
+      </div>`).join('')
+    : '<div class="empty fill"><span class="eic">◇</span><b>لا مواعيد قادمة بعد</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>';
+
+  const chartCard = `<section class="card">
+    <div class="card-h"><h3>الحجوزات اليومية</h3>
+      <div class="r"><div class="seg">
+        <a class="${days === 7 ? 'on' : ''}" href="/clinic?days=7">٧ أيام</a>
+        <a class="${days === 14 ? 'on' : ''}" href="/clinic?days=14">١٤ يوم</a>
+      </div></div>
+    </div>
+    <div class="card-b">${areaChart(daySeries(db, biz.id, from, today))}</div>
+  </section>`;
+
+  const servicesCard = `<section class="card">
+    <div class="card-h"><h3>أكثر الخدمات طلباً هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزاً</span></div>
+    <div class="card-b">${topServices.length
+      ? `<div class="panel-list">${topServices.map((s) => `<div class="panel-row">
+          <b>${e(s.name)}</b>
+          <div class="hbar wide"><span class="bar"><i style="width:${Math.round((s.count / maxService) * 100)}%"></i></span><span>${e(num(s.count))}</span></div>
+          <span class="v">${e(money(s.revenue, biz))}</span>
+        </div>`).join('')}</div>`
+      : '<div class="empty"><b>لا حجوزات هذا الشهر بعد</b><p>حين تُسجَّل حجوزات، تظهر هنا الخدمات الأكثر طلباً وإيراد كل خدمة.</p></div>'}</div>
+  </section>`;
+
+  const stateCard = `<section class="card">
+    <div class="card-h"><h3>حالة العيادة اليوم</h3></div>
+    <div class="card-b"><div class="panel-list">
+      <div class="panel-row"><b>ساعات اليوم</b>${todayHours && todayHours.isOpen ? `<div class="rng"><bdi class="v">${e(formatTimeAr(todayHours.start))}</bdi><i>إلى</i><bdi class="v">${e(formatTimeAr(todayHours.end))}</bdi></div>` : '<span class="v">مغلق</span>'}</div>
+      <div class="panel-row"><b>قناة واتساب</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
+      <div class="panel-row"><b>البوت</b>${biz.bot_enabled ? '<span class="chip ok">يعمل</span>' : '<span class="chip dgr">موقوف</span>'}</div>
+      <div class="panel-row"><b>طلبات تعديل بانتظار المنصة</b><span class="v">${e(num(pendingReviews))}</span></div>
+      <div class="panel-row"><b>محادثات بلا رد</b><span class="v">${e(num(unanswered))}</span></div>
+    </div></div>
+    <div class="card-f"><a href="/clinic/hours">ساعات الأسبوع والخدمات</a></div>
+  </section>`;
+
+  const body = kpis + `<div class="row2 side-340">
+    ${chartCard}
+    <section class="card">
+      <div class="card-h"><h3>المواعيد القادمة</h3></div>
+      <div class="card-b">${upcomingRows}</div>
+      <div class="card-f"><a href="/clinic/bookings">كل الحجوزات</a></div>
+    </section>
+  </div>
+  <div class="row2">${servicesCard}${stateCard}</div>`;
+
+  const firstName = String(c.scope.name || '').split(' ')[0];
+  res.send(page(c, {
+    active: 'overview',
+    title: 'أهلاً ' + firstName,
+    subtitle: `${num(todayRows.length)} حجزاً اليوم · ${num(pending)} بانتظار تأكيدك · ${num(monthRows.length)} هذا الشهر`,
+    actions: `<a class="btn btn-sm btn-ghost" href="/clinic/hours">طلب تعديل</a><a class="btn btn-sm" href="/clinic/bookings?new=1">حجز يدوي</a>`,
+    body: flash(req) + body,
+  }));
+});
+
+/* -------------------------------- hours --------------------------------- */
+
+function clinicTabs(active) {
+  const items = [
+    { key: 'hours', href: '/clinic/hours', label: 'ساعات العمل' },
+    { key: 'services', href: '/clinic/services', label: 'الخدمات والأسعار' },
+    { key: 'team', href: '/clinic/team', label: 'الأطباء' },
+  ];
+  return `<div class="tabs inset">${items.map((item) => `<a class="tab${item.key === active ? ' is-active' : ''}" href="${e(item.href)}">${e(item.label)}</a>`).join('')}</div>`;
+}
+
+router.get('/hours', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today } = c;
+
+  const week = platform.hours(db, biz.id);
+  const rows = week.map((day) => `<div class="day-row">
+      <span class="dn">${e(day.label)}</span>
+      <label class="togwrap"><input type="checkbox" name="open_${day.weekday}" value="1"${day.isOpen ? ' checked' : ''}><span class="tog${day.isOpen ? ' on' : ''}"></span></label>
+      <div class="rng${day.isOpen ? '' : ' off'}">
+        <input class="in time" type="time" lang="ar" name="start_${day.weekday}" value="${e(day.start)}">
+        <i>إلى</i>
+        <input class="in time" type="time" lang="ar" name="end_${day.weekday}" value="${e(day.end)}">
+        ${day.isOpen ? '' : '<span class="cl">مغلق</span>'}
+      </div>
+    </div>`).join('');
+
+  const offs = db.prepare('SELECT * FROM days_off WHERE business_id = ? AND date >= ? ORDER BY date LIMIT 6').all(biz.id, today);
+  const holidayRows = offs.length
+    ? offs.map((row) => `<div class="att-row">
+        <div class="att-tx"><b>${e(row.reason || 'إجازة')}</b><span>${e(formatDateAr(row.date))}</span></div>
+        <span class="chip neu">مضبوط</span>
+      </div>`).join('')
+    : '<div class="empty"><b>لا إجازات مسجّلة</b><p>أي يوم عطلة تضيفه هنا يمنع البوت من الحجز فيه.</p></div>';
+
+  const pendingHours = db.prepare("SELECT * FROM review_requests WHERE business_id = ? AND kind = 'hours' AND status = 'pending' ORDER BY id DESC LIMIT 1").get(biz.id);
+  const todayBookings = db.prepare(
+    "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND status NOT IN ('cancelled','canceled','no_show','noshow')"
+  ).get(biz.id, today + '%').c;
+
+  const weekCard = `<section class="card">
+    <div class="card-h"><h3>الأسبوع</h3><span class="sub">توقيت العيادة</span></div>
+    <div class="card-b">${rows}
+      <div class="banner warn" style="margin-top:12px"><span><b>تعديل الساعات يمر على مراجعة الإدارة</b><br>إذا وقع التعديل خلال ٣٠ دقيقة من موعد الفتح، لا يُطبَّق فوراً: يُرسل كطلب مراجعة لمنصة بوت ستوديو قبل أن يتغير ما يعِد به البوت.</span></div>
+    </div>
+  </section>`;
+
+  const side = `<div class="sidecards">
+    <section class="card">
+      <div class="card-h"><h3>الإجازات والأعياد</h3></div>
+      <div class="card-b">${holidayRows}</div>
+    </section>
+    <section class="card">
+      <div class="card-b">
+        <div class="panel-t">أثر التغيير</div>
+        <div class="panel-list">
+          <div class="panel-row"><b>حجوزات اليوم المتأثرة</b><span class="v">${e(num(todayBookings))}</span></div>
+          <div class="panel-row"><b>طلب تعديل بانتظار المراجعة</b>${pendingHours ? '<span class="chip acc">بانتظار المنصة</span>' : '<span class="chip neu">لا يوجد</span>'}</div>
+        </div>
+        <p class="muted" style="font-size:11.5px;margin:10px 0 0">${pendingHours
+          ? 'التعديل المعلّق: ' + e(pendingHours.summary || '') + '. لن يتغير رد البوت حتى يصل قرار المنصة.'
+          : 'لا توجد حجوزات متعارضة. سيُحدَّث رد البوت عن ساعات العمل تلقائياً بعد الموافقة.'}</p>
+      </div>
+    </section>
+  </div>`;
+
+  const nextDays = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(today, i);
+    const row = week[weekdayOf(day)] || null;
+    const count = db.prepare(
+      "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND status NOT IN ('cancelled','canceled','no_show','noshow')"
+    ).get(biz.id, day + '%').c;
+    nextDays.push({ day, row, count });
+  }
+  const nextCard = `<section class="card">
+    <div class="card-h"><h3>الأيام السبعة القادمة</h3><span class="sub">ساعات العمل وحجوزات كل يوم</span></div>
+    <div class="card-b"><div class="panel-list">${nextDays.map((entry) => `<div class="panel-row">
+      <b>${e(AR_WEEKDAYS[weekdayOf(entry.day)])} ${e(entry.day.slice(8, 10))}/${e(entry.day.slice(5, 7))}</b>
+      ${entry.row && entry.row.isOpen
+        ? `<div class="rng"><bdi class="v">${e(formatTimeAr(entry.row.start))}</bdi><i>إلى</i><bdi class="v">${e(formatTimeAr(entry.row.end))}</bdi></div>`
+        : '<span class="v">مغلق</span>'}
+      <span class="chip neu">${e(num(entry.count))}</span>
+    </div>`).join('')}</div></div>
+  </section>`;
+
+  const doctors = platform.team(db, biz.id).filter((row) => row.kind === 'doctor');
+  const doctorsCard = `<section class="card">
+    <div class="card-h"><h3>ساعات الأطباء</h3><span class="sub">${e(num(doctors.length))} طبيباً</span></div>
+    <div class="card-b">${doctors.length
+      ? `<div class="panel-list">${doctors.map((doc) => `<div class="panel-row"><b>${e(doc.name)}</b><span class="v">${e(doc.hoursLabel)}</span></div>`).join('')}</div>`
+      : '<div class="empty"><b>لا أطباء بعد</b><p>ساعات الأطباء تظهر هنا بعد إضافتهم من المنصة.</p></div>'}</div>
+    <div class="card-f"><a href="/clinic/team">الأطباء والفريق</a></div>
+  </section>`;
+
+  const body = clinicTabs('hours') + `<form id="hours-form" method="post" action="/clinic/hours">
+    <div class="row2 side-340">${weekCard}${side}</div>
+    <div class="row2" style="margin-top:var(--s5)">${nextCard}${doctorsCard}</div>
+  </form>`;
+
+  res.send(page(c, {
+    active: 'hours',
+    title: 'الساعات والخدمات',
+    subtitle: 'التغييرات على الساعات تُراجع قبل تطبيقها على البوت',
+    actions: `<a class="btn btn-sm btn-ghost" href="/clinic/hours">إلغاء</a><button class="btn btn-sm" type="submit" form="hours-form">إرسال للمراجعة</button>`,
+    body: flash(req) + body,
+  }));
+});
+
+router.post('/hours', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const result = saveHours(c.db, c.biz.id, req.body, c.scope.name);
+  const message = result.applied
+    ? 'تم حفظ ساعات العمل، وحدّث البوت ردوده.'
+    : 'التعديل يقع خلال ٣٠ دقيقة من موعد الفتح، فتحوّل إلى طلب مراجعة للمنصة بدل التطبيق المباشر.';
+  res.redirect('/clinic/hours?' + (result.applied ? 'ok=' : 'err=') + encodeURIComponent(message));
+});
+
+/* ------------------------------- services ------------------------------- */
+
+router.get('/services', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today } = c;
+  const list = platform.services(db, biz.id);
+
+  const monthRows = bookingsBetween(db, biz.id, platform.monthStart(today), today)
+    .filter((row) => !platform.isCanceled(row.status));
+  const demand = new Map();
+  for (const row of monthRows) {
+    const entry = demand.get(row.service_name) || { name: row.service_name, count: 0, revenue: 0 };
+    entry.count += 1;
+    entry.revenue += Number(row.price || 0);
+    demand.set(row.service_name, entry);
+  }
+  const top = [...demand.values()].sort((a, b) => b.count - a.count);
+  const maxTop = Math.max(1, ...top.map((row) => row.count));
+
+  const rows = list.map((service) => `<tr>
+      <td><div class="cell"><span class="ava">${e(String(service.name || '؟').slice(0, 1))}</span><b>${e(service.name)}</b></div></td>
+      <td class="num">${e(String(service.duration_minutes))} د</td>
+      <td><input class="in" type="number" min="0" step="1" name="price_${service.id}" value="${e(String(Number(service.price || 0)))}" style="width:96px"></td>
+      <td><label class="togwrap"><input type="checkbox" name="active_${service.id}" value="1"${service.active ? ' checked' : ''}><span class="tog${service.active ? ' on' : ''}"></span></label></td>
+      <td class="num">${e(num((demand.get(service.name) || {}).count || 0))} حجزاً هذا الشهر</td>
+    </tr>`).join('');
+
+  const addForm = req.query.new
+    ? `<form class="card" method="post" action="/clinic/services/new">
+        <div class="card-h"><h3>خدمة جديدة</h3><span class="sub">تظهر للبوت بعد الحفظ</span></div>
+        <div class="card-b">
+          <div class="row2">
+            <div class="fld"><label>اسم الخدمة</label><input class="in" name="name" required placeholder="مثال: تنظيف وتلميع"></div>
+            <div class="fld"><label>المدة بالدقائق</label><input class="in" type="number" name="duration_minutes" min="5" step="5" value="30"></div>
+            <div class="fld"><label>السعر (${e(curLabel(biz))})</label><input class="in" type="number" name="price" min="0" step="1" value="0"></div>
+            <div class="fld"><label>وصف قصير</label><input class="in" name="description" placeholder="يُستخدم في رد البوت"></div>
+          </div>
+        </div>
+        <div class="pager"><button class="btn btn-sm" type="submit">إضافة الخدمة</button><a class="btn btn-sm btn-ghost" href="/clinic/services">إلغاء</a></div>
+      </form>`
+    : '';
+
+  const demandCard = `<section class="card">
+    <div class="card-h"><h3>الطلب هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزاً</span></div>
+    <div class="card-b">${top.length
+      ? `<div class="panel-list">${top.slice(0, 7).map((row) => `<div class="panel-row">
+          <b>${e(row.name)}</b>
+          <div class="hbar wide"><span class="bar"><i style="width:${Math.round((row.count / maxTop) * 100)}%"></i></span><span>${e(num(row.count))}</span></div>
+          <span class="v">${e(money(row.revenue, biz))}</span>
+        </div>`).join('')}</div>`
+      : '<div class="empty"><b>لا حجوزات هذا الشهر بعد</b><p>حين تُسجَّل حجوزات، يظهر هنا أي خدمة يطلبها المرضى أكثر ومنها يأتي الإيراد.</p></div>'}</div>
+  </section>`;
+
+  const idle = list.filter((service) => !demand.has(service.name));
+  const idleCard = `<section class="card">
+    <div class="card-h"><h3>خدمات بلا حجز هذا الشهر</h3><span class="sub">${e(num(idle.length))} خدمة</span></div>
+    <div class="card-b">${idle.length
+      ? `<div class="panel-list">${idle.map((service) => `<div class="panel-row"><b>${e(service.name)}</b><span class="v">${e(money(service.price, biz))}</span><span class="chip neu">بلا حجز</span></div>`).join('')}</div>`
+      : '<div class="empty"><b>كل الخدمات عليها حجوزات</b><p>لا خدمة معروضة على البوت بلا حجز واحد هذا الشهر.</p></div>'}</div>
+    <div class="card-f"><a href="/clinic/services?new=1">إضافة خدمة</a></div>
+  </section>`;
+
+  const body = clinicTabs('services') + addForm + `<form id="services-form" method="post" action="/clinic/services">
+    <section class="card fill">
+      <div class="fill-body">
+        ${list.length
+          ? `<table class="tbl"><thead><tr><th>الخدمة</th><th>المدة</th><th>السعر (${e(curLabel(biz))})</th><th>تظهر للبوت</th><th>الطلب</th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
+          : '<div class="empty fill"><span class="eic">◇</span><b>لا خدمات بعد</b><p>أضف أول خدمة بسعرها ومدتها، ويصير البوت يذكرها في ردوده.</p></div>'}
+      </div>
+      <div class="pager"><span>${e(num(list.length))} خدمة · تغيير الأسعار يُطبق فوراً على ردود البوت</span>
+        <button class="btn btn-sm" type="submit">حفظ</button></div>
+    </section>
+  </form>
+  <div class="row2">${demandCard}${idleCard}</div>`;
+
+  res.send(page(c, {
+    active: 'hours',
+    title: 'الخدمات والأسعار',
+    subtitle: 'الأسعار بالـ' + curLabel(biz) + ' · شاملة الضريبة',
+    actions: `<a class="btn btn-sm btn-ghost" href="/clinic/services?new=1">＋ إضافة خدمة</a><button class="btn btn-sm" type="submit" form="services-form">حفظ</button>`,
+    body: flash(req) + body,
+  }));
+});
+
+router.post('/services', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const list = platform.services(db, biz.id);
+  const update = db.prepare('UPDATE services SET price = ?, active = ? WHERE id = ? AND business_id = ?');
+  const apply = db.transaction(() => {
+    for (const service of list) {
+      const price = req.body['price_' + service.id];
+      const active = req.body['active_' + service.id] ? 1 : 0;
+      if (price === undefined) continue;
+      update.run(Math.max(0, Number(price) || 0), active, service.id, biz.id);
+    }
+  });
+  apply();
+  res.redirect('/clinic/services?ok=' + encodeURIComponent('تم حفظ الأسعار، والبوت يرد بها من الآن.'));
+});
+
+router.post('/services/new', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.redirect('/clinic/services?new=1&err=' + encodeURIComponent('اسم الخدمة مطلوب.'));
+  const sort = db.prepare('SELECT COALESCE(MAX(sort), 0) s FROM services WHERE business_id = ?').get(biz.id).s;
+  db.prepare('INSERT INTO services (business_id, name, price, duration_minutes, description, sort) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(biz.id, name, Math.max(0, Number(req.body.price) || 0), Math.max(5, Number(req.body.duration_minutes) || 30), String(req.body.description || ''), sort + 1);
+  res.redirect('/clinic/services?ok=' + encodeURIComponent('أُضيفت الخدمة.'));
+});
+
+/* -------------------------------- team ---------------------------------- */
+
+router.get('/team', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today } = c;
+  const team = platform.team(db, biz.id);
+  const doctors = team.filter((row) => row.kind === 'doctor');
+  const people = team.filter((row) => row.kind === 'staff');
+
+  const monthFrom = platform.monthStart(today);
+  const monthRows = bookingsBetween(db, biz.id, monthFrom, today).filter((row) => !platform.isCanceled(row.status));
+
+  const rows = doctors.map((doc) => {
+    const mine = monthRows.filter((row) => row.doctor_id === doc.id);
+    return `<tr>
+      <td><div class="cell"><span class="ava">${e(String(doc.name || '؟').slice(0, 1))}</span><b>${e(doc.name)}</b></div></td>
+      <td>${e(doc.specialty || '—')}</td>
+      <td>${e(doc.hoursLabel)}</td>
+      <td class="num">${e(num(mine.length))} حجزاً</td>
+      <td class="num">${e(money(mine.reduce((total, row) => total + Number(row.price || 0), 0), biz))}</td>
+      <td>${doc.active ? '<span class="chip ok">يستقبل</span>' : '<span class="chip neu">موقوف</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  const peopleRows = people.map((row) => `<div class="att-row">
+      <span class="ava">${e(String(row.name || '؟').slice(0, 1))}</span>
+      <div class="att-tx"><b>${e(row.name)}</b><span>${e(row.role === 'owner' ? 'مدير العيادة' : 'استقبال')} · ${e(row.phone || '')}</span></div>
+      <span class="chip neu">${e(row.role === 'owner' ? 'مالك' : 'فريق')}</span>
+    </div>`).join('');
+
+  const body = clinicTabs('team') + `<section class="card fill">
+      <div class="fill-body">
+        ${doctors.length
+          ? `<table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>حجوزات الشهر</th><th>إيراد الشهر</th><th>الحالة</th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
+          : '<div class="empty fill"><b>لا أطباء مسجّلين</b><p>أضف طبيباً من منصة بوت ستوديو ليبدأ البوت بالحجز باسمه.</p></div>'}
+      </div>
+      <div class="pager"><span>${e(num(doctors.length))} طبيباً · ${e(num(people.length))} من الفريق</span></div>
+    </section>
+    <div class="row2">
+      <section class="card"><div class="card-h"><h3>فريق العيادة</h3></div><div class="card-b">${peopleRows || '<div class="empty"><b>لا أحد بعد</b><p>فريق الاستقبال يظهر هنا بعد ربط أرقامهم.</p></div>'}</div></section>
+      <section class="card"><div class="card-h"><h3>حجوزات الشهر لكل طبيب</h3></div><div class="card-b">${doctors.length ? `<div class="panel-list">${doctors.map((doc) => {
+        const mine = monthRows.filter((row) => row.doctor_id === doc.id).length;
+        const max = Math.max(1, ...doctors.map((d2) => monthRows.filter((row) => row.doctor_id === d2.id).length));
+        return `<div class="panel-row"><b>${e(doc.name)}</b><div class="hbar wide"><span class="bar"><i style="width:${Math.round((mine / max) * 100)}%"></i></span><span>${e(num(mine))}</span></div></div>`;
+      }).join('')}</div>` : '<div class="empty"><b>لا بيانات بعد</b></div>'}</div></section>
+    </div>`;
+
+  res.send(page(c, {
+    active: 'hours',
+    title: 'الأطباء والفريق',
+    subtitle: 'من يستقبل الحجوزات ومن يجيب على المحادثات',
+    body: flash(req) + body,
+  }));
+});
+
+
+/* ------------------------------- bookings ------------------------------- */
+
+function bookingsView(c, view, tab, rows, counts, extra) {
+  const { biz, today, db } = c;
+  const seg = `<div class="seg">
+    <a class="${view === 'list' ? 'on' : ''}" href="/clinic/bookings?tab=${e(tab)}&view=list">قائمة</a>
+    <a class="${view === 'day' ? 'on' : ''}" href="/clinic/bookings?tab=${e(tab)}&view=day">يوم</a>
+    <a class="${view === 'week' ? 'on' : ''}" href="/clinic/bookings?tab=${e(tab)}&view=week">أسبوع</a>
+  </div>`;
+
+  if (view === 'list') {
+    const body = rows.length
+      ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الموعد</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody data-stagger>${rows.map((row) => `<tr>
+          <td><div class="cell"><span class="ava">${e(String(row.patient_name || '؟').slice(0, 1))}</span><b>${e(row.patient_name)}</b></div></td>
+          <td>${e(row.service_name)}</td>
+          <td>${e(whenLabel(row.start_at, today))}</td>
+          <td class="svc-price">${e(num(row.price))}</td>
+          <td>${statusChip(row.status)}</td>
+          <td>${row.status === 'pending'
+            ? `<form method="post" action="/clinic/bookings/${row.id}/confirm"><button class="btn btn-sm" type="submit">تأكيد</button></form>`
+            : `<a class="btn btn-sm btn-ghost" href="/clinic/bookings?view=day&date=${e(row.start_at.slice(0, 10))}">اليوم</a>`}</td>
+        </tr>`).join('')}</tbody></table>`
+      : `<div class="empty fill"><span class="eic">◇</span><b>${tab === 'pending' ? 'لا حجوزات بانتظار التأكيد' : tab === 'cancelled' ? 'لا حجوزات ملغاة' : 'لا حجوزات في هذه القائمة'}</b><p>كل حجز يسجّله البوت أو الاستقبال يظهر هنا بحالته.</p></div>`;
+    return { seg, table: body };
+  }
+
+  if (view === 'day') {
+    const date = extra.date;
+    const day = platform.dayView(db, biz.id, date);
+    const week = platform.weekOf(db, biz.id, date);
+    const strip = `<div class="wkstrip">${week.map((d) => `<a class="wkd${d.isToday ? ' on' : ''}${d.closed ? ' off' : ''}" href="/clinic/bookings?view=day&date=${e(d.date)}"><b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b><span>${e(d.date.slice(8, 10))}</span><i>${e(num(d.count))}</i></a>`).join('')}</div>`;
+    const timeline = day.bookings.length
+      ? `<table class="tbl"><thead><tr><th>الوقت</th><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الحالة</th></tr></thead><tbody>${day.bookings.map((row) => `<tr>
+          <td class="num">${e(row.start_at.slice(11, 16))}</td>
+          <td><div class="cell"><span class="ava">${e(String(row.patient_name || '؟').slice(0, 1))}</span><b>${e(row.patient_name)}</b></div></td>
+          <td>${e(row.service_name)}</td>
+          <td>${e(row.doctor_name)}</td>
+          <td>${statusChip(row.status)}</td>
+        </tr>`).join('')}</tbody></table>`
+      : `<div class="empty fill"><b>لا حجوزات في ${e(day.dateLabel)}</b><p>اختر يوماً آخر من الشريط، أو أضف حجزاً يدوياً.</p></div>`;
+    return { seg, table: strip + `<div style="padding:12px 0 0">${timeline}</div>` };
+  }
+
+  const week = platform.weekOf(db, biz.id, extra.date);
+  const all = db.prepare(
+    `SELECT b.*, s.name AS service_name, d.name AS doctor_name FROM bookings b
+       JOIN services s ON s.id = b.service_id JOIN doctors d ON d.id = b.doctor_id
+      WHERE b.business_id = ? AND b.start_at >= ? AND b.start_at <= ?
+        AND b.status NOT IN ('cancelled','canceled','no_show','noshow')
+      ORDER BY b.start_at`
+  ).all(biz.id, week[0].date + ' 00:00', week[6].date + ' 23:59');
+  const blocks = week.map((d) => {
+    const mine = all.filter((row) => row.start_at.slice(0, 10) === d.date);
+    return `<div class="panel-row"><b>${e(AR_WEEKDAYS[weekdayOf(d.date)])} ${e(d.date.slice(8, 10))}/${e(d.date.slice(5, 7))}</b>
+      <span class="v">${mine.length ? mine.map((row) => row.start_at.slice(11, 16) + ' ' + row.patient_name).join(' · ') : 'لا حجوزات'}</span>
+      <span class="chip neu">${e(num(mine.length))}</span></div>`;
+  }).join('');
+  return { seg, table: `<div class="panel-list">${blocks}</div>` };
+}
+
+router.get('/bookings', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today } = c;
+  const view = ['list', 'day', 'week'].includes(String(req.query.view)) ? String(req.query.view) : 'list';
+  const tab = ['upcoming', 'pending', 'past', 'cancelled'].includes(String(req.query.tab)) ? String(req.query.tab) : 'upcoming';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : today;
+
+  const notCancelled = "status NOT IN ('cancelled','canceled','no_show','noshow')";
+  const counts = {
+    upcoming: db.prepare(`SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at >= ? AND ${notCancelled}`).get(biz.id, today + ' 00:00').c,
+    pending: db.prepare("SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status = 'pending'").get(biz.id).c,
+    past: db.prepare(`SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at < ? AND ${notCancelled}`).get(biz.id, today + ' 00:00').c,
+    cancelled: db.prepare("SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status IN ('cancelled','canceled','no_show','noshow')").get(biz.id).c,
+  };
+
+  let rows = [];
+  if (view === 'list') {
+    if (tab === 'upcoming') rows = platform.bookingRows(db, biz.id, { from: today });
+    else if (tab === 'pending') rows = platform.bookingRows(db, biz.id, { status: 'pending' });
+    else if (tab === 'past') rows = platform.bookingRows(db, biz.id, { to: addDays(today, -1) }).reverse();
+    else rows = platform.bookingRows(db, biz.id, { status: 'cancelled' }).reverse();
+  }
+
+  const todayCount = db.prepare(
+    `SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND ${notCancelled}`
+  ).get(biz.id, today + '%').c;
+  const week = platform.weekOf(db, biz.id, today);
+  const weekCount = week.reduce((total, day) => total + day.count, 0);
+
+  const tabs = `<div class="tabs inset">${[
+    { key: 'upcoming', label: 'القادمة', count: counts.upcoming },
+    { key: 'pending', label: 'بانتظار التأكيد', count: counts.pending },
+    { key: 'past', label: 'السابقة', count: counts.past },
+    { key: 'cancelled', label: 'الملغاة', count: counts.cancelled },
+  ].map((item) => `<a class="tab${item.key === tab ? ' is-active' : ''}" href="/clinic/bookings?tab=${item.key}&view=${e(view)}">${e(item.label)}<span class="tab-count">${e(num(item.count))}</span></a>`).join('')}</div>`;
+
+  const { seg, table } = bookingsView(c, view, tab, rows, counts, { date });
+
+  const manual = req.query.new ? `<form class="card" method="post" action="/clinic/bookings">
+      <div class="card-h"><h3>حجز يدوي</h3><span class="sub">يُسجَّل بحالة مؤكد ويحجب الموعد في البوت</span></div>
+      <div class="card-b"><div class="row2">
+        <div class="fld"><label>اسم المريض</label><input class="in" name="patient_name" required></div>
+        <div class="fld"><label>رقم الجوال</label><input class="in" name="patient_phone" required placeholder="05xxxxxxxx"></div>
+        <div class="fld"><label>الخدمة</label><select class="in" name="service_id">${platform.services(db, biz.id).filter((row) => row.active).map((row) => `<option value="${e(String(row.id))}">${e(row.name)}</option>`).join('')}</select></div>
+        <div class="fld"><label>الطبيب</label><select class="in" name="doctor_id">${db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(biz.id).map((row) => `<option value="${e(String(row.id))}">${e(row.name)}</option>`).join('')}</select></div>
+        <div class="fld"><label>التاريخ</label><input class="in" type="date" name="date" value="${e(today)}"></div>
+        <div class="fld"><label>الوقت</label><input class="in" type="time" name="time" value="18:00"></div>
+      </div></div>
+      <div class="pager"><button class="btn btn-sm" type="submit">حفظ الحجز</button><a class="btn btn-sm btn-ghost" href="/clinic/bookings">إلغاء</a></div>
+    </form>` : '';
+
+  const body = manual + `<section class="card fill">
+      ${tabs}
+      <div class="toolbar">${seg}<span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(num(todayCount))} حجزاً اليوم · ${e(num(weekCount))} هذا الأسبوع</span></div>
+      <div class="fill-body">${table}</div>
+    </section>`;
+
+  res.send(page(c, {
+    active: 'bookings',
+    title: 'الحجوزات',
+    subtitle: `${num(todayCount)} حجزاً اليوم · ${num(weekCount)} هذا الأسبوع`,
+    actions: `<a class="btn btn-sm" href="/clinic/bookings?new=1">حجز يدوي</a>`,
+    body: flash(req) + body,
+  }));
+});
+
+router.post('/bookings', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const name = String(req.body.patient_name || '').trim();
+  const phone = String(req.body.patient_phone || '').trim();
+  const date = String(req.body.date || '');
+  const time = String(req.body.time || '');
+  const service = db.prepare('SELECT * FROM services WHERE id = ? AND business_id = ?').get(Number(req.body.service_id), biz.id);
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND business_id = ?').get(Number(req.body.doctor_id), biz.id);
+  const fail = (message) => res.redirect('/clinic/bookings?new=1&err=' + encodeURIComponent(message));
+  if (!name || !phone) return fail('اسم المريض ورقمه مطلوبان.');
+  if (!service || !doctor) return fail('اختر خدمة وطبيباً من القائمة.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return fail('التاريخ والوقت غير صحيحين.');
+  const startAt = date + ' ' + time;
+  const endAt = fromMinutes(toMinutes(time) + Number(service.duration_minutes || 30));
+  const clash = db.prepare("SELECT id FROM bookings WHERE doctor_id = ? AND start_at = ? AND status = 'confirmed'").get(doctor.id, startAt);
+  if (clash) return fail('هذا الموعد محجوز عند نفس الطبيب. اختر وقتاً آخر.');
+  db.prepare(
+    `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', 'manual')`
+  ).run(biz.id, doctor.id, service.id, name, phone, startAt, date + ' ' + endAt);
+  res.redirect('/clinic/bookings?ok=' + encodeURIComponent('سُجّل الحجز وأصبح الموعد محجوزاً في البوت.'));
+});
+
+router.post('/bookings/:id/confirm', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const booking = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(Number(req.params.id), biz.id);
+  if (!booking) return res.redirect('/clinic/bookings?err=' + encodeURIComponent('الحجز غير موجود.'));
+  db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(booking.id);
+  db.prepare("INSERT INTO channel_events (business_id, kind, detail, created_at) VALUES (?, 'booking', ?, datetime('now'))")
+    .run(biz.id, 'تأكيد يدوي للحجز ' + booking.id);
+  res.redirect('/clinic/bookings?tab=pending&ok=' + encodeURIComponent('تم تأكيد الحجز.'));
+});
+
+/* -------------------------------- revenue ------------------------------- */
+
+function barChart(series) {
+  const width = 700, height = 190, pad = 14, gap = 12;
+  const max = Math.max(1, ...series.map((point) => point.value));
+  const bw = (width - pad * 2 - gap * (series.length - 1)) / series.length;
+  const bars = series.map((point, index) => {
+    const barHeight = Math.max(2, (point.value / max) * (height - 46));
+    const x = pad + index * (bw + gap);
+    return `<rect x="${x.toFixed(1)}" y="${(height - 26 - barHeight).toFixed(1)}" width="${bw.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="4" fill="var(--accent)" opacity="${point.value ? 0.9 : 0.2}"/>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${height - 8}" font-size="9" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">${e(point.label)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" style="display:block;overflow:visible">
+    <line x1="${pad}" y1="${height - 26}" x2="${width - pad}" y2="${height - 26}" stroke="var(--line-soft)" stroke-width="1"/>
+    ${bars}</svg>`;
+}
+
+router.get('/revenue', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, today } = c;
+
+  const monthFrom = platform.monthStart(today);
+  const monthRows = bookingsBetween(db, biz.id, monthFrom, today);
+  const monthLive = monthRows.filter((row) => !platform.isCanceled(row.status));
+  const monthRevenue = monthLive.reduce((total, row) => total + Number(row.price || 0), 0);
+
+  const prevEnd = addDays(monthFrom, -1);
+  const prevStart = prevEnd.slice(0, 8) + '01';
+  const prevRows = bookingsBetween(db, biz.id, prevStart, prevEnd);
+  const prevLive = prevRows.filter((row) => !platform.isCanceled(row.status));
+  const prevRevenue = prevLive.reduce((total, row) => total + Number(row.price || 0), 0);
+
+  const cancelRate = monthRows.length ? (monthRows.length - monthLive.length) / monthRows.length * 100 : 0;
+  const prevCancel = prevRows.length ? (prevRows.length - prevLive.length) / prevRows.length * 100 : 0;
+  const avg = monthLive.length ? monthRevenue / monthLive.length : 0;
+
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const end = addDays(today, -7 * i);
+    const start = addDays(end, -6);
+    const rows = bookingsBetween(db, biz.id, start, end).filter((row) => !platform.isCanceled(row.status));
+    weeks.push({ label: start.slice(8, 10) + '/' + start.slice(5, 7), value: rows.reduce((total, row) => total + Number(row.price || 0), 0) });
+  }
+
+  const byService = new Map();
+  const byDoctor = new Map();
+  for (const row of monthLive) {
+    const service = byService.get(row.service_name) || { name: row.service_name, count: 0, revenue: 0 };
+    service.count += 1; service.revenue += Number(row.price || 0);
+    byService.set(row.service_name, service);
+    const doctor = byDoctor.get(row.doctor_name) || { name: row.doctor_name, count: 0, revenue: 0 };
+    doctor.count += 1; doctor.revenue += Number(row.price || 0);
+    byDoctor.set(row.doctor_name, doctor);
+  }
+  const services = [...byService.values()].sort((a, b) => b.revenue - a.revenue);
+  const doctors = [...byDoctor.values()].sort((a, b) => b.revenue - a.revenue);
+  const maxService = Math.max(1, ...services.map((row) => row.revenue));
+
+  const days = [];
+  for (let day = monthFrom; day <= today; day = addDays(day, 1)) {
+    const rows = monthLive.filter((row) => row.start_at.slice(0, 10) === day);
+    days.push({ day, count: rows.length, value: rows.reduce((total, row) => total + Number(row.price || 0), 0) });
+  }
+  const busiest = days.slice().sort((a, b) => b.value - a.value)[0];
+
+  const kpis = `<div class="kpis">
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">الإيراد المتوقع</span></div>
+      <div class="kpi-v"><b>${e(num(monthRevenue))}</b><i>${e(curLabel(biz))}</i>${pctChip(monthRevenue, prevRevenue)}</div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">حجوزات الشهر</span></div>
+      <div class="kpi-v"><b>${e(num(monthLive.length))}</b>${deltaChip(monthLive.length, prevLive.length)}</div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">متوسط قيمة الحجز</span></div>
+      <div class="kpi-v"><b>${e(num(avg))}</b><i>${e(curLabel(biz))}</i></div></div>
+    <div class="kpi"><div class="kpi-t"><span class="kpi-l">نسبة الإلغاء</span></div>
+      <div class="kpi-v"><b>${e(cancelRate.toFixed(1))}</b><i>%</i>${prevRows.length ? `<span class="delta ${cancelRate > prevCancel ? 'dn' : 'up'}"><span>${(cancelRate - prevCancel) >= 0 ? '+' : ''}${(cancelRate - prevCancel).toFixed(1)}</span></span>` : ''}</div></div>
+  </div>`;
+
+  const weekly = `<section class="card">
+    <div class="card-h"><h3>الإيراد الأسبوعي</h3><span class="sub">${e(curLabel(biz))} · ثمانية أسابيع</span></div>
+    <div class="card-b">${barChart(weeks)}</div>
+  </section>`;
+
+  const serviceCard = `<section class="card">
+    <div class="card-h"><h3>الإيراد بالخدمة</h3><span class="sub">هذا الشهر</span></div>
+    <div class="card-b">${services.length
+      ? `<div class="panel-list">${services.map((row) => `<div class="panel-row"><b>${e(row.name)}</b>
+          <div class="hbar wide"><span class="bar"><i style="width:${Math.round((row.revenue / maxService) * 100)}%"></i></span><span>${e(num(row.count))}</span></div>
+          <span class="v">${e(money(row.revenue, biz))}</span></div>`).join('')}</div>`
+      : '<div class="empty"><b>لا إيراد هذا الشهر بعد</b><p>حين تُسجَّل حجوزات مؤكدة، يظهر هنا إيراد كل خدمة.</p></div>'}</div>
+  </section>`;
+
+  const doctorCard = `<section class="card">
+    <div class="card-h"><h3>الإيراد لكل طبيب</h3><span class="sub">هذا الشهر</span></div>
+    <div class="card-b">${doctors.length
+      ? `<div class="panel-list">${doctors.map((row) => `<div class="panel-row"><b>${e(row.name)}</b><span class="v">${e(num(row.count))} حجزاً</span><span class="v">${e(money(row.revenue, biz))}</span></div>`).join('')}</div>`
+      : '<div class="empty"><b>لا بيانات بعد</b></div>'}</div>
+  </section>`;
+
+  const dailyRows = days.slice().reverse().slice(0, 14).map((row) => `<tr>
+      <td>${e(formatDateAr(row.day))}</td>
+      <td class="num">${e(num(row.count))}</td>
+      <td class="num">${e(money(row.value, biz))}</td>
+    </tr>`).join('');
+
+  const daily = `<section class="card fill">
+    <div class="card-h"><h3>الإيراد اليومي</h3><span class="sub">آخر ${e(num(Math.min(14, days.length)))} يوماً</span></div>
+    <div class="fill-body"><table class="tbl"><thead><tr><th>اليوم</th><th>حجوزات</th><th>الإيراد</th></tr></thead><tbody>${dailyRows}</tbody></table></div>
+    <div class="pager"><span>${busiest && busiest.value ? 'أفضل يوم: ' + e(formatDateAr(busiest.day)) + ' · ' + e(money(busiest.value, biz)) : 'لا إيراد مسجّل بعد'}</span></div>
+  </section>`;
+
+  const body = kpis + `<div class="row2 side-340">${weekly}<section class="card">
+      <div class="card-h"><h3>ملخص الشهر</h3><span class="sub">${e(formatDateAr(monthFrom))} – ${e(formatDateAr(today))}</span></div>
+      <div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>حجوزات مؤكدة</b><span class="v">${e(num(monthLive.length))}</span></div>
+        <div class="panel-row"><b>حجوزات ملغاة</b><span class="v">${e(num(monthRows.length - monthLive.length))}</span></div>
+        <div class="panel-row"><b>أعلى خدمة إيراداً</b><span class="v">${e(services[0] ? services[0].name : '—')}</span></div>
+        <div class="panel-row"><b>الشهر السابق</b><span class="v">${e(money(prevRevenue, biz))}</span></div>
+      </div></div>
+    </section></div>
+  <div class="row2">${serviceCard}${doctorCard}</div>
+  ${daily}`;
+
+  res.send(page(c, {
+    active: 'revenue',
+    title: 'الإيرادات والإحصاءات',
+    subtitle: 'الإيراد المتوقع من الحجوزات المؤكدة · ' + formatDateAr(today),
+    body: flash(req) + body,
+  }));
+});
+
+/* ------------------------------- support -------------------------------- */
+
+router.get('/support', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const list = db.prepare(
+    `SELECT t.*, (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS messages
+       FROM tickets t WHERE t.business_id = ? ORDER BY t.id DESC`
+  ).all(biz.id);
+
+  const rows = list.length
+    ? `<div class="panel-list">${list.map((row) => `<div class="att-row">
+        <div class="att-tx"><b>${e(row.subject)}</b><span>${e(row.code)} · ${e(row.created_at)} · ${e(num(row.messages))} رسالة</span></div>
+        <span class="chip ${row.status === 'closed' ? 'neu' : row.status === 'open' ? 'acc' : 'warn'}">${e(row.status === 'closed' ? 'مغلق' : row.status === 'open' ? 'مفتوح' : 'قيد المتابعة')}</span>
+      </div>`).join('')}</div>`
+    : '<div class="empty fill"><span class="eic">◇</span><b>لا تذاكر بعد</b><p>أي مشكلة في البوت أو الحجوزات، افتح تذكرة وسيصلك رد المنصة هنا.</p></div>';
+
+  const body = `<div class="row2 side-340">
+    <section class="card fill"><div class="card-h"><h3>تذاكرك</h3><span class="sub">${e(num(list.length))} تذكرة</span></div>
+      <div class="fill-body">${rows}</div>
+      <div class="pager"><span>الدعم يرد على التذاكر من منصة بوت ستوديو</span></div>
+    </section>
+    <form class="card" method="post" action="/clinic/support">
+      <div class="card-h"><h3>تذكرة جديدة</h3></div>
+      <div class="card-b">
+        <div class="fld"><label>الموضوع</label><input class="in" name="subject" required placeholder="مثال: البوت لا يذكر خدمة الزراعة"></div>
+        <div class="fld" style="margin-top:10px"><label>التفاصيل</label><textarea class="in" name="body" rows="5" required placeholder="ماذا حدث، ومتى، ومع أي مريض؟"></textarea></div>
+      </div>
+      <div class="pager"><button class="btn btn-sm" type="submit">إرسال التذكرة</button></div>
+    </form>
+  </div>`;
+
+  res.send(page(c, {
+    active: 'support',
+    title: 'الدعم الفني',
+    subtitle: 'تذاكرك مع منصة بوت ستوديو',
+    body: flash(req) + body,
+  }));
+});
+
+router.post('/support', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  const subject = String(req.body.subject || '').trim();
+  const text = String(req.body.body || '').trim();
+  if (!subject || !text) return res.redirect('/clinic/support?err=' + encodeURIComponent('الموضوع والتفاصيل مطلوبان.'));
+  const code = 'T-' + String(Date.now()).slice(-6);
+  const create = db.transaction(() => {
+    const id = db.prepare("INSERT INTO tickets (code, business_id, subject, status, priority, opened_by) VALUES (?, ?, ?, 'open', 'normal', ?)")
+      .run(code, biz.id, subject, scope.name).lastInsertRowid;
+    db.prepare("INSERT INTO ticket_messages (ticket_id, role, author, body) VALUES (?, 'in', ?, ?)").run(id, scope.name, text);
+    return id;
+  });
+  create();
+  res.redirect('/clinic/support?ok=' + encodeURIComponent('فتحنا التذكرة ' + code + '.'));
+});
+
+/* ------------------------------- settings ------------------------------- */
+
+router.get('/settings', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const subscription = db.prepare('SELECT * FROM subscriptions WHERE business_id = ?').get(biz.id);
+  const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(biz.id);
+
+  const body = `<div class="row2 side-340">
+    <section class="card">
+      <div class="card-h"><h3>بيانات المنشأة</h3></div>
+      <div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>الاسم</b><span class="v">${e(biz.name)}</span></div>
+        <div class="panel-row"><b>الرقم التسلسلي</b><span class="v mono">${e(biz.serial)}</span></div>
+        <div class="panel-row"><b>المدينة</b><span class="v">${e(biz.city || '—')}</span></div>
+        <div class="panel-row"><b>رقم واتساب المنشأة</b><span class="v mono">${e(biz.whatsapp || '—')}</span></div>
+        <div class="panel-row"><b>المنطقة الزمنية</b><span class="v">${e(biz.timezone)}</span></div>
+        <div class="panel-row"><b>اسم البوت</b><span class="v">${e(biz.bot_name)}</span></div>
+      </div></div>
+      <div class="card-f"><a href="/portal">فتح بوابة العيادة القديمة</a></div>
+    </section>
+    <div class="sidecards">
+      <section class="card"><div class="card-h"><h3>الاشتراك</h3></div><div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? subscription.plan_key : '—')}</span></div>
+        <div class="panel-row"><b>الحالة</b><span class="v">${e(subscription ? subscription.status : '—')}</span></div>
+        <div class="panel-row"><b>القناة</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
+      </div></div>
+      <div class="card-f"><a href="/billing">الفواتير والخطة</a></div></section>
+      <section class="card"><div class="card-h"><h3>تغيير البيانات</h3></div><div class="card-b">
+        <p class="muted" style="font-size:12px;margin:0">تغيير الرقم التسلسلي أو الخطة أو رقم واتساب المنشأة يتم عبر المنصة، لأن الرقم هو ما يُربط به البوت. افتح تذكرة من الدعم الفني وسيُحدَّث من هناك.</p>
+      </div><div class="card-f"><a href="/clinic/support">الدعم الفني</a></div></section>
+    </div>
+  </div>`;
+
+  res.send(page(c, {
+    active: 'settings',
+    title: 'الإعدادات',
+    subtitle: 'بيانات العيادة والاشتراك',
+    body: flash(req) + body,
+  }));
+});
+
+
+module.exports = router;

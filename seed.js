@@ -315,3 +315,249 @@ console.log('  Holiday saved: ' + holiday);
 console.log('  Campaign: ' + (out && out.ok ? 'sent to ' + out.sent + ', skipped ' + out.skipped : 'not sent'));
 console.log('');
 })();
+
+/* ---------------------------------------------------------------------------
+   The platform layer's demo data: more clinics, their week of bookings, the
+   review queue, support tickets and activation serials. Without this the
+   owner's screens open on two rows and empty space, which reads as unfinished.
+   Everything here is built from each clinic's own services and doctors, so the
+   numbers on every screen agree with each other.
+   --------------------------------------------------------------------------- */
+
+function seedPlatform(db) {
+  const today = nowParts('Asia/Riyadh').date;
+  const clinics = [
+    { name: 'عيادة النخبة لطب الأسنان', city: 'الرياض', district: 'العليا', vertical: 'clinic', plan: 'pro', status: 'active', serial: 'BS-4821' },
+    { name: 'مركز جلدي للعناية بالبشرة', city: 'جدة', district: 'الروضة', vertical: 'derma', plan: 'pro', status: 'active', serial: 'BS-5127' },
+    { name: 'عيادة ريان للأسنان', city: 'الرياض', district: 'النرجس', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5301' },
+    { name: 'عيادة الشفاء لطب الأسنان', city: 'جدة', district: 'الحمراء', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5440' },
+    { name: 'مركز لمسة الجمال', city: 'الدمام', district: 'الشاطئ', vertical: 'beauty', plan: 'starter', status: 'trial', serial: 'BS-5512' },
+    { name: 'عيادة بسمة للأسنان', city: 'الخبر', district: 'الراكة', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5601' },
+    { name: 'مركز صحة الجلد', city: 'مكة', district: 'العزيزية', vertical: 'derma', plan: 'growth', status: 'active', serial: 'BS-5714' },
+    { name: 'عيادة الأمل للأسنان', city: 'المدينة', district: 'قباء', vertical: 'clinic', plan: 'starter', status: 'stopped', serial: 'BS-5802' },
+  ];
+  const exists = db.prepare('SELECT 1 FROM businesses WHERE serial = ?');
+  const insertBiz = db.prepare(
+    `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, greeting, vertical)
+     VALUES (?, ?, ?, ?, ?, ?, 'Asia/Riyadh', 'SAR', ?, 'سارة', ?, ?)`
+  );
+  const insertSub = db.prepare('INSERT OR IGNORE INTO subscriptions (business_id, plan_key, status, trial_ends_at) VALUES (?, ?, ?, ?)');
+  const insertService = db.prepare('INSERT INTO services (business_id, name, price, duration_minutes, description, sort) VALUES (?, ?, ?, ?, ?, ?)');
+  const insertDoctor = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)');
+  const insertDocHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  const insertStaff = db.prepare('INSERT INTO staff_contacts (business_id, name, phone, role) VALUES (?, ?, ?, ?)');
+  const insertBooking = db.prepare(
+    `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  const servicesByVertical = {
+    clinic: [['كشف وتشخيص', 150, 30], ['تنظيف وتلميع', 350, 45], ['حشو تجميلي', 450, 60], ['تبييض الأسنان', 1200, 90], ['تقويم شفاف (استشارة)', 0, 30], ['علاج عصب', 900, 90]],
+    derma: [['استشارة جلدية', 200, 30], ['ليزر الوجه الكامل', 900, 60], ['تنظيف بشرة عميق', 450, 60], ['بلازما للشعر', 700, 45], ['فيلر شفايف', 1500, 45]],
+    beauty: [['استشارة تجميل', 150, 30], ['تنظيف بشرة', 250, 45], ['ميزوثيرابي', 800, 60], ['ليزر إزالة شعر', 400, 30]],
+  };
+  const doctorNames = [['د. سارة العتيبي', 'طبيبة أسنان'], ['د. خالد الدوسري', 'أخصائي تقويم']];
+  const patients = ['أحمد المطيري', 'نورة القحطاني', 'سلطان الحربي', 'هند العسيري', 'عبدالله الشمري', 'منى الدوسري', 'فهد الدعجاني', 'ريم السبيعي', 'ماجد الغامدي', 'لمى الزهراني', 'خالد العتيبي', 'سمر الزهراني'];
+
+  for (const clinic of clinics) {
+    if (exists.get(clinic.serial)) continue;
+    const info = insertBiz.run(
+      clinic.name, clinic.serial.toLowerCase(), clinic.city, clinic.district,
+      '011' + String(2000000 + Math.floor(Math.random() * 7999999)),
+      '9665' + String(10000000 + Math.floor(Math.random() * 89999999)),
+      clinic.serial, 'أهلاً بك في ' + clinic.name + '، كيف نقدر نخدمك؟', clinic.vertical
+    );
+    const id = info.lastInsertRowid;
+    insertSub.run(id, clinic.plan, clinic.status, clinic.status === 'trial' ? addDays(today, 9) : null);
+    db.prepare("INSERT OR REPLACE INTO channels (business_id, kind, status) VALUES (?, 'whatsapp', ?)")
+      .run(id, clinic.status === 'stopped' ? 'off' : 'connected');
+
+    const menu = servicesByVertical[clinic.vertical] || servicesByVertical.clinic;
+    const services = menu.map(([name, price, duration], index) => ({
+      id: insertService.run(id, name, price, duration, '', index).lastInsertRowid, price, duration,
+    }));
+    const doctors = doctorNames.map(([name, specialty]) => {
+      const doctorId = insertDoctor.run(id, name, specialty).lastInsertRowid;
+      for (let day = 0; day < 7; day++) {
+        if (day === 5) continue;
+        insertDocHours.run(doctorId, day, '09:00', day === 4 ? '18:00' : '21:00');
+      }
+      return doctorId;
+    });
+    insertStaff.run(id, 'أ. ريم الحربي', '9665' + String(20000000 + Math.floor(Math.random() * 8999999)), 'staff');
+
+    // Conversations, so the owner's list has a real "last activity" and a bot
+    // health number instead of a dash. Most get an answer; one in twelve does
+    // not, which is what a health figure below 100% should mean.
+    if (clinic.status !== 'stopped') {
+      for (let c = 0; c < 9; c++) {
+        const sessionId = 'seed-' + clinic.serial + '-' + c;
+        const at = new Date(Date.now() - (c * 7 + 1) * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+        const name = patients[(c + clinic.serial.length) % patients.length];
+        const phone = '9665' + String(50000000 + c * 137 + id);
+        db.prepare("INSERT OR IGNORE INTO chat_sessions (id, business_id, customer_name, customer_phone, channel, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'whatsapp', ?, ?, ?)")
+          .run(sessionId, id, name, phone, c === 8 ? 'needs' : 'open', at, at);
+        db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status, created_at) VALUES (?, 'user', ?, 'whatsapp', 'received', ?)")
+          .run(sessionId, 'السلام عليكم، أبغى موعد ' + (c % 2 ? 'تنظيف' : 'كشف'), at);
+        if (c !== 8) {
+          db.prepare("INSERT INTO chat_messages (session_id, role, body, channel, status, created_at) VALUES (?, 'bot', ?, 'whatsapp', 'sent', ?)")
+            .run(sessionId, 'وعليكم السلام، أبشر. عندنا مواعيد بكرة الساعة ١٠ و١١، أيها يناسبك؟', at);
+        }
+      }
+    }
+
+    if (clinic.status !== 'stopped') {
+      for (let offset = -2; offset <= 4; offset++) {
+        const day = addDays(today, offset);
+        const count = 3 + ((offset + 3) % 4);
+        for (let n = 0; n < count; n++) {
+          const service = services[(n + offset + 7) % services.length];
+          const doctor = doctors[n % doctors.length];
+          const hour = 9 + n * 2 + (offset % 2 === 0 ? 0 : 1);
+          const start = day + ' ' + String(hour).padStart(2, '0') + ':00';
+          const endMinutes = hour * 60 + service.duration;
+          const end = day + ' ' + String(Math.floor(endMinutes / 60)).padStart(2, '0') + ':' + String(endMinutes % 60).padStart(2, '0');
+          const status = offset < 0 ? 'confirmed'
+            : offset === 0 && n === count - 1 ? 'pending'
+              : offset === 2 && n === 0 ? 'cancelled'
+                : offset === 3 && n === 1 ? 'pending' : 'confirmed';
+          insertBooking.run(id, doctor, service.id, patients[(n + offset + 12) % patients.length],
+            '9665' + String(30000000 + Math.floor(Math.random() * 8999999)), start, end, status, n % 3 === 0 ? 'chat' : 'staff');
+        }
+      }
+    }
+  }
+
+  if (!db.prepare('SELECT 1 FROM review_requests LIMIT 1').get()) {
+    const list = db.prepare('SELECT id, name FROM businesses ORDER BY id').all();
+    const pick = (index) => list[index % list.length];
+    // Each request carries the structured change it asks for, so approving it
+    // applies something real instead of only recording a decision.
+    const requests = [
+      [pick(0), 'hours', 'تعديل ساعات العمل', 'الخميس: 9:00 ص – 6:00 م ← 9:00 ص – 9:00 م', '9:00 ص – 6:00 م', '9:00 ص – 9:00 م', 'high', 'أ. ريم الحربي',
+        { weekday: 4, is_open: 1, start_time: '09:00', end_time: '21:00' }],
+      [pick(1), 'price', 'تعديل سعر خدمة', 'ليزر الوجه الكامل: 900 ← 1,100 ر.س', '900 ر.س', '1,100 ر.س', 'normal', 'أ. هند العسيري',
+        { service_name: 'ليزر الوجه الكامل', price: 1100 }],
+      [pick(2), 'service', 'إضافة خدمة', 'زراعة سن واحدة · 3,500 ر.س · 120 د', 'غير موجودة', '3,500 ر.س · 120 د', 'normal', 'د. ريان الشمري',
+        { name: 'زراعة سن واحدة', price: 3500, duration_minutes: 120 }],
+      [pick(4), 'customization', 'طلب تخصيص كامل للردود', 'فتح محرر الردود للعميل', 'مغلق', 'مفتوح للعميل', 'high', 'أ. هند العسيري',
+        { customization_open: 1 }],
+    ];
+    const insertReview = db.prepare(
+      `INSERT INTO review_requests (business_id, kind, title, summary, before_text, after_text, impact, requested_by, status, priority, payload)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+    );
+    for (const [biz, kind, title, summary, before, after, priority, who, payload] of requests) {
+      insertReview.run(biz.id, kind, title + ' · ' + biz.name, summary, before, after,
+        'يُطبَّق على المنشأة فور الموافقة، ويحدّث البوت ردوده مباشرة.', who, priority, JSON.stringify(payload || {}));
+    }
+    db.prepare(
+      `INSERT INTO review_requests (business_id, kind, title, summary, before_text, after_text, requested_by, status, decided_by, decided_at)
+       VALUES (?, 'doctor', 'تعديل اسم الطبيب', 'د. سامي ← د. سامي الحربي', 'د. سامي', 'د. سامي الحربي', 'د. سامي الحربي', 'approved', 'مالك المنصة', datetime('now', '-1 day'))`
+    ).run(pick(3).id);
+  }
+
+  if (!db.prepare('SELECT 1 FROM tickets LIMIT 1').get()) {
+    const list = db.prepare('SELECT id, name FROM businesses ORDER BY id').all();
+    const pick = (index) => list[index % list.length];
+    const tickets = [
+      [pick(4), 'TK-1042', 'ساعات العمل في الخميس', 'open', 'high', 'أ. هند العسيري'],
+      [pick(5), 'TK-1041', 'البوت ما يرد على الأرقام الدولية', 'open', 'high', 'أ. سارة'],
+      [pick(2), 'TK-1040', 'فاتورة نوفمبر', 'open', 'normal', 'د. ريان'],
+      [pick(4), 'TK-1039', 'طلب تخصيص كامل للردود', 'review', 'high', 'أ. هند العسيري'],
+      [pick(3), 'TK-1038', 'شكر وتقدير', 'closed', 'low', 'د. سامي'],
+    ];
+    const insertTicket = db.prepare(
+      'INSERT INTO tickets (code, business_id, subject, status, priority, opened_by, assignee, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const insertMessage = db.prepare('INSERT INTO ticket_messages (ticket_id, role, author, body, created_at) VALUES (?, ?, ?, ?, ?)');
+    const hoursAgo = (hours) => new Date(Date.now() - hours * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+    for (const [biz, code, subject, status, priority, who] of tickets) {
+      const id = insertTicket.run(code, biz.id, subject, status, priority, who, 'أنت', hoursAgo(26), hoursAgo(22)).lastInsertRowid;
+      insertMessage.run(id, 'in', who + ' · ' + biz.name, 'السلام عليكم، ' + subject + ' — نحتاج توضيحاً قبل نكمل.', hoursAgo(26));
+      insertMessage.run(id, 'out', 'أنت (الدعم)', 'وعليكم السلام، وصلنا طلبكم وهو قيد المتابعة. بنرجع لكم اليوم بجواب واضح.', hoursAgo(24));
+      if (status !== 'closed') insertMessage.run(id, 'in', who + ' · ' + biz.name, 'شكراً، بانتظار الرد.', hoursAgo(22));
+    }
+  }
+
+  if (!db.prepare('SELECT 1 FROM serials LIMIT 1').get()) {
+    const insertSerial = db.prepare(
+      'INSERT INTO serials (serial, plan_key, note, status, business_id, contact_name, contact_phone, contact_email, city, created_by, redeemed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertSerial.run('BS-9001', 'starter', 'دفعة أولى', 'unused', null, null, null, null, null, 'مالك المنصة', null);
+    insertSerial.run('BS-9002', 'growth', 'معرض الرياض', 'unused', null, null, null, null, null, 'مالك المنصة', null);
+    insertSerial.run('BS-9003', 'pro', 'عميل سابق', 'unused', null, null, null, null, null, 'مالك المنصة', null);
+    const redeemed = db.prepare('SELECT id, name, city FROM businesses ORDER BY id LIMIT 2').all();
+    for (const biz of redeemed) {
+      insertSerial.run('BS-' + (9100 + biz.id), 'starter', 'تم التسليم', 'redeemed', biz.id, biz.name,
+        '9665' + String(40000000 + biz.id), 'clinic' + biz.id + '@example.sa', biz.city, 'مالك المنصة',
+        new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 19).replace('T', ' '));
+    }
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Two months of bookings for every clinic, and two weeks ahead. The platform
+   screens show trends, the clinic panel shows a week and a month; without a
+   real history those charts and lists have nothing in them, and a short list
+   over blank space reads as unfinished. Slots are deterministic and inserted
+   with OR IGNORE, so running the seed twice cannot double-book a slot.
+   --------------------------------------------------------------------------- */
+function seedHistory(db) {
+  const today = nowParts('Asia/Riyadh').date;
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const patients = ['أحمد المطيري', 'نورة القحطاني', 'سلطان الحربي', 'هند العسيري', 'عبدالله الشمري',
+    'منى الدوسري', 'فهد الدعجاني', 'ريم السبيعي', 'ماجد الغامدي', 'لمى الزهراني', 'خالد العتيبي',
+    'سمر الزهراني', 'ريم الشهري', 'عمر الأنصاري', 'جواهر القحطاني', 'بدر السهلي'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const businesses = db.prepare('SELECT * FROM businesses ORDER BY id').all();
+  let added = 0;
+  for (const biz of businesses) {
+    const services = db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id').all(biz.id);
+    const doctors = db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(biz.id);
+    if (!services.length || !doctors.length) continue;
+    for (let offset = -55; offset <= 13; offset++) {
+      const day = addDays(today, offset);
+      if (weekdayOf(day) === 5) continue;
+      const perDay = 2 + (Math.abs(offset) % 3);
+      for (let n = 0; n < perDay; n++) {
+        const service = services[(Math.abs(offset) + n * 2) % services.length];
+        const doctor = doctors[n % doctors.length];
+        const hour = 10 + n * 2;
+        const start = day + ' ' + pad(hour) + ':00';
+        const endMinutes = hour * 60 + service.duration_minutes;
+        const end = day + ' ' + pad(Math.floor(endMinutes / 60)) + ':' + pad(endMinutes % 60);
+        const patient = patients[(Math.abs(offset) * 3 + n) % patients.length];
+        // Past slots stay "confirmed": that is the only word this product uses
+        // for a booked slot, and the reports count it. A few are cancelled or
+        // missed so the cancellation rate is a real number.
+        const status = offset < 0
+          ? (n === 0 && Math.abs(offset) % 9 === 0 ? 'cancelled'
+            : (n === 1 && Math.abs(offset) % 13 === 0 ? 'no_show' : 'confirmed'))
+          : offset === 0 ? 'confirmed'
+            : (offset <= 2 && n === perDay - 1 ? 'pending' : 'confirmed');
+        const info = insert.run(biz.id, doctor.id, service.id, patient,
+          '9665' + String(10000000 + ((Math.abs(offset) * 31 + n * 7 + biz.id) % 89999999)).slice(0, 8),
+          start, end, status, offset < 0 ? 'chat' : 'chat');
+        added += info.changes || 0;
+      }
+    }
+  }
+  return added;
+}
+
+if (!db.prepare('SELECT COUNT(*) c FROM tickets').get().c) {
+  seedPlatform(db);
+  console.log('Platform demo data: clinics, bookings, review queue, tickets, serials.');
+}
+
+// History runs after the clinics exist, and is idempotent (every slot is
+// inserted with OR IGNORE), so a database from an earlier version gets topped
+// up instead of staying thin.
+const historyAdded = seedHistory(db);
+if (historyAdded) console.log('Booking history: ' + historyAdded + ' bookings across two months and two weeks ahead.');
+

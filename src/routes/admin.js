@@ -103,7 +103,8 @@ router.get('/login', (req, res) => {
     body: `<form class="auth-form" method="post" action="/admin/login">
       ${field('كلمة المرور', input('password', '', { type: 'password', required: true, placeholder: '••••••••' }))}
       <button class="btn" type="submit">دخول</button>
-      <div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — تغيّرها من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>
+      <p style="text-align:center;margin-top:10px"><a href="/reset" style="color:var(--accent);font-weight:600;font-size:12.5px">نسيت كلمة المرور؟</a></p>
+      <div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — غيّرها من الإعدادات أو من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>
     </form>`,
   }));
 });
@@ -114,8 +115,10 @@ router.get('/login', (req, res) => {
 const loginLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 10 });
 
 router.post('/login', loginLimit, (req, res) => {
-  const expected = process.env.ADMIN_PASSWORD || 'admin123';
-  if (security.safeEqual(req.body.password || '', expected)) {
+  // A password changed from the app lives as a scrypt hash in this database;
+  // until one is set, the environment value is what the owner signs in with.
+  const ownerPassword = require('../lib/ownerPassword');
+  if (ownerPassword.verify(getDb(), req.body.password || '')) {
     req.session.admin = true;
     return res.redirect('/admin');
   }

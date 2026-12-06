@@ -221,6 +221,18 @@ router.get('/', (req, res) => {
   // Owner level: every clinic, busiest first.
   if (scope.isAdmin && !req.query.clinic) {
     const rows = reports.allClinics(db, range.from, range.to);
+    // Across every clinic: the totals the table below is made of, and the
+    // clinics that carry the most of them. Both are summed from the same rows,
+    // so nothing on this screen can disagree with the table.
+    const totals = rows.reduce((acc, row) => ({
+      conversations: acc.conversations + Number(row.conversations || 0),
+      neededHuman: acc.neededHuman + Number(row.neededHuman || 0),
+      bookings: acc.bookings + Number(row.bookings || 0),
+      canceled: acc.canceled + Number(row.canceled || 0),
+      noShow: acc.noShow + Number(row.noShow || 0),
+    }), { conversations: 0, neededHuman: 0, bookings: 0, canceled: 0, noShow: 0 });
+    const busiest = rows.slice().sort((a, b) => Number(b.bookings || 0) - Number(a.bookings || 0)).slice(0, 6);
+    const busiestMax = Math.max(1, ...busiest.map((row) => Number(row.bookings || 0)));
     res.send(shell({
       title: 'التقارير — كل العيادات',
       subtitle: range.from + ' إلى ' + range.to,
@@ -229,6 +241,12 @@ router.get('/', (req, res) => {
       userName: scope.name,
       body: `${flash(req)}
       ${rangeForm(scope, range)}
+      ${band([
+        { label: 'محادثات كل العيادات', value: String(totals.conversations) },
+        { label: 'احتاجت موظف', value: String(totals.neededHuman) },
+        { label: 'حجوزات الفترة', value: String(totals.bookings) },
+        { label: 'ملغاة وعدم حضور', value: String(totals.canceled + totals.noShow) },
+      ])}
       ${card({
         title: 'كل العيادات',
         desc: 'مرتبة حسب النشاط. كل رقم محسوب من قاعدة البيانات لنفس الفترة.',
@@ -243,7 +261,15 @@ router.get('/', (req, res) => {
             <td class="mono">${e(row.avgFirstReplyMinutes == null ? '—' : String(row.avgFirstReplyMinutes))}</td>
             <td><a class="btn btn-sm btn-ghost" href="/reports?clinic=${row.business.id}&from=${e(range.from)}&to=${e(range.to)}">التفاصيل</a></td>
           </tr>`), 'ما فيه عيادات.'),
-      })}`,
+      })}
+      <section class="card" style="margin-top:var(--s5)">
+        <div class="card-h"><h3>العيادات الأكثر حجزاً في الفترة</h3><span class="sub">${e(String(totals.bookings))} حجزاً في ${e(String(rows.length))} عيادة</span></div>
+        <div class="card-b">${busiest.length ? `<div class="panel-list">${busiest.map((row) => `<div class="panel-row">
+          <b>${e(row.business.name)}</b>
+          <div class="hbar wide"><span class="bar"><i style="width:${Math.round((Number(row.bookings || 0) / busiestMax) * 100)}%"></i></span><span>${e(String(row.bookings || 0))}</span></div>
+          <span class="v">${e(String(row.conversations || 0))} محادثة</span>
+        </div>`).join('')}</div>` : '<div class="empty"><b>لا حجوزات في هذه الفترة</b><p>وسّع الفترة من الأعلى، أو ابدأ من صفحة المنشآت.</p></div>'}</div>
+      </section>`,
     }));
     return;
   }

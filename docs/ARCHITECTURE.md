@@ -200,8 +200,21 @@ security pass above; the owner's cross-clinic search; the WhatsApp provider laye
 one sender), the Kapso v2 payload reader, the one-press webhook registration, delivery dedupe and
 batching.
 
-Not built yet (the design exists, the screens do not): the businesses list, business detail,
-bookings list and day view, the review queue, support tickets, analytics, the settings screen with
-activation serials, and the client panel's hours/services/revenue screens beyond what the portal
-already has. Those are the next build item, screen by screen, against the same tokens and
-components.
+Built in this round, screen by screen, against the same tokens and components: the businesses list
+and business detail, the bookings list and day view, the review queue with its before/after diff,
+support tickets, analytics, the settings screen with activation serials, the serial mint and the
+public activation flow, the three states of password reset, and the clinic's own panel (overview,
+hours, services and prices, team, bookings, revenue, support, settings) under `/clinic`.
+
+Deferred on purpose, so it is on the record rather than discovered later:
+
+- **The referral-sources tab (جهات التحويل).** The design draws four tabs on the hours screen; this
+  build has three. There is no table, no screen and no field anywhere for referral sources, so a
+  fourth tab would be an empty screen dressed as a feature. It stays deferred until the data model
+  exists; the other three tabs are backed by their own tables.
+- **Sending the reset link by email.** `POST /reset` issues a one-time, 30-minute token and shows the
+  link on screen, saying plainly that this build has no mail server rather than claiming an email
+  went out. A real deployment needs an email provider and a verified sender domain; the first thing
+  to wire is that sender, then the same token in the message body. Nothing else about the flow
+  changes, because the token, its hash, its expiry and its single use are already what they need to
+  be.

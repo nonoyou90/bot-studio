@@ -8,7 +8,7 @@
     "start": "node server.js",
     "seed": "node seed.js",
     "reset": "node seed.js --reset",
-    "test": "node --test test/booking.test.js test/bot.test.js test/ai.test.js test/extract.test.js test/crm.test.js test/botconfig.test.js test/channels.test.js test/automations.test.js test/plans.test.js test/campaigns.test.js test/reports.test.js test/assistant.test.js test/waitlist.test.js test/decisions.test.js test/screens.test.js test/notifications.test.js test/notifications2.test.js test/verification.test.js test/wa-diag.test.js test/meta-check.test.js test/wa-send.test.js test/meta-hooks.test.js test/provider.test.js test/kapso-events.test.js test/webhook-delivery.test.js test/security.test.js test/seed.test.js"
+    "test": "node --test test/booking.test.js test/bot.test.js test/ai.test.js test/extract.test.js test/crm.test.js test/botconfig.test.js test/channels.test.js test/automations.test.js test/plans.test.js test/campaigns.test.js test/reports.test.js test/assistant.test.js test/waitlist.test.js test/decisions.test.js test/screens.test.js test/notifications.test.js test/notifications2.test.js test/verification.test.js test/wa-diag.test.js test/meta-check.test.js test/wa-send.test.js test/meta-hooks.test.js test/provider.test.js test/kapso-events.test.js test/webhook-delivery.test.js test/security.test.js test/platform.test.js test/screens2.test.js test/seed.test.js"
   },
   "engines": {
     "node": ">=20"

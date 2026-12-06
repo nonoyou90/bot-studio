@@ -11,6 +11,8 @@ const reports = require('../lib/reports');
 const pages = require('../lib/botpages');
 const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
+const platform = require('../lib/platform');
+const { addDays, weekdayOf, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -109,9 +111,58 @@ router.get('/', (req, res) => {
     ${statusOf(row)}
   </a>`).join('');
 
+  // The rail already says where you are, and the switcher already names the
+  // clinic. So the page head is the greeting, and its line is today's facts,
+  // instead of three labels repeating each other.
+
+  // The home screen has to carry its own weight: the appointments that are
+  // actually coming, and the shape of the next week, from the clinic's rows.
+  const upcoming = platform.bookingRows(db, scope.businessId, { from: today })
+    .filter((row) => !platform.isCanceled(row.status))
+    .slice(0, 6);
+  const whenLabel = (startAt) => {
+    const day = startAt.slice(0, 10);
+    const time = formatTimeAr(startAt.slice(11, 16));
+    if (day === today) return 'اليوم ' + time;
+    if (day === addDays(today, 1)) return 'غداً ' + time;
+    return day.slice(8, 10) + '/' + day.slice(5, 7) + ' · ' + time;
+  };
+  const upcomingCard = `<section class="card">
+    <div class="card-h"><h3>الحجوزات القادمة</h3><span class="sub">${e(String(upcoming.length))} من المواعيد</span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">كل الحجوزات</a></div></div>
+    <div class="card-b">${upcoming.length ? `<div class="panel-list">${upcoming.map((row) => `<div class="panel-row">
+        <b>${e(row.patient_name)} · ${e(row.service_name)}</b>
+        <span class="v">${e(whenLabel(row.start_at))} · ${e(row.doctor_name)}</span>
+        ${row.status === 'pending' ? '<span class="chip acc">بانتظار التأكيد</span>' : '<span class="chip ok">مؤكد</span>'}
+      </div>`).join('')}</div>`
+      : '<div class="empty fill"><b>لا مواعيد قادمة</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>'}</div>
+  </section>`;
+
+  const weekRows = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(today, i);
+    const count = db.prepare(
+      "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND status NOT IN ('cancelled','canceled','no_show','noshow')"
+    ).get(scope.businessId, day + '%').c;
+    const open = db.prepare('SELECT is_open, start_time, end_time FROM business_hours WHERE business_id = ? AND weekday = ?').get(scope.businessId, weekdayOf(day));
+    weekRows.push({ day, count, open });
+  }
+  const weekCard = `<section class="card">
+    <div class="card-h"><h3>الأيام السبعة القادمة</h3><span class="sub">ساعات العمل والحجوزات</span></div>
+    <div class="card-b"><div class="panel-list">${weekRows.map((entry) => `<div class="panel-row">
+      <b>${e(AR_WEEKDAYS[weekdayOf(entry.day)])} ${e(entry.day.slice(8, 10))}/${e(entry.day.slice(5, 7))}</b>
+      ${entry.open && entry.open.is_open
+        ? `<div class="rng"><bdi class="v">${e(formatTimeAr(entry.open.start_time))}</bdi><i>إلى</i><bdi class="v">${e(formatTimeAr(entry.open.end_time))}</bdi></div>`
+        : '<span class="v">مغلق</span>'}
+      <span class="chip neu">${e(String(entry.count))}</span>
+    </div>`).join('')}</div></div>
+    <div class="card-f"><a href="/clinic/hours">ساعات الأسبوع</a></div>
+  </section>`;
+
+  const firstName = String(scope.name || '').split(' ')[0];
   res.send(shell({
-    title: 'لوحة التحكم',
-    subtitle: biz.name,
+    title: 'أهلاً ' + firstName,
+    subtitle: `محادثات اليوم: ${report.conversations} · تحتاج تدخلك: ${live.needs}`,
     active: 'dashboard',
     nav: pages.nav(scope, 'dashboard'),
     userName: scope.name,
@@ -152,7 +203,8 @@ router.get('/', (req, res) => {
         actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">\u0643\u0644 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a</a>`,
         body: recentList || '<div class="empty">\u0645\u0627 \u0641\u064a\u0647 \u0645\u062d\u0627\u062f\u062b\u0627\u062a \u0628\u0639\u062f.</div>',
       })}`
-    )}`,
+    )}
+    <div class="row2" style="margin-top:var(--s5)">${upcomingCard}${weekCard}</div>`,
   }));
 });
 

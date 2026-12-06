@@ -573,6 +573,103 @@ CREATE TABLE IF NOT EXISTS contact_otps (
 CREATE INDEX IF NOT EXISTS ix_contact_otps_target ON contact_otps(target_id, id);
 `;
 
+// The platform layer: what the owner's console needs on top of one clinic's
+// data. Opening hours per clinic, the review queue that guards changes the bot
+// answers from, support tickets, the activation serials, and password resets.
+const PLATFORM_SCHEMA = `
+CREATE TABLE IF NOT EXISTS business_hours (
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  weekday INTEGER NOT NULL,
+  is_open INTEGER NOT NULL DEFAULT 1,
+  start_time TEXT NOT NULL DEFAULT '09:00',
+  end_time TEXT NOT NULL DEFAULT '21:00',
+  PRIMARY KEY (business_id, weekday)
+);
+
+-- One row per change a clinic asked for that the owner has to decide on.
+-- hours are held here because a change made under 30 minutes before opening
+-- changes what the bot promises today, so it waits for the owner.
+CREATE TABLE IF NOT EXISTS review_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  summary TEXT,
+  before_text TEXT,
+  after_text TEXT,
+  payload TEXT,
+  impact TEXT,
+  requested_by TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  priority TEXT NOT NULL DEFAULT 'normal',
+  note TEXT,
+  decided_by TEXT,
+  decided_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_review_queue ON review_requests(status, id);
+CREATE INDEX IF NOT EXISTS ix_review_business ON review_requests(business_id, id);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  priority TEXT NOT NULL DEFAULT 'normal',
+  assignee TEXT,
+  opened_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_tickets_status ON tickets(status, id);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  author TEXT,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_ticket_messages ON ticket_messages(ticket_id, id);
+
+-- An activation serial: minted by the owner, handed to a clinic, redeemed by
+-- the clinic's own number and email. The redemption is what creates the
+-- clinic account, and the account is scoped to this serial for its whole life.
+CREATE TABLE IF NOT EXISTS serials (
+  serial TEXT PRIMARY KEY,
+  plan_key TEXT NOT NULL DEFAULT 'starter',
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'unused',
+  business_id INTEGER REFERENCES businesses(id),
+  contact_name TEXT,
+  contact_phone TEXT,
+  contact_email TEXT,
+  city TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  redeemed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_serials_status ON serials(status, created_at);
+
+-- A password reset is a one-time token with an expiry, stored as a hash.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
+  staff_id INTEGER,
+  address TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'email',
+  token_hash TEXT NOT NULL UNIQUE,
+  state TEXT NOT NULL DEFAULT 'sent',
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_password_resets ON password_resets(address, state);
+`;
+
 function migrate(db) {
   const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   const add = (table, column, ddl) => {
@@ -663,6 +760,21 @@ function migrate(db) {
   add('channels', 'api_base', 'api_base TEXT');
   add('channels', 'auth_style', "auth_style TEXT DEFAULT 'bearer'");
   add('channels', 'verify_signature', 'verify_signature INTEGER NOT NULL DEFAULT 1');
+
+  // Every clinic gets a full week of opening hours the first time it is seen,
+  // so the hours editor opens on a real week instead of seven empty rows.
+  const noHours = db.prepare(
+    'SELECT b.id FROM businesses b WHERE NOT EXISTS (SELECT 1 FROM business_hours h WHERE h.business_id = b.id)'
+  ).all();
+  if (noHours.length) {
+    const insert = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, ?, ?, ?)');
+    for (const row of noHours) {
+      for (let weekday = 0; weekday < 7; weekday++) {
+        const closed = weekday === 5;
+        insert.run(row.id, weekday, closed ? 0 : 1, '09:00', weekday === 4 ? '18:00' : '21:00');
+      }
+    }
+  }
 }
 
 function open(dbPath) {
@@ -673,6 +785,7 @@ function open(dbPath) {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   db.exec(NOTIFICATIONS_SCHEMA);
+  db.exec(PLATFORM_SCHEMA);
   migrate(db);
   // Indexes go on after the migrations: some of them cover columns an older
   // database only gets from migrate().

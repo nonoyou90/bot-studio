@@ -68,10 +68,24 @@ const RAIL = [
   { key: 'pages', href: '/pages', label: 'كل الصفحات', icon: 'list' },
 ];
 
+// The owner's rail carries the platform screens: every clinic, every clinic's
+// appointments, the queue of changes waiting on a decision, support, and the
+// numbers across all of them. A clinic's staff never see these.
+const OWNER_RAIL = [
+  { key: 'businesses', href: '/businesses', label: 'المنشآت', icon: 'home' },
+  { key: 'bookings', href: '/bookings', label: 'الحجوزات', icon: 'book' },
+  { key: 'review', href: '/review', label: 'طلبات المراجعة', icon: 'panel' },
+  { key: 'tickets', href: '/tickets', label: 'تذاكر الدعم', icon: 'mail' },
+  { key: 'analytics', href: '/analytics', label: 'التحليلات', icon: 'chart' },
+];
+
 const ACTIVE_TO_RAIL = {
+  businesses: 'businesses', bookings: 'bookings', review: 'review',
+  tickets: 'tickets', analytics: 'analytics', settings: 'settings', serials: 'businesses',
   dashboard: 'dashboard', home: 'dashboard',
   inbox: 'inbox', customers: 'customers', assistant: 'assistant',
   waitlist: 'inbox',
+  overview: 'overview', hours: 'hours', revenue: 'revenue', support: 'support', clinic: 'overview',
   search: 'search', pages: 'pages',
   bot: 'agents', agents: 'agents', knowledge: 'agents', personas: 'agents', automations: 'agents',
   channels: 'connections', connections: 'connections',
@@ -104,11 +118,18 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live }) {
+function shell({ title, subtitle, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
   const q = clinic ? '?' + clinic[0] : '';
-  const rail = RAIL.map((item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}">
+  const railItems = railOverride || (owner ? OWNER_RAIL.concat(RAIL) : RAIL);
+  const brand = {
+    href: brandHref || '/dashboard',
+    mark: brandMark || 'BS',
+    name: brandName || 'Bot Studio',
+    sub: brandSub || 'منصة بوت الواتساب',
+  };
+  const rail = railItems.map((item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}">
       <span class="rail-ico">${ICON[item.icon] || ICON.grid}</span>
       <span class="rail-label">${e(item.label)}</span>
     </a>`).join('');
@@ -125,9 +146,9 @@ ${THEME_SCRIPT}
 <body data-user="${e(userName || '')}"${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
 <div class="app${plain ? ' app-plain' : ''}">
   ${plain ? '' : `<aside class="rail side">
-    <a class="rail-brand" href="/dashboard" aria-label="Bot Studio">
-      <span class="rail-mark">BS</span>
-      <span class="rail-brand-text"><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
+    <a class="rail-brand" href="${e(brand.href)}" aria-label="${e(brand.name)}">
+      <span class="rail-mark">${e(brand.mark)}</span>
+      <span class="rail-brand-text"><strong>${e(brand.name)}</strong><small>${e(brand.sub)}</small></span>
     </a>
     <nav class="rail-nav">${rail}</nav>
     <div class="rail-foot">
@@ -142,7 +163,7 @@ ${THEME_SCRIPT}
     ${tabsBar(tabs)}
     <header class="page-head top">
       <div class="page-head-main">
-        <span class="head-icon">${ICON[key === 'agents' ? 'bot' : (RAIL.find((r) => r.key === key) || {}).icon] || ICON.grid}</span>
+        <span class="head-icon">${ICON[key === 'agents' ? 'bot' : (railItems.find((r) => r.key === key) || {}).icon] || ICON.grid}</span>
         <div class="page-head-text">
           <div class="eyebrow">${e(eyebrow || todayEyebrow())}</div>
           <h1>${e(title)}</h1>
