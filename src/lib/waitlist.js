@@ -675,6 +675,36 @@ function handleReply(db, businessId, phone, text, options) {
 
 // Best effort: put the offer in the patient's thread and send it on WhatsApp
 // when the clinic has a connected channel.
+// A message the clinic starts rather than answers. Inside the 24-hour window
+// free text arrives; outside it WhatsApp refuses it, and an offer that never
+// arrives is a slot that sits idle while the patient waits for a message that
+// is not coming. Outside the window it goes on the clinic's approved template,
+// with the same details in the documented order.
+async function sendStarted(db, businessId, phone, text, params, options) {
+  const booking = require('./booking');
+  const whatsapp = require('./whatsapp');
+  const session = booking.findSession(db, businessId, phone);
+  const win = booking.freeTextWindow(db, session && session.id);
+  if (win.inside) return whatsapp.sendToCustomer(db, businessId, phone, text, options);
+  const name = whatsapp.templates(db, businessId).reminder;
+  if (!name) return { ok: false, error: 'no_template' };
+  return whatsapp.sendTemplate(db, businessId, phone, name, params, options);
+}
+
+function offerParams(db, offer) {
+  const biz = db.prepare('SELECT name FROM businesses WHERE id = ?').get(offer.business_id) || {};
+  const service = serviceOf(db, offer.slot_service_id) || {};
+  const startAt = String(offer.slot_start_at || '');
+  return [
+    offer.patient_name || '',
+    biz.name || '',
+    service.name || '',
+    startAt.slice(0, 10),
+    startAt.slice(11, 16),
+    '',
+  ];
+}
+
 async function deliver(db, offers, options) {
   const out = [];
   const bot = require('./bot');
@@ -683,7 +713,7 @@ async function deliver(db, offers, options) {
     try {
       const thread = whatsapp.sessionForPhone(db, offer.business_id, offer.patient_phone, offer.patient_name);
       bot.addMessage(db, thread.id, 'bot', offer.message);
-      const sent = await whatsapp.sendToCustomer(db, offer.business_id, offer.patient_phone, offer.message, options);
+      const sent = await sendStarted(db, offer.business_id, offer.patient_phone, offer.message, offerParams(db, offer), options);
       out.push({ offerId: offer.id, sessionId: thread.id, sent });
     } catch (err) {
       out.push({ offerId: offer.id, error: err.message });
@@ -698,7 +728,7 @@ async function deliverNotice(db, businessId, phone, body, name, options) {
   try {
     const thread = whatsapp.sessionForPhone(db, businessId, phone, name);
     bot.addMessage(db, thread.id, 'bot', body);
-    const sent = await whatsapp.sendToCustomer(db, businessId, phone, body, options);
+    const sent = await sendStarted(db, businessId, phone, body, [name || '', '', '', '', '', ''], options);
     return { ok: true, sessionId: thread.id, sent };
   } catch (err) {
     return { ok: false, error: err.message };
@@ -731,5 +761,6 @@ module.exports = {
   weekdayLabel,
   deliver,
   deliverNotice,
+  sendStarted,
   minutesFrom,
 };
