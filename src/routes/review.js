@@ -13,7 +13,7 @@ const { e, shell, flash, card, field, input } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
-const { AR_WEEKDAYS, formatTimeAr } = require('../lib/time');
+const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -177,7 +177,7 @@ router.get('/', (req, res) => {
         <div class="panel-list">
           <div class="panel-row"><b>النوع</b><span class="v">${e(KIND_LABEL[current.kind] || 'تعديل')}</span></div>
           <div class="panel-row"><b>الأولوية</b><span class="v">${current.priority === 'high' ? 'عالية · يمسّ اليوم' : 'عادية'}</span></div>
-          <div class="panel-row"><b>وقت الطلب</b><span class="v">${e(String(current.created_at || '').slice(0, 16))}</span></div>
+          <div class="panel-row"><b>وقت الطلب</b><span class="v">${e(formatDateAr(String(current.created_at || '').slice(0, 10)))} · ${e(formatTimeAr(String(current.created_at || '').slice(11, 16)))}</span></div>
           <div class="panel-row"><b>مقدّم الطلب</b><span class="v">${e(current.requested_by || '—')}</span></div>
           <div class="panel-row"><b>المنشأة</b><span class="v">${e(current.business_name)} · ${e(current.business_serial)}</span></div>
         </div>
