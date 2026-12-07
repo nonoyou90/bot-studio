@@ -872,3 +872,52 @@ body.chat-body .chips { flex: 0 0 auto; }
   .mk-head-in { padding: 10px 18px; }
   .mk-section, .mk-hero { padding-inline: 18px; }
 }
+
+/* ---------------- the bot's model screen ----------------
+   Three ways to answer, drawn as three cards you pick one of. The card that is
+   chosen is tinted, and the card whose key is failing is tinted in the danger
+   colour: a clinic should see "this one is broken" without reading the line. */
+.mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+@media (max-width: 900px) { .mode-grid { grid-template-columns: 1fr; } }
+.mode-card {
+  position: relative; display: flex; flex-direction: column; gap: 7px;
+  padding: var(--s3) var(--s4); background: var(--surface);
+  border: var(--hair) solid var(--line); border-radius: var(--radius);
+  cursor: pointer; transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.mode-card:hover { border-color: var(--line-strong); }
+.mode-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode-top { display: flex; align-items: center; gap: var(--s2); }
+.mode-radio {
+  width: 15px; height: 15px; border-radius: 50%; flex: 0 0 15px;
+  border: var(--hair) solid var(--line-strong); background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.mode-title { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.mode-line { font-size: var(--fs-xs); color: var(--muted); line-height: 1.6; }
+.mode-list { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.mode-list span { font-size: var(--fs-xs); color: var(--ink-2); padding-inline-start: 12px; position: relative; line-height: 1.5; }
+.mode-list span::before {
+  content: ""; position: absolute; inset-inline-start: 0; top: 6px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--muted-2);
+}
+.mode-card.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.mode-card.is-on .mode-radio { border-color: var(--brand); box-shadow: inset 0 0 0 3px var(--brand); }
+.mode-card.is-on .mode-title { color: var(--brand-strong); }
+.mode-card.is-down { border-color: var(--danger-line); background: var(--danger-soft); }
+.mode-card.is-down .mode-radio { border-color: var(--danger); box-shadow: inset 0 0 0 3px var(--danger); }
+.mode-card.is-down .mode-title { color: var(--danger); }
+.mode-card.is-down .mode-list span::before { background: var(--danger); }
+
+/* A row that reads label on one side and value on the other: the shape the
+   model screen, the hours list and the fallback list all use. */
+.panel-list { display: flex; flex-direction: column; }
+.panel-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3);
+  padding: 9px 0; border-bottom: var(--hair) solid var(--line);
+}
+.panel-row:last-child { border-bottom: 0; }
+.panel-row b { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.panel-row .v { font-size: var(--fs-xs); color: var(--muted); text-align: end; }
+.meter { height: 6px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; margin-bottom: var(--s3); }
+.meter span { display: block; height: 100%; background: var(--brand); border-radius: var(--radius-pill); }

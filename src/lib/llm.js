@@ -228,6 +228,22 @@ async function geminiChat(cfg, { system, messages, tools }) {
 
 /* ---------------- public API ---------------- */
 
+// A provider config built from a clinic's own key instead of the environment.
+// The same adapters serve both, so a clinic's key goes through the same retry
+// and the same tool loop as the platform's.
+function configFor(provider, apiKey, model) {
+  const spec = PROVIDERS[provider];
+  if (!spec) return { provider, configured: false, error: 'unknown_provider' };
+  const key = String(apiKey || '').trim();
+  return {
+    provider,
+    apiKey: key,
+    model: String(model || '').trim() || spec.defaultModel,
+    baseUrl: spec.baseUrl || spec.defaultBaseUrl || null,
+    configured: Boolean(key),
+  };
+}
+
 function getProvider(cfg) {
   const config = cfg || getConfig();
   if (!config.configured) return null;
@@ -248,4 +264,4 @@ function statusLabel() {
   return 'ردود جاهزة (بدون مفتاح)';
 }
 
-module.exports = { getConfig, getProvider, statusLabel, PROVIDERS, safeJson };
+module.exports = { getConfig, getProvider, configFor, statusLabel, PROVIDERS, safeJson };

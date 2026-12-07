@@ -6,6 +6,7 @@ const bot = require('./bot');
 const tools = require('./tools');
 const botconfig = require('./botconfig');
 const plans = require('./plans');
+const model = require('./model');
 const { nowParts, formatDateAr, AR_WEEKDAYS, formatTimeAr } = require('./time');
 
 const MAX_STEPS = 5;
@@ -201,14 +202,18 @@ async function waitlistReply(db, session, biz, text, deps) {
 
 async function handleMessageWithAI(db, sessionId, text, deps) {
   const options = deps || {};
-  const provider = Object.prototype.hasOwnProperty.call(options, 'provider')
-    ? options.provider
-    : llm.getProvider();
+  // A provider handed in by a caller (a test, a one-off run) still wins, so the
+  // seam stays where it was.
+  const pinned = Object.prototype.hasOwnProperty.call(options, 'provider') ? options.provider : undefined;
 
   const session = bot.getSession(db, sessionId);
   if (!session) return { ok: false, error: 'session_not_found', engine: 'llm' };
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(session.business_id);
   if (!biz) return { ok: false, error: 'business_not_found', engine: 'llm' };
+
+  // The clinic chooses which mind answers: the platform's model, its own key,
+  // or the rules alone.
+  const provider = pinned === undefined ? model.providerFor(db, biz) : pinned;
 
   // The waitlist answers its own offers, whichever engine would have replied.
   const offered = await waitlistReply(db, session, biz, text, options.deps);
@@ -259,6 +264,9 @@ async function handleMessageWithAI(db, sessionId, text, deps) {
     return { ok: true, replies, engine: 'llm', provider: provider.name, state };
   } catch (err) {
     console.error('[ai] model failed, using the rule engine:', err.message);
+    // The clinic's screen shows this time: "the bot answered by the rules since
+    // 12:40" is a fact it can act on, an API error is not.
+    model.recordFallback(db, biz.id);
     const replies = bot.respond(db, biz, state, String(text));
     replies.forEach((r) => bot.addMessage(db, sessionId, 'bot', r));
     saveState(db, sessionId, state);

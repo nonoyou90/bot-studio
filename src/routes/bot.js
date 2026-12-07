@@ -10,7 +10,9 @@ const botconfig = require('../lib/botconfig');
 const knowledge = require('../lib/knowledge');
 const tools = require('../lib/tools');
 const pages = require('../lib/botpages');
-const { formatTimeAr } = require('../lib/time');
+const { formatTimeAr, nowParts } = require('../lib/time');
+const plans = require('../lib/plans');
+const model = require('../lib/model');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -21,6 +23,7 @@ const TABS = [
   { key: 'abilities', label: 'اللي يقدر يعمله' },
   { key: 'channels', label: 'فين بيشتغل' },
   { key: 'style', label: 'الأسلوب' },
+  { key: 'model', label: 'الموديل' },
   { key: 'settings', label: 'الإعدادات' },
   { key: 'history', label: 'السجل' },
 ];
@@ -300,6 +303,167 @@ function historyTab(db, scope) {
   });
 }
 
+
+/* ---------------- which mind answers ---------------- */
+
+// A provider error is an English string with a status code in it. The screen
+// shows the code and nothing else, because the code is the part a clinic can
+// act on.
+function noteLabel(note) {
+  const text = String(note || '');
+  const http = /llm_http_(\d{3})/.exec(text);
+  if (http) return http[1];
+  if (text === 'empty_reply') return 'رد فاضي';
+  return '';
+}
+
+function modelTab(db, scope, cfg) {
+  const st = model.state(db, scope.businessId);
+  const planState = plans.state(db, scope.businessId);
+  const biz = db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {};
+  const at = (v) => (v ? whenAr(v, biz.timezone) : '');
+  const today = nowParts(biz.timezone).date;
+  const fellBackToday = Boolean(st.fallbackAt) && String(st.fallbackAt).slice(0, 10) === today;
+  const ownDown = st.mode === 'own' && st.checkStatus === 'bad';
+  const platformDown = st.mode === 'platform' && !st.platform.configured;
+
+  // The banner carries the story once. The key card below says only the state
+  // and the time, because saying it twice on one screen is noise.
+  let banner = '';
+  if (ownDown) {
+    banner = `<div class="notice notice-warn">
+      <strong>مفتاح العيادة متوقف${st.checkAt ? ' من ' + e(at(st.checkAt)) : ''} — البوت يرد الآن بالقواعد فقط.</strong>
+      <p>آخر فحص للمفتاح ما نجح${noteLabel(st.checkNote) ? ' (' + e(noteLabel(st.checkNote)) + ')' : ''}. المرضى ما انقطعوا: الأسعار والمواعيد والحجز شغالة. حدّث المفتاح، أو ارجع لموديل المنصة.</p>
+    </div>`;
+  } else if (platformDown) {
+    banner = `<div class="notice notice-warn">
+      <strong>موديل المنصة غير مهيّأ على هذه النسخة — البوت يرد بالقواعد فقط.</strong>
+      <p>الأسعار والمواعيد والحجز شغالة، وأي سؤال مفتوح يتحوّل لموظف. تقدر تحط مفتاح عيادتك من هنا.</p>
+    </div>`;
+  } else if (fellBackToday && st.mode !== 'rules') {
+    banner = `<div class="notice notice-warn">
+      <strong>البوت رد بالقواعد من ${e(at(st.fallbackAt))}.</strong>
+      <p>محاولة الموديل ما نجحت في آخر رسالة، والرد طلع من القواعد. المرضى ما انقطعوا.</p>
+    </div>`;
+  }
+
+  const modeCard = (o) => `<label class="mode-card${o.on ? ' is-on' : ''}${o.down ? ' is-down' : ''}">
+    <input class="mode-input" type="radio" name="mode" value="${e(o.value)}"${o.on ? ' checked' : ''}>
+    <span class="mode-top"><span class="mode-radio" aria-hidden="true"></span><span class="mode-title">${e(o.title)}</span>${badge(o.chip, o.chipKind)}</span>
+    <span class="mode-line">${e(o.line)}</span>
+    <span class="mode-list">${o.points.map((point) => `<span>${e(point)}</span>`).join('')}</span>
+  </label>`;
+
+  const ownChip = !st.hasKey ? 'يحتاج مفتاح'
+    : st.checkStatus === 'bad' ? 'متوقف'
+      : st.checkStatus === 'ok' ? 'مربوط'
+        : 'بانتظار الفحص';
+
+  const modesCard = card({
+    title: 'مين يرد على المرضى',
+    desc: 'اختيار واحد لكل عيادة. الافتراضي: موديل المنصة.',
+    body: `<form method="post" action="${e(pages.link('/bot/model', scope))}">
+      <input type="hidden" name="tab" value="model">
+      <div class="mode-grid">
+        ${modeCard({
+          value: 'rules',
+          title: 'قواعد بس',
+          chip: 'بدون تكلفة',
+          chipKind: 'muted',
+          on: st.mode === 'rules',
+          line: 'بدون موديل وبدون مفتاح. يرد من بيانات العيادة فقط.',
+          points: [
+            'الأسعار والمواعيد والحجز والتحويل تشتغل كاملة',
+            'أي سؤال خارجها يتحوّل لموظف',
+            'ما يستهلك أي رصيد',
+          ],
+        })}
+        ${modeCard({
+          value: 'platform',
+          title: 'موديل المنصة',
+          chip: st.platform.configured ? 'جاهز' : 'غير مهيّأ',
+          chipKind: st.platform.configured ? 'ok' : 'warn',
+          on: st.mode === 'platform',
+          line: 'الموديل على حسابنا، وما تحتاج مفتاح.',
+          points: [
+            'ردود طبيعية على الأسئلة المفتوحة',
+            'لو فشل، نفس الرسالة تنرد من القواعد',
+            'المفتاح عندنا، مو عند العيادة',
+          ],
+        })}
+        ${modeCard({
+          value: 'own',
+          title: 'مفتاح العيادة',
+          chip: ownChip,
+          chipKind: !st.hasKey ? 'muted' : st.checkStatus === 'bad' ? 'danger' : st.checkStatus === 'ok' ? 'ok' : 'warn',
+          on: st.mode === 'own',
+          down: st.hasKey && st.checkStatus === 'bad',
+          line: 'عيادتك تدفع على حسابها، ونحن نستخدم مفتاحها.',
+          points: [
+            'OpenAI أو Gemini أو Groq',
+            'ينحفظ مشفّر وما ينعرض كامل',
+            'لو توقف، البوت يكمل بالقواعد',
+          ],
+        })}
+      </div>
+      <button class="btn" type="submit">حفظ الاختيار</button>
+    </form>`,
+  });
+
+  const keyStatus = !st.hasKey ? '<span class="muted">ما فيه مفتاح محفوظ</span>'
+    : `${badge(st.checkStatus === 'ok' ? 'شغّال' : st.checkStatus === 'bad' ? 'متوقف' : 'بانتظار الفحص', st.checkStatus === 'ok' ? 'ok' : st.checkStatus === 'bad' ? 'danger' : 'muted')} <span class="muted">· ${e(st.checkAt ? 'آخر فحص ' + at(st.checkAt) : 'ما انفحص بعد')}</span>`;
+
+  const keyCard = card({
+    title: 'مفتاح العيادة',
+    desc: 'يُحفظ مشفّرًا، ويظهر منه آخر أربعة أحرف فقط.',
+    body: `<form method="post" action="${e(pages.link('/bot/model', scope))}">
+      <input type="hidden" name="tab" value="model">
+      <input type="hidden" name="mode" value="${e(st.mode)}">
+      <div class="row2">
+        ${field('المزوّد', select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
+        ${field('الموديل', select('model', st.models, st.model))}
+      </div>
+      ${field('المفتاح', input('api_key', '', { type: 'password', placeholder: st.hasKey ? 'المحفوظ ينتهي بـ ' + st.last4 : 'ألصق المفتاح هنا' }), st.hasKey ? 'اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.' : 'ينحفظ مشفّرًا على السيرفر.')}
+      <button class="btn" type="submit">حفظ المفتاح</button>
+    </form>
+    <form method="post" action="${e(pages.link('/bot/model/check', scope))}" class="btn-row" style="margin-top:10px">
+      <button class="btn btn-ghost" type="submit">افحص المفتاح</button>
+      <span class="muted">الفحص يرسل رسالة وحدة للمزوّد ويتأكد إن المفتاح يشتغل.</span>
+    </form>
+    <div class="panel-row"><b>الحالة</b><span class="v">${keyStatus}</span></div>`,
+  });
+
+  const usedPct = Math.min(100, Math.round((planState.used.conversations / Math.max(1, planState.limits.conversations)) * 100));
+  const usageCard = card({
+    title: 'الاستخدام هذا الشهر',
+    desc: 'سقف الخطة والتنبيه.',
+    body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
+      <div class="panel-row"><b>محادثات</b><span class="v"><bdi>${e(String(planState.used.conversations))} من ${e(String(planState.limits.conversations))}</bdi></span></div>
+      <div class="panel-row"><b>تنبيه عند</b><span class="v">٨٠٪ · يوصلك في الإشعارات</span></div>
+      <p class="muted">التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.</p>`,
+  });
+
+  const fallbackCard = card({
+    title: 'لو توقف الموديل',
+    desc: 'ما يصير مريض بدون رد.',
+    body: `<div class="panel-list">
+      <div class="panel-row"><b>ما يوقف المحادثة</b><span class="v">ولا يخلي المريض ينتظر</span></div>
+      <div class="panel-row"><b>يرد بالقواعد فورًا</b><span class="v">الأسعار والمواعيد والحجز</span></div>
+      <div class="panel-row"><b>يكتب تنبيه هنا</b><span class="v">ومن الإشعارات</span></div>
+      <div class="panel-row"><b>آخر تحويل للقواعد</b><span class="v">${e(st.fallbackAt ? at(st.fallbackAt) : 'ما صار')}</span></div>
+    </div>`,
+  });
+
+  const voiceCard = card({
+    title: 'الرسائل الصوتية',
+    desc: 'ما هي جاهزة بعد.',
+    actions: badge('قيد التجهيز', 'warn'),
+    body: `<p class="muted">ما فيه حقل مفتاح هنا، لأن مفتاح ما يقرأه النظام ما ينفع العيادة. الرسائل الصوتية تنفتح لما يصير الإرسال نفسه شغّال.</p>`,
+  });
+
+  return `${banner}${modesCard}${keyCard}${cols(usageCard, fallbackCard)}${voiceCard}`;
+}
+
 /* ---------------- pages ---------------- */
 
 router.get('/', (req, res) => {
@@ -328,6 +492,7 @@ router.get('/', (req, res) => {
   else if (tab === 'abilities') body = abilitiesTab(cfg, scope);
   else if (tab === 'channels') body = channelsTab(cfg, scope);
   else if (tab === 'style') body = styleTab(db, scope, cfg);
+  else if (tab === 'model') body = modelTab(db, scope, cfg);
   else if (tab === 'settings') body = settingsTab(db, scope, cfg);
   else body = historyTab(db, scope);
 
@@ -388,6 +553,34 @@ router.post('/restore/:id', (req, res) => {
   const result = botconfig.restoreVersion(db, Number(req.params.id), scope.businessId, scope.name);
   const ok = result ? 'تم استرجاع النسخة #' + req.params.id : 'ما قدرنا نسترجع هذي النسخة';
   res.redirect(pages.link('/bot', scope, { tab: 'history', ok }));
+});
+
+
+router.post('/model', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const body = Object.assign({}, req.body);
+  // A mode card that was not the one picked still posts its value once; the
+  // form sends one mode and the radios settle it.
+  if (Array.isArray(body.mode)) body.mode = body.mode[body.mode.length - 1];
+  const result = model.save(db, scope.businessId, body);
+  const ok = result.ok ? result.summary : result.error;
+  res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
+});
+
+router.post('/model/check', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  let out;
+  try {
+    out = await model.check(db, scope.businessId);
+  } catch (err) {
+    out = { ok: false, error: 'check_failed', note: err.message };
+  }
+  const ok = out.ok ? 'المفتاح شغّال' : out.error === 'no_key' ? 'ما فيه مفتاح محفوظ تفحصه' : 'الفحص ما نجح';
+  res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
 });
 
 module.exports = router;

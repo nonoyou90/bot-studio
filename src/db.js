@@ -738,6 +738,24 @@ CREATE TABLE IF NOT EXISTS site_leads (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_site_leads ON site_leads(status, created_at);
+
+-- Which mind answers the patient: the platform's model, the clinic's own key,
+-- or the rules alone. One row per clinic, and the key is stored encrypted
+-- (src/lib/secrets.js) so a copy of the database is not a copy of the keys.
+CREATE TABLE IF NOT EXISTS bot_models (
+  business_id INTEGER PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL DEFAULT 'platform',
+  provider TEXT,
+  model TEXT,
+  key_cipher TEXT,
+  key_last4 TEXT,
+  check_at TEXT,
+  check_status TEXT,
+  check_note TEXT,
+  last_ok_at TEXT,
+  fallback_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 function migrate(db) {
