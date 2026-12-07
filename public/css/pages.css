@@ -921,3 +921,11 @@ body.chat-body .chips { flex: 0 0 auto; }
 .panel-row .v { font-size: var(--fs-xs); color: var(--muted); text-align: end; }
 .meter { height: 6px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; margin-bottom: var(--s3); }
 .meter span { display: block; height: 100%; background: var(--brand); border-radius: var(--radius-pill); }
+
+/* The overnight card already sits inside a card, so its three numbers drop the
+   card chrome and read as one row of figures instead of three boxes in a box. */
+.overnight-card .band { gap: var(--s6); }
+.overnight-card .band .stat {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+}
+.overnight-card .band .stat-value { font-size: 30px; margin-top: 4px; }

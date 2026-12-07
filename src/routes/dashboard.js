@@ -12,6 +12,7 @@ const pages = require('../lib/botpages');
 const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
 const platform = require('../lib/platform');
+const overnight = require('../lib/overnight');
 const { addDays, weekdayOf, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
@@ -303,6 +304,32 @@ router.get('/', (req, res) => {
     <div class="card-b tight"><div class="day-list">${aheadRows}</div></div>
   </section>`;
 
+
+  // ---- what came in while the doors were shut -------------------------------
+  // The first thing a clinic reads in the morning. The window is the last
+  // stretch the clinic was closed, taken from its own hours, and the three
+  // numbers are queries over exactly that window.
+  const shut = overnight.lastClosedWindow(db, scope.businessId, biz.timezone);
+  const night = overnight.counts(db, scope.businessId, shut);
+  const hoursOf = shut ? Math.max(1, Math.round((Date.parse(shut.end.replace(' ', 'T') + 'Z') - Date.parse(shut.start.replace(' ', 'T') + 'Z')) / 3600000)) : 0;
+  const windowText = shut
+    ? 'من ' + formatTimeAr(shut.startWall.time) + ' إلى ' + (shut.openNow ? formatTimeAr(shut.endWall.time) : 'الآن') + ' · ' + String(hoursOf) + ' ساعة'
+    : '';
+  const overnightBlock = night ? `<section class="card overnight-card">
+    <div class="card-h"><h3>${shut.openNow ? 'الليلة' : 'بعد ما قفلت'}</h3><span class="sub">${e(windowText)}</span>
+      <div class="r">${night.needs ? `<a class="btn btn-sm" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>` : ''}</div></div>
+    <div class="card-b">
+      ${band([
+        { label: 'محادثات', value: String(night.conversations) },
+        { label: 'حجوزات', value: String(night.bookings) },
+        { label: 'يحتاجون موظف', value: String(night.needs) },
+      ])}
+      <p class="muted" style="margin-top:10px">${night.conversations || night.bookings
+        ? (night.needs ? 'في ناس ردّ عليهم البوت وهم ينتظرون موظف من ذاك الوقت.' : 'كل اللي دخل انحجز أو انرد عليه، وما فيه أحد ينتظر.')
+        : 'ما دخل ولا رسالة والعيادة مقفلة.'}</p>
+    </div>
+  </section>` : '';
+
   const firstName = String(scope.name || '').split(' ')[0];
   // The head line carries today's facts in one line, the way the reference
   // shows it: four readings, no boxes, nothing to decode.
@@ -336,6 +363,7 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
+    ${overnightBlock}
     ${cols(
       `${decisionBlock}
       ${upcomingCard}
