@@ -165,7 +165,7 @@ function page(db, req, message) {
     <div class="demo-head-actions">
       <a class="btn btn-sm btn-ghost" href="/">الرئيسية</a>
       <form method="post" action="/demo/reset" onsubmit="return confirm('نصفّر البيانات التجريبية ونرجعها من جديد؟');">
-        <button class="btn btn-sm btn-danger" type="submit">تصفير البيانات التجريبية</button>
+        <button class="btn btn-sm btn-danger-ghost" type="submit">تصفير البيانات التجريبية</button>
       </form>
     </div>
   </header>

@@ -332,6 +332,10 @@ select.input { appearance: none; background-image: none; padding-inline-end: 28p
 .btn-ghost:hover { background: var(--surface-2); color: var(--ink); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-danger:hover { background: var(--danger); filter: brightness(0.92); }
+/* a destructive action that sits beside the page title stays quiet until it is
+   the thing you mean to press; the solid red is for the confirm step. */
+.btn-danger-ghost { color: var(--danger); background: var(--danger-soft); border: var(--hair) solid var(--danger-line); }
+.btn-danger-ghost:hover { background: var(--danger-soft); border-color: var(--danger); }
 .btn-primary { background: var(--brand); color: var(--on-brand); }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--brand-strong); cursor: pointer; }
 .linkish:hover { text-decoration: underline; }
