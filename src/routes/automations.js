@@ -34,15 +34,16 @@ router.get('/', (req, res) => {
     title: row.label,
     desc: row.desc,
     actions: row.enabled ? badge('شغالة', 'ok') : badge('متوقفة', 'muted'),
+    // The switch, the delay and the save button are one line: three small
+    // controls that belong together, and the message below them is the only
+    // thing on this card that needs the width.
     body: `<form method="post" action="${e(pages.link('/automations/' + row.kind, scope))}">
-      <div class="field">
-        <span class="field-label">التشغيل</span>
-        <input type="hidden" name="enabled" value="0">
-        <label class="check"><input type="checkbox" name="enabled" value="1"${row.enabled ? ' checked' : ''}><span>شغّلها لهذي العيادة</span></label>
+      <div class="auto-row">
+        <label class="check auto-toggle"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1"${row.enabled ? ' checked' : ''}><span>شغّلها لهذي العيادة</span></label>
+        <label class="field auto-delay"><span class="field-label">المدة (${e(row.unit)})</span>${input('delay_minutes', row.delay_minutes, { type: 'number', min: row.min, max: row.max })}<span class="field-hint">من ${e(String(row.min))} إلى ${e(String(row.max))}</span></label>
+        <button class="btn btn-sm auto-save" type="submit">حفظ</button>
       </div>
-      ${field('المدة', input('delay_minutes', row.delay_minutes, { type: 'number', min: row.min, max: row.max }), row.unit + ' — من ' + row.min + ' إلى ' + row.max)}
       ${field('نص الرسالة', textarea('template', row.template, { rows: 3 }), 'المتغيرات: {{name}} {{clinic}} {{date}} {{time}} {{service}} {{review_link}}')}
-      <button class="btn btn-sm" type="submit">حفظ</button>
     </form>`,
   })).join('');
 

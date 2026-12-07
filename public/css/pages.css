@@ -637,3 +637,15 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .decision-clinic b { color: var(--ink-1); font-weight: 600; }
 .decision-clinic .act-ico { width: 26px; height: 26px; border-radius: 8px; }
 .decision-clinic .act-ico svg { width: 15px; height: 15px; }
+
+/* Automation cards: the switch, the delay and save share one line so the
+   message is the only wide field on the card. */
+.auto-row {
+  display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap;
+  margin-bottom: var(--s3);
+}
+.auto-row .auto-toggle { margin-bottom: 8px; white-space: nowrap; }
+.auto-delay { flex: 0 0 190px; gap: 4px; }
+.auto-delay .input { width: 100%; }
+.auto-delay .field-hint { margin-top: 0; }
+.auto-save { margin-bottom: 2px; }
