@@ -649,3 +649,15 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .auto-delay .input { width: 100%; }
 .auto-delay .field-hint { margin-top: 0; }
 .auto-save { margin-bottom: 2px; }
+
+/* The standalone chat page is the widget a clinic embeds on its own site, so it
+   sits in the middle of the page at embed width instead of stretching a full
+   screen wide with a third of the viewport empty under it. */
+body.chat-body {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: var(--bg);
+}
+body.chat-body .chat-shell { width: 100%; max-width: 430px; height: min(720px, calc(100vh - 48px)); }
+body.chat-body .chat-log { flex: 1; max-height: none; }
+body.chat-body .chips { flex: 0 0 auto; }
+body.chat-body .chat-log > .chat-sys:only-child { margin: auto 0; }
