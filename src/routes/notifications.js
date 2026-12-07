@@ -190,6 +190,8 @@ router.get('/', (req, res) => {
   const templateForm = truth.whatsapp.live ? `<form method="post" action="${e(L('/notifications/templates'))}" class="tpl-form">
       ${field('قالب كود التحقق', input('wa_template_auth', st.wa_template_auth || '', { placeholder: 'otp_code' }))}
       ${field('قالب التنبيهات', input('wa_template_alert', st.wa_template_alert || '', { placeholder: 'staff_alert' }))}
+      ${field('قالب التذكيرات', input('wa_template_reminder', st.wa_template_reminder || '', { placeholder: 'appointment_reminder' }))}
+      <p class="muted tiny" style="grid-column:1/-1;margin:0">التذكيرات تنرسل بقالب معتمد لما يمر ٢٤ ساعة على آخر رسالة من المريض، لأن واتساب يرفض النص الحر بعدها. المتغيرات بالترتيب: الاسم، العيادة، الخدمة، التاريخ، الوقت، الرابط (اترك الفارغ فاضي).</p>
       <button class="btn btn-sm" type="submit">حفظ القوالب</button>
     </form>` : '';
   const truthCard = card({

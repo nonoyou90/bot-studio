@@ -12,6 +12,7 @@ const KINDS = [
   { key: 'waitlist', label: 'عرض انتظار انحجز', hint: 'مريض من قائمة الانتظار أكد الموعد' },
   { key: 'unanswered', label: 'سؤال ما عرف يجاوبه البوت', hint: 'سؤال يستاهل يضاف لقاعدة المعرفة' },
   { key: 'limit', label: 'قربت من حد الخطة', hint: 'المحادثات وصلت ٨٠٪ أو الحد كامل' },
+  { key: 'automation', label: 'تذكير ما انرسل', hint: 'واتساب ما يقبل نص حر بعد ٢٤ ساعة، وما فيه قالب تذكيرات معتمد' },
 ];
 const KIND_KEYS = KINDS.map((k) => k.key);
 const CHANNELS = ['inapp', 'whatsapp', 'email', 'push'];
@@ -103,10 +104,11 @@ function saveSettings(db, businessId, body) {
 function saveTemplates(db, businessId, body) {
   const b = body || {};
   settings(db, businessId);
-  db.prepare("UPDATE notification_settings SET wa_template_auth = ?, wa_template_alert = ?, updated_at = datetime('now') WHERE business_id = ?")
+  db.prepare("UPDATE notification_settings SET wa_template_auth = ?, wa_template_alert = ?, wa_template_reminder = ?, updated_at = datetime('now') WHERE business_id = ?")
     .run(
       String(b.wa_template_auth || '').trim().slice(0, 60) || null,
       String(b.wa_template_alert || '').trim().slice(0, 60) || null,
+      String(b.wa_template_reminder || '').trim().slice(0, 60) || null,
       businessId
     );
   return settings(db, businessId);

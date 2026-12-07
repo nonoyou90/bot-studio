@@ -71,6 +71,22 @@ function book(db, biz, doctor, service, when, phone, name) {
   ).run(biz, doctor, service, name || 'محمد', phone, start.stamp, end.stamp).lastInsertRowid;
 }
 
+// A reminder is a business-initiated message, so outside the 24-hour window it
+// only goes out on a template the clinic had approved.
+function reminderTemplate(db, businessId, name) {
+  require('../src/lib/notifications').settings(db, businessId);
+  db.prepare('UPDATE notification_settings SET wa_template_reminder = ? WHERE business_id = ?')
+    .run(name || 'appointment_reminder', businessId);
+}
+
+// The patient wrote inside the last 24 hours, before the conversation closed,
+// so free text is still allowed on this thread.
+function wroteRecently(db, sessionId) {
+  require('../src/lib/bot').addMessage(db, sessionId, 'user', 'تمام، شكراً');
+  db.prepare("UPDATE chat_messages SET created_at = datetime('now', '-3 hours') WHERE session_id = ? AND role = 'user'")
+    .run(sessionId);
+}
+
 function enable(db, businessId, kind, patch) {
   const meta = automations.KIND_MAP[kind];
   return automations.save(db, businessId, kind, Object.assign({
@@ -87,6 +103,7 @@ test('متابعة بعد المحادثة: تنرسل مرة وحدة بس', as
   const sessionId = require('../src/lib/bot').createSession(db, biz.id);
   db.prepare("UPDATE chat_sessions SET customer_phone = '966500000123', customer_name = 'محمد', status = 'done', handled_at = datetime('now', '-2 hours') WHERE id = ?")
     .run(sessionId);
+  wroteRecently(db, sessionId);
   enable(db, biz.id, 'followup', { delay_minutes: 60, template: 'هلا {{name}}، كل شي تمام؟' });
 
   const first = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
@@ -134,6 +151,7 @@ test('ساعات الهدوء تمنع الإرسال، وبعدها ينرسل'
   const sessionId = require('../src/lib/bot').createSession(db, biz.id);
   db.prepare("UPDATE chat_sessions SET customer_phone = '966500000123', status = 'done', handled_at = datetime('now', '-2 hours') WHERE id = ?")
     .run(sessionId);
+  wroteRecently(db, sessionId);
   enable(db, biz.id, 'followup', { delay_minutes: 60 });
 
   const quiet = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
@@ -155,13 +173,19 @@ test('تذكير بالموعد: ينرسل مرة وحدة قبل الموعد'
   const s = stub();
   const now = nowLocal();
   book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, 20 * 60), '966500000555', 'سعد');
+  reminderTemplate(db, biz.id);
   enable(db, biz.id, 'reminder', { delay_minutes: 1440, template: 'تذكير: موعدك {{date}} الساعة {{time}} — {{service}}' });
 
   const first = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
   assert.equal(first.filter((r) => r.status === 'sent').length, 1);
-  const body = JSON.parse(s.calls[0].init.body).text.body;
-  assert.match(body, /تذكير: موعدك/);
-  assert.match(body, /تنظيف الأسنان/);
+  assert.equal(first.find((r) => r.status === 'sent').channel, 'template',
+    'the patient never wrote to us, so free text would be refused');
+  const body = JSON.parse(s.calls[0].init.body);
+  assert.equal(body.type, 'template');
+  assert.equal(body.template.name, 'appointment_reminder');
+  const params = body.template.components[0].parameters.map((p) => p.text);
+  assert.match(params[0], /سعد/, 'the name is the first variable');
+  assert.match(params[2], /تنظيف الأسنان/, 'the service is the third');
 
   const second = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
   assert.equal(second.filter((r) => r.status === 'sent').length, 0);
@@ -174,11 +198,15 @@ test('طلب تقييم: بعد الزيارة وفيه رابط التقييم'
   const s = stub();
   const now = nowLocal();
   book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, -3 * 60), '966500000777', 'منال');
+  reminderTemplate(db, biz.id);
   enable(db, biz.id, 'review', { delay_minutes: 120 });
 
   const result = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
   assert.equal(result.filter((r) => r.status === 'sent').length, 1);
-  assert.match(JSON.parse(s.calls[0].init.body).text.body, /g\.page\/r\/test\/review/);
+  const body = JSON.parse(s.calls[0].init.body);
+  assert.equal(body.type, 'template');
+  const params = body.template.components[0].parameters.map((p) => p.text);
+  assert.match(params[5], /g\.page\/r\/test\/review/, 'the review link is the last variable');
 });
 
 test('إعادة تنشيط: للعميل اللي ما رجع من مدة', async () => {
@@ -190,11 +218,14 @@ test('إعادة تنشيط: للعميل اللي ما رجع من مدة', asy
   const crm = require('../src/lib/crm');
   crm.ensureCustomer(db, biz.id, { name: 'خالد', phone: '966500000999' });
   book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, -40 * 24 * 60), '966500000999', 'خالد');
+  reminderTemplate(db, biz.id);
   enable(db, biz.id, 'reactivate', { delay_minutes: 30 * 24 * 60 });
 
   const result = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
   assert.equal(result.filter((r) => r.status === 'sent').length, 1);
-  assert.match(JSON.parse(s.calls[0].init.body).text.body, /خالد/);
+  const body = JSON.parse(s.calls[0].init.body);
+  assert.equal(body.type, 'template');
+  assert.match(body.template.components[0].parameters[0].text, /خالد/);
 });
 
 test('عزل الأتمتة: أتمتة عيادة ما تشتغل على عملاء عيادة ثانية', async () => {
@@ -215,4 +246,29 @@ test('عزل الأتمتة: أتمتة عيادة ما تشتغل على عمل
   assert.equal(s.calls.length, 0);
   assert.equal(automations.list(db, b.id).length, 4);
   assert.equal(automations.list(db, b.id).every((row) => !row.enabled), true);
+});
+
+test('خارج نافذة ٢٤ ساعة وما فيه قالب: ما ينرسل، والسجل والعيادة يعرفون ليش', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
+  connect(db, biz.id);
+  const s = stub();
+  const now = nowLocal();
+  book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, 20 * 60), '966500000555', 'سعد');
+  enable(db, biz.id, 'reminder', { delay_minutes: 1440 });
+
+  const result = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  const failed = result.find((r) => r.status === 'failed');
+  assert.ok(failed, 'not reported as sent');
+  assert.equal(failed.error, 'no_template');
+  assert.equal(s.calls.length, 0, 'nothing was handed to Meta to be rejected');
+
+  const log = db.prepare('SELECT status, error FROM automation_log WHERE business_id = ?').get(biz.id);
+  assert.equal(log.status, 'failed');
+  assert.equal(log.error, 'no_template');
+
+  // The message is still in the clinic's own thread, and the desk is told.
+  assert.ok(db.prepare("SELECT COUNT(*) c FROM chat_messages WHERE body LIKE '%تذكير%'").get().c >= 1);
+  const note = db.prepare("SELECT * FROM notifications WHERE business_id = ? AND title = 'تذكير ما انرسل'").get(biz.id);
+  assert.ok(note, 'the shift hears about it once');
 });

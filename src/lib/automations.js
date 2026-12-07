@@ -5,6 +5,8 @@
 // template, quiet hours, at most one send per trigger, and a log.
 
 const bot = require('./bot');
+const booking = require('./booking');
+const notifications = require('./notifications');
 const { nowParts, formatDateAr, formatTimeAr } = require('./time');
 const whatsapp = require('./whatsapp');
 
@@ -263,12 +265,36 @@ function candidatesFor(db, biz, automation, ctx) {
   return out;
 }
 
+// One approved template carries every automation: name, clinic, service, date,
+// time, link, in that order. A kind that has no appointment or no link leaves
+// those placeholders empty rather than shifting the ones before them.
+function templateParams(candidate) {
+  const vars = candidate.vars || {};
+  return [vars.name || '', vars.clinic || '', vars.service || '', vars.date || '', vars.time || '', vars.link || vars.review_link || ''];
+}
+
 // Sends one automation message: into the clinic's thread, and out through
 // WhatsApp when that channel is connected.
+//
+// A reminder is a business-initiated message. WhatsApp takes free text for 24
+// hours after the patient's own last message and refuses it after that, so
+// outside the window the same message goes out on the clinic's approved
+// template. With no template there is nothing to send, and the log says so
+// instead of claiming a delivery that never happened.
 async function deliver(db, biz, automation, candidate, text, options) {
   const opts = options || {};
   const thread = threadFor(db, biz.id, candidate.phone, candidate.name);
   if (thread) bot.addMessage(db, thread.id, 'bot', text);
+
+  const win = thread ? booking.freeTextWindow(db, thread.id) : { inside: false };
+  if (!win.inside) {
+    const name = whatsapp.templates(db, biz.id).reminder;
+    if (!name) return { ok: false, channel: 'thread', error: 'no_template' };
+    const sent = await whatsapp.sendTemplate(db, biz.id, candidate.phone, name, templateParams(candidate), opts);
+    if (sent && sent.ok) return { ok: true, channel: 'template', error: null };
+    return { ok: false, channel: 'thread', error: (sent && sent.error) || 'unknown' };
+  }
+
   const out = await whatsapp.sendToCustomer(db, biz.id, candidate.phone, text, opts);
   if (out && out.ok) return { ok: true, channel: 'whatsapp', error: null };
   // No WhatsApp channel: the message still reached the customer's thread on the
@@ -310,6 +336,20 @@ async function run(db, options) {
         ).run(biz.id, automation.id, automation.kind, candidate.phone, candidate.ref, text, 'pending');
         if (!inserted.changes) continue; // already sent for this trigger
         const sent = await deliver(db, biz, automation, candidate, text, opts);
+        // A reminder nobody hears about is a patient who does not come. When the
+        // clinic has no approved template there is nothing to send on, so the
+        // desk is told once a day instead of the failure sitting in a log table
+        // nobody opens.
+        if (!sent.ok && sent.error === 'no_template') {
+          notifications.emit(db, biz.id, {
+            kind: 'automation',
+            title: 'تذكير ما انرسل',
+            body: 'مر ٢٤ ساعة على آخر رسالة من المريض، وواتساب ما يقبل نص حر بعدها. أضف قالب تذكيرات معتمد من شاشة الإشعارات.',
+            entityType: 'automation',
+            entityId: automation.id,
+            href: '/notifications',
+          }, { dedupeKey: 'no_template:' + automation.id + ':' + ctx.nowLocal.date });
+        }
         db.prepare('UPDATE automation_log SET status = ?, error = ? WHERE id = ?')
           .run(sent.ok ? 'sent' : 'failed', sent.ok ? null : sent.error, inserted.lastInsertRowid);
         results.push({

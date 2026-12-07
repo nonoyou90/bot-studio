@@ -875,6 +875,8 @@ function migrate(db) {
   add('channel_events', 'recipient', 'recipient TEXT');
   add('notification_settings', 'wa_template_auth', 'wa_template_auth TEXT');
   add('notification_settings', 'wa_template_alert', 'wa_template_alert TEXT');
+  // The template reminders go out on once the 24-hour window has closed.
+  add('notification_settings', 'wa_template_reminder', 'wa_template_reminder TEXT');
   add('handoffs', 'handled_at', 'handled_at TEXT');
   add('handoffs', 'updated_at', 'updated_at TEXT');
 

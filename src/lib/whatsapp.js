@@ -549,11 +549,15 @@ async function sendToCustomer(db, businessId, phone, text, options) {
 function templates(db, businessId) {
   let row = null;
   try {
-    row = db.prepare('SELECT wa_template_auth, wa_template_alert FROM notification_settings WHERE business_id = ?').get(businessId);
+    row = db.prepare('SELECT wa_template_auth, wa_template_alert, wa_template_reminder FROM notification_settings WHERE business_id = ?').get(businessId);
   } catch (err) {
     row = null;
   }
-  return { auth: (row && row.wa_template_auth) || null, alert: (row && row.wa_template_alert) || null };
+  return {
+    auth: (row && row.wa_template_auth) || null,
+    alert: (row && row.wa_template_alert) || null,
+    reminder: (row && row.wa_template_reminder) || null,
+  };
 }
 
 async function sendTemplate(db, businessId, phone, name, params, options) {
