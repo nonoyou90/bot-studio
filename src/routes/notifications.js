@@ -191,6 +191,8 @@ router.get('/', (req, res) => {
       ${field('قالب كود التحقق', input('wa_template_auth', st.wa_template_auth || '', { placeholder: 'otp_code' }))}
       ${field('قالب التنبيهات', input('wa_template_alert', st.wa_template_alert || '', { placeholder: 'staff_alert' }))}
       ${field('قالب التذكيرات', input('wa_template_reminder', st.wa_template_reminder || '', { placeholder: 'appointment_reminder' }))}
+      ${field('قالب ملخص الافتتاح', input('wa_template_night', st.wa_template_night || '', { placeholder: 'opening_summary' }))}
+      <p class="muted tiny" style="grid-column:1/-1;margin:0">ملخص الافتتاح متغيراته بالترتيب: العيادة، عدد المحادثات، الحجوزات بانتظار التأكيد، المرضى بانتظار موظف.</p>
       <p class="muted tiny" style="grid-column:1/-1;margin:0">التذكيرات تنرسل بقالب معتمد لما يمر ٢٤ ساعة على آخر رسالة من المريض، لأن واتساب يرفض النص الحر بعدها. المتغيرات بالترتيب: الاسم، العيادة، الخدمة، التاريخ، الوقت، الرابط (اترك الفارغ فاضي).</p>
       <button class="btn btn-sm" type="submit">حفظ القوالب</button>
     </form>` : '';
@@ -198,6 +200,38 @@ router.get('/', (req, res) => {
     title: 'حالة القنوات',
     desc: 'الحالة من الإعدادات نفسها، مو من مفتاح في الشاشة. اللي مو مضبوط ما ينفع يتفعّل.',
     body: `<div class="truth-list">${['push', 'email', 'sms', 'whatsapp'].map(truthRow).join('')}</div>${templateForm}`,
+  });
+  // The opening summary: one message, three numbers, once a day. The card says
+  // whether it can leave this clinic at all, because a summary that was never
+  // configured must not look like a summary that was sent.
+  const nightly = require('../lib/nightly');
+  const dig = nightly.state(db, bid);
+  const digFigs = nightly.preview(db, bid, notifications.timezoneOf(db, bid));
+  const DIGEST_LABEL = {
+    sent: ['انرسل', 'ok'],
+    skipped_empty: ['ما صار شي، فما انرسل', 'muted'],
+    no_target: ['ما فيه رقم مالك', 'warn'],
+    no_template: ['ما فيه قالب ملخص', 'warn'],
+    failed: ['فشل الإرسال', 'danger'],
+  };
+  const digLast = dig.last ? (DIGEST_LABEL[dig.last.status] || [dig.last.status, 'muted']) : null;
+  const digestCard = card({
+    title: 'ملخص الافتتاح',
+    desc: 'رسالة وحدة للمالك عند أول موعد كل يوم: كم محادثة وصلت وأنت مسكّر، وكم حجز ينتظر تأكيد، وكم مريض ينتظر موظف. ما ينرسل شي لو ما صار شي، وما فيه تنبيه نص الليل.',
+    body: `<div class="night-box">
+      <div class="night-facts">
+        <span>${dig.phone ? badge('رقم المالك ' + dig.phone, 'ok') : badge('ما فيه رقم مالك مسجل', 'warn')}</span>
+        <span>${dig.template ? badge('القالب ' + dig.template, 'ok') : badge('ما فيه قالب ملخص', 'warn')}</span>
+      </div>
+      <p class="muted tiny">${dig.ready
+        ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالباً ما راسل البوت خلال ٢٤ ساعة.'
+        : (dig.phone ? 'أضف قالب ملخص الافتتاح في القوالب فوق عشان ينرسل.' : 'أضف جوال الإشعارات فوق عشان ينرسل. الحين ما ينرسل شي.')}</p>
+      ${digFigs
+        ? `<div class="bubble bubble-bot night-bubble">${e(nightly.templateText(biz, digFigs))}</div>
+           <p class="muted tiny">${digFigs.from === 'last' ? 'هذا اللي وصل في آخر ملخص.' : 'هذا شكل الرسالة بأرقام آخر ليلة.'}</p>`
+        : '<p class="muted tiny">ما صار شي الليلة، فما ينرسل شي.</p>'}
+      ${digLast ? `<div class="muted tiny">آخر محاولة: ${e(whenAr(dig.last.created_at))} · ${e(digLast[0])}${dig.last.error ? ' · ' + e(dig.last.error) : ''}</div>` : ''}
+    </div>`,
   });
   const pushCard = card({
     title: 'إشعارات الموبايل',
@@ -260,6 +294,7 @@ router.get('/', (req, res) => {
       ${teamPanel}`,
       `${channelsCard}
       ${truthCard}
+      ${digestCard}
       ${pushCard}
       ${logPanel}`
     )}`,

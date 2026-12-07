@@ -104,11 +104,12 @@ function saveSettings(db, businessId, body) {
 function saveTemplates(db, businessId, body) {
   const b = body || {};
   settings(db, businessId);
-  db.prepare("UPDATE notification_settings SET wa_template_auth = ?, wa_template_alert = ?, wa_template_reminder = ?, updated_at = datetime('now') WHERE business_id = ?")
+  db.prepare("UPDATE notification_settings SET wa_template_auth = ?, wa_template_alert = ?, wa_template_reminder = ?, wa_template_night = ?, updated_at = datetime('now') WHERE business_id = ?")
     .run(
       String(b.wa_template_auth || '').trim().slice(0, 60) || null,
       String(b.wa_template_alert || '').trim().slice(0, 60) || null,
       String(b.wa_template_reminder || '').trim().slice(0, 60) || null,
+      String(b.wa_template_night || '').trim().slice(0, 60) || null,
       businessId
     );
   return settings(db, businessId);

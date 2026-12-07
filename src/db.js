@@ -348,6 +348,21 @@ CREATE TABLE IF NOT EXISTS waitlist (
 CREATE INDEX IF NOT EXISTS ix_waitlist_business ON waitlist(business_id, state, id);
 CREATE INDEX IF NOT EXISTS ix_waitlist_phone ON waitlist(business_id, phone_key);
 
+-- One row per clinic per day: the message it got when it opened, or why it did
+-- not get one. The unique day is what keeps the sweep from sending twice.
+CREATE TABLE IF NOT EXISTS nightly_digests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  conversations INTEGER NOT NULL DEFAULT 0,
+  held INTEGER NOT NULL DEFAULT 0,
+  waiting INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, day)
+);
+
 CREATE TABLE IF NOT EXISTS waitlist_offers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
@@ -877,6 +892,8 @@ function migrate(db) {
   add('notification_settings', 'wa_template_alert', 'wa_template_alert TEXT');
   // The template reminders go out on once the 24-hour window has closed.
   add('notification_settings', 'wa_template_reminder', 'wa_template_reminder TEXT');
+  // The opening summary the owner gets: clinic, conversations, bookings, patients.
+  add('notification_settings', 'wa_template_night', 'wa_template_night TEXT');
   add('handoffs', 'handled_at', 'handled_at TEXT');
   add('handoffs', 'updated_at', 'updated_at TEXT');
 

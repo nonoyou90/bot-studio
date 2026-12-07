@@ -345,6 +345,13 @@ if (require.main === module) {
         const out = bookingLib.releaseExpiredHolds(getDb(), shop.id);
         if (out.released.length) console.log('[holds] released ' + out.released.length + ' unconfirmed hold(s)');
       }
+      // The one message a clinic gets when it opens: three numbers, once a day,
+      // and nothing at all when the night was quiet.
+      const nightly = require('./src/lib/nightly');
+      const digests = await nightly.runDue(getDb());
+      for (const digest of digests) {
+        if (digest.status === 'sent') console.log('[nightly] summary sent for clinic ' + digest.businessId);
+      }
       const sent = await automations.run(getDb());
       const ok = sent.filter((row) => row.status === 'sent');
       if (ok.length) console.log('[automations] sent ' + ok.length + ' message(s)');
