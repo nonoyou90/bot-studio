@@ -385,3 +385,7 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 
 /* the clinic list: keep the counting columns narrow so a row reads as a line */
 .tbl-clinics th.num, .tbl-clinics td.num { width: 104px; }
+
+/* the clinic week keeps the reference's 44px list pitch instead of the card gap */
+.week-list { display: flex; flex-direction: column; gap: 0; }
+.week-list .day-row { padding: 6px 0; }

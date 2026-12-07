@@ -278,7 +278,7 @@ router.get('/hours', (req, res) => {
   const { db, biz, today } = c;
 
   const week = platform.hours(db, biz.id);
-  const rows = week.map((day) => `<div class="day-row">
+  const rows = '<div class="week-list">' + week.map((day) => `<div class="day-row">
       <span class="dn">${e(day.label)}</span>
       <label class="togwrap"><input type="checkbox" name="open_${day.weekday}" value="1"${day.isOpen ? ' checked' : ''}><span class="tog${day.isOpen ? ' on' : ''}"></span></label>
       <div class="rng${day.isOpen ? '' : ' off'}">
@@ -287,7 +287,7 @@ router.get('/hours', (req, res) => {
         <input class="in time" type="time" lang="ar" name="end_${day.weekday}" value="${e(day.end)}">
         ${day.isOpen ? '' : '<span class="cl">مغلق</span>'}
       </div>
-    </div>`).join('');
+    </div>`).join('') + '</div>';
 
   const offs = db.prepare('SELECT * FROM days_off WHERE business_id = ? AND date >= ? ORDER BY date LIMIT 6').all(biz.id, today);
   const holidayRows = offs.length
