@@ -18,6 +18,13 @@ const calendar = require('../lib/calendar');
 const mailEvents = require('../lib/mail/events');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
 
+// The plan and its state are stored as keys. The clinic reads Arabic, so the
+// two places that print them translate instead of showing the raw key.
+const PLAN_AR = { starter: 'الأساسية', growth: 'النمو', pro: 'الاحترافية' };
+const SUB_STATUS_AR = { active: 'نشطة', trial: 'تجربة', past_due: 'متأخرة السداد', canceled: 'ملغاة', paused: 'موقوفة' };
+function planAr(key) { return PLAN_AR[key] || key || '—'; }
+function subStatusAr(key) { return SUB_STATUS_AR[key] || key || '—'; }
+
 const router = express.Router();
 
 // A change against the previous period, as the readings strip wants it: the
@@ -918,7 +925,7 @@ router.get('/support', (req, res) => {
       <section class="card"><div class="card-h"><h3>حالة النظام</h3></div>
         <div class="card-b"><div class="panel-list">
           <div class="panel-row"><b>قناة واتساب</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
-          <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? subscription.plan_key : '—')} · ${e(subscription ? subscription.status : '—')}</span></div>
+          <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? planAr(subscription.plan_key) : '—')} · ${e(subscription ? subStatusAr(subscription.status) : '—')}</span></div>
           <div class="panel-row"><b>محادثات تحتاج تدخل</b><span class="v">${e(num(needs))}</span></div>
           <div class="panel-row"><b>تحويلات مفتوحة</b><span class="v">${e(num(openHandoffs))}</span></div>
         </div></div>
@@ -1029,8 +1036,8 @@ router.get('/settings', (req, res) => {
         <div class="panel-row"><b>المحادثات</b><a href="/inbox">افتح صندوق المحادثات</a></div>
       </div></div></section>
       <section class="card"><div class="card-h"><h3>الاشتراك</h3></div><div class="card-b"><div class="panel-list">
-        <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? subscription.plan_key : '—')}</span></div>
-        <div class="panel-row"><b>الحالة</b><span class="v">${e(subscription ? subscription.status : '—')}</span></div>
+        <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? planAr(subscription.plan_key) : '—')}</span></div>
+        <div class="panel-row"><b>الحالة</b><span class="v">${e(subscription ? subStatusAr(subscription.status) : '—')}</span></div>
         <div class="panel-row"><b>القناة</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
       </div></div>
       <div class="card-f"><a href="/billing">الفواتير والخطة</a></div></section>
