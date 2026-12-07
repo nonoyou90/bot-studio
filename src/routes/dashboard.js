@@ -312,9 +312,11 @@ router.get('/', (req, res) => {
   const shut = overnight.lastClosedWindow(db, scope.businessId, biz.timezone);
   const night = overnight.counts(db, scope.businessId, shut);
   // Bookings the bot took while the doors were shut and nobody has confirmed.
-  const held = db.prepare(
-    "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status = 'pending'"
-  ).get(scope.businessId).c;
+  // Holds that arrived inside the same window the card describes: a hold from
+  // last week is the morning list's business, not tonight's card.
+  const held = shut ? db.prepare(
+    "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status = 'pending' AND created_at >= ? AND created_at < ?"
+  ).get(scope.businessId, shut.start, shut.end).c : 0;
   const hoursOf = shut ? Math.max(1, Math.round((Date.parse(shut.end.replace(' ', 'T') + 'Z') - Date.parse(shut.start.replace(' ', 'T') + 'Z')) / 3600000)) : 0;
   const windowText = shut
     ? 'من ' + formatTimeAr(shut.startWall.time) + ' إلى ' + (shut.openNow ? formatTimeAr(shut.endWall.time) : 'الآن') + ' · ' + String(hoursOf) + ' ساعة'

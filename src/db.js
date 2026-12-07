@@ -782,7 +782,11 @@ function migrate(db) {
   // A hold nobody confirms must not block a slot forever. 0 means "leave it",
   // and the clinic chooses; nothing here releases a booking on its own until
   // the number is set.
-  add('businesses', 'hold_release_hours', 'hold_release_hours INTEGER NOT NULL DEFAULT 0');
+  const hadRelease = columns('businesses').includes('hold_release_hours');
+  add('businesses', 'hold_release_hours', 'hold_release_hours INTEGER NOT NULL DEFAULT 12');
+  // A hold nobody confirms must not block a slot for days. Twelve hours covers a
+  // night and a morning shift; a clinic that wants them left alone sets 0.
+  if (!hadRelease) db.prepare('UPDATE businesses SET hold_release_hours = 12').run();
   // A held booking owns its slot as firmly as a confirmed one. Without this a
   // 2am patient and a 3am patient are both promised the same nine o'clock.
   db.exec('DROP INDEX IF EXISTS ux_bookings_slot');

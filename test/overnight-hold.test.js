@@ -151,8 +151,16 @@ test('holds are left alone unless the clinic set a number of hours', () => {
     patientName: 'سعد', patientPhone: '966500000001', date: tomorrow, time: '10:30', hold: true,
   });
   db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE business_id = ?").run(biz);
-  assert.deepEqual(booking.releaseExpiredHolds(db, biz).released, []);
-  const out = booking.releaseExpiredHolds(db, biz, { hours: 12 });
+  // Twelve hours is the default: a hold that has sat for two days is released.
+  const out = booking.releaseExpiredHolds(db, biz);
   assert.equal(out.released.length, 1);
   assert.equal(db.prepare('SELECT status FROM bookings WHERE business_id = ?').get(biz).status, 'released');
+  // A clinic that wants them left alone says zero, and nothing is touched.
+  db.prepare("UPDATE businesses SET hold_release_hours = 0 WHERE id = ?").run(biz);
+  booking.createBooking(db, {
+    businessId: biz, doctorId: doctor, serviceId: service,
+    patientName: 'سعد', patientPhone: '966500000002', date: tomorrow, time: '11:00', hold: true,
+  });
+  db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE status = 'pending'").run();
+  assert.deepEqual(booking.releaseExpiredHolds(db, biz).released, []);
 });

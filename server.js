@@ -337,6 +337,14 @@ if (require.main === module) {
       const campaigns = require('./src/lib/campaigns');
       const due = campaigns.runDue(getDb());
       if (due.sent || due.failed) console.log('[campaigns] scheduled: ' + due.sent + ' sent');
+      // Holds nobody confirmed go back into the diary, so the slot is free for
+      // a patient who is awake.
+      const bookingLib = require('./src/lib/booking');
+      const shops = getDb().prepare('SELECT id FROM businesses WHERE hold_release_hours > 0').all();
+      for (const shop of shops) {
+        const out = bookingLib.releaseExpiredHolds(getDb(), shop.id);
+        if (out.released.length) console.log('[holds] released ' + out.released.length + ' unconfirmed hold(s)');
+      }
       const sent = await automations.run(getDb());
       const ok = sent.filter((row) => row.status === 'sent');
       if (ok.length) console.log('[automations] sent ' + ok.length + ' message(s)');

@@ -257,7 +257,7 @@ async function confirmBooking(db, opts) {
 function releaseExpiredHolds(db, businessId, opts) {
   const o = opts || {};
   const biz = getBusiness(db, businessId);
-  const hours = o.hours != null ? Number(o.hours) : Number((biz && biz.hold_release_hours) || 0);
+  const hours = o.hours != null ? Number(o.hours) : Number(biz ? biz.hold_release_hours : 12);
   if (!hours) return { released: [] };
   const rows = db.prepare(
     `SELECT id, patient_name, patient_phone, start_at FROM bookings
@@ -267,6 +267,17 @@ function releaseExpiredHolds(db, businessId, opts) {
   const released = [];
   for (const row of rows) {
     db.prepare("UPDATE bookings SET status = 'released' WHERE id = ?").run(row.id);
+    // A released slot that nobody hears about is a patient who thinks they have
+    // an appointment. The shift gets told, once per booking.
+    notifications.emit(db, businessId, {
+      kind: 'booking',
+      title: 'انتهى حجز مبدئي بلا تأكيد',
+      body: `${row.patient_name} — ${row.start_at.slice(0, 10)} ${row.start_at.slice(11, 16)} · الموعد رجع للمواعيد المتاحة`,
+      entityType: 'booking',
+      entityId: row.id,
+      href: '/bookings?status=released',
+      patientName: row.patient_name,
+    }, { dedupeKey: 'released:' + row.id });
     released.push(row);
   }
   return { released, hours };
