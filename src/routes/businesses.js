@@ -108,7 +108,7 @@ router.get('/', (req, res) => {
     ${toolbar}
     <div class="fill-body">
       ${model.rows.length
-        ? `<table class="tbl"><thead><tr><th>المنشأة</th><th>التخصص</th><th>الخطة</th><th>الحالة</th><th>صحة البوت</th><th>محادثات الشهر</th><th>حجوزات الشهر</th><th>آخر نشاط</th><th>الوضع</th><th></th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
+        ? `<table class="tbl tbl-clinics"><thead><tr><th>المنشأة</th><th>التخصص</th><th>الخطة</th><th>الحالة</th><th>صحة البوت</th><th class="num">محادثات الشهر</th><th class="num">حجوزات الشهر</th><th>آخر نشاط</th><th>الوضع</th><th></th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
         : `<div class="empty fill"><span class="eic">⌕</span><b>ما فيه منشأة تطابق هذا البحث</b><p>جرّب جزءاً من الاسم أو الرقم التسلسلي، أو امسح الفلاتر لعرض كل المنشآت.</p><a class="btn btn-sm btn-ghost" href="/businesses">عرض الكل</a></div>`}
     </div>
     <div class="pager"><span>عرض ${e(String(model.rows.length))} من ${e(String(model.total))}</span>

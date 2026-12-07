@@ -48,7 +48,7 @@
   padding: 9px 12px; background: var(--surface-2); border-bottom: var(--hair) solid var(--line);
   white-space: nowrap; position: sticky; top: 0; z-index: 1;
 }
-.tbl td { padding: 0 12px; height: 50px; border-bottom: var(--hair) solid var(--line-soft); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 46px; border-bottom: var(--hair) solid var(--line-soft); white-space: nowrap; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tr.is-sel td { background: var(--accent-soft-2); }
 .tbl tbody tr:hover td { background: var(--surface-2); }
@@ -382,3 +382,6 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
   mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
 }
 .table-scroll .table thead th { position: sticky; top: 0; z-index: 1; }
+
+/* the clinic list: keep the counting columns narrow so a row reads as a line */
+.tbl-clinics th.num, .tbl-clinics td.num { width: 104px; }
