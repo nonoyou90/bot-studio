@@ -170,7 +170,7 @@ router.get('/', (req, res) => {
         title: 'الفواتير',
         desc: 'الدفع الإلكتروني غير مفعّل حاليًا. التحويل يدوي.',
         actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إصدار فاتورة مستحقة</button></form>` : '',
-        body: invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }),
+        body: '<div class="tbl-inv">' + invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }) + '</div>',
       })}`,
       `${panel({
         key: 'usage',

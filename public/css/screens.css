@@ -392,3 +392,10 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 
 /* bot settings: the week's hours read as two short columns of Arabic times */
 .bot-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+
+/* a row action that submits in place: the reference box and its button share a line */
+.inline-form { display: inline-flex; align-items: center; gap: 6px; }
+.inline-form .input { width: 128px; }
+
+/* invoices: one invoice per line, nothing wraps into a second row */
+.tbl-inv td { white-space: nowrap; }
