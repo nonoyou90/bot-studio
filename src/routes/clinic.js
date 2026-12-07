@@ -460,7 +460,7 @@ router.get('/services', (req, res) => {
         <button class="btn btn-sm" type="submit">حفظ</button></div>
     </section>
   </form>
-  <div class="row2">${demandCard}${idleCard}</div>`;
+  <div class="row2 side-340">${demandCard}${idleCard}</div>`;
 
   res.send(page(c, {
     active: 'hours',

@@ -404,3 +404,6 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 .pay-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .pay-line .pay-ttl { font-size: 12px; color: var(--muted); }
 .pay-line .input { width: 168px; }
+
+/* a number field inside a table row keeps the row at the reference's pitch */
+.tbl .in { height: 32px; }
