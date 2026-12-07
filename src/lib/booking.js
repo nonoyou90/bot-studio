@@ -464,8 +464,18 @@ async function releaseHold(db, opts) {
 // and its own backoff, so a dead provider is not hammered every cycle and a
 // notice that keeps failing turns into a visible problem instead of a quiet
 // loop. The order never changes: no release until the patient has been told.
-const NOTICE_BACKOFF_MIN = [5, 15, 45, 120, 360];
-const NOTICE_MAX_ATTEMPTS = NOTICE_BACKOFF_MIN.length;
+// Exponential, not a hand-written table: each attempt waits twice as long as
+// the one before, starting at five minutes and never longer than four hours.
+// Six attempts is the ceiling, after which the notice is a person's job.
+const NOTICE_BASE_MIN = 5;
+const NOTICE_FACTOR = 2;
+const NOTICE_CAP_MIN = 240;
+const NOTICE_MAX_ATTEMPTS = 6;
+
+function noticeDelayMin(attempt) {
+  const n = Math.max(1, Number(attempt) || 1);
+  return Math.min(NOTICE_CAP_MIN, Math.round(NOTICE_BASE_MIN * Math.pow(NOTICE_FACTOR, n - 1)));
+}
 
 function stampUtc(ms) {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -513,7 +523,7 @@ async function sendHoldNotice(db, opts) {
   }
   const why = (sent && sent.error) || 'unknown';
   const gaveUp = attempts >= NOTICE_MAX_ATTEMPTS;
-  const delay = NOTICE_BACKOFF_MIN[Math.min(attempts - 1, NOTICE_BACKOFF_MIN.length - 1)];
+  const delay = noticeDelayMin(attempts);
   const nextAt = gaveUp ? null : stampUtc(nowMs + delay * 60000);
   db.prepare('UPDATE bookings SET hold_notice_attempts = ?, hold_notice_error = ?, hold_notice_next_at = ? WHERE id = ?')
     .run(attempts, String(why).slice(0, 200), nextAt, row.id);
@@ -529,6 +539,54 @@ async function sendHoldNotice(db, opts) {
     patientName: row.patient_name,
   }, { dedupeKey: (gaveUp ? 'hold-notice-gaveup:' : 'hold-notice-fail:') + row.id });
   return { ok: false, error: why, attempts, gaveUp, nextAt };
+}
+
+// Overlaps that predate the triggers are not erased by them. This finds every
+// pair, both sides, with the doctor and the times, and decides nothing: the desk
+// cancels one side or says the pair was intended.
+function findConflicts(db, businessId) {
+  const rows = db.prepare(
+    `SELECT a.id AS a_id, b.id AS b_id, a.doctor_id, d.name AS doctor_name,
+            a.patient_name AS a_patient, a.patient_phone AS a_phone,
+            a.start_at AS a_start, a.end_at AS a_end, a.status AS a_status, sa.name AS a_service,
+            b.patient_name AS b_patient, b.patient_phone AS b_phone,
+            b.start_at AS b_start, b.end_at AS b_end, b.status AS b_status, sb.name AS b_service
+       FROM bookings a
+       JOIN bookings b ON b.doctor_id = a.doctor_id AND b.id > a.id
+            AND a.start_at < b.end_at AND a.end_at > b.start_at
+            AND b.status IN ('confirmed', 'pending')
+       JOIN doctors d ON d.id = a.doctor_id
+       LEFT JOIN services sa ON sa.id = a.service_id
+       LEFT JOIN services sb ON sb.id = b.service_id
+      WHERE a.business_id = ? AND a.status IN ('confirmed', 'pending')
+      ORDER BY a.start_at, a.id`
+  ).all(businessId);
+  const acks = new Map(
+    db.prepare('SELECT * FROM overlap_acks WHERE business_id = ?').all(businessId).map((r) => [r.pair_key, r])
+  );
+  return rows.map((r) => {
+    const key = r.a_id + ':' + r.b_id;
+    return Object.assign({}, r, { pair_key: key, ack: acks.get(key) || null });
+  });
+}
+
+function conflictSummary(db, businessId) {
+  const pairs = findConflicts(db, businessId);
+  return { total: pairs.length, open: pairs.filter((c) => !c.ack).length, pairs };
+}
+
+function ackConflict(db, opts) {
+  const o = opts || {};
+  const key = String(o.pairKey || '').trim();
+  if (!/^\d+:\d+$/.test(key)) return { ok: false, error: 'bad_pair' };
+  const pair = findConflicts(db, o.businessId).find((c) => c.pair_key === key);
+  if (!pair) return { ok: false, error: 'not_found' };
+  db.prepare(
+    `INSERT INTO overlap_acks (business_id, pair_key, ack_by, note) VALUES (?, ?, ?, ?)
+       ON CONFLICT(business_id, pair_key)
+       DO UPDATE SET ack_by = excluded.ack_by, ack_at = datetime('now'), note = excluded.note`
+  ).run(o.businessId, key, String(o.by || 'الاستقبال').slice(0, 80), String(o.note || '').slice(0, 200) || null);
+  return { ok: true, pair };
 }
 
 async function holdSweep(db, businessId, opts) {
@@ -714,6 +772,6 @@ module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
-  holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, slotBlockedReason, affectedBookings, warnAffectedBookings,
+  holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, noticeDelayMin, findConflicts, conflictSummary, ackConflict, slotBlockedReason, affectedBookings, warnAffectedBookings,
   HELD,
 };

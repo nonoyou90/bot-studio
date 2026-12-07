@@ -819,6 +819,19 @@ function migrate(db) {
   add('bookings', 'hold_notice_attempts', 'hold_notice_attempts INTEGER NOT NULL DEFAULT 0');
   add('bookings', 'hold_notice_error', 'hold_notice_error TEXT');
   add('bookings', 'hold_notice_next_at', 'hold_notice_next_at TEXT');
+  // Overlaps that were in the data before the triggers existed are not erased by
+  // them, and a clinic can hold two confirmed bookings for one doctor without
+  // anyone seeing it. The desk can say "I know about this pair", and that
+  // decision is recorded instead of the warning being ignored forever.
+  db.exec(`CREATE TABLE IF NOT EXISTS overlap_acks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    pair_key TEXT NOT NULL,
+    ack_by TEXT,
+    ack_at TEXT NOT NULL DEFAULT (datetime('now')),
+    note TEXT,
+    UNIQUE(business_id, pair_key)
+  )`);
   add('bookings', 'released_at', 'released_at TEXT');
   add('bookings', 'released_by', 'released_by TEXT');
   add('bookings', 'released_reason', 'released_reason TEXT');

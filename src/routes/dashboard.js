@@ -8,6 +8,7 @@ const { e, shell, card, stat, badge, field, input, table, flash, band, cols, pan
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const reports = require('../lib/reports');
+const booking = require('../lib/booking');
 const pages = require('../lib/botpages');
 const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
@@ -24,6 +25,18 @@ function todayIn(timezone) {
   } catch (err) {
     return new Date().toISOString().slice(0, 10);
   }
+}
+
+// A clinic with two bookings on one doctor at the same time has to see it the
+// moment it opens the product, not when it thinks to look.
+function overlapBand(conflicts, href) {
+  if (!conflicts || !conflicts.open) return '';
+  const n = conflicts.open;
+  return `<a class="overlap-band" href="${e(href)}">
+      <span class="ob-ic">!</span>
+      <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'تعارض في المواعيد' : 'تعارضات في المواعيد'}</b> — حجزان لطبيب واحد في نفس الوقت. راجعهما وقرر.</span>
+      <span class="ob-go">راجعها</span>
+    </a>`;
 }
 
 router.get('/', (req, res) => {
@@ -372,6 +385,7 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
+    ${overlapBand(booking.conflictSummary(db, scope.businessId), pages.link('/bookings/conflicts', scope))}
     ${overnightBlock}
     ${cols(
       `${decisionBlock}

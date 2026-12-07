@@ -446,3 +446,119 @@ test('a clinic cannot retry the notice on another clinic booking', async () => {
   assert.equal(out.ok, false);
   assert.equal(out.error, 'not_yours');
 });
+
+/* ---------------- retrying a notice: one message, one release ---------------- */
+
+test('retrying a notice that failed before sends one message and releases once', async () => {
+  const f = fixture('nt6');
+  const id = agedHold(f, 13, '17:00');
+  const sends = [];
+  const failOnce = async () => { sends.push('fail'); return { ok: false, error: 'no_template' }; };
+  const sender = async () => { sends.push('ok'); return { ok: true }; };
+
+  await booking.holdSweep(f.db, f.biz, { send: failOnce, now: Date.now() });
+  assert.equal(sends.length, 1, 'the first attempt is one send');
+  assert.equal(f.db.prepare('SELECT hold_notice_attempts a FROM bookings WHERE id = ?').get(id).a, 1);
+
+  const retry = await booking.sendHoldNotice(f.db, { businessId: f.biz, bookingId: id, send: sender });
+  assert.equal(retry.ok, true);
+  assert.equal(sends.length, 2, 'the retry is one more send, not a burst');
+
+  const again = await booking.sendHoldNotice(f.db, { businessId: f.biz, bookingId: id, send: sender });
+  assert.equal(again.already, true);
+  assert.equal(sends.length, 2, 'a second press sends nothing');
+
+  const sweep = await booking.holdSweep(f.db, f.biz, { send: sender, now: Date.now() });
+  assert.deepEqual(sweep.released, [id]);
+  assert.equal(sends.length, 3, 'notice, retry, and one release message');
+
+  const sweep2 = await booking.holdSweep(f.db, f.biz, { send: sender, now: Date.now() });
+  assert.equal(sweep2.released.length, 0, 'the same booking is never released twice');
+  assert.equal(sends.length, 3, 'and nothing more is sent');
+
+  const row = f.db.prepare('SELECT status, hold_notice_at n, released_at r FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.status, 'released');
+  assert.ok(row.n, 'the patient was told before the release');
+  assert.ok(row.r, 'the release has its own timestamp');
+  assert.equal(f.db.prepare('SELECT count(*) c FROM notifications WHERE dedupe_key = ?').get('released:' + id).c, 1);
+});
+
+/* ---------------- historic overlaps: found, shown, never changed alone ---------------- */
+
+function historicOverlap(f) {
+  // Two confirmed bookings for one doctor at the same time, written with the
+  // triggers off, the way a database from before the upgrade can hold them.
+  f.db.exec('DROP TRIGGER IF EXISTS bookings_no_overlap_ins; DROP TRIGGER IF EXISTS bookings_no_overlap_upd;');
+  const ins = f.db.prepare(
+    "INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source) VALUES (?,?,?,?,?,?,?,'confirmed','whatsapp')"
+  );
+  const a = ins.run(f.biz, f.doctor, f.service, 'أول مريض', '966500000101', tomorrow + ' 09:00:00', tomorrow + ' 10:00:00').lastInsertRowid;
+  const b = ins.run(f.biz, f.doctor, f.long, 'ثاني مريض', '966500000102', tomorrow + ' 09:30:00', tomorrow + ' 10:30:00').lastInsertRowid;
+  return { a, b };
+}
+
+test('existing overlapping bookings are found with both sides, and nothing is cancelled', () => {
+  const f = fixture('cf1');
+  const ids = historicOverlap(f);
+  const summary = booking.conflictSummary(f.db, f.biz);
+  assert.equal(summary.total, 1, 'the pair is found');
+  assert.equal(summary.open, 1, 'and it is open');
+  const pair = summary.pairs[0];
+  assert.equal(pair.pair_key, ids.a + ':' + ids.b);
+  assert.equal(pair.a_patient, 'أول مريض');
+  assert.equal(pair.b_patient, 'ثاني مريض');
+  assert.equal(pair.doctor_name, 'د. نورة');
+  assert.equal(pair.a_start, tomorrow + ' 09:00:00');
+  assert.equal(pair.b_end, tomorrow + ' 10:30:00');
+  assert.equal(pair.ack, null);
+  // Nothing was touched by finding it.
+  const still = f.db.prepare('SELECT id, status FROM bookings WHERE id IN (?, ?) ORDER BY id').all(ids.a, ids.b);
+  assert.deepEqual(still.map((r) => r.status), ['confirmed', 'confirmed']);
+});
+
+test('the desk can mark an overlapping pair as intended, and it is recorded', () => {
+  const f = fixture('cf2');
+  const ids = historicOverlap(f);
+  const out = booking.ackConflict(f.db, { businessId: f.biz, pairKey: ids.a + ':' + ids.b, by: 'سالم', note: 'حجز مزدوج لزوجين' });
+  assert.equal(out.ok, true);
+  const summary = booking.conflictSummary(f.db, f.biz);
+  assert.equal(summary.total, 1, 'the pair still exists in the data');
+  assert.equal(summary.open, 0, 'but it is no longer waiting for a decision');
+  const ack = summary.pairs[0].ack;
+  assert.equal(ack.ack_by, 'سالم');
+  assert.ok(ack.ack_at);
+  assert.equal(ack.note, 'حجز مزدوج لزوجين');
+  // Both bookings are untouched: marking a pair does not move or cancel anything.
+  assert.equal(f.db.prepare('SELECT count(*) c FROM bookings WHERE status = ?').get('confirmed').c, 2);
+});
+
+test('cancelling one side of an overlapping pair resolves it and leaves the other', () => {
+  const f = fixture('cf3');
+  const ids = historicOverlap(f);
+  const out = booking.cancelBooking(f.db, ids.b, f.biz, { noWaitlist: true });
+  assert.equal(out.ok, true);
+  assert.equal(booking.conflictSummary(f.db, f.biz).total, 0, 'no conflict is left');
+  const a = f.db.prepare('SELECT status FROM bookings WHERE id = ?').get(ids.a);
+  assert.equal(a.status, 'confirmed', 'the other booking is still there and still confirmed');
+});
+
+test('an overlap acknowledgement cannot be forged for another clinic', () => {
+  const f = fixture('cf4');
+  const ids = historicOverlap(f);
+  const otherBiz = f.db.prepare(
+    `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
+     VALUES ('عيادة ثالثة', 'p1-other2', 'الرياض', '0112345670', '966501234560', ?, 'SAR', 'BS-810098', 'سارة')`
+  ).run(TZ).lastInsertRowid;
+  const out = booking.ackConflict(f.db, { businessId: otherBiz, pairKey: ids.a + ':' + ids.b, by: 'x' });
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'not_found');
+});
+
+test('the notice backoff is exponential, increasing, and capped', () => {
+  const delays = [];
+  for (let i = 1; i <= booking.NOTICE_MAX_ATTEMPTS; i += 1) delays.push(booking.noticeDelayMin(i));
+  assert.deepEqual(delays, [5, 10, 20, 40, 80, 160], 'doubles from five minutes');
+  for (let i = 1; i < delays.length; i += 1) assert.ok(delays[i] > delays[i - 1], 'each wait is longer than the one before');
+  assert.ok(booking.noticeDelayMin(50) <= 240, 'and it never exceeds four hours');
+  assert.equal(booking.NOTICE_MAX_ATTEMPTS, 6, 'a clear maximum');
+});

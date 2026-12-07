@@ -961,3 +961,36 @@ body.chat-body .chips { flex: 0 0 auto; }
 }
 .held-notice b { font-weight: 600; }
 .held-notice form { margin: 0; }
+
+/* ---------------- historic overlaps ----------------
+   Two bookings on one doctor at the same time, from before the database
+   refused them. A band the clinic cannot miss, on the dashboard and on the
+   bookings screen, and a page where each side is a booking with its own cancel
+   and the pair can be marked intended with a name against it. */
+.overlap-band {
+  display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
+  padding: 10px 14px; margin: 0 0 14px; border-radius: 8px;
+  background: var(--warn-soft); border: 1px solid var(--warn-line);
+  color: var(--warn); text-decoration: none; font-size: var(--fs-sm);
+}
+.overlap-band .ob-ic {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--warn); color: #fff; font-weight: 700; font-size: 12px; flex: 0 0 auto;
+}
+.overlap-band .ob-txt { flex: 1 1 260px; }
+.overlap-band b { font-weight: 600; }
+.overlap-band .ob-go { font-weight: 600; border-bottom: 1px solid currentColor; white-space: nowrap; }
+.conflict-card { border-color: var(--warn-line); margin-bottom: 12px; }
+.conflict-sides { display: flex; gap: var(--s2); align-items: stretch; flex-wrap: wrap; }
+.conflict-side { flex: 1 1 260px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface, #fff); }
+.conflict-side .cf-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.conflict-side .cf-top b { font-size: var(--fs-sm); }
+.conflict-side .cf-facts { font-size: var(--fs-xs); color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.conflict-side .cf-time { font-size: var(--fs-sm); margin: 6px 0 8px; }
+.conflict-vs { display: flex; align-items: center; color: var(--muted-2); font-size: 16px; }
+.conflict-ack { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.cf-ack { margin-top: 12px; font-size: var(--fs-xs); color: var(--muted); }
+.cf-ack b { color: var(--ink); }
+
+.held-notice.bad { background: #fdeaea; border-color: #f0c2c2; color: #a51f1f; }

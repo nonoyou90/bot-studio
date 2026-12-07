@@ -43,6 +43,19 @@ function waNumber(phone, biz) {
   return digits;
 }
 
+// Overlaps that were in the data before the triggers existed. A banner, not a
+// link in a settings page: the clinic cannot miss it, and the banner is on the
+// dashboard and on the bookings screen both.
+function conflictBand(conflicts, href) {
+  if (!conflicts || !conflicts.open) return '';
+  const n = conflicts.open;
+  return `<a class="overlap-band" href="${e(href)}">
+      <span class="ob-ic">!</span>
+      <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'تعارض في المواعيد' : 'تعارضات في المواعيد'}</b> — حجزان لطبيب واحد في نفس الوقت، موجودان من قبل تحديث حماية المواعيد. ما ينفع نتركهما بدون قرار.</span>
+      <span class="ob-go">راجعها</span>
+    </a>`;
+}
+
 // The reason a notice failed, said the way the desk can act on it.
 function noticeErrorAr(err) {
   const k = String(err || '');
@@ -61,10 +74,15 @@ function heldRow(db, b, biz, opts) {
   // A patient who was never told is the receptionist's problem, so it sits on
   // the row with its reason and a way to try again, not only in the bell.
   const notice = booking.noticeState(b);
-  const noticeLine = notice.told || notice.attempts === 0 ? '' : `<div class="held-notice">
+  // The card has to answer the receptionist's real question: wait, or act?
+  const noticeWhy = notice.error ? e(noticeErrorAr(notice.error)) : 'تعذّر الإرسال';
+  const noticeWhen = notice.nextAt ? whenAr(new Date(notice.nextAt).toISOString().slice(0, 19).replace('T', ' '), biz.timezone) : '';
+  const noticeLine = notice.told || notice.attempts === 0 ? '' : `<div class="held-notice${notice.gaveUp ? ' bad' : ''}">
         <span>${notice.gaveUp
-          ? `<b>ما وصل المريض خبر الحجز</b> · تعذّر الإبلاغ ${e(String(notice.attempts))} مرات${notice.error ? ' · ' + e(noticeErrorAr(notice.error)) : ''}`
-          : `<b>ما وصل المريض خبر الحجز بعد</b> · محاولة ${e(String(notice.attempts))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))}${notice.error ? ' · ' + e(noticeErrorAr(notice.error)) : ''}`}</span>
+          ? `<b>ما وصل المريض خبر الحجز</b> · تعذّر الإبلاغ ${e(String(notice.attempts))} مرات · السبب: ${noticeWhy} · <b>يحتاج تدخّل من الاستقبال</b>`
+          : notice.waiting
+            ? `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · المحاولة القادمة ${e(noticeWhen)} (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`
+            : `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · بنحاول مرة ثانية في الدورة القادمة (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}</span>
         <form method="post" action="/bookings/${b.id}/notice">
           <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
           <button class="btn btn-sm btn-ghost" type="submit">أرسل التنبيه مرة ثانية</button>
@@ -261,7 +279,9 @@ router.get('/', (req, res) => {
     <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', overdue: overdueOf(b), at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
   </section>` : '';
 
+  const conflicts = booking.conflictSummary(db, scope.businessId);
   const body = `${band}
+  ${conflictBand(conflicts, '/bookings/conflicts')}
   ${heldBlock}
   <section class="card fill">
     ${toolbar}
@@ -279,6 +299,78 @@ router.get('/', (req, res) => {
     actions: `${clinicPicker(scope, '/bookings', { status, q })}${seg}`,
     body,
   }));
+});
+
+/* ---------------------------- historic overlaps -------------------------- */
+// Two confirmed bookings for one doctor at the same time, from before the
+// database refused them. The page shows both sides and nothing else happens on
+// its own: the desk cancels one side, or says the pair was intended and that is
+// recorded with a name and a time.
+router.get('/conflicts', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const biz = platform.getBusiness(db, scope.businessId);
+  const conflicts = booking.conflictSummary(db, scope.businessId);
+
+  const side = (id, name, phone, service, start, end, status, back) => `<div class="conflict-side">
+      <div class="cf-top"><b>${e(name || '')}</b>${chipOf(status)}</div>
+      <div class="cf-facts">
+        <span>${e(service || '')}</span><span class="sep">·</span>
+        <span dir="ltr">${e(phone || '')}</span>
+      </div>
+      <div class="cf-time">${e(formatDateAr(String(start).slice(0, 10)))} · <bdi>${e(formatTimeAr(String(start).slice(11, 16)))} – ${e(formatTimeAr(String(end).slice(11, 16)))}</bdi></div>
+      <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+        <input type="hidden" name="back" value="${e(back)}">
+        <button class="btn btn-sm btn-ghost" type="submit">ألغِ هذا الحجز</button>
+      </form>
+    </div>`;
+
+  const cards = conflicts.pairs.map((c) => `<section class="card conflict-card">
+      <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? 'اعتُبرت مقصودة' : 'تحتاج قراراً'}</span></div>
+      <div class="card-b">
+        <div class="conflict-sides">
+          ${side(c.a_id, c.a_patient, c.a_phone, c.a_service, c.a_start, c.a_end, c.a_status, '/bookings/conflicts')}
+          <div class="conflict-vs">↔</div>
+          ${side(c.b_id, c.b_patient, c.b_phone, c.b_service, c.b_start, c.b_end, c.b_status, '/bookings/conflicts')}
+        </div>
+        ${c.ack
+          ? `<div class="cf-ack">اعتبرها مقصودة <b>${e(c.ack.ack_by || '')}</b> في ${e(String(c.ack.ack_at || '').slice(0, 16))}${c.ack.note ? ' · ' + e(c.ack.note) : ''}</div>`
+          : `<form class="conflict-ack" method="post" action="/bookings/conflicts/ack">
+              <input type="hidden" name="pair_key" value="${e(c.pair_key)}">
+              <input class="in" name="note" placeholder="ملاحظة (اختياري): ليش الحجزان مقصودان؟" style="max-width:320px">
+              <button class="btn btn-sm btn-ghost" type="submit">اعتبرها مقصودة</button>
+            </form>`}
+      </div>
+    </section>`).join('');
+
+  const body = `${conflicts.total === 0
+      ? `<section class="card"><div class="card-b"><div class="empty"><span class="eic">✓</span><b>ما فيه تعارض في المواعيد</b><p>كل حجوزات الأطباء مرتبة، وما فيه حجزان في نفس الوقت لطبيب واحد.</p></div></div></section>`
+      : `<div class="note-line">هذي حجوزات كانت موجودة قبل ما تصير قاعدة البيانات ترفض التداخل. النظام ما يلغي ولا ينقل شي من عنده: إما تلغي واحد منها، أو تعتبرها مقصودة وتنحفظ باسمك ووقتها.</div>
+         ${cards}`}`;
+
+  res.send(shellFor(req, scope, {
+    title: 'تعارض في المواعيد',
+    subtitle: `${biz.name} · ${conflicts.open} ${conflicts.open === 1 ? 'تعارض يحتاج قراراً' : 'تعارضات تحتاج قراراً'} من ${conflicts.total}`,
+    body,
+  }));
+});
+
+router.post('/conflicts/ack', (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const out = booking.ackConflict(db, {
+    businessId: scope.businessId,
+    pairKey: req.body.pair_key,
+    by: scope.name || 'الاستقبال',
+    note: req.body.note,
+  });
+  const said = out.ok
+    ? 'انحفظ قرارك: الحجزان مقصودان، وباسمك ووقتها.'
+    : out.error === 'not_found' ? 'ما لقينا هذا التعارض، يمكن انحل من غيره.' : 'ما قدرنا نحفظ القرار.';
+  return res.redirect('/bookings/conflicts?' + (out.ok ? 'ok' : 'err') + '=' + encodeURIComponent(said));
 });
 
 /* --------------------------------- the day ------------------------------ */
