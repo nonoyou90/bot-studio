@@ -412,7 +412,7 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 .togwrap .tog-tx { font-size: 12.5px; color: var(--ink-2); }
 
 /* the Arabic time control: hour, minute, ص/م, and the 24-hour value it carries */
-.tin { display: inline-flex; align-items: center; gap: 3px; }
+.tin { display: inline-flex; align-items: center; gap: 3px; justify-self: start; }
 .tin .tin-s {
   height: 32px; border: var(--hair) solid var(--line-strong); border-radius: 8px;
   background: var(--surface); font: inherit; font-size: 12px; color: var(--ink); padding: 0 4px;
