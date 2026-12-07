@@ -399,3 +399,8 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 
 /* invoices: one invoice per line, nothing wraps into a second row */
 .tbl-inv td { white-space: nowrap; }
+
+/* the transfer reference for an unpaid invoice sits under the table, one line each */
+.pay-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pay-line .pay-ttl { font-size: 12px; color: var(--muted); }
+.pay-line .input { width: 168px; }

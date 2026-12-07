@@ -101,16 +101,25 @@ function invoiceRows(db, scope, state, opts) {
       <td class="mono">${e(whenAr(row.paid_at || row.issued_at))}</td>
       <td>
         <a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing/invoice/' + row.id, scope))}" target="_blank" title="عرض / طباعة">عرض</a>
-        ${!paid && scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice/' + row.id + '/pay', scope))}" class="inline-form">
-          <input class="input input-sm" type="text" name="reference" placeholder="مرجع التحويل" required>
-          <button class="btn btn-sm" type="submit">تسجيل السداد</button>
-        </form>` : ''}
       </td>
     </tr>`;
   });
   const headers = ['رقم الفاتورة', 'الفترة', 'الخطة', 'المبلغ', 'الحالة', 'التاريخ', ''];
   return topTable(headers, rows, 'ما فيه فواتير بعد. أصدر أول فاتورة من تحت.',
     { limit: options.limit || 50, href: options.href, label: 'عرض كل الفواتير' });
+}
+
+// Recording a transfer needs a reference. It sits under the table instead of in
+// the row, so an invoice stays one line wide however narrow the card gets.
+function payLines(db, scope, state) {
+  if (!scope.isAdmin) return '';
+  const open = plans.invoices(db, state.businessId).filter((row) => row.status !== 'paid').slice(0, 3);
+  if (!open.length) return '';
+  return open.map((row) => `<form class="pay-line" method="post" action="${e(pages.link('/billing/invoice/' + row.id + '/pay', scope))}">
+      <span class="pay-ttl">سداد <bdi class="mono">${e(row.number)}</bdi> · ${e(money(row.amount))}</span>
+      <input class="input input-sm" type="text" name="reference" placeholder="مرجع التحويل" required>
+      <button class="btn btn-sm" type="submit">تسجيل السداد</button>
+    </form>`).join('');
 }
 
 router.get('/', (req, res) => {
@@ -170,7 +179,7 @@ router.get('/', (req, res) => {
         title: 'الفواتير',
         desc: 'الدفع الإلكتروني غير مفعّل حاليًا. التحويل يدوي.',
         actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إصدار فاتورة مستحقة</button></form>` : '',
-        body: '<div class="tbl-inv">' + invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }) + '</div>',
+        body: '<div class="tbl-inv">' + invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }) + '</div>' + payLines(db, scope, state),
       })}`,
       `${panel({
         key: 'usage',
