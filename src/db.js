@@ -819,10 +819,10 @@ function migrate(db) {
   // one. The key comes from the inbound message, so a re-delivery is a lookup.
   add('bookings', 'idempotency_key', 'idempotency_key TEXT');
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_idem ON bookings(business_id, idempotency_key) WHERE idempotency_key IS NOT NULL");
-  // A held booking owns its slot as firmly as a confirmed one. Without this a
-  // 2am patient and a 3am patient are both promised the same nine o'clock.
-  db.exec('DROP INDEX IF EXISTS ux_bookings_slot');
-  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_slot ON bookings(doctor_id, start_at) WHERE status IN ('confirmed', 'pending')");
+  // ux_bookings_slot stays exactly as it was (confirmed only). Widening it to
+  // pending would rebuild the index on every existing database at startup, and
+  // a clinic whose data already holds a hold beside a booking would fail to
+  // open. The overlap triggers below cover holds without touching that index.
 
   // Two appointments for one doctor may not overlap, whatever their lengths. A
   // unique index on the start time only catches an exact repeat; this catches a
