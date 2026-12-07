@@ -73,3 +73,16 @@ document.addEventListener('change', function (ev) {
   if (pv === 'pm') h += 12;
   hidden.value = pad(h) + ':' + pad(Number(mv));
 });
+
+// The Arabic date control composes the same ISO date the route already reads.
+document.addEventListener('change', function (ev) {
+  var box = ev.target && ev.target.closest ? ev.target.closest('[data-din]') : null;
+  if (!box) return;
+  var d = box.querySelector('.din-d').value;
+  var m = box.querySelector('.din-m').value;
+  var y = box.querySelector('.din-y').value;
+  var pad = function (n) { return Number(n) < 10 ? '0' + Number(n) : String(Number(n)); };
+  var hidden = box.querySelector('input[type="hidden"]');
+  if (!hidden) return;
+  hidden.value = (d && m && y) ? y + '-' + pad(m) + '-' + pad(d) : '';
+});

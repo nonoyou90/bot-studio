@@ -435,6 +435,30 @@ function timeAr(name, value) {
     </span>`;
 }
 
+// A date a person picks in Arabic: day, month by its Arabic name, year. The
+// route still reads the same ISO "YYYY-MM-DD" string from a hidden field.
+const AR_MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function dateAr(name, value) {
+  const raw = String(value == null ? '' : value).trim();
+  const hit = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  const blank = !hit;
+  const y = hit ? Number(hit[1]) : 0;
+  const m = hit ? Number(hit[2]) : 0;
+  const d = hit ? Number(hit[3]) : 0;
+  const thisYear = new Date().getFullYear();
+  const years = [];
+  for (let k = thisYear - 1; k <= thisYear + 3; k += 1) years.push(k);
+  if (y && years.indexOf(y) === -1) years.push(y);
+  years.sort((a, b) => a - b);
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+  return `<span class="din" data-din>
+      <input type="hidden" name="${e(name)}" value="${blank ? '' : y + '-' + pad(m) + '-' + pad(d)}">
+      <select class="tin-s din-d" aria-label="اليوم">${blank ? '<option value="">—</option>' : ''}${Array.from({ length: 31 }, (_, i) => i + 1).map((day) => `<option value="${day}"${!blank && day === d ? ' selected' : ''}>${day}</option>`).join('')}</select>
+      <select class="tin-s din-m" aria-label="الشهر">${blank ? '<option value="">—</option>' : ''}${AR_MONTH_NAMES.map((label, i) => `<option value="${i + 1}"${!blank && i + 1 === m ? ' selected' : ''}>${label}</option>`).join('')}</select>
+      <select class="tin-s din-y" aria-label="السنة">${blank ? '<option value="">—</option>' : ''}${years.map((yy) => `<option value="${yy}"${!blank && yy === y ? ' selected' : ''}>${yy}</option>`).join('')}</select>
+    </span>`;
+}
+
 function checkbox(name, checked, label) {
   return `<label class="check"><input type="checkbox" name="${e(name)}" value="1"${checked ? ' checked' : ''}><span>${e(label)}</span></label>`;
 }
@@ -674,4 +698,4 @@ function bars(items, opts) {
 }
 
 
-module.exports = { e, shell, authShell, whenAr, arDigits, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, whenAr, arDigits, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, timeAr, dateAr, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
