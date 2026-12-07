@@ -569,11 +569,13 @@ router.get('/clinics/:id', (req, res) => {
         </div>
       </div>
       <div class="card-body">
-        <form method="post" action="/admin/doctors/${d.id}/hours">
-          <div class="section-title">أوقات الدوام</div>
-          ${hoursEditor(d.id, hoursOf(db, d.id))}
-          <div class="btn-row" style="margin-top:12px"><button class="btn btn-sm" type="submit">حفظ الأوقات</button></div>
-        </form>
+        <details class="doc-fold">
+          <summary>تعديل أوقات الدوام</summary>
+          <form method="post" action="/admin/doctors/${d.id}/hours">
+            ${hoursEditor(d.id, hoursOf(db, d.id))}
+            <div class="btn-row" style="margin-top:12px"><button class="btn btn-sm" type="submit">حفظ الأوقات</button></div>
+          </form>
+        </details>
       </div>
     </div>`).join('');
 
@@ -617,7 +619,7 @@ router.get('/clinics/:id', (req, res) => {
   const handoffsBody = handoffs.length ? handoffs.map((h) => `<details class="card" style="box-shadow:none">
       <summary style="padding:12px 16px;cursor:pointer">
         <strong>${e(h.question || 'طلب موظف')}</strong>
-        <span class="muted"> — ${e(h.customer_name || 'عميل')} ${e(h.customer_phone || '')} · ${e(h.created_at)}</span>
+        <span class="muted"> — ${e(h.customer_name || 'عميل')} ${e(h.customer_phone || '')} · ${e(formatDateAr(h.created_at.slice(0, 10)))} ${e(formatTimeAr(h.created_at.slice(11, 16)))}</span>
       </summary>
       <div class="card-body"><pre class="muted" style="white-space:pre-wrap;margin:0">${e(h.context || '')}</pre></div>
     </details>`).join('') : '<div class="empty">ما فيه طلبات تحويل.</div>';
@@ -637,17 +639,23 @@ router.get('/clinics/:id', (req, res) => {
       ${stat('الحجوزات', bookings.length, 'آخر 30')}
       ${stat('البوت', biz.bot_enabled ? 'يعمل' : 'متوقف')}
     </div>
-    ${card({ title: 'بيانات العيادة', body: settingsForm })}
-    ${card({ title: 'الخدمات والأسعار', desc: 'الأسعار هنا هي اللي يجاوب بها البوت', body: servicesBody })}
+    <div class="row2">
+      <div class="stackcol">
+        ${card({ title: 'بيانات العيادة', body: settingsForm })}
+      </div>
+      <div class="stackcol">
+        ${card({ title: 'أرقام الاستقبال', desc: 'تظهر للعميل عند التحويل لموظف', body: staffBody })}
+        ${card({ title: 'أيام الإجازة', desc: 'توقف الحجز في هذا اليوم', body: daysOffBody })}
+      </div>
+    </div>
     ${card({ title: 'الدكاترة وأوقات الدوام', desc: 'المواعيد المتاحة تتحسب من هنا', body: doctorsBody + `
       <form method="post" action="/admin/clinics/${biz.id}/doctors" class="grid grid-3" style="margin-top:14px">
         ${field('دكتور جديد', input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
         ${field('التخصص', input('specialty', '', { placeholder: 'تقويم أسنان' }))}
         <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة دكتور</button></div>
       </form>` })}
-    ${card({ title: 'أيام الإجازة', desc: 'توقف الحجز في هذا اليوم', body: daysOffBody })}
-    ${card({ title: 'أرقام الاستقبال', desc: 'تظهر للعميل عند التحويل لموظف', body: staffBody })}
-    ${card({ title: 'الحجوزات', body: bookingsBody })}
+    ${card({ title: 'الخدمات والأسعار', desc: 'الأسعار هنا هي اللي يجاوب بها البوت', body: servicesBody })}
+    ${card({ title: 'الحجوزات', body: `<div class="table-scroll">${bookingsBody}</div>` })}
     ${card({ title: 'طلبات التحويل لموظف', body: handoffsBody })}`,
   }));
 });

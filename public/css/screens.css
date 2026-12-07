@@ -367,3 +367,18 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 .panel-row:last-child { border-bottom: 0; }
 .panel-row b { font-weight: 600; }
 .panel-row .v { font-family: var(--fn); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* clinic detail: a doctor's week of hours stays folded until someone edits it */
+.doc-fold > summary {
+  cursor: pointer; color: var(--muted); font-size: var(--fs-sm);
+  padding: 2px 0; list-style-position: inside;
+}
+.doc-fold[open] > summary { margin-bottom: var(--s3); }
+
+/* a long table keeps its own height instead of stretching the page */
+.table-scroll {
+  max-height: 420px; overflow: auto; border-radius: var(--radius-sm);
+  -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+}
+.table-scroll .table thead th { position: sticky; top: 0; z-index: 1; }
