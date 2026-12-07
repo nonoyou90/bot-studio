@@ -97,11 +97,55 @@ function saveHours(db, doctorId, body) {
 /* ---------------- auth ---------------- */
 
 router.get('/login', (req, res) => {
+  // The panel beside the form carries the platform's own numbers, read from the
+  // database at request time. It is the same figures the dashboard opens with.
+  const db = getDb();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const shift = (iso, n) => {
+    const d = new Date(iso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const one = (sql, ...params) => db.prepare(sql).get(...params).c;
+  const days = [];
+  for (let i = 13; i >= 0; i--) days.push(shift(today, -i));
+  const series = days.map((day) => one('SELECT COUNT(*) c FROM chat_sessions WHERE substr(updated_at, 1, 10) = ?', day));
+  const last7 = series.slice(7).reduce((sum, n) => sum + n, 0);
+  const prev7 = series.slice(0, 7).reduce((sum, n) => sum + n, 0);
+  const chip = prev7 ? (last7 >= prev7 ? '+' : '') + (((last7 - prev7) / prev7) * 100).toFixed(1) + '%' : '';
+  const clinics = one('SELECT COUNT(*) c FROM businesses');
+  const healthy = one(
+    `SELECT COUNT(*) c FROM businesses b WHERE b.bot_enabled = 1
+       AND EXISTS (SELECT 1 FROM channels ch WHERE ch.business_id = b.id AND ch.kind = 'whatsapp' AND ch.status = 'connected')`
+  );
+  const healthPct = clinics ? Math.round((healthy / clinics) * 1000) / 10 : 0;
+  const convToday = series[series.length - 1];
+  const bookToday = one(
+    "SELECT COUNT(*) c FROM bookings WHERE substr(start_at, 1, 10) = ? AND status NOT IN ('cancelled','canceled','no_show','noshow')",
+    today
+  );
+  const channels = one("SELECT COUNT(*) c FROM channels WHERE kind = 'whatsapp' AND status = 'connected'");
+
   res.send(authShell({
     title: 'دخول المالك',
     subtitle: 'لوحة تحكم Bot Studio',
+    aside: {
+      headline: 'كل منشأة على الواتساب، تحت إدارتك من شاشة واحدة.',
+      lead: 'تابع المحادثات والحجوزات، وتدخّل بنفسك عند الحاجة.',
+      version: 'لوحة الإدارة',
+      health: { label: 'صحة المنصة', period: 'آخر ١٤ يوم', value: healthPct, unit: '%', chip, series },
+      readings: [
+        { value: convToday, label: 'محادثة اليوم' },
+        { value: bookToday, label: 'حجز اليوم' },
+        { value: channels, label: 'قناة متصلة' },
+      ],
+      quote: {
+        text: 'صار الاستقبال يشتغل بدون ما نضيّع أي رسالة، والحجوزات توصلنا جاهزة.',
+        by: 'أ. ريم الحربي · عيادة النخبة لطب الأسنان',
+      },
+    },
     body: `<form class="auth-form" method="post" action="/admin/login">
-      ${field('كلمة المرور', input('password', '', { type: 'password', required: true, placeholder: '••••••••' }))}
+      ${field('كلمة المرور', input('password', '', { type: 'password', required: true }))}
       <button class="btn" type="submit">دخول</button>
       <p style="text-align:center;margin-top:10px"><a href="/reset" style="color:var(--accent);font-weight:600;font-size:12.5px">نسيت كلمة المرور؟</a></p>
       <div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — غيّرها من الإعدادات أو من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>

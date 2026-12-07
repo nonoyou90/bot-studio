@@ -143,6 +143,10 @@ router.get('/', (req, res) => {
   const bookByDay = week.map(bookOf);
   const needsByDay = week.map(needsOf);
   const chartSeries = fortnight.map((day) => ({ day, value: convOf(day) }));
+  // The clinic home draws the appointments it books, not the traffic: the same
+  // shape the platform dashboard draws for conversations.
+  const chartDays = Number(req.query.days) === 7 ? 7 : 14;
+  const bookSeries = dayRange(chartDays).map((day) => ({ day, value: bookOf(day) }));
 
   // A delta is only drawn when there is a yesterday to compare against.
   const deltaOf = (series) => {
@@ -188,10 +192,13 @@ router.get('/', (req, res) => {
     ${attention(attnRows)}
   </section>`;
 
+  const chartSeg = `<div class="seg">${[[7, '٧ أيام'], [14, '١٤ يوم']].map(([n, label]) => (
+    n === chartDays ? `<b class="on">${label}</b>` : `<a href="${e(pages.link('/dashboard', scope, { days: n }))}">${label}</a>`
+  )).join('')}</div>`;
   const chartCard = `<section class="card">
-    <div class="card-h"><h3>المحادثات</h3><span class="sub">آخر ١٤ يوم</span>
-      <div class="r"><a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">التحليلات</a></div></div>
-    <div class="card-b">${areaChart(chartSeries, { label: 'عدد المحادثات في اليوم' })}</div>
+    <div class="card-h"><h3>الحجوزات اليومية</h3><span class="sub">آخر ${chartDays} يوم</span>
+      <div class="r">${chartSeg}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">التحليلات</a></div></div>
+    <div class="card-b">${areaChart(bookSeries, { label: 'عدد الحجوزات في اليوم' })}</div>
   </section>`;
 
   // The strongest single decision, with the action that acts on it.
@@ -302,12 +309,21 @@ router.get('/', (req, res) => {
   // Each reading keeps its data-live key: the head line is still the same number
   // the numbers tab and the decisions board print, and the live refresh still
   // finds it.
-  const reading = (label, value, key) => `<span class="reading">${e(label)} <b data-live="${e(key)}">${e(String(value))}</b></span>`;
+  const change = (today, yesterday) => {
+    if (!yesterday && !today) return null;
+    const diff = today - yesterday;
+    if (!diff) return { text: 'مثل أمس', tone: 'flat' };
+    return { text: (diff > 0 ? '+' : '') + diff, tone: diff > 0 ? 'good' : 'bad' };
+  };
+  const reading = (label, value, key, delta) => `<span class="reading"><span class="reading-label">${e(label)}</span>` +
+    `<b data-live="${e(key)}">${e(String(value))}</b>` +
+    (delta ? `<span class="reading-delta is-${e(delta.tone)}">${e(delta.text)}</span>` : '') +
+    '</span>';
   const readings = [
-    reading('محادثات اليوم', report.conversations, 'conversations'),
-    reading('يحتاج تدخلك', live.needs, 'needs'),
-    reading('مفتوحة الآن', live.open_sessions, 'open_sessions'),
-    reading('حجوزات اليوم', report.bookings.confirmed, 'confirmed'),
+    reading('محادثات اليوم', report.conversations, 'conversations', change(convByDay[6], convByDay[5])),
+    reading('يحتاج تدخلك', live.needs, 'needs', live.needs > 0 ? { text: 'بانتظار رد', tone: 'bad' } : { text: 'صفر', tone: 'good' }),
+    reading('مفتوحة الآن', live.open_sessions, 'open_sessions', null),
+    reading('حجوزات اليوم', report.bookings.confirmed, 'confirmed', change(bookByDay[6], bookByDay[5])),
   ].join('');
 
   res.send(shell({

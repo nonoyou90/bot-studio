@@ -205,7 +205,38 @@ ${live ? '<script src="/assets/live.js"></script>' : ''}
 </html>`;
 }
 
-function authShell({ title, subtitle, body }) {
+// The sign-in screens are one shape: the form on the reading side, and the
+// product's own numbers on a deep teal panel beside it. A route that has real
+// numbers to show passes them as `aside`; a route that does not still gets the
+// headline and the quote, never invented figures.
+function authShell({ title, subtitle, body, aside }) {
+  const a = aside || {};
+  const health = a.health || null;
+  const series = health && Array.isArray(health.series) ? health.series : [];
+  const peak = series.length ? Math.max.apply(null, series.concat([1])) : 1;
+  const bars = series.map((value) => `<span style="height:${Math.max(8, Math.round((Number(value) / peak) * 100))}%"></span>`).join('');
+  const readings = (a.readings || []).filter(Boolean).map((item) => `<div class="side-reading"><b>${e(String(item.value))}</b><small>${e(item.label)}</small></div>`).join('');
+  const quote = a.quote ? `<p class="side-quote">${e(a.quote.text)}${a.quote.by ? `<b>${e(a.quote.by)}</b>` : ''}</p>` : '';
+  const panel = a.headline ? `<aside class="auth-side">
+    <div class="auth-side-top">
+      <a class="auth-side-brand" href="/">
+        <span class="rail-mark">BS</span>
+        <span class="rail-brand-text"><strong>Bot Studio</strong><small style="color:#9DBEC3">منصة بوت الواتساب</small></span>
+      </a>
+      <span>${e(a.version || 'لوحة الإدارة')}</span>
+    </div>
+    <div class="auth-side-body">
+      <h2>${e(a.headline)}</h2>
+      ${a.lead ? `<p class="lead">${e(a.lead)}</p>` : ''}
+      ${health ? `<div class="side-card">
+        <div class="side-card-top"><span>${e(health.label || 'صحة المنصة')}</span><span>${e(health.period || '')}</span></div>
+        <div class="side-score"><b>${e(String(health.value))}${e(health.unit || '')}</b>${health.chip ? `<span class="side-chip">${e(health.chip)}</span>` : ''}</div>
+        ${bars ? `<div class="side-bars" aria-hidden="true">${bars}</div>` : ''}
+      </div>` : ''}
+      ${readings ? `<div class="side-readings">${readings}</div>` : ''}
+      ${quote}
+    </div>
+  </aside>` : '';
   return `<!doctype html>
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
@@ -215,17 +246,20 @@ function authShell({ title, subtitle, body }) {
 <link rel="stylesheet" href="/assets/style.css">
 ${THEME_SCRIPT}
 </head>
-<body class="auth-body">
-  <div class="auth-card">
-    <a class="brand brand-center" href="/">
+<body class="auth-body${panel ? '' : ' auth-plain'}">
+  <main class="auth-main">
+    <a class="brand auth-brand" href="/">
       <span class="brand-mark">BS</span>
       <span class="brand-text"><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
     </a>
-    <h1 class="auth-title">${e(title)}</h1>
-    ${subtitle ? `<p class="auth-sub">${e(subtitle)}</p>` : ''}
-    ${body}
-  </div>
-  <div class="auth-foot">${viewControls()}</div>
+    <div class="auth-inner">
+      <h1 class="auth-title">${e(title)}</h1>
+      ${subtitle ? `<p class="auth-sub">${e(subtitle)}</p>` : ''}
+      ${body}
+    </div>
+    <div class="auth-foot"><span></span>${viewControls()}</div>
+  </main>
+  ${panel}
   <script src="/assets/app.js"></script>
   <script src="/assets/motion.js"></script>
 </body>
