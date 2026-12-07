@@ -6,6 +6,7 @@ const express = require('express');
 const { getDb } = require('../store');
 const { e, shell, card, badge, input, flash, table } = require('../views/layout');
 const staff = require('../lib/staff');
+const { formatDateAr, formatTimeAr } = require('../lib/time');
 const pages = require('../lib/botpages');
 
 const router = express.Router();
@@ -95,7 +96,7 @@ function ownerSearch(db, req, res, scope) {
       ? table(['المريض', 'العيادة', 'الموعد', 'الحالة'], bookings.map((b) => `<tr>
           <td>${e(b.patient_name)}<div class="muted mono">${e(b.patient_phone)}</div></td>
           <td>${e(b.clinic)}</td>
-          <td class="mono">${e(String(b.start_at || '').replace('T', ' ').slice(0, 16))}</td>
+          <td>${e(formatDateAr(String(b.start_at || '').slice(0, 10)))}<div class="muted">${e(formatTimeAr(String(b.start_at || '').slice(11, 16)))}</div></td>
           <td>${badge(b.status === 'canceled' ? 'ملغي' : b.status === 'no_show' ? 'ما حضر' : 'مؤكد', b.status === 'confirmed' ? 'ok' : 'muted')}</td>
         </tr>`).join(''))
       : '<p class="muted">ما فيه موعد بهذا الاسم أو الرقم.</p>',
@@ -106,7 +107,7 @@ function ownerSearch(db, req, res, scope) {
     desc: issues.length ? issues.length + ' نتيجة' : 'ما فيه نتائج',
     body: issues.length
       ? table(['الوقت', 'العيادة', 'الحدث'], issues.map((i) => `<tr>
-          <td class="mono">${e(String(i.created_at || '').slice(0, 16))}</td>
+          <td>${e(formatDateAr(String(i.created_at || '').slice(0, 10)))}<div class="muted">${e(formatTimeAr(String(i.created_at || '').slice(11, 16)))}</div></td>
           <td>${e(i.clinic)}</td>
           <td>${e(String(i.detail || '').slice(0, 140))}</td>
         </tr>`).join(''))

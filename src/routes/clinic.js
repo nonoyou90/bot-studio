@@ -1024,7 +1024,7 @@ router.get('/settings', (req, res) => {
         <div class="card-f"><a href="/clinic/hours">تعديل الساعات والخدمات</a></div>
       </section>
       <section class="card"><div class="card-h"><h3>آخر نشاط</h3></div><div class="card-b"><div class="panel-list">
-        <div class="panel-row"><b>آخر حجز</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(lastBooking.start_at.slice(0, 16)) : '—'}</span></div>
+        <div class="panel-row"><b>آخر حجز</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(formatDateAr(lastBooking.start_at.slice(0, 10))) + ' ' + e(formatTimeAr(lastBooking.start_at.slice(11, 16))) : '—'}</span></div>
         <div class="panel-row"><b>آخر تحويل</b><span class="v">${lastHandoff ? e(lastHandoff.reason || 'طلب موظف') : '—'}</span></div>
         <div class="panel-row"><b>المحادثات</b><a href="/inbox">افتح صندوق المحادثات</a></div>
       </div></div></section>
