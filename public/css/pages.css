@@ -627,3 +627,13 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .bot-channel { justify-content: flex-start; gap: var(--s3); }
 .bot-channel > div:first-of-type { flex: 1; min-width: 0; }
 .bot-channel .btn-row { flex: 0 0 auto; }
+
+/* The owner's decisions: every card carries the clinic it belongs to, so the
+   page answers "which clinic needs me" before "what does it need". */
+.decision-clinic {
+  display: flex; align-items: center; gap: 8px; margin-bottom: var(--s2);
+  font-size: 13px; color: var(--ink-2);
+}
+.decision-clinic b { color: var(--ink-1); font-weight: 600; }
+.decision-clinic .act-ico { width: 26px; height: 26px; border-radius: 8px; }
+.decision-clinic .act-ico svg { width: 15px; height: 15px; }

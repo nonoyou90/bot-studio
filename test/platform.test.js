@@ -216,3 +216,35 @@ test('the owner list counts clinics, and a clinic detail reads its own rows', ()
   assert.equal(platform.hours(db, businessId).length, 7);
   assert.equal(platform.team(db, businessId).length, 1);
 });
+
+test('the owner reads the decisions of every clinic from one page', async () => {
+  const db = open(DB);
+  seed(db);
+  const server = await listen();
+  const port = server.address().port;
+  const origin = 'http://127.0.0.1:' + port;
+  const cookie = { value: '' };
+
+  try {
+    const login = await request(port, '/admin/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+      body: form({ password: 'admin123' }),
+    });
+    cookie.value = String(login.headers['set-cookie'][0]).split(';')[0];
+
+    // The owner's page carries both tabs, and the decisions tab answers across
+    // clinics instead of sending him back to the clinic list.
+    const list = await request(port, '/reports', { headers: { cookie: cookie.value } });
+    assert.equal(list.status, 200);
+    assert.match(String(list.body), /tab=decisions/);
+
+    const res = await request(port, '/reports?tab=decisions', { headers: { cookie: cookie.value } });
+    assert.equal(res.status, 200);
+    const html = String(res.body);
+    assert.match(html, /كل العيادات/);
+    assert.doesNotMatch(html, /Cannot read|undefined<\/div>/);
+  } finally {
+    server.close();
+  }
+});

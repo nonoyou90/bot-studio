@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable, ICON } = require('../views/layout');
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
 const pages = require('../lib/botpages');
@@ -212,6 +212,78 @@ function sendDecisions(req, res, db, scope, range) {
   }));
 }
 
+
+/* ---------------- the owner's decisions, across every clinic ---------------- */
+
+// The owner runs many clinics. His question is not "what does this clinic need",
+// it is "which clinic needs me this week", so this view takes the first decision
+// from every clinic, then the second from every clinic, and so on. Each card
+// names its clinic and opens that clinic's own decisions, where the buttons that
+// change something live. Nothing acts across clinics from here.
+function sendOwnerDecisions(req, res, db, scope, range) {
+  const clinics = db.prepare('SELECT id, name FROM businesses ORDER BY id').all();
+  const perClinic = [];
+  let quiet = 0;
+  let noData = 0;
+  for (const clinic of clinics) {
+    const model = decisions.build(db, clinic.id, { from: range.from, to: range.to });
+    if (model.empty) noData += 1;
+    if (!model.cards.length) quiet += 1;
+    perClinic.push({ clinic, cards: model.cards });
+  }
+
+  // One card per clinic before any clinic gets a second turn.
+  const ordered = [];
+  const depth = Math.max(0, ...perClinic.map((row) => row.cards.length));
+  for (let level = 0; level < depth; level++) {
+    for (const row of perClinic) {
+      if (row.cards[level]) ordered.push({ clinic: row.clinic, card: row.cards[level] });
+    }
+  }
+  const shown = ordered.slice(0, 9);
+  const busiest = perClinic
+    .filter((row) => row.cards.length)
+    .sort((a, b) => b.cards.length - a.cards.length);
+
+  const summary = band([
+    { label: 'عيادات تحتاج قرار', value: String(busiest.length) },
+    { label: 'قرارات مفتوحة', value: String(ordered.length) },
+    { label: 'عيادات ما تحتاج شي', value: String(quiet) },
+    { label: 'عيادات بلا بيانات', value: String(noData) },
+  ]);
+
+  const cards = shown.map(({ clinic, card }) => `<article class="decision-card">
+    <div class="decision-clinic"><span class="act-ico">${ICON.home}</span><b>${e(clinic.name)}</b></div>
+    <h3>${e(card.title)}</h3>
+    <div class="decision-number">${e(card.number)}</div>
+    <div class="decision-sub">${e(card.numberLabel)}${card.thin ? '' : ' · ' + e(card.period)}</div>
+    <p class="decision-why">${e(card.why)}</p>
+    ${factsHtml(card)}
+    <div class="btn-row decision-actions">
+      <a class="btn btn-sm" href="${e(pages.link('/reports', scope, { clinic: clinic.id, from: range.from, to: range.to, tab: 'decisions' }))}">افتح قرارات ${e(clinic.name)}</a>
+    </div>
+  </article>`).join('');
+
+  const body = shown.length
+    ? `<div class="decision-grid">${cards}</div>
+      ${ordered.length > shown.length ? `<p class="muted">عرضنا أول ${e(String(shown.length))} من ${e(String(ordered.length))} قرار. افتح أي عيادة تشوف الباقي.</p>` : ''}`
+    : `<div class="empty"><b>ما فيه قرار يحتاج تدخلك في هذي الفترة</b><p>كل العيادات داخلة في المدى. جرّب فترة أطول من الأعلى.</p></div>`;
+
+  res.send(shell({
+    title: 'القرارات — كل العيادات',
+    subtitle: range.from + ' إلى ' + range.to,
+    active: 'reports',
+    nav: pages.nav(scope, 'reports'),
+    tabs: reportTabs(scope, range, 'decisions'),
+    userName: scope.name,
+    live: { from: range.from, to: range.to },
+    body: `${flash(req)}
+    ${rangeForm(scope, range)}
+    ${summary}
+    ${body}`,
+  }));
+}
+
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
@@ -220,6 +292,7 @@ router.get('/', (req, res) => {
 
   // Owner level: every clinic, busiest first.
   if (scope.isAdmin && !req.query.clinic) {
+    if (String(req.query.tab) === 'decisions') return sendOwnerDecisions(req, res, db, scope, range);
     const rows = reports.allClinics(db, range.from, range.to);
     // Across every clinic: the totals the table below is made of, and the
     // clinics that carry the most of them. Both are summed from the same rows,
@@ -238,6 +311,7 @@ router.get('/', (req, res) => {
       subtitle: range.from + ' إلى ' + range.to,
       active: 'reports',
       nav: pages.nav(scope, 'reports'),
+      tabs: reportTabs(scope, range, 'reports'),
       userName: scope.name,
       body: `${flash(req)}
       ${rangeForm(scope, range)}
