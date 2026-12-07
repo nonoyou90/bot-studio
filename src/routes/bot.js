@@ -10,6 +10,7 @@ const botconfig = require('../lib/botconfig');
 const knowledge = require('../lib/knowledge');
 const tools = require('../lib/tools');
 const pages = require('../lib/botpages');
+const { formatTimeAr } = require('../lib/time');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -251,7 +252,7 @@ function styleTab(db, scope, cfg) {
 function settingsTab(db, scope, cfg) {
   const hours = tools.weeklyHours(db, scope.businessId);
   const hoursText = hours.length
-    ? '<ul class="bot-list">' + hours.map((h) => `<li><strong>${e(h.day)}</strong> <span class="mono">${e(h.open)} - ${e(h.close)}</span></li>`).join('') + '</ul>'
+    ? '<div class="bot-hours">' + hours.map((h) => `<div class="panel-row"><b>${e(h.day)}</b><span class="v"><bdi>${e(formatTimeAr(h.open))}</bdi> - <bdi>${e(formatTimeAr(h.close))}</bdi></span></div>`).join('') + '</div>'
     : '<div class="empty">ما فيه دوام مسجّل. أضفه من بوابة العميل.</div>';
 
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">

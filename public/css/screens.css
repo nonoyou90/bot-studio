@@ -389,3 +389,6 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 /* the clinic week keeps the reference's 44px list pitch instead of the card gap */
 .week-list { display: flex; flex-direction: column; gap: 0; }
 .week-list .day-row { padding: 6px 0; }
+
+/* bot settings: the week's hours read as two short columns of Arabic times */
+.bot-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
