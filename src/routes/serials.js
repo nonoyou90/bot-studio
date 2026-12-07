@@ -64,8 +64,8 @@ router.get('/', (req, res) => {
     <td>${row.status === 'unused' ? `<form method="post" action="/serials/${e(row.serial)}/revoke"><button class="btn btn-sm btn-ghost" type="submit">إلغاء</button></form>` : ''}</td>
   </tr>`).join('');
 
-  const body = `<div class="row2 side-340" style="flex:1;min-height:0">
-    <section class="card fill">
+  const body = `<div class="stackcol">
+    <section class="card">
       <div class="tabs inset">
         <a class="tab${status === 'all' ? ' is-active' : ''}" href="/serials">الكل<span class="tab-count">${e(String(total))}</span></a>
         <a class="tab${status === 'unused' ? ' is-active' : ''}" href="/serials?status=unused">غير مستخدمة<span class="tab-count">${e(String(counts.unused || 0))}</span></a>
@@ -76,7 +76,7 @@ router.get('/', (req, res) => {
           : '<div class="empty fill"><span class="eic">＋</span><b>لا سيريالات بعد</b><p>ولّد أول سيريال من النموذج المجاور، وسلّمه للعيادة لتفعيل حسابها.</p></div>'}
       </div>
     </section>
-    <div class="sidecards">
+    <div class="row2" style="align-items:start">
       <section class="card">
         <div class="card-h"><h3>توليد سيريال</h3></div>
         <div class="card-b">
@@ -95,7 +95,7 @@ router.get('/', (req, res) => {
           <div class="banner info" style="margin-top:10px"><div>العميل يفعّل حسابه من <span class="code">/activate</span> بالرقم التسلسلي ورقم واتساب العيادة. السيريال يُستخدم مرة واحدة فقط.</div></div>
         </div>
       </section>
-      <section class="card fill">
+      <section class="card">
         <div class="card-h"><h3>كيف يعمل التفعيل</h3></div>
         <div class="card-b">
           <div class="stepper" style="flex-direction:column;align-items:stretch;gap:10px">
