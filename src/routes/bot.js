@@ -193,7 +193,7 @@ function abilitiesTab(cfg, scope) {
 function channelsTab(cfg, scope) {
   const web = `<div class="bot-channel">
     <span class="act-ico">${ICON.chat}</span>
-    <div><strong>محادثة الموقع</strong><div class="muted">الصفحة اللي تجرب منها البوت الآن، ونفسها اللي تنحط في موقع العيادة.</div></div>
+    <div><strong>محادثة الموقع</strong><div class="muted">الصفحة اللي تجرب منها البوت الآن. النشر على موقع العيادة لسه ما هو جاهز.</div></div>
     <div class="btn-row">${badge('مربوط', 'ok')}<a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">افتح</a></div>
   </div>`;
   const wa = `<div class="bot-channel">

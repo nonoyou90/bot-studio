@@ -11,7 +11,7 @@ const PLANS = [
     price: 299,
     tagline: 'لعيادة وحدة تبدأ',
     limits: { conversations: 300, channels: 1, staff: 2, knowledge: 2, automations: 1 },
-    features: ['محادثة الموقع + واتساب', 'قاعدة معرفة وحدة', 'أتمتة وحدة', 'تقرير شهري بسيط'],
+    features: ['واتساب', 'قاعدة معرفة وحدة', 'أتمتة وحدة', 'تقرير شهري بسيط'],
   },
   {
     key: 'growth',
