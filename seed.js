@@ -324,18 +324,82 @@ console.log('');
    numbers on every screen agree with each other.
    --------------------------------------------------------------------------- */
 
+// How busy a Gulf clinic is by weekday: strong after the weekend, thin on
+// Thursday evening, and quiet on Friday when most clinics are shut.
+function weekdayLoad(weekday) {
+  return [1.2, 1.1, 1.0, 0.85, 0.6, 0.15, 0.8][weekday] == null ? 0.6 : [1.2, 1.1, 1.0, 0.85, 0.6, 0.15, 0.8][weekday];
+}
+
+let CLINIC_PROFILES = [];
+
 function seedPlatform(db) {
   const today = nowParts('Asia/Riyadh').date;
+  // Every clinic here is a different business: its own hours, its own prices,
+  // its own doctors, its own pace. Identical rows across clinics are what make
+  // a demo look generated, so the differences are in the data, not the styling.
+  // priceFactor scales that clinic's menu off the vertical's base price, and
+  // volume is roughly how many conversations it gets on a busy day.
   const clinics = [
-    { name: 'عيادة النخبة لطب الأسنان', city: 'الرياض', district: 'العليا', vertical: 'clinic', plan: 'pro', status: 'active', serial: 'BS-4821' },
-    { name: 'مركز جلدي للعناية بالبشرة', city: 'جدة', district: 'الروضة', vertical: 'derma', plan: 'pro', status: 'active', serial: 'BS-5127' },
-    { name: 'عيادة ريان للأسنان', city: 'الرياض', district: 'النرجس', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5301' },
-    { name: 'عيادة الشفاء لطب الأسنان', city: 'جدة', district: 'الحمراء', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5440' },
-    { name: 'مركز لمسة الجمال', city: 'الدمام', district: 'الشاطئ', vertical: 'beauty', plan: 'starter', status: 'trial', serial: 'BS-5512' },
-    { name: 'عيادة بسمة للأسنان', city: 'الخبر', district: 'الراكة', vertical: 'clinic', plan: 'starter', status: 'active', serial: 'BS-5601' },
-    { name: 'مركز صحة الجلد', city: 'مكة', district: 'العزيزية', vertical: 'derma', plan: 'growth', status: 'active', serial: 'BS-5714' },
-    { name: 'عيادة الأمل للأسنان', city: 'المدينة', district: 'قباء', vertical: 'clinic', plan: 'starter', status: 'stopped', serial: 'BS-5802' },
+    {
+      name: 'عيادة النخبة لطب الأسنان', city: 'الرياض', district: 'العليا', vertical: 'clinic',
+      plan: 'pro', status: 'active', serial: 'BS-4821', priceFactor: 1.35, volume: 6, staff: 'أ. ريم الحربي',
+      doctors: [['د. مشعل الحربي', 'زراعة أسنان'], ['د. أسماء الشهري', 'تقويم']],
+      ranges: [[0, '10:00', '14:00'], [0, '17:00', '22:00'], [1, '10:00', '14:00'], [1, '17:00', '22:00'],
+        [2, '10:00', '14:00'], [2, '17:00', '22:00'], [3, '10:00', '14:00'], [3, '17:00', '22:00'],
+        [4, '10:00', '14:00'], [4, '17:00', '22:00'], [6, '11:00', '20:00']],
+    },
+    {
+      name: 'مركز جلدي للعناية بالبشرة', city: 'جدة', district: 'الروضة', vertical: 'derma',
+      plan: 'pro', status: 'active', serial: 'BS-5127', priceFactor: 1.1, volume: 4, staff: 'أ. هند العسيري',
+      doctors: [['د. غادة المطيري', 'جلدية'], ['د. ريم السبيعي', 'تجميل جلد']],
+      ranges: [[0, '11:00', '21:00'], [1, '11:00', '21:00'], [2, '11:00', '21:00'], [3, '11:00', '21:00'],
+        [4, '11:00', '21:00'], [6, '12:00', '20:00']],
+    },
+    {
+      name: 'عيادة ريان للأسنان', city: 'الرياض', district: 'النرجس', vertical: 'clinic',
+      plan: 'starter', status: 'active', serial: 'BS-5301', priceFactor: 0.75, volume: 3, staff: 'أ. نوف الدوسري',
+      doctors: [['د. ريان الشمري', 'أسنان عام'], ['د. نوف العتيبي', 'أسنان أطفال']],
+      ranges: [[0, '09:00', '13:00'], [0, '16:00', '21:00'], [1, '09:00', '13:00'], [1, '16:00', '21:00'],
+        [2, '09:00', '13:00'], [2, '16:00', '21:00'], [3, '09:00', '13:00'], [3, '16:00', '21:00'],
+        [4, '09:00', '13:00']],
+    },
+    {
+      name: 'عيادة الشفاء لطب الأسنان', city: 'جدة', district: 'الحمراء', vertical: 'clinic',
+      plan: 'starter', status: 'active', serial: 'BS-5440', priceFactor: 0.9, volume: 2, staff: 'أ. سلوى العمري',
+      doctors: [['د. سامي الزهراني', 'أسنان عام'], ['د. هدى القحطاني', 'علاج جذور']],
+      ranges: [[0, '08:00', '14:00'], [1, '08:00', '14:00'], [2, '08:00', '14:00'], [3, '08:00', '14:00'],
+        [4, '08:00', '14:00'], [6, '08:00', '14:00']],
+    },
+    {
+      name: 'مركز لمسة الجمال', city: 'الدمام', district: 'الشاطئ', vertical: 'beauty',
+      plan: 'starter', status: 'trial', serial: 'BS-5512', priceFactor: 1.2, volume: 3, staff: 'أ. جواهر الدوسري',
+      doctors: [['أ. جواهر الدوسري', 'خبيرة تجميل'], ['أ. سارة العنزي', 'عناية بالبشرة']],
+      ranges: [[0, '12:00', '22:00'], [1, '12:00', '22:00'], [2, '12:00', '22:00'], [3, '12:00', '22:00'],
+        [4, '12:00', '22:00'], [5, '14:00', '22:00'], [6, '12:00', '22:00']],
+    },
+    {
+      name: 'عيادة بسمة للأسنان', city: 'الخبر', district: 'الراكة', vertical: 'clinic',
+      plan: 'starter', status: 'active', serial: 'BS-5601', priceFactor: 0.85, volume: 5, staff: 'أ. عبدالله المطيري',
+      doctors: [['د. عبدالله المطيري', 'أسنان عام'], ['د. لمى الغامدي', 'تقويم']],
+      ranges: [[0, '09:30', '13:30'], [0, '16:30', '21:30'], [1, '09:30', '13:30'], [1, '16:30', '21:30'],
+        [2, '09:30', '13:30'], [2, '16:30', '21:30'], [3, '09:30', '13:30'], [3, '16:30', '21:30'],
+        [4, '09:30', '13:30'], [6, '10:00', '18:00']],
+    },
+    {
+      name: 'مركز صحة الجلد', city: 'مكة', district: 'العزيزية', vertical: 'derma',
+      plan: 'growth', status: 'active', serial: 'BS-5714', priceFactor: 0.8, volume: 4, staff: 'أ. فيصل الدعجاني',
+      doctors: [['د. هند العسيري', 'جلدية'], ['د. بدر السهلي', 'ليزر']],
+      ranges: [[0, '10:00', '20:00'], [1, '10:00', '20:00'], [2, '10:00', '20:00'], [3, '10:00', '20:00'],
+        [4, '10:00', '20:00'], [5, '16:00', '21:00'], [6, '10:00', '20:00']],
+    },
+    {
+      name: 'عيادة الأمل للأسنان', city: 'المدينة', district: 'قباء', vertical: 'clinic',
+      plan: 'starter', status: 'stopped', serial: 'BS-5802', priceFactor: 0.7, volume: 0, staff: 'أ. ماجد الغامدي',
+      doctors: [['د. ماجد الغامدي', 'أسنان عام']],
+      ranges: [[0, '09:00', '21:00'], [1, '09:00', '21:00'], [2, '09:00', '21:00'], [3, '09:00', '21:00']],
+    },
   ];
+  CLINIC_PROFILES = clinics;
   const exists = db.prepare('SELECT 1 FROM businesses WHERE serial = ?');
   const insertBiz = db.prepare(
     `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, greeting, vertical)
@@ -356,7 +420,6 @@ function seedPlatform(db) {
     derma: [['استشارة جلدية', 200, 30], ['ليزر الوجه الكامل', 900, 60], ['تنظيف بشرة عميق', 450, 60], ['بلازما للشعر', 700, 45], ['فيلر شفايف', 1500, 45]],
     beauty: [['استشارة تجميل', 150, 30], ['تنظيف بشرة', 250, 45], ['ميزوثيرابي', 800, 60], ['ليزر إزالة شعر', 400, 30]],
   };
-  const doctorNames = [['د. سارة العتيبي', 'طبيبة أسنان'], ['د. خالد الدوسري', 'أخصائي تقويم']];
   const patients = ['أحمد المطيري', 'نورة القحطاني', 'سلطان الحربي', 'هند العسيري', 'عبدالله الشمري', 'منى الدوسري', 'فهد الدعجاني', 'ريم السبيعي', 'ماجد الغامدي', 'لمى الزهراني', 'خالد العتيبي', 'سمر الزهراني'];
   const openers = ['السلام عليكم، أبغى موعد كشف', 'أبغى أحجز تنظيف بكرة الصبح', 'كم سعر تبييض الأسنان؟',
     'ألغيت موعدي أمس، أبغى أعيد الحجز', 'هل تقبلون تأمين بوبا؟', 'أبغى أكلم المسؤولة',
@@ -376,18 +439,18 @@ function seedPlatform(db) {
       .run(id, clinic.status === 'stopped' ? 'off' : 'connected');
 
     const menu = servicesByVertical[clinic.vertical] || servicesByVertical.clinic;
-    const services = menu.map(([name, price, duration], index) => ({
-      id: insertService.run(id, name, price, duration, '', index).lastInsertRowid, price, duration,
-    }));
-    const doctors = doctorNames.map(([name, specialty]) => {
+    // The same menu at this clinic's own prices, rounded to the nearest 5 SAR
+    // the way a price list actually reads.
+    const services = menu.map(([name, base, duration], index) => {
+      const price = Math.round((base * clinic.priceFactor) / 5) * 5;
+      return { id: insertService.run(id, name, price, duration, '', index).lastInsertRowid, price, duration };
+    });
+    const doctors = clinic.doctors.map(([name, specialty]) => {
       const doctorId = insertDoctor.run(id, name, specialty).lastInsertRowid;
-      for (let day = 0; day < 7; day++) {
-        if (day === 5) continue;
-        insertDocHours.run(doctorId, day, '09:00', day === 4 ? '18:00' : '21:00');
-      }
+      for (const [weekday, start, end] of clinic.ranges) insertDocHours.run(doctorId, weekday, start, end);
       return doctorId;
     });
-    insertStaff.run(id, 'أ. ريم الحربي', '9665' + String(20000000 + Math.floor(Math.random() * 8999999)), 'staff');
+    insertStaff.run(id, clinic.staff, '9665' + String(20000000 + Math.floor(Math.random() * 8999999)), 'staff');
 
     // Conversations, so the owner's list has a real "last activity" and a bot
     // health number instead of a dash. Most get an answer; one in twelve does
@@ -413,11 +476,12 @@ function seedPlatform(db) {
     if (clinic.status !== 'stopped') {
       for (let offset = -2; offset <= 4; offset++) {
         const day = addDays(today, offset);
-        const count = 3 + ((offset + 3) % 4);
+        const count = Math.max(1, Math.round(clinic.volume * weekdayLoad(weekdayOf(day))));
+        const openings = clinic.ranges.filter((r) => r[0] === weekdayOf(day)).map((r) => Number(r[1].slice(0, 2)));
         for (let n = 0; n < count; n++) {
           const service = services[(n + offset + 7) % services.length];
           const doctor = doctors[n % doctors.length];
-          const hour = 9 + n * 2 + (offset % 2 === 0 ? 0 : 1);
+          const hour = openings.length ? openings[n % openings.length] + n : 9 + n * 2;
           const start = day + ' ' + String(hour).padStart(2, '0') + ':00';
           const endMinutes = hour * 60 + service.duration;
           const end = day + ' ' + String(Math.floor(endMinutes / 60)).padStart(2, '0') + ':' + String(endMinutes % 60).padStart(2, '0');
@@ -554,6 +618,85 @@ function seedHistory(db) {
   return added;
 }
 
+
+/* ---------------------------------------------------------------------------
+   Six weeks of conversations for every clinic. The bookings history gives the
+   charts their booking line; without conversations the other line is one spike
+   on the day the demo was seeded, which reads as a product nobody uses. Same
+   weekly rhythm as the bookings, the patient's own words on one side and the
+   bot's answer on the other. Ids are deterministic, so a second run adds
+   nothing.
+   --------------------------------------------------------------------------- */
+function seedConversationHistory(db) {
+  const today = nowParts('Asia/Riyadh').date;
+  const pad = (n) => String(n).padStart(2, '0');
+  const insertSession = db.prepare(
+    `INSERT OR IGNORE INTO chat_sessions (id, business_id, customer_name, customer_phone, channel, status, created_at, updated_at, handled_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insertMessage = db.prepare(
+    'INSERT INTO chat_messages (session_id, role, body, channel, status, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const patients = ['أحمد المطيري', 'نورة القحطاني', 'سلطان الحربي', 'هند العسيري', 'عبدالله الشمري',
+    'منى الدوسري', 'فهد الدعجاني', 'ريم السبيعي', 'ماجد الغامدي', 'لمى الزهراني', 'خالد العتيبي',
+    'سمر الزهراني', 'ريم الشهري', 'عمر الأنصاري', 'جواهر القحطاني', 'بدر السهلي'];
+  const asks = [
+    'السلام عليكم، أبغى موعد', 'كم سعر التنظيف؟', 'هل عندكم موعد بكرة الصبح؟',
+    'هل تقبلون تأمين بوبا؟', 'أبغى ألغي موعدي وأعيده', 'متى أقرب موعد عندكم؟',
+    'أبغى موعد مع دكتورة', 'هل تفتحون الجمعة؟',
+  ];
+  const answers = [
+    'وعليكم السلام، حياك الله. عندنا بكرة ١٠:٠٠ و١١:٣٠، أيها يناسبك؟',
+    'السعر يختلف حسب الجلسة، أقدر أحجز لك كشف وأوضح لك كل شي قبل.',
+    'أبشر، عندنا فاضي بكرة الصبح. تحب الصبح ولا بعد العصر؟',
+    'التأمين يتحقق منه الاستقبال قبل الموعد، أقدر أحجز لك وأحولك لهم.',
+    'تم إلغاء الموعد. تحب نعيد الحجز نفس الأسبوع؟',
+    'أقرب موعد فاضي بكرة ١١:٣٠، وبعده الخميس ٥:٠٠ م.',
+    'أكيد، أي دكتورة تفضل؟',
+    'الجمعة عندنا إجازة، السبت من ١٠:٠٠ صباحاً.',
+  ];
+
+  // Clinics seeded before this function existed (the two flagship demo tenants)
+  // are not in the profile list, so they get the same treatment at a middling
+  // volume instead of being left with a single day of conversations.
+  const known = new Set(CLINIC_PROFILES.map((row) => row.serial));
+  const profiles = CLINIC_PROFILES.concat(
+    db.prepare('SELECT serial, name FROM businesses ORDER BY id').all()
+      .filter((row) => !known.has(row.serial))
+      .map((row) => ({ serial: row.serial, volume: 4 }))
+  );
+
+  let added = 0;
+  for (const profile of profiles) {
+    const biz = db.prepare('SELECT id FROM businesses WHERE serial = ?').get(profile.serial);
+    if (!biz || profile.status === 'stopped') continue;
+    if (db.prepare('SELECT 1 FROM chat_sessions WHERE id LIKE ? LIMIT 1').get('seed-c-' + biz.id + '-%')) continue;
+    for (let offset = -41; offset <= 0; offset++) {
+      const day = addDays(today, offset);
+      const count = Math.round(profile.volume * weekdayLoad(weekdayOf(day)));
+      for (let n = 0; n < count; n++) {
+        const hour = 9 + ((n * 2 + Math.abs(offset)) % 11);
+        const minute = (n * 17 + 7) % 60;
+        const at = day + ' ' + pad(hour) + ':' + pad(minute) + ':00';
+        const id = 'seed-c-' + biz.id + '-' + offset + '-' + n;
+        // Only today and yesterday still need a human; everything older closed.
+        const open = offset > -2 && (n + Math.abs(offset)) % 5 === 0;
+        const info = insertSession.run(id, biz.id,
+          patients[(n * 5 + Math.abs(offset)) % patients.length],
+          '9665' + String(10000000 + ((Math.abs(offset) * 37 + n * 11 + biz.id) % 89999999)).slice(0, 8),
+          'whatsapp', open ? 'needs' : 'done', at, at, open ? null : at);
+        if (!info.changes) continue;
+        added += 1;
+        insertMessage.run(id, 'user', asks[(n + Math.abs(offset)) % asks.length], 'whatsapp', 'received', at);
+        if (!open) {
+          insertMessage.run(id, 'bot', answers[(n + Math.abs(offset)) % answers.length], 'whatsapp', 'sent', at);
+        }
+      }
+    }
+  }
+  return added;
+}
+
 if (!db.prepare('SELECT COUNT(*) c FROM tickets').get().c) {
   seedPlatform(db);
   console.log('Platform demo data: clinics, bookings, review queue, tickets, serials.');
@@ -564,4 +707,7 @@ if (!db.prepare('SELECT COUNT(*) c FROM tickets').get().c) {
 // up instead of staying thin.
 const historyAdded = seedHistory(db);
 if (historyAdded) console.log('Booking history: ' + historyAdded + ' bookings across two months and two weeks ahead.');
+
+const conversationsAdded = seedConversationHistory(db);
+if (conversationsAdded) console.log('Conversation history: ' + conversationsAdded + ' conversations across six weeks.');
 

@@ -232,13 +232,18 @@ function sendOwnerDecisions(req, res, db, scope, range) {
     perClinic.push({ clinic, cards: model.cards });
   }
 
-  // One card per clinic before any clinic gets a second turn.
+  // One card per clinic, and each clinic brings the first decision it has that
+  // no other clinic on the page already brought. Eight cards of "an idle hour"
+  // from eight clinics tells the owner nothing he can act on; this way the page
+  // shows what is different about each clinic, and only repeats a rule when a
+  // clinic has nothing else to say.
   const ordered = [];
-  const depth = Math.max(0, ...perClinic.map((row) => row.cards.length));
-  for (let level = 0; level < depth; level++) {
-    for (const row of perClinic) {
-      if (row.cards[level]) ordered.push({ clinic: row.clinic, card: row.cards[level] });
-    }
+  const usedRules = new Map();
+  for (const row of perClinic) {
+    if (!row.cards.length) continue;
+    const fresh = row.cards.find((card) => !usedRules.has(card.rule)) || row.cards[0];
+    usedRules.set(fresh.rule, true);
+    ordered.push({ clinic: row.clinic, card: fresh });
   }
   const shown = ordered.slice(0, 9);
   const busiest = perClinic
