@@ -231,6 +231,7 @@ router.get('/', (req, res) => {
     ${card({
       title: 'المحادثات',
       desc: '',
+      className: 'fill',
       body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
         + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
     })}`,
