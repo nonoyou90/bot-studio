@@ -373,8 +373,14 @@ function isExpired(offer, now) {
   return stamp <= (now == null ? Date.now() : now);
 }
 
+// A held booking occupies its time just like a confirmed one: it is a slot the
+// clinic has promised to somebody until the morning shift closes it. Reading
+// only 'confirmed' here made a held slot look free, and the waitlist would
+// offer a time that was already taken.
 function slotStillFree(db, doctorId, startAt) {
-  return !db.prepare("SELECT 1 FROM bookings WHERE doctor_id = ? AND start_at = ? AND status = 'confirmed'").get(doctorId, startAt);
+  return !db.prepare(
+    "SELECT 1 FROM bookings WHERE doctor_id = ? AND start_at = ? AND status IN ('confirmed', 'pending')"
+  ).get(doctorId, startAt);
 }
 
 function supersedeOthers(db, offer) {

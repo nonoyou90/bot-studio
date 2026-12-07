@@ -259,8 +259,10 @@ function releaseExpiredHolds(db, businessId, opts) {
   const biz = getBusiness(db, businessId);
   const hours = o.hours != null ? Number(o.hours) : Number(biz ? biz.hold_release_hours : 12);
   if (!hours) return { released: [] };
+  // Every column, because a released hold is a freed slot and the waitlist
+  // needs the doctor, the service and the end time to offer it.
   const rows = db.prepare(
-    `SELECT id, patient_name, patient_phone, start_at FROM bookings
+    `SELECT * FROM bookings
       WHERE business_id = ? AND status = 'pending'
         AND created_at < datetime('now', ?)`
   ).all(businessId, '-' + hours + ' hours');
@@ -278,6 +280,15 @@ function releaseExpiredHolds(db, businessId, opts) {
       href: '/bookings?status=released',
       patientName: row.patient_name,
     }, { dedupeKey: 'released:' + row.id });
+    // The time is free again the moment the hold is released, so it goes where
+    // every other freed slot goes. Without this the slot sat blocked for nobody.
+    try {
+      const waitlist = require('./waitlist');
+      row.recovery = waitlist.recoverSlot(db, businessId, row);
+    } catch (err) {
+      console.error('[waitlist] release recovery failed:', err.message);
+      row.recovery = { ok: false, error: err.message };
+    }
     released.push(row);
   }
   return { released, hours };
