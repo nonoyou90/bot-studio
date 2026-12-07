@@ -100,7 +100,7 @@ function invoiceRows(db, scope, state, opts) {
         ${row.reference ? `<div class="muted mono">${e(row.reference)}</div>` : ''}</td>
       <td class="mono">${e(whenAr(row.paid_at || row.issued_at))}</td>
       <td>
-        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing/invoice/' + row.id, scope))}" target="_blank">عرض / طباعة</a>
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing/invoice/' + row.id, scope))}" target="_blank" title="عرض / طباعة">عرض</a>
         ${!paid && scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice/' + row.id + '/pay', scope))}" class="inline-form">
           <input class="input input-sm" type="text" name="reference" placeholder="مرجع التحويل" required>
           <button class="btn btn-sm" type="submit">تسجيل السداد</button>

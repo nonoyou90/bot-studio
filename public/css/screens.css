@@ -395,7 +395,7 @@ html[data-theme="dark"] .tbl th { background: var(--surface-3); }
 
 /* a row action that submits in place: the reference box and its button share a line */
 .inline-form { display: inline-flex; align-items: center; gap: 6px; }
-.inline-form .input { width: 128px; }
+.inline-form .input { width: 112px; }
 
 /* invoices: one invoice per line, nothing wraps into a second row */
 .tbl-inv td { white-space: nowrap; }
