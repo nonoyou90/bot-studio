@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, flash, areaChart, readings } = require('../views/layout');
+const { e, shell, flash, areaChart, readings, timeAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
@@ -289,9 +289,9 @@ router.get('/hours', (req, res) => {
       <span class="dn">${e(day.label)}</span>
       <label class="togwrap"><input type="checkbox" name="open_${day.weekday}" value="1"${day.isOpen ? ' checked' : ''}><span class="tog${day.isOpen ? ' on' : ''}"></span></label>
       <div class="rng${day.isOpen ? '' : ' off'}">
-        <input class="in time" type="time" lang="ar" name="start_${day.weekday}" value="${e(day.start)}">
+        ${timeAr('start_' + day.weekday, day.start)}
         <i>إلى</i>
-        <input class="in time" type="time" lang="ar" name="end_${day.weekday}" value="${e(day.end)}">
+        ${timeAr('end_' + day.weekday, day.end)}
         ${day.isOpen ? '' : '<span class="cl">مغلق</span>'}
       </div>
     </div>`).join('') + '</div>';

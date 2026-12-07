@@ -56,3 +56,16 @@
     });
   });
 })();
+
+// The Arabic time control keeps a hidden 24-hour "HH:MM" in step with its three
+// selects, so the route that reads the field never sees a different shape.
+document.addEventListener('change', function (ev) {
+  var box = ev.target && ev.target.closest ? ev.target.closest('[data-tin]') : null;
+  if (!box) return;
+  var h = Number(box.querySelector('.tin-h').value) % 12;
+  if (box.querySelector('.tin-p').value === 'pm') h += 12;
+  var m = Number(box.querySelector('.tin-m').value);
+  var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+  var hidden = box.querySelector('input[type="hidden"]');
+  if (hidden) hidden.value = pad(h) + ':' + pad(m);
+});

@@ -409,6 +409,31 @@ function select(name, options, value) {
   return `<select class="input" name="${e(name)}">${opts}</select>`;
 }
 
+// A time a person types in Arabic: hour, minute and ص/م, in the product's own
+// controls. The route keeps reading the same 24-hour "HH:MM" string from a
+// hidden field, so no handler changes and no value is lost in translation.
+function timeAr(name, value) {
+  const raw = String(value == null ? '' : value).trim();
+  const hit = /^(\d{1,2}):(\d{2})/.exec(raw);
+  const h24 = hit ? Math.min(23, Number(hit[1])) : 9;
+  const mm = hit ? Math.min(59, Number(hit[2])) : 0;
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const hours = [];
+  for (let h = 1; h <= 12; h += 1) hours.push(h);
+  const minutes = [];
+  for (let m = 0; m < 60; m += 5) minutes.push(m);
+  if (mm % 5) minutes.push(mm);
+  minutes.sort((a, b) => a - b);
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+  return `<span class="tin" data-tin>
+      <input type="hidden" name="${e(name)}" value="${pad(h24)}:${pad(mm)}">
+      <select class="tin-s tin-h" aria-label="الساعة">${hours.map((h) => `<option value="${h}"${h === h12 ? ' selected' : ''}>${h}</option>`).join('')}</select>
+      <b class="tin-c">:</b>
+      <select class="tin-s tin-m" aria-label="الدقيقة">${minutes.map((m) => `<option value="${m}"${m === mm ? ' selected' : ''}>${pad(m)}</option>`).join('')}</select>
+      <select class="tin-s tin-p" aria-label="صباحاً أو مساءً"><option value="am"${h24 < 12 ? ' selected' : ''}>ص</option><option value="pm"${h24 >= 12 ? ' selected' : ''}>م</option></select>
+    </span>`;
+}
+
 function checkbox(name, checked, label) {
   return `<label class="check"><input type="checkbox" name="${e(name)}" value="1"${checked ? ' checked' : ''}><span>${e(label)}</span></label>`;
 }
@@ -648,4 +673,4 @@ function bars(items, opts) {
 }
 
 
-module.exports = { e, shell, authShell, whenAr, arDigits, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, whenAr, arDigits, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
