@@ -178,3 +178,14 @@ test('every screen answers 200 with a session', async (t) => {
     assert.equal(res.status, 200, page + ' answers 200');
   }
 });
+
+// An overlay is a class plus the `hidden` attribute. A class that sets
+// `display` beats the attribute, so /knowledge opened with its "new base"
+// dialog already covering the page. The guard in base.css is what keeps that
+// from happening again on any overlay, and the dialog still ships closed.
+test('a hidden overlay stays hidden', async () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'base.css'), 'utf8');
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/, 'base.css must keep [hidden] elements hidden whatever display a class gives them');
+  const knowledge = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'knowledge.js'), 'utf8');
+  assert.match(knowledge, /class="modal-overlay[^"]*"\s+id="kb-new"\s+hidden/, 'the new-base dialog ships closed');
+});

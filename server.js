@@ -85,6 +85,13 @@ app.get('/', (req, res) => {
 </head>
 <body>
 <div class="landing">
+  <div class="landing-top">
+    <a class="landing-brand" href="/">
+      <span class="rail-mark">BS</span>
+      <span><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
+    </a>
+    <a class="btn btn-sm btn-ghost" href="/inbox/login">دخول العيادة</a>
+  </div>
   <div class="landing-hero">
     <span class="pill">النسخة الثانية · عربي RTL من الأساس</span>
     <h1>بوت واتساب عربي يحجز المواعيد<br>ويعرف أسعار عيادتك</h1>
@@ -121,7 +128,7 @@ app.get('/', (req, res) => {
     <div class="feature"><strong>تحويل لموظف</strong>لما العميل يطلب موظف، يوصلك طلب فيه آخر الرسائل وأرقام التواصل.</div>
     <div class="feature"><strong>جاهز للتوسع</strong>كل عيادة معزولة عن الثانية، وكل شي محفوظ في SQLite على جهازك.</div>
   </div>
-  <p class="muted" style="text-align:center;margin-top:28px">كل البيانات محلية على جهازك · لا يحتاج إنترنت · ${clinics.length} عيادة مسجلة</p>
+  <p class="landing-foot">كل البيانات محلية على جهازك · لا يحتاج إنترنت · ${clinics.length} عيادة مسجلة</p>
 </div>
 </body>
 </html>`);
