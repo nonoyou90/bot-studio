@@ -82,15 +82,20 @@
     });
   }
 
+  function showStart() {
+    var sys = document.createElement('div');
+    sys.className = 'chat-sys';
+    sys.textContent = 'بداية المحادثة — اكتب رسالتك زي العميل';
+    log.appendChild(sys);
+  }
+
+  // A session is only created when the visitor actually sends something, so
+  // opening the preview leaves nothing behind in the clinic's conversation list.
   function startNew() {
     return api('/api/sessions', { method: 'POST', body: JSON.stringify({ slug: slug }) }).then(function (data) {
       if (data.sessionId) {
         sessionId = data.sessionId;
         localStorage.setItem(storeKey, sessionId);
-        var sys = document.createElement('div');
-        sys.className = 'chat-sys';
-        sys.textContent = 'بداية المحادثة — اكتب رسالتك زي العميل';
-        log.appendChild(sys);
       }
     });
   }
@@ -111,12 +116,14 @@
         renderAll(data.messages);
       });
     }
-    return startNew();
+    showStart();
+    return Promise.resolve();
   }
 
   function send(text) {
     text = String(text || '').trim();
-    if (!text || !sessionId) return;
+    if (!text) return;
+    if (!sessionId) return startNew().then(function () { send(text); });
     bubble('user', text);
     input.value = '';
     typing(true);

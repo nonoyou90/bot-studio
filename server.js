@@ -191,6 +191,11 @@ app.get('/chat', (req, res) => {
 </body></html>`);
   }
 
+  // The clinic's own welcome message opens the thread, the same words its
+  // WhatsApp bot sends. It is drawn from config, not written to the database,
+  // so a visitor who never types leaves no session behind.
+  const greeting = String(biz.greeting || `وعليكم السلام ورحمة الله، حياك الله في ${biz.name}. أنا ${biz.bot_name}، كيف أقدر أساعدك؟`).trim();
+
   res.send(`<!doctype html>
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
@@ -211,7 +216,7 @@ app.get('/chat', (req, res) => {
     </div>
     ${scope.isAdmin ? '<a href="/chat">تغيير</a>' : ''}
   </header>
-  <div class="chat-log has-av" id="log"></div>
+  <div class="chat-log has-av" id="log"><div class="msg msg-bot"><span class="msg-who">${e(biz.bot_name)}</span>${e(greeting)}</div></div>
   <div class="chips" id="chips">
     <button class="chip" type="button">كم سعر التنظيف؟</button>
     <button class="chip" type="button">أوقات الدوام؟</button>

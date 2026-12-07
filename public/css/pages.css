@@ -658,6 +658,5 @@ body.chat-body {
   padding: 24px; background: var(--bg);
 }
 body.chat-body .chat-shell { width: 100%; max-width: 430px; height: min(720px, calc(100vh - 48px)); }
-body.chat-body .chat-log { flex: 1; max-height: none; }
+body.chat-body .chat-log { flex: 1; max-height: none; justify-content: flex-end; }
 body.chat-body .chips { flex: 0 0 auto; }
-body.chat-body .chat-log > .chat-sys:only-child { margin: auto 0; }
