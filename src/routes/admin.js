@@ -2,7 +2,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
-const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols } = require('../views/layout');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 
@@ -69,10 +69,10 @@ function hoursEditor(doctorId, hours) {
     const b = ranges[1] || { start_time: '', end_time: '' };
     rows.push(`<div class="hours-row">
       <label class="check"><input type="checkbox" name="on_${wd}" value="1"${ranges.length ? ' checked' : ''}><span class="day">${AR_WEEKDAYS[wd]}</span></label>
-      <input class="input" type="time" name="start_${wd}" value="${e(a.start_time)}">
-      <input class="input" type="time" name="end_${wd}" value="${e(a.end_time)}">
-      <input class="input" type="time" name="start2_${wd}" value="${e(b.start_time)}">
-      <input class="input" type="time" name="end2_${wd}" value="${e(b.end_time)}">
+      ${timeAr('start_' + wd, a.start_time)}
+      ${timeAr('end_' + wd, a.end_time)}
+      ${timeAr('start2_' + wd, b.start_time)}
+      ${timeAr('end2_' + wd, b.end_time)}
     </div>`);
   }
   return `<div class="hours-grid">
