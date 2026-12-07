@@ -6,7 +6,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
-const { e, shell, card, badge, field, input, select, table, flash, navLink, ICON } = require('../views/layout');
+const { e, shell, card, badge, field, input, select, timeAr, table, flash, navLink, ICON } = require('../views/layout');
 const { AR_WEEKDAYS } = require('../lib/time');
 const llm = require('../lib/llm');
 const sitefetch = require('../lib/sitefetch');
@@ -197,8 +197,8 @@ function hoursGrid(hours) {
     const item = byDay.get(wd);
     rows.push(`<div class="hours-row">
       <label class="check"><input type="checkbox" name="on_${wd}" value="1"${item ? ' checked' : ''}><span class="day">${AR_WEEKDAYS[wd]}</span></label>
-      <input class="input" type="time" name="start_${wd}" value="${e(item ? item.open : '09:00')}">
-      <input class="input" type="time" name="end_${wd}" value="${e(item ? item.close : '17:00')}">
+      ${timeAr('start_' + wd, item ? item.open : '09:00')}
+      ${timeAr('end_' + wd, item ? item.close : '17:00')}
     </div>`);
   }
   return `<div class="hours-grid">
