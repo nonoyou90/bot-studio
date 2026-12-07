@@ -232,7 +232,7 @@ function styleTab(db, scope, cfg) {
       <div class="field">
         <span class="field-label">الإيموجي</span>
         <input type="hidden" name="use_emoji" value="0">
-        ${checkbox('use_emoji', cfg.useEmoji, 'يستخدم إيموجي خفيف في الردود')}
+        <label class="togwrap" style="gap:9px"><input type="checkbox" name="use_emoji" value="1"${cfg.useEmoji ? ' checked' : ''}><span class="tog${cfg.useEmoji ? ' on' : ''}"></span><span class="tog-tx">يستخدم إيموجي خفيف في الردود</span></label>
       </div>
       <button class="btn" type="submit">حفظ الأسلوب</button>`,
     })}
