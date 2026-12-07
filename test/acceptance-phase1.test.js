@@ -343,3 +343,106 @@ test('a clinic cannot confirm, release or move another clinic\'s booking', async
   assert.equal(moved.error, 'not_found');
   assert.equal(b.db.prepare('SELECT status FROM bookings WHERE id = ?').get(theirs.booking.id).status, 'pending');
 });
+
+/* ---------------- the notice: retry policy, and what the desk sees ---------------- */
+
+const NOTICE_FAIL = async () => ({ ok: false, error: 'no_template' });
+const NOTICE_OK = async () => ({ ok: true });
+
+function agedHold(f, hoursAgo, time) {
+  const made = book(f.db, f, { time: time || '13:00', hold: true });
+  assert.equal(made.ok, true, 'the hold was made: ' + made.error);
+  f.db.prepare("UPDATE bookings SET created_at = datetime('now', ?) WHERE id = ?")
+    .run('-' + hoursAgo + ' hours', made.booking.id);
+  return made.booking.id;
+}
+
+test('a notice that fails is written on the booking and retried on a backoff, not every cycle', async () => {
+  const f = fixture('nt1');
+  const id = agedHold(f, 8);
+  const now = Date.now();
+
+  const first = await booking.holdSweep(f.db, f.biz, { send: NOTICE_FAIL, now });
+  assert.equal(first.notified.length, 0);
+  let row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.status, 'pending', 'no notice means no release');
+  assert.equal(row.hold_notice_attempts, 1);
+  assert.equal(row.hold_notice_error, 'no_template');
+  assert.ok(row.hold_notice_next_at, 'the next attempt is scheduled, not immediate');
+
+  // A minute later the sweep must not hammer the provider again.
+  const second = await booking.holdSweep(f.db, f.biz, { send: NOTICE_FAIL, now: now + 60 * 1000 });
+  row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.hold_notice_attempts, 1);
+  assert.equal(second.kept.length, 1);
+  assert.equal(second.kept[0].waiting, true);
+
+  // Once the backoff has passed it tries again.
+  const third = await booking.holdSweep(f.db, f.biz, { send: NOTICE_FAIL, now: now + 6 * 60 * 1000 });
+  assert.equal(third.notified.length, 0);
+  row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.hold_notice_attempts, 2);
+});
+
+test('after the last attempt the desk sees a problem instead of a quiet loop', async () => {
+  const f = fixture('nt2');
+  const id = agedHold(f, 20, '14:00');
+  let now = Date.now();
+  for (let i = 0; i < booking.NOTICE_MAX_ATTEMPTS; i += 1) {
+    await booking.holdSweep(f.db, f.biz, { send: async () => ({ ok: false, error: 'network down' }), now });
+    now += 10 * 60 * 60 * 1000;
+  }
+  const row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.hold_notice_attempts, booking.NOTICE_MAX_ATTEMPTS);
+  assert.equal(row.status, 'pending', 'the hold is still kept');
+  assert.equal(row.hold_notice_next_at, null, 'nothing is scheduled after giving up');
+
+  const again = await booking.holdSweep(f.db, f.biz, { send: async () => ({ ok: false, error: 'network down' }), now });
+  assert.equal(again.notified.length + again.released.length, 0);
+  assert.equal(f.db.prepare('SELECT hold_notice_attempts a FROM bookings WHERE id = ?').get(id).a, booking.NOTICE_MAX_ATTEMPTS);
+  const raised = f.db.prepare('SELECT * FROM notifications WHERE dedupe_key = ?').get('hold-notice-gaveup:' + id);
+  assert.ok(raised, 'the desk is told a person has to step in');
+  assert.match(raised.title, /يحتاج تدخّل/);
+});
+
+test('a retry from the row sends once, and the release can go through after it', async () => {
+  const f = fixture('nt3');
+  const id = agedHold(f, 13, '15:00');
+  await booking.holdSweep(f.db, f.biz, { send: NOTICE_FAIL, now: Date.now() });
+  assert.equal(f.db.prepare('SELECT hold_notice_attempts a FROM bookings WHERE id = ?').get(id).a, 1);
+
+  const retry = await booking.sendHoldNotice(f.db, { businessId: f.biz, bookingId: id, send: NOTICE_OK });
+  assert.equal(retry.ok, true);
+  let row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.ok(row.hold_notice_at, 'the patient was told');
+  assert.equal(row.hold_notice_error, null);
+  assert.equal(row.hold_notice_next_at, null);
+
+  // Pressing it again does not send a second message.
+  const twice = await booking.sendHoldNotice(f.db, {
+    businessId: f.biz, bookingId: id,
+    send: async () => { throw new Error('a second notice must not be sent'); },
+  });
+  assert.equal(twice.already, true);
+
+  // Now, and only now, the deadline can let the slot go, once.
+  const sweep = await booking.holdSweep(f.db, f.biz, { send: NOTICE_OK, now: Date.now() });
+  assert.deepEqual(sweep.released, [id]);
+  row = f.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  assert.equal(row.status, 'released');
+  assert.ok(row.released_reason);
+  const second = await booking.holdSweep(f.db, f.biz, { send: NOTICE_OK, now: Date.now() });
+  assert.equal(second.released.length, 0, 'a released hold is not released twice');
+});
+
+test('a clinic cannot retry the notice on another clinic booking', async () => {
+  const f = fixture('nt4');
+  const id = agedHold(f, 8, '16:00');
+  const otherBiz = f.db.prepare(
+    `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
+     VALUES ('عيادة ثانية', 'p1-other', 'الرياض', '0112345679', '966501234568', ?, 'SAR', 'BS-810099', 'سارة')`
+  ).run(TZ).lastInsertRowid;
+  const out = await booking.sendHoldNotice(f.db, { businessId: otherBiz, bookingId: id, send: NOTICE_OK });
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'not_yours');
+});

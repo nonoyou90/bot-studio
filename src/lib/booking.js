@@ -459,6 +459,78 @@ async function releaseHold(db, opts) {
   return { ok: true, booking: released, sent, recovery };
 }
 
+// The patient notice can fail for reasons the clinic cannot see: no approved
+// template, a provider that is down. It gets its own bookkeeping on the booking
+// and its own backoff, so a dead provider is not hammered every cycle and a
+// notice that keeps failing turns into a visible problem instead of a quiet
+// loop. The order never changes: no release until the patient has been told.
+const NOTICE_BACKOFF_MIN = [5, 15, 45, 120, 360];
+const NOTICE_MAX_ATTEMPTS = NOTICE_BACKOFF_MIN.length;
+
+function stampUtc(ms) {
+  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function noticeState(row, nowMs) {
+  const now = nowMs == null ? Date.now() : Number(nowMs);
+  const attempts = Number((row && row.hold_notice_attempts) || 0);
+  const error = (row && row.hold_notice_error) || null;
+  const told = Boolean(row && row.hold_notice_at);
+  const at = row && row.hold_notice_next_at
+    ? Date.parse(String(row.hold_notice_next_at).replace(' ', 'T') + 'Z')
+    : NaN;
+  const gaveUp = !told && attempts >= NOTICE_MAX_ATTEMPTS;
+  const waiting = !told && !gaveUp && Number.isFinite(at) && at > now;
+  return {
+    told,
+    attempts,
+    error,
+    gaveUp,
+    waiting,
+    nextAt: Number.isFinite(at) ? at : null,
+    due: !told && !gaveUp && !waiting,
+  };
+}
+
+// One attempt, and everything that attempt has to leave behind.
+async function sendHoldNotice(db, opts) {
+  const o = opts || {};
+  const nowMs = o.now == null ? Date.now() : Number(o.now);
+  const row = o.row || db.prepare('SELECT * FROM bookings WHERE id = ?').get(o.bookingId);
+  if (!row) return { ok: false, error: 'not_found' };
+  if (o.businessId && row.business_id !== Number(o.businessId)) return { ok: false, error: 'not_yours' };
+  if (row.status !== HELD) return { ok: false, error: 'not_pending' };
+  if (row.hold_notice_at) return { ok: true, already: true, attempts: Number(row.hold_notice_attempts || 0) };
+  const hours = o.hours == null ? holdPolicy(db, row.business_id).hours : Number(o.hours);
+  const attempts = Number(row.hold_notice_attempts || 0) + 1;
+  const sent = await sendPatientNotice(db, row.business_id, row.patient_phone, holdNoticeText(db, row, hours),
+    [row.patient_name || '', clinicName(db, row.business_id), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
+  const slot = `${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`;
+  if (sent && sent.ok) {
+    db.prepare(`UPDATE bookings SET hold_notice_at = datetime('now'), hold_notice_attempts = ?,
+                hold_notice_error = NULL, hold_notice_next_at = NULL WHERE id = ?`).run(attempts, row.id);
+    return { ok: true, attempts };
+  }
+  const why = (sent && sent.error) || 'unknown';
+  const gaveUp = attempts >= NOTICE_MAX_ATTEMPTS;
+  const delay = NOTICE_BACKOFF_MIN[Math.min(attempts - 1, NOTICE_BACKOFF_MIN.length - 1)];
+  const nextAt = gaveUp ? null : stampUtc(nowMs + delay * 60000);
+  db.prepare('UPDATE bookings SET hold_notice_attempts = ?, hold_notice_error = ?, hold_notice_next_at = ? WHERE id = ?')
+    .run(attempts, String(why).slice(0, 200), nextAt, row.id);
+  notifications.emit(db, row.business_id, {
+    kind: 'booking',
+    title: gaveUp ? 'ما قدرنا نبلّغ المريض — يحتاج تدخّل' : 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
+    body: gaveUp
+      ? `${row.patient_name} — ${slot} · تعذّر الإبلاغ ${attempts} مرات (آخر سبب: ${why}) · الحجز باقٍ وما ينفك، ويلزم اتصال من الاستقبال`
+      : `${row.patient_name} — ${slot} · السبب: ${why} · بنحاول مرة ثانية بعد ${delay} دقيقة، والحجز باقٍ لين يوصل للمريض خبر`,
+    entityType: 'booking',
+    entityId: row.id,
+    href: '/bookings?status=pending',
+    patientName: row.patient_name,
+  }, { dedupeKey: (gaveUp ? 'hold-notice-gaveup:' : 'hold-notice-fail:') + row.id });
+  return { ok: false, error: why, attempts, gaveUp, nextAt };
+}
+
 async function holdSweep(db, businessId, opts) {
   const o = opts || {};
   const nowMs = o.now == null ? Date.now() : Number(o.now);
@@ -489,27 +561,19 @@ async function holdSweep(db, businessId, opts) {
       db.prepare("UPDATE bookings SET hold_warned_at = datetime('now') WHERE id = ?").run(row.id);
       out.warned.push(row.id);
     }
-    // 2. the patient is told before anything is let go.
+    // 2. the patient is told before anything is let go. A failed attempt is
+    // recorded on the booking, retried on a backoff, and after the last attempt
+    // it stays a problem the desk can see, never a quiet loop.
     let noticed = Boolean(row.hold_notice_at);
     if (!noticed) {
-      const sent = await sendPatientNotice(db, businessId, row.patient_phone, holdNoticeText(db, row, policy.hours),
-        [row.patient_name || '', clinicName(db, businessId), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
-      if (sent && sent.ok) {
-        db.prepare("UPDATE bookings SET hold_notice_at = datetime('now') WHERE id = ?").run(row.id);
-        noticed = true;
-        out.notified.push(row.id);
+      const st = noticeState(row, nowMs);
+      if (st.due) {
+        const sent = await sendHoldNotice(db, { businessId, row, hours: policy.hours, send: o.send, now: nowMs });
+        noticed = Boolean(sent.ok);
+        if (noticed) out.notified.push(row.id);
+        else out.kept.push({ id: row.id, reason: sent.error, attempts: sent.attempts, gaveUp: Boolean(sent.gaveUp) });
       } else {
-        const why = (sent && sent.error) || 'unknown';
-        notifications.emit(db, businessId, {
-          kind: 'booking',
-          title: 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
-          body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · السبب: ${why} · الحجز باقٍ وما ينفك لين يوصل للمريض خبر`,
-          entityType: 'booking',
-          entityId: row.id,
-          href: '/bookings?status=pending',
-          patientName: row.patient_name,
-        }, { dedupeKey: 'hold-notice-fail:' + row.id });
-        out.kept.push({ id: row.id, reason: why });
+        out.kept.push({ id: row.id, reason: st.error || 'waiting', attempts: st.attempts, gaveUp: st.gaveUp, waiting: st.waiting });
       }
     }
     // 3. and only then, if the clinic said so, the slot goes back.
@@ -650,6 +714,6 @@ module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
-  holdSweep, holdPolicy, releaseHold, slotBlockedReason, affectedBookings, warnAffectedBookings,
+  holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, slotBlockedReason, affectedBookings, warnAffectedBookings,
   HELD,
 };

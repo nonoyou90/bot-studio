@@ -43,12 +43,33 @@ function waNumber(phone, biz) {
   return digits;
 }
 
+// The reason a notice failed, said the way the desk can act on it.
+function noticeErrorAr(err) {
+  const k = String(err || '');
+  if (k === 'no_template') return 'ما فيه قالب واتساب معتمد للإشعار';
+  if (/network|ECONN|timeout|fetch/i.test(k)) return 'الاتصال بخدمة واتساب ما استجاب';
+  if (/not open|closed/i.test(k)) return 'المحادثة مسكّرة';
+  return 'تعذّر الإرسال';
+}
+
 // One held booking, as the morning shift needs it: who, what, when, and the
 // three things they will actually do with it.
 function heldRow(db, b, biz, opts) {
   const digits = waNumber(b.patient_phone, biz);
   const session = booking.findSession(db, b.business_id, b.patient_phone);
   const made = opts && opts.at ? opts.at(b.created_at) : '';
+  // A patient who was never told is the receptionist's problem, so it sits on
+  // the row with its reason and a way to try again, not only in the bell.
+  const notice = booking.noticeState(b);
+  const noticeLine = notice.told || notice.attempts === 0 ? '' : `<div class="held-notice">
+        <span>${notice.gaveUp
+          ? `<b>ما وصل المريض خبر الحجز</b> · تعذّر الإبلاغ ${e(String(notice.attempts))} مرات${notice.error ? ' · ' + e(noticeErrorAr(notice.error)) : ''}`
+          : `<b>ما وصل المريض خبر الحجز بعد</b> · محاولة ${e(String(notice.attempts))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))}${notice.error ? ' · ' + e(noticeErrorAr(notice.error)) : ''}`}</span>
+        <form method="post" action="/bookings/${b.id}/notice">
+          <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
+          <button class="btn btn-sm btn-ghost" type="submit">أرسل التنبيه مرة ثانية</button>
+        </form>
+      </div>`;
   return `<article class="held-row">
     <div class="held-main">
       <div class="held-top"><b>${e(b.patient_name)}</b><span class="chip warn"><span class="d"></span>بحاجة تأكيد</span>${made ? `<small>${e(made)}</small>` : ''}</div>
@@ -58,6 +79,7 @@ function heldRow(db, b, biz, opts) {
         <span>${e(b.doctor_name || '')}</span><span class="sep">·</span>
         <span dir="ltr">${e(b.patient_phone)}</span>
       </div>
+      ${noticeLine}
     </div>
     <div class="held-acts">
       ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">المحادثة</a>` : ''}
@@ -388,6 +410,25 @@ router.post('/:id/confirm', async (req, res) => {
 
 // Letting a hold go is a decision, not an expiry: the reason is required, the
 // person who made it is recorded, the patient is told, and the slot goes back.
+router.post('/:id/notice', async (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  const back = String(req.body.back || '/bookings');
+  const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
+  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', 'هذا الحجز ليس لعيادتك.');
+  const out = await booking.sendHoldNotice(db, { businessId: row.business_id, bookingId: id, by: scope.name || 'الاستقبال' });
+  if (!out.ok) {
+    if (out.error === 'not_pending') return backTo('err', 'هذا الحجز ما هو معلّق، ما ينفع نرسل له تنبيه.');
+    if (out.error === 'not_found' || out.error === 'not_yours') return backTo('err', 'ما فيه حجز بهذا الرقم.');
+    return backTo('err', `ما وصل التنبيه للمريض (محاولة ${out.attempts} من ${booking.NOTICE_MAX_ATTEMPTS}). تحقق من الرقم أو راسله من المحادثة.`);
+  }
+  return backTo('ok', out.already ? 'المريض وصله خبر الحجز من قبل.' : 'وصل المريض تنبيه الحجز.');
+});
+
 router.post('/:id/release', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);

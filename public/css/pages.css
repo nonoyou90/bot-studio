@@ -951,3 +951,13 @@ body.chat-body .chips { flex: 0 0 auto; }
 .row-acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .row-acts form { margin: 0; }
 .held-acts form { margin: 0; }
+/* The patient was never told. The row says so, with the reason, the attempt it
+   is on, and the way to try again from here: the bell is not where the work is. */
+.held-notice {
+  display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
+  margin-top: 2px; padding: 5px 9px; border-radius: 6px;
+  background: var(--warn-soft); border: 1px solid var(--warn-line);
+  color: var(--warn); font-size: var(--fs-xs);
+}
+.held-notice b { font-weight: 600; }
+.held-notice form { margin: 0; }

@@ -812,6 +812,13 @@ function migrate(db) {
   // the patient's slot disappears and nobody can answer for it.
   add('bookings', 'hold_warned_at', 'hold_warned_at TEXT');
   add('bookings', 'hold_notice_at', 'hold_notice_at TEXT');
+  // The notice is the one step that fails for reasons the clinic cannot see.
+  // Its attempts, its last error and the time of the next try live on the row,
+  // so the held card can say what happened instead of the bell being the only
+  // place that knows.
+  add('bookings', 'hold_notice_attempts', 'hold_notice_attempts INTEGER NOT NULL DEFAULT 0');
+  add('bookings', 'hold_notice_error', 'hold_notice_error TEXT');
+  add('bookings', 'hold_notice_next_at', 'hold_notice_next_at TEXT');
   add('bookings', 'released_at', 'released_at TEXT');
   add('bookings', 'released_by', 'released_by TEXT');
   add('bookings', 'released_reason', 'released_reason TEXT');
