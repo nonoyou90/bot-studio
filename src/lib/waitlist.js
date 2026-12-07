@@ -9,9 +9,9 @@ const crm = require('./crm');
 const optout = require('./optout');
 const booking = require('./booking');
 const notifications = require('./notifications');
-const { formatDateAr, formatTimeAr, normalizeArabic, AR_WEEKDAYS } = require('./time');
+const { formatDateAr, formatTimeAr, normalizeArabic, normalizeDigits, AR_WEEKDAYS, weekdayOf, toMinutes, weekdayFromText } = require('./time');
 
-const DEFAULT_OFFER_MINUTES = 30;
+const DEFAULT_OFFER_MINUTES = 15;
 const BATCH = 3; // offers sent per freed slot at a time
 const MAX_DECLINES = 2;
 const STATE_LABEL = {
@@ -187,6 +187,78 @@ function offeredThisSlot(db, doctorId, startAt) {
 // Who could take this slot: waiting, not opted out, not offered anything today,
 // has not declined twice, and (when the entry names a service or doctor) it is
 // the same one.
+
+/* ---------------- what the patient actually asked for ----------------
+   The entry keeps the patient's own words about when they can come. Offering a
+   slot outside them is not an offer, it is a phone call they have to turn down,
+   so the words are read before the offer is made. Text we cannot read is left
+   as no constraint: a patient is never dropped for writing "أي وقت يناسب". */
+const DAY_PARTS = [
+  // "بعد العصر" is the evening, not the afternoon: it is the common way a
+  // patient says "any time after four".
+  { re: /بعد العصر/, from: 16 * 60, to: 24 * 60 },
+  { re: /صبح|صباح/, from: 5 * 60, to: 12 * 60 },
+  { re: /ظهر/, from: 11 * 60, to: 15 * 60 },
+  { re: /عصر|بعد الظهر/, from: 12 * 60, to: 17 * 60 },
+  { re: /مساء|مغرب|ليل|عشاء/, from: 16 * 60, to: 24 * 60 },
+];
+
+function preferredDayNumbers(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const found = new Set();
+  for (const part of raw.split(/[،,\/\s]+/)) {
+    const day = weekdayFromText(part);
+    if (day != null) found.add(day);
+  }
+  if (!found.size) {
+    const whole = weekdayFromText(raw);
+    if (whole != null) found.add(whole);
+  }
+  // "1، 3" or "٠ و ٢": a weekday number typed instead of a name.
+  for (const digit of normalizeDigits(raw).match(/\d/g) || []) {
+    const n = Number(digit);
+    if (n >= 0 && n <= 6) found.add(n);
+  }
+  return found.size ? found : null;
+}
+
+function preferredWindow(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const norm = normalizeDigits(normalizeArabic(raw));
+  const range = /(\d{1,2})(?::(\d{2}))?\s*(?:-|–|—|الى|إلى|لحد)\s*(\d{1,2})(?::(\d{2}))?/.exec(norm);
+  if (range) {
+    const from = Number(range[1]) * 60 + Number(range[2] || 0);
+    const to = Number(range[3]) * 60 + Number(range[4] || 0);
+    if (to > from) return { from, to };
+  }
+  const single = /(\d{1,2})(?::(\d{2}))?/.exec(norm);
+  if (single) {
+    const at = Number(single[1]) * 60 + Number(single[2] || 0);
+    // "around nine" is the honest reading of a single number.
+    return { from: Math.max(0, at - 60), to: Math.min(24 * 60, at + 60) };
+  }
+  for (const part of DAY_PARTS) {
+    if (part.re.test(norm)) return { from: part.from, to: part.to };
+  }
+  return null;
+}
+
+function matchesPreferences(entry, slot) {
+  const days = preferredDayNumbers(entry.preferred_days);
+  if (days) {
+    const day = Number(weekdayOf(String(slot.startAt).slice(0, 10)));
+    if (!days.has(day)) return false;
+  }
+  const win = preferredWindow(entry.preferred_times) || preferredWindow(entry.preferred_days);
+  if (win) {
+    const minutes = toMinutes(String(slot.startAt).slice(11, 16));
+    if (minutes == null || minutes < win.from || minutes >= win.to) return false;
+  }
+  return true;
+}
+
 function candidatesFor(db, businessId, slot, options) {
   const opts = options || {};
   const alreadyOffered = offeredThisSlot(db, slot.doctorId, slot.startAt);
@@ -197,6 +269,8 @@ function candidatesFor(db, businessId, slot, options) {
   return rows.filter((row) => {
     if (row.service_id && slot.serviceId && row.service_id !== slot.serviceId) return false;
     if (row.doctor_id && slot.doctorId && row.doctor_id !== slot.doctorId) return false;
+    // The days and times the patient named come before anything else.
+    if (!matchesPreferences(row, slot)) return false;
     if (alreadyOffered.has(row.phone_key)) return false;
     if (opts.excludePhoneKey && row.phone_key === opts.excludePhoneKey) return false;
     if (optout.isOptedOut(db, businessId, row.patient_phone)) return false;
@@ -345,6 +419,9 @@ function confirmOffer(db, businessId, offerId, options) {
       source: 'waitlist',
       notes: 'من قائمة الانتظار',
       nowOverride: opts.nowOverride,
+      // The same rule as an overnight booking: a yes outside business hours is
+      // a hold the morning shift closes, not a promise nobody is there to keep.
+      hold: booking.closedNow(db, businessId),
     });
     if (!created.ok) {
       db.prepare("UPDATE waitlist_offers SET state = 'superseded', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
@@ -366,7 +443,7 @@ function confirmOffer(db, businessId, offerId, options) {
     ).run(created.booking.id, offer.id);
     db.prepare("UPDATE waitlist SET state = 'booked', updated_at = datetime('now') WHERE id = ?").run(offer.waitlist_id);
     const losers = supersedeOthers(db, offer);
-    return { ok: true, offer, booking: created.booking, service: created.service, doctor: created.doctor, losers };
+    return { ok: true, offer, booking: created.booking, service: created.service, doctor: created.doctor, losers, held: Boolean(created.held) };
   });
   return run();
 }
@@ -510,6 +587,20 @@ function handleReply(db, businessId, phone, text, options) {
     return { handled: true, kind: 'failed', replies: ['الموعد انحجز قبلنا. بنعرض عليك موعد ثاني قريب إن شاء الله.'], result };
   }
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  if (result.held) {
+    return {
+      handled: true,
+      kind: 'confirmed',
+      replies: [
+        'تم حفظ الموعد لك ✓\n' +
+        'الخدمة: ' + result.service.name + '\n' +
+        'الدكتور: ' + result.doctor.name + '\n' +
+        'الموعد: ' + slotLabel(result.booking.start_at) + '\n' +
+        'العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.',
+      ],
+      result,
+    };
+  }
   const replies = [
     'تم حجز الموعد ✓\n' +
     'الخدمة: ' + result.service.name + '\n' +

@@ -811,7 +811,11 @@ function migrate(db) {
   add('campaign_targets', 'phone_key', 'phone_key TEXT');
 
   // the smart waitlist: how long an offer stays open
-  add('businesses', 'waitlist_offer_minutes', 'waitlist_offer_minutes INTEGER NOT NULL DEFAULT 30');
+  const hadOfferMinutes = columns('businesses').includes('waitlist_offer_minutes');
+  add('businesses', 'waitlist_offer_minutes', 'waitlist_offer_minutes INTEGER NOT NULL DEFAULT 15');
+  // Fifteen minutes is the number the clinic was told. Anything still on the old
+  // default moves with it; a clinic that picked its own number keeps it.
+  if (hadOfferMinutes) db.prepare('UPDATE businesses SET waitlist_offer_minutes = 15 WHERE waitlist_offer_minutes = 30').run();
   add('businesses', 'waitlist_enabled', 'waitlist_enabled INTEGER NOT NULL DEFAULT 1');
 
   // the structured handoff card the staff reads at the top of a conversation

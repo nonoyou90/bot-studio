@@ -57,7 +57,7 @@ test('a cancelled slot is offered to the waiting patients, oldest first', () => 
   assert.equal(offers.length, 2, 'every waiting patient in the batch gets the offer');
   assert.match(offers[0].message, /سارة/, 'the oldest patient is first');
   assert.match(offers[0].message, /1/, 'the message says how to confirm');
-  assert.match(offers[0].message, /30 دقيقة/, 'the offer says how long it stays open');
+  assert.match(offers[0].message, /15 دقيقة/, 'the offer says how long it stays open');
 
   const entries = waitlist.listEntries(db, c.id);
   assert.deepEqual(entries.map((row) => row.state), ['offered', 'offered']);
