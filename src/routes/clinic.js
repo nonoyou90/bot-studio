@@ -678,7 +678,7 @@ router.get('/bookings', (req, res) => {
         <div class="fld"><label>الخدمة</label><select class="in" name="service_id">${platform.services(db, biz.id).filter((row) => row.active).map((row) => `<option value="${e(String(row.id))}">${e(row.name)}</option>`).join('')}</select></div>
         <div class="fld"><label>الطبيب</label><select class="in" name="doctor_id">${db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(biz.id).map((row) => `<option value="${e(String(row.id))}">${e(row.name)}</option>`).join('')}</select></div>
         <div class="fld"><label>التاريخ</label><input class="in" type="date" name="date" value="${e(today)}"></div>
-        <div class="fld"><label>الوقت</label><input class="in" type="time" name="time" value="18:00"></div>
+        <div class="fld"><label>الوقت</label>${timeAr('time', '18:00')}</div>
       </div></div>
       <div class="pager"><button class="btn btn-sm" type="submit">حفظ الحجز</button><a class="btn btn-sm btn-ghost" href="/clinic/bookings">إلغاء</a></div>
     </form>` : '';
