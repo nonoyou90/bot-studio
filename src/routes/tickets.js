@@ -114,6 +114,7 @@ router.get('/', (req, res) => {
           <div class="kvl"><span>آخر تحديث</span><b>${e(staff.agoLabel(current.updated_at))}</b></div>
         </div>
       </div>
+      <script>var tb=document.querySelector('.thread-box');if(tb)tb.scrollTop=tb.scrollHeight;</script>
     </section>`;
   }
 

@@ -323,7 +323,7 @@
 .modal-f .sp { margin-inline-start: auto; display: flex; gap: 8px; }
 
 /* --- a message thread inside a page (support tickets) ------------------- */
-.thread-box { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; overflow: auto; justify-content: flex-end; }
+.thread-box { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; overflow: auto; justify-content: flex-start; }
 .thread-box .msg { max-width: 88%; }
 .thread-box .msg.out { align-self: flex-end; background: var(--accent-soft-2); border-color: var(--accent-line); }
 .thread-box .msg.in { align-self: flex-start; }
