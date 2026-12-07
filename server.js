@@ -69,70 +69,11 @@ app.get('/sw.js', (req, res) => {
 });
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 
-/* ---------------- landing ---------------- */
+/* ---------------- the public site ---------------- */
 
-app.get('/', (req, res) => {
-  const db = getDb();
-  const clinics = db.prepare('SELECT * FROM businesses ORDER BY id').all();
-  res.send(`<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bot Studio — بوت واتساب للعيادات الخليجية</title>
-<link rel="stylesheet" href="/assets/style.css">
-<script>try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
-</head>
-<body>
-<div class="landing">
-  <div class="landing-top">
-    <a class="landing-brand" href="/">
-      <span class="rail-mark">BS</span>
-      <span><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
-    </a>
-    <a class="btn btn-sm btn-ghost" href="/inbox/login">دخول العيادة</a>
-  </div>
-  <div class="landing-hero">
-    <span class="pill">النسخة الثانية · عربي RTL من الأساس</span>
-    <h1>بوت واتساب عربي يحجز المواعيد<br>ويعرف أسعار عيادتك</h1>
-    <p>منصة واحدة، منها تنشئ بوت جاهز لكل عيادة: خدمات بأسعارها، دكاترة بأوقات دوامهم، ومواعيد حقيقية بدون حجز مزدوج. بلا دفع، وبلا كارت، عشان تجربه قبل ما تشتري.</p>
-    <div class="btn-row" style="margin-top:6px">
-      <a class="btn" href="/demo">العرض التجريبي</a>
-      <a class="btn btn-ghost" href="/admin">لوحة المالك</a>
-    </div>
-  </div>
-
-  <div class="landing-cards">
-    <div class="landing-card">
-      <h3>لوحة المالك</h3>
-      <p>أنشئ عيادة، أضف خدماتها وأسعارها ودكاترتها، وشغّل البوت أو أوقفه.</p>
-      <a class="btn btn-sm" href="/admin">افتح لوحة المالك</a>
-    </div>
-    <div class="landing-card">
-      <h3>بوابة العميل</h3>
-      <p>صاحب العيادة يدخل بالرقم التسلسلي، يعدّل الأسعار والدوام والإجازات ويشوف الحجوزات والإيراد المتوقع.</p>
-      <a class="btn btn-sm btn-ghost" href="/portal">افتح البوابة</a>
-    </div>
-    <div class="landing-card">
-      <h3>محادثة الواتساب</h3>
-      <p>نفس شكل الواتساب، بلهجة خليجية: يسأل عن السعر، يحجز موعد، ولو احتاج شي يحوّل لموظف.</p>
-      <a class="btn btn-sm btn-ghost" href="/demo">جرّبها الآن</a>
-    </div>
-  </div>
-
-  <div class="feature-list">
-    <div class="feature"><strong>أسعار من قاعدة البيانات</strong>البوت يجاوب سعر كل خدمة من اللي مسجّل عندك، مش من كلام محفوظ.</div>
-    <div class="feature"><strong>مواعيد حقيقية</strong>المواعيد تتحسب من دوام الدكتور ومدة الخدمة، والوقت المحجوز يختفي فورًا.</div>
-    <div class="feature"><strong>بدون حجز مزدوج</strong>قاعدة البيانات نفسها ترفض أي حجز على نفس الوقت لنفس الدكتور.</div>
-    <div class="feature"><strong>أيام إجازة</strong>أي يوم إجازة للعيادة أو لدكتور معيّن يتقفل تلقائيًا.</div>
-    <div class="feature"><strong>تحويل لموظف</strong>لما العميل يطلب موظف، يوصلك طلب فيه آخر الرسائل وأرقام التواصل.</div>
-    <div class="feature"><strong>جاهز للتوسع</strong>كل عيادة معزولة عن الثانية، وكل شي محفوظ في SQLite على جهازك.</div>
-  </div>
-  <p class="landing-foot">كل البيانات محلية على جهازك · لا يحتاج إنترنت · ${clinics.length} عيادة مسجلة</p>
-</div>
-</body>
-</html>`);
-});
+// Everything a clinic reads before it ever sees the panel. The pages live in
+// src/routes/site.js and share the marketing shell in src/views/site.js.
+app.use('/', require('./src/routes/site'));
 
 /* ---------------- chat page: the owner's preview ---------------- */
 
@@ -305,6 +246,7 @@ app.use('/inbox', require('./src/routes/inbox'));
 app.use('/businesses', require('./src/routes/businesses'));
 app.use('/review', require('./src/routes/review'));
 app.use('/tickets', require('./src/routes/tickets'));
+app.use('/leads', require('./src/routes/leads'));
 app.use('/analytics', require('./src/routes/analytics'));
 app.use('/serials', require('./src/routes/serials'));
 app.use('/activate', require('./src/routes/activate'));

@@ -724,6 +724,20 @@ CREATE TABLE IF NOT EXISTS mail_queue (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_mail_queue_due ON mail_queue(state, due_at);
+-- Requests from the public site: a clinic that filled the form on /start.
+-- It is a lead, not a tenant. Nothing is created until the owner calls them.
+CREATE TABLE IF NOT EXISTS site_leads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_name TEXT NOT NULL,
+  city TEXT,
+  phone TEXT NOT NULL,
+  need TEXT,
+  page TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_site_leads ON site_leads(status, created_at);
 `;
 
 function migrate(db) {

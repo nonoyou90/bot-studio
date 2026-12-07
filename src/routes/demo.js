@@ -163,6 +163,7 @@ function page(db, req, message) {
       كل شي تشوفه هنا تجريبي، وما فيه أي بيانات مريض حقيقي. البوت اللي تكلّمه هو نفس محرك البوت اللي يشتغل على الواتساب.</p>
     </div>
     <div class="demo-head-actions">
+      <a class="btn btn-sm" href="/start">أبغى بوت لعيادتي</a>
       <a class="btn btn-sm btn-ghost" href="/">الرئيسية</a>
       <form method="post" action="/demo/reset" onsubmit="return confirm('نصفّر البيانات التجريبية ونرجعها من جديد؟');">
         <button class="btn btn-sm btn-danger-ghost" type="submit">تصفير البيانات التجريبية</button>

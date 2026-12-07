@@ -11,6 +11,7 @@ function ownerNav(active, extra) {
     navLink('/bookings', 'الحجوزات', active === 'bookings', ICON.book),
     navLink('/review', 'طلبات المراجعة', active === 'review', ICON.panel),
     navLink('/tickets', 'تذاكر الدعم', active === 'tickets', ICON.mail),
+  navLink('/leads', 'طلبات الموقع', active === 'leads', ICON.users),
     navLink('/analytics', 'التحليلات', active === 'analytics', ICON.chart),
     navLink('/inbox', 'المحادثات', active === 'inbox', ICON.chat),
     navLink('/customers', 'المرضى', active === 'customers', ICON.users),
