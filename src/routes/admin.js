@@ -2,7 +2,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
-const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON } = require('../views/layout');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 
@@ -136,6 +136,22 @@ router.use(requireAdmin);
 
 router.get('/', (req, res) => {
   const db = getDb();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const shift = (iso, n) => {
+    const d = new Date(iso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const span = (n) => {
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) out.push(shift(today, -i));
+    return out;
+  };
+  const days = [7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
+  const week = span(7);
+  const range = span(days);
+  const one = (sql, ...params) => db.prepare(sql).get(...params).c;
+
   const clinics = db.prepare(
     `SELECT b.*,
        (SELECT COUNT(*) FROM services s WHERE s.business_id = b.id) AS services_count,
@@ -143,12 +159,203 @@ router.get('/', (req, res) => {
        (SELECT COUNT(*) FROM bookings bk WHERE bk.business_id = b.id) AS bookings_count
      FROM businesses b ORDER BY b.id DESC`
   ).all();
-  const totals = {
-    clinics: clinics.length,
-    bookings: db.prepare('SELECT COUNT(*) c FROM bookings').get().c,
-    handoffs: db.prepare("SELECT COUNT(*) c FROM handoffs WHERE status = 'open'").get().c,
-    services: db.prepare('SELECT COUNT(*) c FROM services').get().c,
+
+  const activeClinics = clinics.filter((c) => c.bot_enabled).length;
+  const newThisWeek = clinics.filter((c) => String(c.created_at || '').slice(0, 10) > shift(today, -7)).length;
+
+  const convOn = (day) => one('SELECT COUNT(*) c FROM chat_sessions WHERE substr(updated_at, 1, 10) = ?', day);
+  const bookOn = (day) => one(
+    "SELECT COUNT(*) c FROM bookings WHERE substr(start_at, 1, 10) = ? AND status NOT IN ('cancelled','canceled','no_show','noshow')",
+    day
+  );
+  const convWeek = week.map(convOn);
+  const bookWeek = week.map(bookOn);
+  const convToday = convWeek[convWeek.length - 1];
+  const bookToday = bookWeek[bookWeek.length - 1];
+  const convSeries = range.map((day) => ({ day, value: convOn(day) }));
+
+  const revenueToday = db.prepare(
+    `SELECT COALESCE(SUM(s.price), 0) AS v FROM bookings b JOIN services s ON s.id = b.service_id
+      WHERE substr(b.start_at, 1, 10) = ? AND b.status NOT IN ('cancelled','canceled','no_show','noshow')`
+  ).get(today).v;
+
+  const connectedIds = new Set(db.prepare(
+    "SELECT DISTINCT business_id FROM channels WHERE kind = 'whatsapp' AND status = 'connected'"
+  ).all().map((row) => row.business_id));
+  const healthy = clinics.filter((c) => c.bot_enabled && connectedIds.has(c.id)).length;
+  const healthPct = clinics.length ? Math.round((healthy / clinics.length) * 1000) / 10 : 0;
+  const unhealthy = clinics.length - healthy;
+
+  const needsSessions = one("SELECT COUNT(*) c FROM chat_sessions WHERE status = 'needs'");
+  const openTickets = one("SELECT COUNT(*) c FROM tickets WHERE status = 'open'");
+  const pendingReview = one("SELECT COUNT(*) c FROM review_requests WHERE status = 'pending'");
+  const openHandoffs = one("SELECT COUNT(*) c FROM handoffs WHERE status = 'open'");
+
+  // A delta is drawn only when there is a yesterday to compare against.
+  const deltaOf = (series) => {
+    const last = series[series.length - 1] || 0;
+    const prev = series[series.length - 2] || 0;
+    if (!prev && !last) return { text: 'بلا تغيير', tone: 'flat' };
+    if (!prev) return { text: 'أول يوم فيه نشاط', tone: 'good' };
+    const pct = Math.round(((last - prev) / prev) * 100);
+    if (!pct) return { text: 'مثل أمس', tone: 'flat' };
+    return { text: (pct > 0 ? '+' : '') + pct + '%', tone: pct > 0 ? 'good' : 'bad' };
   };
+  const money = (n) => new Intl.NumberFormat('en-US').format(Math.round(Number(n) || 0));
+
+  // ---- what just happened, across every clinic ------------------------------
+  const feed = [];
+  db.prepare(
+    `SELECT b.created_at AS ts, b.patient_name AS who, bk.name AS clinic, s.name AS svc, b.status AS st
+       FROM bookings b JOIN businesses bk ON bk.id = b.business_id
+       LEFT JOIN services s ON s.id = b.service_id
+      ORDER BY b.created_at DESC LIMIT 5`
+  ).all().forEach((row) => feed.push({
+    ts: row.ts,
+    icon: 'book',
+    title: 'حجز جديد · ' + row.clinic,
+    sub: (row.who || 'مريض') + (row.svc ? ' · ' + row.svc : ''),
+    pill: row.st === 'pending' ? { text: 'بانتظار التأكيد', tone: 'warn' }
+      : row.st === 'cancelled' || row.st === 'canceled' ? { text: 'ملغى', tone: 'danger' }
+        : { text: 'مؤكد', tone: 'ok' },
+    href: '/bookings',
+  }));
+  db.prepare(
+    `SELECT h.created_at AS ts, h.customer_name AS who, bk.name AS clinic, h.status AS st
+       FROM handoffs h JOIN businesses bk ON bk.id = h.business_id
+      ORDER BY h.created_at DESC LIMIT 4`
+  ).all().forEach((row) => feed.push({
+    ts: row.ts,
+    icon: 'users',
+    title: 'تحويل لموظف · ' + row.clinic,
+    sub: row.who || 'عميل طلب موظف',
+    pill: row.st === 'open' ? { text: 'مفتوح', tone: 'warn' } : { text: 'مغلق', tone: 'muted' },
+    href: '/tickets',
+  }));
+  db.prepare(
+    `SELECT t.created_at AS ts, t.subject AS who, bk.name AS clinic, t.status AS st
+       FROM tickets t JOIN businesses bk ON bk.id = t.business_id
+      ORDER BY t.created_at DESC LIMIT 4`
+  ).all().forEach((row) => feed.push({
+    ts: row.ts,
+    icon: 'mail',
+    title: 'تذكرة دعم · ' + row.clinic,
+    sub: row.who || 'بدون عنوان',
+    pill: row.st === 'open' ? { text: 'جديدة', tone: 'info' } : { text: 'مغلقة', tone: 'muted' },
+    href: '/tickets',
+  }));
+  const activityRows = feed
+    .filter((row) => row.ts)
+    .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
+    .slice(0, 7)
+    .map((row) => Object.assign({}, row, { time: String(row.ts).slice(11, 16) }));
+
+  // ---- the clinics that carry the platform ---------------------------------
+  const topClinics = db.prepare(
+    `SELECT bk.name AS name, bk.city AS city, COUNT(*) AS c
+       FROM chat_sessions s JOIN businesses bk ON bk.id = s.business_id
+      WHERE substr(s.updated_at, 1, 10) >= ?
+      GROUP BY s.business_id ORDER BY c DESC LIMIT 5`
+  ).all(shift(today, -(days - 1))).map((row) => ({
+    label: row.name,
+    value: row.c,
+    note: row.city || '',
+  }));
+
+  const attnRows = [
+    needsSessions ? {
+      n: needsSessions,
+      title: 'محادثات بانتظار موظف',
+      why: 'عميل ينتظر رداً، والبوت وقف عند هذه النقطة.',
+      href: '/inbox',
+    } : null,
+    openHandoffs ? {
+      n: openHandoffs,
+      title: 'طلبات تحويل مفتوحة',
+      why: 'طلب العميل موظفاً، والطلب ما زال مفتوحاً.',
+      href: '/tickets',
+    } : null,
+    openTickets ? {
+      n: openTickets,
+      title: 'تذاكر دعم جديدة',
+      why: 'تذاكر لم يُرد عليها بعد.',
+      href: '/tickets',
+    } : null,
+    pendingReview ? {
+      n: pendingReview,
+      title: 'طلبات تخصيص الردود',
+      why: 'بانتظار موافقتك قبل أن تصل إلى البوت.',
+      href: '/review',
+    } : null,
+    unhealthy ? {
+      n: unhealthy,
+      title: 'عيادات بلا قناة متصلة',
+      why: 'البوت مفعّل، لكن واتساب غير مربوط — لا تصله رسائل.',
+      href: '/businesses',
+    } : null,
+  ].filter(Boolean);
+
+  const seg = `<div class="seg">${[[7, '٧ أيام'], [14, '١٤ يوم'], [30, '٣٠ يوم']].map(([n, label]) => (
+    n === days ? `<b class="on">${label}</b>` : `<a href="/admin?days=${n}">${label}</a>`
+  )).join('')}</div>`;
+
+  const cards = `<div class="stat-cards">
+    ${statCard({
+      label: 'المنشآت النشطة',
+      value: activeClinics,
+      icon: 'home',
+      delta: newThisWeek ? { text: '+' + newThisWeek + ' هذا الأسبوع', tone: 'good' } : null,
+      note: 'من أصل ' + clinics.length + ' منشأة مسجلة',
+    })}
+    ${statCard({
+      label: 'محادثات اليوم',
+      value: convToday,
+      icon: 'chat',
+      liveKey: 'conversations',
+      delta: deltaOf(convWeek),
+      note: 'عبر ' + connectedIds.size + ' قناة متصلة',
+      series: convWeek,
+    })}
+    ${statCard({
+      label: 'حجوزات اليوم',
+      value: bookToday,
+      icon: 'book',
+      liveKey: 'confirmed',
+      delta: deltaOf(bookWeek),
+      note: 'إيراد متوقع ' + money(revenueToday) + ' ر.س',
+      series: bookWeek,
+    })}
+    ${statCard({
+      label: 'صحة البوت',
+      value: healthPct,
+      unit: '%',
+      icon: 'bolt',
+      note: unhealthy ? unhealthy + ' منشأة تحتاج مراجعة' : 'كل المنشآت مربوطة وتعمل',
+    })}
+  </div>`;
+
+  const chartCard = `<section class="card">
+    <div class="card-h"><h3>حجم المحادثات</h3><span class="sub">رسائل واردة يومياً</span>
+      <div class="r">${seg}</div></div>
+    <div class="card-b">${areaChart(convSeries, { label: 'المحادثات في اليوم' })}</div>
+  </section>`;
+
+  const activityCard = `<section class="card">
+    <div class="card-h"><h3>أحدث النشاط</h3><span class="sub">عبر كل المنشآت</span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="/bookings">كل الحجوزات</a></div></div>
+    <div class="card-b">${activity(activityRows)}</div>
+  </section>`;
+
+  const attentionCard = `<section class="card">
+    <div class="card-h"><h3>يحتاج انتباهك</h3><span class="sub">${attnRows.length ? attnRows.length + ' بنود' : 'ما فيه شي معلّق'}</span></div>
+    ${attention(attnRows)}
+    <div class="card-b"><a class="btn btn-sm btn-ghost" href="/pages">فتح قائمة المهام التشغيلية</a></div>
+  </section>`;
+
+  const topCard = `<section class="card">
+    <div class="card-h"><h3>المنشآت الأكثر نشاطاً</h3><span class="sub">آخر ${days} يوم</span></div>
+    <div class="card-b">${bars(topClinics, { note: true })}</div>
+  </section>`;
 
   const rows = clinics.map((c) => `<tr>
     <td><strong>${e(c.name)}</strong><div class="muted">${e(c.city || '')}</div></td>
@@ -169,20 +376,24 @@ router.get('/', (req, res) => {
     active: 'admin',
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
-    actions: `<span class="badge ${llm.getConfig().configured ? 'badge-ok' : 'badge-muted'}">المحرك: ${e(llm.statusLabel())}</span>
+    roleLabel: 'مدير المنصة',
+    actions: `<form class="head-search" method="get" action="/search">
+        <input class="input input-sm" type="search" name="q" placeholder="ابحث عن منشأة، محادثة أو رقم جوال…" aria-label="بحث">
+      </form>
+      <span class="badge ${llm.getConfig().configured ? 'badge-ok' : 'badge-muted'}">المحرك: ${e(llm.statusLabel())}</span>
       <a class="btn btn-ghost" href="/onboarding">تهيئة من موقع عيادة</a>
       <a class="btn" href="/admin/clinics/new">＋ إضافة عيادة</a>`,
     body: `${flash(req)}
-    <div class="stats">
-      ${stat('العيادات', totals.clinics)}
-      ${stat('الحجوزات', totals.bookings)}
-      ${stat('الخدمات المضافة', totals.services)}
-      ${stat('طلبات تحويل مفتوحة', totals.handoffs, 'عملاء طلبوا موظف')}
-    </div>
+    ${cards}
+    ${cols(
+      `${chartCard}${activityCard}`,
+      `${attentionCard}${topCard}`
+    )}
     ${card({
       title: 'العيادات',
       desc: 'اضغط إدارة لتعديل الخدمات والدكاترة والأوقات',
-      body: table(['العيادة', 'الرقم التسلسلي', 'الخدمات', 'الدكاترة', 'الحجوزات', 'البوت', ''], [rows], 'ما فيه عيادات بعد. ابدأ بإضافة عيادة.'),
+      actions: `<a class="btn btn-sm btn-ghost" href="/businesses">كل المنشآت (${clinics.length})</a>`,
+      body: table(['العيادة', 'الرقم التسلسلي', 'الخدمات', 'الدكاترة', 'الحجوزات', 'البوت', ''], [rows.slice(0, 8)], 'ما فيه عيادات بعد. ابدأ بإضافة عيادة.'),
     })}`,
   }));
 });

@@ -122,7 +122,7 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
+function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
   const q = clinic ? '?' + clinic[0] : '';
@@ -171,7 +171,7 @@ ${THEME_SCRIPT}
         <div class="page-head-text">
           <div class="eyebrow">${e(eyebrow || todayEyebrow())}</div>
           <h1>${e(title)}</h1>
-          ${subtitle ? `<p class="page-sub">${e(subtitle)}</p>` : ''}
+          ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>
       </div>
       <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${viewControls()}<button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
@@ -197,6 +197,7 @@ ${THEME_SCRIPT}
   </aside>
 </div>
 <script src="/assets/app.js"></script>
+<script src="/assets/chart.js"></script>
 <script src="/assets/notif.js"></script>
 <script src="/assets/motion.js"></script>
 ${live ? '<script src="/assets/live.js"></script>' : ''}
@@ -418,4 +419,141 @@ function flash(req) {
   </div>`;
 }
 
-module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
+/* ---------------------------------------------------------------------------
+   Direction A components. Built once here so every screen draws the same thing
+   the same way: the stat card, the sparkline with its area and last dot, the
+   line chart with its grid and tooltip, the attention rows, the activity rows
+   and the bar list.
+   --------------------------------------------------------------------------- */
+
+let seq = 0;
+function uid(prefix) { seq += 1; return prefix + seq; }
+
+// A thin line, the area under it fading to nothing, and a dot on the last
+// point. The fill is what makes it read as designed rather than charted.
+function spark(series, opts) {
+  const nums = (series || []).map((v) => (v == null ? 0 : Number(v)));
+  if (nums.length < 2) return '';
+  const w = 220, h = 44, pad = 4, top = 8;
+  const max = Math.max.apply(null, nums.concat([1]));
+  const step = (w - pad * 2) / (nums.length - 1);
+  const pts = nums.map((v, i) => [pad + i * step, h - pad - (v / max) * (h - pad - top)]);
+  const line = pts.map((pt, i) => (i ? 'L' : 'M') + pt[0].toFixed(1) + ' ' + pt[1].toFixed(1)).join(' ');
+  const area = line + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + h + ' L' + pts[0][0].toFixed(1) + ' ' + h + ' Z';
+  const id = uid('spark');
+  const last = pts[pts.length - 1];
+  return '<div class="spark"><svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="var(--accent)" stop-opacity=".22"/>' +
+    '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="' + area + '" fill="url(#' + id + ')"/>' +
+    '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.6" fill="var(--accent)"/>' +
+    '</svg></div>';
+}
+
+// One stat card: icon, label, the number, a delta chip, one muted line, and the
+// sparkline flush to the card's lower edge.
+function statCard(o) {
+  const d = o.delta || null;
+  const arrow = d && d.tone !== 'flat'
+    ? (d.tone === 'good'
+      ? '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3"/><path d="M3 6l3-3 3 3"/></svg>'
+      : '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6"/><path d="M3 6l3 3 3-3"/></svg>')
+    : '';
+  // The number and the chip share one line, the chip to the number's left, the
+  // way the reference draws it. The note and the sparkline sit under them.
+  return '<article class="stat-card">' +
+    '<div class="stat-top"><span class="stat-ico" aria-hidden="true">' + (ICON[o.icon] || ICON.grid) + '</span>' +
+    '<span class="stat-label">' + e(o.label) + '</span></div>' +
+    '<div class="stat-line">' +
+    '<div class="stat-num"' + (o.liveKey ? ' data-live="' + e(o.liveKey) + '"' : '') + countAttr(o.value) + '>' + e(String(o.value)) +
+    (o.unit ? '<small>' + e(o.unit) + '</small>' : '') + '</div>' +
+    (d ? '<span class="delta is-' + e(d.tone) + '">' + arrow + e(d.text) + '</span>' : '') +
+    '</div>' +
+    (o.note ? '<p class="stat-note">' + e(o.note) + '</p>' : '') +
+    (o.series && o.series.length > 1 ? spark(o.series) : '') +
+    '</article>';
+}
+
+// The line chart: soft area under the line, dashed gridlines, a dot on the last
+// point, and a dark tooltip pill that follows the pointer along the line.
+function areaChart(series, opts) {
+  const options = opts || {};
+  const rows = (series || []).map((pt) => ({ day: String(pt.day || ''), value: Number(pt.value || 0) }));
+  if (rows.length < 2) return '<p class="muted">ما فيه بيانات كافية للرسم بعد.</p>';
+  const width = 700, height = options.height || 200, padX = 16, top = 18, bottom = 30;
+  const max = Math.max.apply(null, rows.map((r) => r.value).concat([1]));
+  const step = (width - padX * 2) / (rows.length - 1);
+  const yOf = (v) => top + (1 - v / max) * (height - top - bottom);
+  const pts = rows.map((r, i) => ({ x: padX + i * step, y: yOf(r.value), day: r.day, value: r.value }));
+  const line = pts.map((pt, i) => (i ? 'L' : 'M') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1)).join(' ');
+  const base = height - bottom;
+  const area = line + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + base + ' L' + pts[0].x.toFixed(1) + ' ' + base + ' Z';
+  const id = uid('area');
+  const grid = [0, 0.5, 1].map((frac) => {
+    const y = (top + (1 - frac) * (height - top - bottom)).toFixed(1);
+    return '<line x1="' + padX + '" y1="' + y + '" x2="' + (width - padX) + '" y2="' + y + '" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 5"/>';
+  }).join('');
+  const labels = pts.map((pt, i) => (i % 2 === 0 || i === pts.length - 1
+    ? '<text x="' + pt.x.toFixed(1) + '" y="' + (height - 10) + '" font-size="9.5" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">' + e(pt.day.slice(8, 10)) + '/' + e(pt.day.slice(5, 7)) + '</text>'
+    : '')).join('');
+  const hits = pts.map((pt, i) => '<circle class="chart-hit" data-i="' + i + '" cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="11" fill="transparent"/>').join('');
+  const points = JSON.stringify(pts.map((pt) => ({ label: pt.day, value: pt.value })));
+  const last = pts[pts.length - 1];
+  return '<div class="chart" data-chart data-points="' + e(points) + '">' +
+    '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" height="' + height + '" preserveAspectRatio="none" role="img" aria-label="' + e(options.label || '') + '">' +
+    '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="var(--accent)" stop-opacity=".20"/>' +
+    '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
+    grid +
+    '<path d="' + area + '" fill="url(#' + id + ')"/>' +
+    '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" fill="var(--accent)"/>' +
+    labels + hits +
+    '</svg><div class="chart-tip" hidden></div></div>';
+}
+
+// Number badge, bold title, one muted line, the action, a chevron.
+function attention(rows) {
+  const list = (rows || []).filter(Boolean);
+  if (!list.length) return '<p class="muted" style="padding:var(--s4) var(--s5)">ما فيه شي يحتاج انتباهك الآن.</p>';
+  return '<div class="attn-list">' + list.map((row) => '<div class="attn-row">' +
+    '<span class="attn-num' + (row.clear ? ' is-clear' : '') + '">' + e(String(row.n == null ? '' : row.n)) + '</span>' +
+    '<a class="attn-text" href="' + e(row.href || '#') + '"><b>' + e(row.title) + '</b>' +
+    (row.why ? '<small>' + e(row.why) + '</small>' : '') + '</a>' +
+    (row.action ? '<span class="attn-act">' + row.action + '</span>' : '') +
+    '<a class="attn-chev" href="' + e(row.href || '#') + '" aria-label="' + e(row.title) + '">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>' +
+    '</div>').join('') + '</div>';
+}
+
+// Icon tile, the sentence, an optional pill, the time.
+function activity(rows) {
+  const list = (rows || []).filter(Boolean);
+  if (!list.length) return '<p class="muted">ما فيه نشاط بعد.</p>';
+  return '<div class="act-list">' + list.map((row) => {
+    const inner = '<span class="act-ico" aria-hidden="true">' + (ICON[row.icon] || ICON.chat) + '</span>' +
+      '<span class="act-main"><b>' + e(row.title) + '</b>' + (row.sub ? '<small>' + e(row.sub) + '</small>' : '') + '</span>' +
+      (row.pill ? badge(row.pill.text, row.pill.tone) : '') +
+      (row.time ? '<span class="act-time">' + e(row.time) + '</span>' : '');
+    return row.href ? '<a class="act-row" href="' + e(row.href) + '">' + inner + '</a>' : '<div class="act-row">' + inner + '</div>';
+  }).join('') + '</div>';
+}
+
+// Label, one thin bar, the number. No grid, no axis.
+function bars(items, opts) {
+  const options = opts || {};
+  const list = (items || []).filter(Boolean);
+  if (!list.length) return '<p class="muted">ما فيه بيانات بعد.</p>';
+  const max = Math.max.apply(null, list.map((i) => Number(i.value) || 0).concat([1]));
+  return '<div class="bars">' + list.map((item) => '<div class="bar-row">' +
+    '<span class="bar-label">' + e(item.label) +
+    (options.note && item.note ? '<small>' + e(item.note) + '</small>' : '') + '</span>' +
+    '<span class="bar-track"><span class="bar-fill" style="width:' + Math.max(3, Math.round((Number(item.value) / max) * 100)) + '%"></span></span>' +
+    '<span class="bar-num">' + e(String(item.value)) + '</span>' +
+    '</div>').join('') + '</div>';
+}
+
+
+module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };

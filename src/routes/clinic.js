@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, flash } = require('../views/layout');
+const { e, shell, flash, areaChart } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
@@ -127,28 +127,6 @@ function pctChip(current, before) {
   return `<span class="delta ${pct > 0 ? 'up' : 'dn'}" dir="ltr"><span>${pct > 0 ? '+' : ''}${pct}%</span></span>`;
 }
 
-function areaChart(series) {
-  const width = 700, height = 190, pad = 14;
-  const values = series.map((point) => point.count);
-  const max = Math.max(1, ...values);
-  const step = (width - pad * 2) / Math.max(1, values.length - 1);
-  const y = (value) => height - 26 - (value / max) * (height - 46);
-  const points = values.map((value, index) => `${(pad + index * step).toFixed(1)},${y(value).toFixed(1)}`);
-  const labels = series.map((point, index) => (index % 2 === 0
-    ? `<text x="${(pad + index * step).toFixed(1)}" y="${height - 8}" font-size="9" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">${e(point.day.slice(8, 10))}/${e(point.day.slice(5, 7))}</text>`
-    : '')).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" style="display:block;overflow:visible">
-    <defs><linearGradient id="clinic-area" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
-    </linearGradient></defs>
-    <line x1="${pad}" y1="${height - 26}" x2="${width - pad}" y2="${height - 26}" stroke="var(--line-soft)" stroke-width="1"/>
-    <line x1="${pad}" y1="${y(max)}" x2="${width - pad}" y2="${y(max)}" stroke="var(--line-soft)" stroke-width="1" stroke-dasharray="4 4"/>
-    <text x="${pad}" y="${y(max) - 5}" font-size="9.5" fill="var(--muted-2)" font-family="Inter">${e(String(max))}</text>
-    <path d="M ${points[0]} L ${points[points.length - 1]} L ${(pad + (values.length - 1) * step).toFixed(1)},${height - 26} L ${pad},${height - 26} Z" fill="url(#clinic-area)"/>
-    <polyline class="chart-line" points="${points.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${labels}
-  </svg>`;
-}
 
 /* ------------------------------- overview ------------------------------- */
 
@@ -223,7 +201,7 @@ router.get('/', (req, res) => {
         <a class="${days === 14 ? 'on' : ''}" href="/clinic?days=14">١٤ يوم</a>
       </div></div>
     </div>
-    <div class="card-b">${areaChart(daySeries(db, biz.id, from, today))}</div>
+    <div class="card-b">${areaChart(daySeries(db, biz.id, from, today).map((point) => ({ day: point.day, value: point.count })), { label: 'الحجوزات' })}</div>
   </section>`;
 
   const servicesCard = `<section class="card">

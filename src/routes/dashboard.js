@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, table, flash, band, cols, panel } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, table, flash, band, cols, panel, statCard, areaChart, attention, activity, bars } = require('../views/layout');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const reports = require('../lib/reports');
@@ -126,42 +126,193 @@ router.get('/', (req, res) => {
     if (day === addDays(today, 1)) return 'غداً ' + time;
     return day.slice(8, 10) + '/' + day.slice(5, 7) + ' · ' + time;
   };
-  const upcomingCard = `<section class="card">
-    <div class="card-h"><h3>الحجوزات القادمة</h3><span class="sub">${e(String(upcoming.length))} من المواعيد</span>
-      <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">كل الحجوزات</a></div></div>
-    <div class="card-b">${upcoming.length ? `<div class="panel-list">${upcoming.map((row) => `<div class="panel-row">
-        <b>${e(row.patient_name)} · ${e(row.service_name)}</b>
-        <span class="v">${e(whenLabel(row.start_at))} · ${e(row.doctor_name)}</span>
-        ${row.status === 'pending' ? '<span class="chip acc">بانتظار التأكيد</span>' : ''}
-      </div>`).join('')}</div>`
-      : '<div class="empty fill"><b>لا مواعيد قادمة</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>'}</div>
+  // ---- the numbers that lead the screen -------------------------------------
+  const dayRange = (n) => { const out = []; for (let i = n - 1; i >= 0; i--) out.push(addDays(today, -i)); return out; };
+  const week = dayRange(7);
+  const fortnight = dayRange(14);
+  const convOf = (day) => db.prepare(
+    "SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND substr(updated_at, 1, 10) = ?"
+  ).get(scope.businessId, day).c;
+  const bookOf = (day) => db.prepare(
+    "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND status NOT IN ('cancelled','canceled','no_show','noshow')"
+  ).get(scope.businessId, day + '%').c;
+  const needsOf = (day) => db.prepare(
+    "SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND status = 'needs' AND substr(updated_at, 1, 10) = ?"
+  ).get(scope.businessId, day).c;
+  const convByDay = week.map(convOf);
+  const bookByDay = week.map(bookOf);
+  const needsByDay = week.map(needsOf);
+  const chartSeries = fortnight.map((day) => ({ day, value: convOf(day) }));
+
+  // A delta is only drawn when there is a yesterday to compare against.
+  const deltaOf = (series) => {
+    const last = series[series.length - 1] || 0;
+    const prev = series[series.length - 2] || 0;
+    if (!prev && !last) return { text: 'بلا تغيير', tone: 'flat' };
+    if (!prev) return { text: 'أول يوم فيه نشاط', tone: 'good' };
+    const pct = Math.round(((last - prev) / prev) * 100);
+    if (!pct) return { text: 'مثل أمس', tone: 'flat' };
+    return { text: (pct > 0 ? '+' : '') + pct + '%', tone: pct > 0 ? 'good' : 'bad' };
+  };
+
+  const pendingBookings = upcoming.filter((row) => row.status === 'pending').length;
+
+  const attnRows = [];
+  if (live.needs > 0) {
+    attnRows.push({
+      n: live.needs,
+      title: 'محادثات تنتظر موظف',
+      why: 'العميل ينتظر رد، والبوت وقف عند هذي النقطة.',
+      href: pages.link('/inbox', scope),
+    });
+  }
+  if (pendingBookings > 0) {
+    attnRows.push({
+      n: pendingBookings,
+      title: 'حجوزات بانتظار التأكيد',
+      why: 'التأكيد يقلل الإلغاء ويخلي الموعد ثابت.',
+      href: '/clinic/bookings',
+    });
+  }
+  if (left.length > 0) {
+    attnRows.push({
+      n: left.length,
+      title: 'خطوات تشغيل ناقصة',
+      why: 'باقي: ' + left.map((step) => step.label).join('، ') + '.',
+      href: connected ? pages.link('/billing', scope) : pages.link('/channels', scope),
+    });
+  }
+
+  const attentionCard = `<section class="card">
+    <div class="card-h"><h3>يحتاج انتباهك</h3><span class="sub">${attnRows.length ? e(String(attnRows.length)) + ' بنود' : 'ما فيه شي معلّق'}</span></div>
+    ${attention(attnRows)}
   </section>`;
 
-  const weekRows = [];
+  const chartCard = `<section class="card">
+    <div class="card-h"><h3>المحادثات</h3><span class="sub">آخر ١٤ يوم</span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">التحليلات</a></div></div>
+    <div class="card-b">${areaChart(chartSeries, { label: 'عدد المحادثات في اليوم' })}</div>
+  </section>`;
+
+  // The strongest single decision, with the action that acts on it.
+  const lead = topCards[0];
+  const decisionCard = lead ? `<section class="card">
+    <div class="card-h"><h3>قرار الأسبوع</h3><span class="sub">محسوب من أرقام آخر ٣٠ يوم</span></div>
+    <div class="card-b">
+      <div class="decision-lead">
+        <b>${e(lead.title)}</b>
+        <p class="muted">${e(lead.why)}</p>
+        <div class="btn-row">
+          ${lead.action ? `<form method="post" action="${e(pages.link('/reports/decisions/act', scope))}">
+            <input type="hidden" name="key" value="${e(lead.action.key || lead.key)}">
+            <input type="hidden" name="act" value="${e(lead.action.act)}">
+            <input type="hidden" name="name" value="${e(lead.action.name || '')}">
+            <input type="hidden" name="hour" value="${e(lead.action.hour == null ? '' : String(lead.action.hour))}">
+            <button class="btn btn-sm" type="submit">${e(lead.action.label)}</button>
+          </form>` : ''}
+          <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">كل القرارات</a>
+        </div>
+      </div>
+    </div>
+  </section>` : '';
+
+  const upcomingRows = upcoming.map((row) => ({
+    icon: 'book',
+    title: row.patient_name + ' · ' + row.service_name,
+    sub: whenLabel(row.start_at) + ' · ' + row.doctor_name,
+    pill: row.status === 'pending' ? { text: 'بانتظار التأكيد', tone: 'warn' } : null,
+    href: '/clinic/bookings',
+  }));
+  const upcomingCard = `<section class="card">
+    <div class="card-h"><h3>الحجوزات القادمة</h3><span class="sub">${e(String(upcoming.length))} موعد</span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">كل الحجوزات</a></div></div>
+    <div class="card-b">${upcoming.length
+      ? activity(upcomingRows)
+      : '<div class="empty"><b>لا مواعيد قادمة</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>'}</div>
+  </section>`;
+
+  const serviceRows = db.prepare(
+    `SELECT COALESCE(s.name, 'غير محدد') AS label, COUNT(*) AS value
+       FROM bookings b LEFT JOIN services s ON s.id = b.service_id
+      WHERE b.business_id = ? AND b.start_at >= ?
+        AND b.status NOT IN ('cancelled','canceled','no_show','noshow')
+      GROUP BY COALESCE(s.name, 'غير محدد') ORDER BY value DESC LIMIT 5`
+  ).all(scope.businessId, addDays(today, -30)).map((row) => ({ label: row.label, value: row.value }));
+  const servicesCard = `<section class="card">
+    <div class="card-h"><h3>الخدمات الأكثر طلباً</h3><span class="sub">آخر ٣٠ يوم</span></div>
+    <div class="card-b">${bars(serviceRows)}</div>
+  </section>`;
+
+  const recentRows = recent.map((row) => ({
+    icon: 'chat',
+    title: row.customer_name || (row.channel === 'whatsapp' ? 'زائر واتساب' : 'زائر الموقع'),
+    sub: row.channel === 'whatsapp' ? 'واتساب' : 'الموقع',
+    pill: row.status === 'needs' ? { text: 'يحتاج تدخلك', tone: 'warn' } : null,
+    time: String(row.updated_at || '').slice(11, 16),
+    href: pages.link('/inbox', scope, { session: row.id }),
+  }));
+  const recentCard = `<section class="card">
+    <div class="card-h"><h3>أحدث المحادثات</h3><span class="sub"></span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">كل المحادثات</a></div></div>
+    <div class="card-b">${recent.length ? activity(recentRows) : '<div class="empty">ما فيه محادثات بعد.</div>'}</div>
+  </section>`;
+
+  const usageCard = card({
+    title: 'الاشتراك والاستخدام',
+    desc: state.plan.name + ' · ' + state.label,
+    body: `<div class="usage-line">
+      <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
+      <div class="usage-text">${e(String(state.used.conversations))} من ${e(String(state.limits.conversations))} محادثة</div>
+    </div>
+    <p class="muted">${state.status === 'trial' ? 'باقي ' + e(String(state.trialDaysLeft)) + ' يوم في التجربة، بدون بطاقة.' : 'التجديد ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">الاشتراك</a>`,
+  });
+
+  const setupPanel = panel({
+    key: 'setup',
+    title: 'خطوات التشغيل',
+    summary: `${doneCount} من ${setupSteps.length} جاهزة`,
+    body: hero,
+  });
+
+  // The seven days ahead, from the clinic's own calendar: what is booked, and
+  // whether the clinic opens that day at all.
+  const ahead = [];
   for (let i = 0; i < 7; i++) {
     const day = addDays(today, i);
+    const wd = weekdayOf(day);
+    const open = db.prepare('SELECT is_open FROM business_hours WHERE business_id = ? AND weekday = ?').get(scope.businessId, wd);
     const count = db.prepare(
       "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND start_at LIKE ? AND status NOT IN ('cancelled','canceled','no_show','noshow')"
     ).get(scope.businessId, day + '%').c;
-    const open = db.prepare('SELECT is_open, start_time, end_time FROM business_hours WHERE business_id = ? AND weekday = ?').get(scope.businessId, weekdayOf(day));
-    weekRows.push({ day, count, open });
+    ahead.push({ day, wd, count, closed: open ? !open.is_open : false });
   }
-  const weekCard = `<section class="card">
-    <div class="card-h"><h3>الأيام السبعة القادمة</h3><span class="sub">ساعات العمل والحجوزات</span></div>
-    <div class="card-b"><div class="panel-list">${weekRows.map((entry) => `<div class="panel-row">
-      <b>${e(AR_WEEKDAYS[weekdayOf(entry.day)])} ${e(entry.day.slice(8, 10))}/${e(entry.day.slice(5, 7))}</b>
-      ${entry.open && entry.open.is_open
-        ? `<div class="rng"><bdi class="v">${e(formatTimeAr(entry.open.start_time))}</bdi><i>إلى</i><bdi class="v">${e(formatTimeAr(entry.open.end_time))}</bdi></div>`
-        : '<span class="v">مغلق</span>'}
-      <span class="chip neu">${e(String(entry.count))}</span>
-    </div>`).join('')}</div></div>
-    <div class="card-f"><a href="/clinic/hours">ساعات الأسبوع</a></div>
+  const aheadRows = ahead.map((row) => `<a class="day-row" href="${e(pages.link('/bookings/day', scope, { date: row.day }))}">
+    <span class="day-when"><b>${e(AR_WEEKDAYS[row.wd])}</b><small>${e(row.day.slice(8, 10) + '/' + row.day.slice(5, 7))}</small></span>
+    <span class="day-state${row.closed ? ' is-closed' : ''}">${row.closed ? 'إجازة' : e(String(row.count)) + ' موعد'}</span>
+  </a>`).join('');
+  const aheadCard = `<section class="card">
+    <div class="card-h"><h3>الأيام السبعة القادمة</h3><span class="sub">من اليوم</span></div>
+    <div class="card-b tight"><div class="day-list">${aheadRows}</div></div>
   </section>`;
 
   const firstName = String(scope.name || '').split(' ')[0];
+  // The head line carries today's facts in one line, the way the reference
+  // shows it: four readings, no boxes, nothing to decode.
+  // Each reading keeps its data-live key: the head line is still the same number
+  // the numbers tab and the decisions board print, and the live refresh still
+  // finds it.
+  const reading = (label, value, key) => `<span class="reading">${e(label)} <b data-live="${e(key)}">${e(String(value))}</b></span>`;
+  const readings = [
+    reading('محادثات اليوم', report.conversations, 'conversations'),
+    reading('يحتاج تدخلك', live.needs, 'needs'),
+    reading('مفتوحة الآن', live.open_sessions, 'open_sessions'),
+    reading('حجوزات اليوم', report.bookings.confirmed, 'confirmed'),
+  ].join('');
+
   res.send(shell({
     title: 'أهلاً ' + firstName,
-    subtitle: `محادثات اليوم: ${report.conversations} · تحتاج تدخلك: ${live.needs}`,
+    subtitleHtml: readings,
     active: 'dashboard',
     nav: pages.nav(scope, 'dashboard'),
     userName: scope.name,
@@ -169,41 +320,16 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
-    <div class="head-facts">
-      <span>محادثات اليوم <b data-live="conversations">${e(String(report.conversations))}</b></span>
-      <span>يحتاج تدخلك <b data-live="needs">${e(String(live.needs))}</b></span>
-      <span>مفتوحة الآن <b data-live="open_sessions">${e(String(live.open_sessions))}</b></span>
-      <span>حجوزات اليوم <b data-live="confirmed">${e(String(report.bookings.confirmed))}</b></span>
-    </div>
-    ${report.conversations === 0
-      ? `<div class="flash flash-info">ما فيه محادثات اليوم بعد. أول ما يراسل عميل، اللي يحتاج تدخلك يطلع هنا.</div>`
-      : ''}
     ${cols(
       `${decisionBlock}
       ${upcomingCard}
-      ${panel({
-        key: 'setup',
-        title: '\u062e\u0637\u0648\u0627\u062a \u0627\u0644\u062a\u0634\u063a\u064a\u0644',
-        summary: `${doneCount} \u0645\u0646 ${setupSteps.length} \u062c\u0627\u0647\u0632\u0629`,
-        body: hero,
-      })}`,
-      `${card({
-        title: '\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643 \u0648\u0627\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645',
-        desc: state.plan.name + ' \u00b7 ' + state.label,
-        body: `<div class="usage-line">
-        <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
-        <div class="usage-text">${e(String(state.used.conversations))} \u0645\u0646 ${e(String(state.limits.conversations))} \u0645\u062d\u0627\u062f\u062b\u0629</div>
-      </div>
-      <p class="muted">${state.status === 'trial' ? '\u0628\u0627\u0642\u064a ' + e(String(state.trialDaysLeft)) + ' \u064a\u0648\u0645 \u0641\u064a \u0627\u0644\u062a\u062c\u0631\u0628\u0629\u060c \u0628\u062f\u0648\u0646 \u0628\u0637\u0627\u0642\u0629.' : '\u0627\u0644\u062a\u062c\u062f\u064a\u062f ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
-        actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643</a>`,
-      })}
-      ${card({
-        title: '\u0622\u062e\u0631 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a',
-        desc: '',
-        actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">\u0643\u0644 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a</a>`,
-        body: recentList || '<div class="empty">\u0645\u0627 \u0641\u064a\u0647 \u0645\u062d\u0627\u062f\u062b\u0627\u062a \u0628\u0639\u062f.</div>',
-      })}
-      ${weekCard}`
+      ${attentionCard}
+      ${chartCard}
+      ${servicesCard}`,
+      `${usageCard}
+      ${recentCard}
+      ${aheadCard}
+      ${setupPanel}`
     )}`,
   }));
 });

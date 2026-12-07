@@ -40,13 +40,24 @@
 
   /* depth: a border does the work; shadow is reserved for what floats above
      the page (a popover, a modal), and nothing else casts one. */
-  --sh-1: none;
-  --sh-2: none;
-  --sh-hover: none;
+  /* Direction A: a card sits above the page on a soft shadow, large blur and
+     low opacity, plus one hairline. The shadow carries the depth; the border
+     only keeps the edge crisp. */
+  --sh-card: 0 1px 2px rgba(16, 42, 52, .04), 0 12px 28px -14px rgba(16, 42, 52, .13);
+  --sh-card-hover: 0 2px 4px rgba(16, 42, 52, .05), 0 18px 36px -16px rgba(16, 42, 52, .20);
+  --sh-1: var(--sh-card);
+  --sh-2: var(--sh-card-hover);
+  --sh-hover: var(--sh-card-hover);
   --sh-pop: 0 12px 32px -12px rgba(12, 42, 50, .16), 0 2px 6px rgba(12, 42, 50, .04);
 
   /* shape: one radius scale, four steps and a pill. Nothing invents a fifth. */
   --r-xl: 16px; --r-lg: 12px; --r-md: 8px; --r-sm: 4px; --r-chip: 4px; --r-pill: 999px;
+  /* Direction A adds two roles, not two new sizes: a card corner and a button
+     corner. Cards 15, buttons 10, pills stay full round. */
+  --r-card: 16px; --r-btn: 10px;
+  /* the chart tooltip is the one dark surface in light mode, and the reverse
+     in dark: it has to separate from the card under it, not match it. */
+  --tip-bg: #0C2A32; --tip-ink: #FFFFFF;
 
   /* space: one 4/8 scale, and nothing else. 4 8 12 16 20 24 32 40 48 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px;
@@ -55,7 +66,7 @@
   /* type */
   --f: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   --fn: "Inter", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --fs-kpi: 28px; --fs-title: 20px; --fs-card: 14px; --fs-body: 12.5px;
+  --fs-kpi: 30px; --fs-title: 20px; --fs-card: 14px; --fs-body: 12.5px;
   --fs-meta: 11px; --fs-chip: 11px;
   --lh: 1.6;
 
@@ -97,15 +108,20 @@ html[data-theme="dark"] {
   --danger: #F08A7E;  --danger-soft: #2C1A18;  --danger-line: #45251F;
   --info: #7FA9E8;    --info-soft: #131F2E;
 
-  --sh-1: none;
-  --sh-2: none;
-  --sh-hover: none;
+  /* Dark is the same language: the card lifts off a darker page and the
+     shadow gets subtler, not deleted. */
+  --sh-card: 0 1px 2px rgba(0, 0, 0, .35), 0 14px 32px -18px rgba(0, 0, 0, .70);
+  --sh-card-hover: 0 2px 4px rgba(0, 0, 0, .40), 0 20px 40px -20px rgba(0, 0, 0, .80);
+  --sh-1: var(--sh-card);
+  --sh-2: var(--sh-card-hover);
+  --sh-hover: var(--sh-card-hover);
   --sh-pop: 0 16px 40px -16px rgba(0, 0, 0, .6);
 
   --rail-bg: var(--surface);
   --rail-ink: var(--muted);
   --rail-ink-strong: var(--accent-ink);
   --rail-line: var(--line-soft);
+  --tip-bg: #E8F1F2; --tip-ink: #0A1418;
 }
 
 /* Aliases: the screens written before the design system use these names. They

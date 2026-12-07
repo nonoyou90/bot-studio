@@ -40,7 +40,7 @@ function switcher(scope, action) {
   const options = scope.clinics
     .map((c) => `<option value="${c.id}"${scope.businessId === c.id ? ' selected' : ''}>${e(c.name)}</option>`)
     .join('');
-  return `<form class="inbox-filters" method="get" action="${e(action)}">
+  return `<form class="clinic-switch" method="get" action="${e(action)}">
     <label class="field" style="min-width:210px"><span class="field-label">العيادة</span>
       <select class="input" name="clinic" onchange="this.form.submit()">${options}</select></label>
     <noscript><button class="btn btn-sm" type="submit">تغيير</button></noscript>

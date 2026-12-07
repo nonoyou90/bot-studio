@@ -436,3 +436,139 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   border-top: var(--hair) solid var(--line-soft);
 }
 .conv-more:hover { background: var(--surface-2); text-decoration: none; }
+
+/* ---------------------------------------------------------------------------
+   Direction A: the dashboard's own components. Built here first, on one screen,
+   so the language can be corrected before it goes anywhere else.
+
+   stat card   icon tile, label, one big number, a delta chip, a muted line, and
+               a sparkline flush to the card's lower edge
+   attention   number badge, bold title, one muted line, the action, a chevron
+   activity    icon tile, the sentence, a pill, the time
+   bars        label, one thin bar, the number
+   --------------------------------------------------------------------------- */
+
+.stat-cards { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+
+.stat-card {
+  background: var(--surface);
+  border: var(--hair) solid var(--line-soft);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-1);
+  padding: var(--s5) var(--s5) 0;
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  transition: box-shadow var(--d-base) var(--ease-std);
+}
+.stat-card:hover { box-shadow: var(--shadow-2); }
+.stat-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.stat-ico {
+  width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-ink);
+}
+.stat-ico svg { width: 16px; height: 16px; }
+.stat-top .stat-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+.stat-line { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); min-width: 0; }
+.stat-num {
+  font-size: var(--fs-kpi); font-weight: 700; line-height: 1; letter-spacing: -.02em;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.stat-num small { font-size: 13px; font-weight: 500; color: var(--muted); margin-inline-start: 4px; }
+.delta {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 8px; border-radius: var(--r-pill);
+  font-size: 11px; font-weight: 600; line-height: 1.7; white-space: nowrap;
+}
+.delta svg { width: 10px; height: 10px; }
+.delta.is-good { background: var(--ok-soft); color: var(--ok); }
+.delta.is-bad { background: var(--danger-soft); color: var(--danger); }
+.delta.is-flat { background: var(--surface-3); color: var(--muted); }
+.stat-note { font-size: 11px; color: var(--muted-2); margin-top: 6px; }
+.spark { margin: auto calc(var(--s5) * -1) 0; padding-top: var(--s3); height: 44px; }
+.spark svg { display: block; width: 100%; height: 44px; }
+
+.attn-list { display: flex; flex-direction: column; }
+.attn-row {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s5); border-top: var(--hair) solid var(--line-soft);
+  min-width: 0;
+}
+.attn-row:first-child { border-top: 0; }
+.attn-row:hover { background: var(--surface-2); }
+.attn-num {
+  flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center;
+  background: var(--warn-soft); color: var(--warn);
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.attn-num.is-clear { background: var(--ok-soft); color: var(--ok); }
+.attn-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; color: inherit; }
+.attn-text:hover { text-decoration: none; }
+.attn-text b { font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.attn-text small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attn-act { flex: 0 0 auto; }
+.attn-chev { flex: 0 0 auto; color: var(--muted-2); display: grid; place-items: center; }
+.attn-chev svg { width: 16px; height: 16px; }
+.attn-row:hover .attn-chev { color: var(--accent); }
+
+.act-list { display: flex; flex-direction: column; }
+.act-row {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) 0; border-top: var(--hair) solid var(--line-soft); min-width: 0;
+}
+.act-row:first-child { border-top: 0; }
+.act-ico {
+  flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; background: var(--surface-3); color: var(--ink-2);
+}
+.act-ico svg { width: 14px; height: 14px; }
+.act-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; color: inherit; }
+.act-main:hover { text-decoration: none; }
+.act-main b { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-main small { font-size: 11px; color: var(--muted-2); }
+.act-time { flex: 0 0 auto; font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+
+.bars { display: flex; flex-direction: column; gap: var(--s2); }
+.bar-row { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.bar-label { flex: 0 0 130px; font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.bar-label small { display: block; font-size: 10.5px; color: var(--muted-2); }
+.bar-track { flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); opacity: .85; }
+.bar-num { flex: 0 0 26px; text-align: end; font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bar-note { flex: 0 0 96px; text-align: end; font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart-hit { cursor: default; }
+.chart-tip {
+  position: absolute; z-index: 3; transform: translate(-50%, -150%);
+  background: var(--tip-bg); color: var(--tip-ink);
+  font-size: 11px; font-weight: 500; line-height: 1.6; padding: 4px 9px;
+  border-radius: 8px; white-space: nowrap; pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 8px 20px -10px rgba(12, 42, 50, .55);
+}
+
+/* the clinic switcher sits at the end of the line, one field wide, because it
+   changes what the page is about and nothing else */
+.clinic-switch { display: flex; justify-content: flex-end; margin: 0; }
+.clinic-switch .field { min-width: 220px; }
+
+/* seven days ahead: the weekday and its date, and what is on it */
+.day-list { display: flex; flex-direction: column; }
+.day-row {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: 7px 0; border-top: var(--hair) solid var(--line-soft);
+  color: inherit; text-decoration: none;
+}
+.day-row:first-child { border-top: 0; }
+.day-row:hover { text-decoration: none; background: var(--surface-2); }
+.day-when { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.day-when b { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.day-when small { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.day-state {
+  margin-inline-start: auto; white-space: nowrap; font-size: 11.5px; color: var(--ink-2);
+  background: var(--surface-3); border-radius: var(--r-pill); padding: 1px 9px;
+  font-variant-numeric: tabular-nums;
+}
+.day-state.is-closed { background: var(--warn-soft); color: var(--warn); }
