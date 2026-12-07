@@ -42,6 +42,12 @@ function overviewTab(db, scope, cfg) {
   const kb = knowledge.stats(db, scope.businessId);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
   const openNow = botconfig.isOpenNow(db, scope.businessId, biz.timezone);
+  // What the bot could not answer lately: already recorded, so it can be shown.
+  const unsure = db.prepare(
+    `SELECT kind, topic, created_at FROM insight_events
+      WHERE business_id = ? AND kind IN ('unsure', 'unmet_service', 'unmet_insurance', 'unknown_doctor')
+      ORDER BY id DESC LIMIT 3`
+  ).all(scope.businessId);
 
   const missing = [];
   if (!services.length) missing.push('ما فيه خدمات مسجّلة، فالبوت ما يقدر يجاوب عن الأسعار.');
@@ -78,12 +84,12 @@ function overviewTab(db, scope, cfg) {
     <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">جرّب البوت</a>
   </div>`;
 
-  return `<div class="head-facts">
-    <span>الخدمات <b>${e(String(services.length))}</b></span>
-    <span>الدكاترة <b>${e(String(doctors.length))}</b></span>
-    <span>قواعد المعرفة <b>${e(String(kb.bases))}</b></span>
-    <span>معلومات محفوظة <b>${e(String(kb.entries))}</b></span>
-  </div>
+  return `${band([
+    { label: 'الخدمات', value: String(services.length) },
+    { label: 'الدكاترة', value: String(doctors.length) },
+    { label: 'قواعد المعرفة', value: String(kb.bases) },
+    { label: 'معلومات محفوظة', value: String(kb.entries) },
+  ])}
   ${cols(
     `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
     ${card({
@@ -110,7 +116,14 @@ function overviewTab(db, scope, cfg) {
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">المحادثات</a>
       <a class="btn btn-sm btn-ghost" href="/portal">الخدمات والدوام</a>
     </div>`,
-    })}`
+    })}
+    ${unsure.length ? card({
+      title: 'آخر ما تردد فيه',
+      desc: 'أسئلة وصلت والبوت ما لقى لها جواب',
+      body: `<div class="panel-list">${unsure.map((row) => `<div class="panel-row">
+        <b>${e(String(row.topic || '').slice(0, 54))}</b><span class="v">${e(staff.agoLabel(row.created_at))}</span>
+      </div>`).join('')}</div>`,
+    }) : ''}`
   )}`;
 }
 
