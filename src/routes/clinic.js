@@ -902,8 +902,8 @@ router.get('/support', (req, res) => {
     : '<div class="empty"><b>ما فيه تحويلات</b><p>لو البوت ما عرف يجاوب، تظهر المحادثة هنا ومعها السبب.</p></div>';
 
   const body = `<div class="row2 side-340">
-    <section class="card"><div class="card-h"><h3>تذاكرك</h3><span class="sub">${e(num(list.length))} تذكرة · ${e(num(openTickets))} مفتوحة</span></div>
-      <div class="card-b">${rows}</div>
+    <section class="card${list.length ? '' : ' fill'}"><div class="card-h"><h3>تذاكرك</h3><span class="sub">${e(num(list.length))} تذكرة · ${e(num(openTickets))} مفتوحة</span></div>
+      <div class="card-b"${list.length ? '' : ' style="justify-content:center;flex:1"'}>${rows}</div>
       <div class="pager"><span>الدعم يرد على التذاكر من منصة بوت ستوديو</span></div>
     </section>
     <div class="sidecards">
