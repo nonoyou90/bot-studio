@@ -189,7 +189,7 @@ function weekOf(db, businessId, date) {
 function dayView(db, businessId, date) {
   const doctors = db.prepare('SELECT * FROM doctors WHERE business_id = ? AND active = 1 ORDER BY id').all(businessId);
   const bookings = db.prepare(
-    `SELECT b.*, s.name AS service_name, s.duration_minutes, d.name AS doctor_name
+    `SELECT b.*, s.name AS service_name, s.duration_minutes, s.price AS price, d.name AS doctor_name
        FROM bookings b
        JOIN services s ON s.id = b.service_id
        JOIN doctors d ON d.id = b.doctor_id
@@ -200,8 +200,17 @@ function dayView(db, businessId, date) {
   // The timeline runs from the clinic's earliest opening to its latest closing
   // on that day, in whole hours, so the grid always fits what it holds.
   const open = db.prepare('SELECT * FROM business_hours WHERE business_id = ? AND weekday = ?').get(businessId, weekdayOf(date));
-  const startHour = open && open.is_open ? Number(String(open.start_time).slice(0, 2)) : 9;
-  const endHour = open && open.is_open ? Math.max(startHour + 1, Number(String(open.end_time).slice(0, 2)) || 21) : 21;
+  let startHour = open && open.is_open ? Number(String(open.start_time).slice(0, 2)) : 9;
+  let endHour = open && open.is_open ? Math.max(startHour + 1, Number(String(open.end_time).slice(0, 2)) || 21) : 21;
+  // A booking can sit outside the published hours: made before the hours
+  // changed, or taken by hand at the counter. The grid has to hold everything
+  // it draws, or the first appointment of the day renders on top of row one.
+  for (const row of bookings) {
+    const from = Number(String(row.start_at).slice(11, 13));
+    const to = Number(String(row.end_at).slice(11, 13)) + (Number(String(row.end_at).slice(14, 16)) > 0 ? 1 : 0);
+    if (Number.isFinite(from)) startHour = Math.max(0, Math.min(startHour, from));
+    if (Number.isFinite(to)) endHour = Math.max(endHour, to);
+  }
 
   const columns = doctors.map((doc) => ({
     doctor: doc,
