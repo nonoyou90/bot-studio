@@ -8,6 +8,7 @@ const {
 } = require('./time');
 const booking = require('./booking');
 const insights = require('./insights');
+const knowledge = require('./knowledge');
 const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
 
@@ -1073,6 +1074,16 @@ function runIntent(db, biz, state, rawText, ctx) {
   if (answer) {
     state.misses = 0;
     return answer;
+  }
+
+  // The clinic's own knowledge base, quoted as the clinic wrote it. This is the
+  // only way a rules-only bot can answer a policy question, so it runs before
+  // the miss counter turns the question into a handoff.
+  const known = knowledge.answerFor(db, biz.id, rawText);
+  if (known) {
+    state.misses = 0;
+    insights.logEvent(db, biz.id, 'kb_answer', rawText, { sessionId: state.sessionId, detail: known.title });
+    return [known.text];
   }
 
   // Fallback: after two misses, hand off to a human with the reason recorded.

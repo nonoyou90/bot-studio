@@ -115,6 +115,102 @@ function searchEntries(db, businessId, query) {
   ).all(businessId, like, like, like, like);
 }
 
+/* ---------------- what the bot may quote back ----------------
+   The rules engine has no model to reason with. Without this, a clinic that
+   filled its knowledge base got nothing back from a rules-only bot: prices and
+   hours came from the clinic's fields, and every policy it had typed was
+   invisible. So one entry, from a base linked to the bot, is quoted verbatim
+   when the patient's own words clearly match it, and nothing is quoted when the
+   match is weak or two entries are close. A wrong policy quoted confidently is
+   worse than a handoff. */
+
+const STOP = new Set((
+  'انا انت هو هي هم احنا نحن من في على عن الى مع هل ما ماذا وش ايش كيف متى وين اي اذا كان كانت هذا هذه ذلك التي الذي ' +
+  'ولا لكن او ثم قد كل بعد قبل عند عندي عندكم ابغى ابي تبغى تقدر تقدرون ممكن لو سمحت يعني شي شيء فيه فيها عليه عليها ' +
+  'لها له يا و ان قال تقول اقول بس كذا هنا هناك الان الحين'
+).split(/\s+/).filter(Boolean));
+
+function fold(text) {
+  return String(text == null ? '' : text)
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function words(text) {
+  return fold(text).split(' ')
+    .map((word) => (word.length >= 4 && word.startsWith('ال') ? word.slice(2) : word))
+    .filter((word) => word.length > 2 && !STOP.has(word));
+}
+
+// Arabic inflects: ألغي / تلغي / الإلغاء are one word to a reader. Exact token
+// equality would miss all three, so a match is a shared stem in either
+// direction, never shorter than three letters.
+function shares(field, token) {
+  for (const word of field) {
+    if (word === token) return true;
+    if (word.length >= 3 && token.length >= 3 && (word.includes(token) || token.includes(word))) return true;
+  }
+  return false;
+}
+
+// The single entry worth quoting, or null. opts.min (default 4) is the score a
+// match must reach; the runner-up has to be clearly behind it.
+function answerFor(db, businessId, query, opts) {
+  const o = opts || {};
+  const min = Number.isFinite(o.min) ? Number(o.min) : 4;
+  const rows = db.prepare(
+    `SELECT e.*, kb.name AS base_name
+       FROM knowledge_entries e
+       JOIN knowledge_bases kb ON kb.id = e.knowledge_base_id
+       JOIN bot_knowledge bk ON bk.knowledge_base_id = kb.id AND bk.business_id = kb.business_id
+      WHERE kb.business_id = ?`
+  ).all(Number(businessId));
+  if (!rows.length) return null;
+  const asked = words(query);
+  if (!asked.length) return null;
+
+  const scored = [];
+  for (const row of rows) {
+    const question = words(row.question || '');
+    const title = words(row.title || '');
+    const body = words((row.body || '') + ' ' + (row.answer || ''));
+    let score = 0;
+    const hits = [];
+    for (const token of asked) {
+      const inQuestion = shares(question, token);
+      const inTitle = shares(title, token);
+      const inBody = shares(body, token);
+      if (!inQuestion && !inTitle && !inBody) continue;
+      hits.push(token);
+      score += inQuestion ? 4 : inTitle ? 3 : 1;
+    }
+    if (score >= min) scored.push({ row, score, hits });
+  }
+  if (!scored.length) return null;
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  const second = scored[1];
+  // A near tie is not an answer: two policies score the same, so the bot would
+  // be picking one at random. Hand off instead.
+  if (second && best.score < second.score + 3) return null;
+  const text = String(best.row.answer || best.row.body || '').trim();
+  if (!text) return null;
+  return {
+    id: best.row.id,
+    base: best.row.base_name,
+    title: best.row.title || best.row.question || best.row.base_name,
+    text: text.slice(0, 1200),
+    score: best.score,
+    hits: best.hits,
+  };
+}
+
 // The newest things the bot learned, across every base. The screen shows what
 // is inside the bases, not only how many bases there are.
 function recentEntries(db, businessId, limit) {
@@ -168,6 +264,7 @@ module.exports = {
   addEntry,
   deleteEntry,
   searchEntries,
+  answerFor,
   setLinked,
   isLinked,
   stats,
