@@ -144,17 +144,27 @@ test('outside the window nothing is sent, and the shift is told why', async () =
   assert.equal(db.prepare('SELECT status FROM bookings WHERE id = ?').get(made.booking.id).status, 'confirmed');
 });
 
-test('holds are left alone unless the clinic set a number of hours', () => {
+test('a hold is released only after the desk is warned and the patient is told', async () => {
   const { db, biz, service, doctor } = fixture();
-  booking.createBooking(db, {
+  const made = booking.createBooking(db, {
     businessId: biz, doctorId: doctor, serviceId: service,
     patientName: 'سعد', patientPhone: '966500000001', date: tomorrow, time: '10:30', hold: true,
   });
-  db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE business_id = ?").run(biz);
-  // Twelve hours is the default: a hold that has sat for two days is released.
-  const out = booking.releaseExpiredHolds(db, biz);
-  assert.equal(out.released.length, 1);
-  assert.equal(db.prepare('SELECT status FROM bookings WHERE business_id = ?').get(biz).status, 'released');
+  db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE id = ?").run(made.booking.id);
+  const told = [];
+  const send = async (db2, bizId, phone, text) => { told.push({ phone, text }); return { ok: true }; };
+
+  const out = await booking.holdSweep(db, biz, { send });
+  assert.equal(out.warned.length, 1, 'the desk is warned first');
+  assert.equal(out.notified.length, 1, 'the patient is told before the slot goes');
+  assert.equal(out.released.length, 1, 'then the slot goes back');
+
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(made.booking.id);
+  assert.equal(row.status, 'released');
+  assert.ok(row.released_reason, 'the reason is recorded');
+  assert.ok(row.released_by, 'who did it is recorded');
+  assert.ok(row.released_at, 'and when');
+
   // A clinic that wants them left alone says zero, and nothing is touched.
   db.prepare("UPDATE businesses SET hold_release_hours = 0 WHERE id = ?").run(biz);
   booking.createBooking(db, {
@@ -162,5 +172,22 @@ test('holds are left alone unless the clinic set a number of hours', () => {
     patientName: 'سعد', patientPhone: '966500000002', date: tomorrow, time: '11:00', hold: true,
   });
   db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE status = 'pending'").run();
-  assert.deepEqual(booking.releaseExpiredHolds(db, biz).released, []);
+  const quiet = await booking.holdSweep(db, biz, { send });
+  assert.deepEqual(quiet.released, []);
+  assert.deepEqual(quiet.warned, []);
+});
+
+test('a hold nobody could be told about stays where it is', async () => {
+  const { db, biz, service, doctor } = fixture();
+  const made = booking.createBooking(db, {
+    businessId: biz, doctorId: doctor, serviceId: service,
+    patientName: 'هند', patientPhone: '966500000003', date: tomorrow, time: '10:00', hold: true,
+  });
+  db.prepare("UPDATE bookings SET created_at = datetime('now', '-2 days') WHERE id = ?").run(made.booking.id);
+  const out = await booking.holdSweep(db, biz, { send: async () => ({ ok: false, error: 'no_template' }) });
+  assert.equal(out.released.length, 0, 'no release without telling the patient');
+  assert.equal(out.kept.length, 1);
+  assert.equal(db.prepare('SELECT status FROM bookings WHERE id = ?').get(made.booking.id).status, 'pending');
+  const note = db.prepare("SELECT title FROM notifications WHERE business_id = ? AND title LIKE '%ما قدرنا نبلّغ%'").get(biz);
+  assert.ok(note, 'the desk is told the patient could not be reached');
 });

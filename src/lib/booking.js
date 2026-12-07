@@ -49,6 +49,10 @@ function getSlots(db, { businessId, doctorId, date, durationMinutes, nowOverride
     ? { date: nowOverride.date, minutes: toMinutes(nowOverride.time) }
     : nowParts(biz.timezone);
   if (!date || date < now.date) return [];
+  // A doctor who was switched off stops being offered at once. The slot table is
+  // the promise the clinic makes, so it cannot keep showing times nobody covers.
+  const doctor = db.prepare('SELECT active FROM doctors WHERE id = ? AND business_id = ?').get(doctorId, businessId);
+  if (!doctor || !doctor.active) return [];
   if (isDayOff(db, businessId, doctorId, date)) return [];
 
   const duration = Math.max(5, Number(durationMinutes) || 30);
@@ -95,13 +99,21 @@ function createBooking(db, opts) {
   const {
     businessId, doctorId, serviceId, patientName, patientPhone,
     date, time, source = 'chat', notes = null, nowOverride, patientEmail = null,
-    hold = false,
+    hold = false, idempotencyKey = null,
   } = opts;
   // The patient paths pass this in: a booking the bot takes while the clinic is
   // shut is a hold. A person at the desk taking one is a person making a
   // promise, so the default here stays confirmed.
   const held = Boolean(hold);
   const status = held ? HELD : 'confirmed';
+
+  // A retried request carries the same key as the first attempt, so the patient
+  // gets the booking that already exists instead of a second one.
+  const idem = idempotencyKey ? String(idempotencyKey).slice(0, 120) : null;
+  if (idem) {
+    const prior = db.prepare('SELECT * FROM bookings WHERE business_id = ? AND idempotency_key = ?').get(businessId, idem);
+    if (prior) return { ok: true, booking: prior, duplicate: true, held: prior.status === HELD, warnings: [] };
+  }
 
   const service = db.prepare('SELECT * FROM services WHERE id = ? AND business_id = ?').get(serviceId, businessId);
   if (!service || !service.active) return { ok: false, error: 'service_not_found' };
@@ -118,29 +130,55 @@ function createBooking(db, opts) {
   const endAt = `${date} ${slot.end}`;
   try {
     const info = db.prepare(
-      `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, patient_email, start_at, end_at, status, source, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, patient_email, start_at, end_at, status, source, notes, idempotency_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(businessId, doctorId, serviceId, patientName, patientPhone,
-      patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, status, source, notes);
+      patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, status, source, notes, idem);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
-    const customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
-    notifications.emit(db, businessId, {
-      kind: 'booking',
-      title: held ? 'حجز بحاجة تأكيد' : 'حجز جديد مؤكد',
-      body: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
-      entityType: 'booking',
-      entityId: booking.id,
-      href: held ? '/bookings?status=pending' : (customer && customer.id ? '/customers/' + customer.id : '/waitlist'),
-      patientName,
-      serviceName: service.name,
-    }, { dedupeKey: 'booking:' + booking.id, actorStaffId: opts.actorStaffId });
+    // Everything below is a copy of the booking, not the booking itself. If one
+    // of them fails, the patient still has an appointment: the row is already
+    // saved, and telling him it failed would send him looking for a second one.
+    const warnings = [];
+    let customer = null;
+    try {
+      customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
+    } catch (err) {
+      warnings.push('customer:' + err.message);
+    }
+    try {
+      notifications.emit(db, businessId, {
+        kind: 'booking',
+        title: held ? 'حجز بحاجة تأكيد' : 'حجز جديد مؤكد',
+        body: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
+        entityType: 'booking',
+        entityId: booking.id,
+        href: held ? '/bookings?status=pending' : (customer && customer.id ? '/customers/' + customer.id : '/waitlist'),
+        patientName,
+        serviceName: service.name,
+      }, { dedupeKey: 'booking:' + booking.id, actorStaffId: opts.actorStaffId });
+    } catch (err) {
+      warnings.push('notification:' + err.message);
+    }
     // A held booking is not a promise yet, so it does not go on the doctor's
     // calendar and it does not start a reminder. Both happen when a person
     // confirms it in the morning.
-    if (!held) afterConfirmed(db, businessId, booking);
-    return { ok: true, booking, service, doctor, customer, held };
+    if (!held) {
+      try {
+        afterConfirmed(db, businessId, booking);
+      } catch (err) {
+        warnings.push('after:' + err.message);
+      }
+    }
+    return { ok: true, booking, service, doctor, customer, held, warnings };
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
+    const message = String(err.message || '');
+    // The same retry can lose the race to its own first attempt: the key is
+    // already in the table, so hand back the row that won instead of an error.
+    if (idem && message.includes('idempotency_key')) {
+      const prior = db.prepare('SELECT * FROM bookings WHERE business_id = ? AND idempotency_key = ?').get(businessId, idem);
+      if (prior) return { ok: true, booking: prior, duplicate: true, held: prior.status === HELD, warnings: [] };
+    }
+    if (message.includes('slot_overlap') || message.includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
     throw err;
   }
 }
@@ -211,6 +249,11 @@ async function confirmBooking(db, opts) {
     return { ok: false, error: 'closed' };
   }
   const wasHeld = row.status === HELD;
+  // A hold is confirmed only where the doctor still works. Hours can change
+  // between the night and the morning, and confirming into a closed window
+  // would promise a slot nobody covers.
+  const blocked = slotBlockedReason(db, row.business_id, row);
+  if (blocked) return { ok: false, error: blocked, booking: row };
   if (wasHeld) {
     db.prepare(
       "UPDATE bookings SET status = 'confirmed', confirmed_by = ?, confirmed_at = datetime('now') WHERE id = ?"
@@ -223,7 +266,11 @@ async function confirmBooking(db, opts) {
   const win = freeTextWindow(db, session && session.id);
   const text = confirmMessage(db, booking);
   let sent = { ok: false, error: 'no_channel' };
-  if (win.inside) {
+  if (!wasHeld) {
+    // A second tap on an already-confirmed booking is not a second
+    // confirmation, and it does not message the patient again.
+    sent = { ok: true, skipped: 'already_confirmed' };
+  } else if (win.inside) {
     // whatsapp requires this module, so it is pulled in here instead of at the
     // top: a cycle there would leave the bot half-loaded.
     const send = o.send || ((db2, bizId, phone, body) => require('./whatsapp').sendToCustomer(db2, bizId, phone, body));
@@ -252,46 +299,235 @@ async function confirmBooking(db, opts) {
   return { ok: true, booking, message: text, sent, window: win, wasHeld };
 }
 
-// Holds nobody confirmed. Off unless the clinic set a number of hours, because
-// releasing a patient's slot on a timer is the clinic's call, not ours.
-function releaseExpiredHolds(db, businessId, opts) {
-  const o = opts || {};
-  const biz = getBusiness(db, businessId);
-  const hours = o.hours != null ? Number(o.hours) : Number(biz ? biz.hold_release_hours : 12);
-  if (!hours) return { released: [] };
-  // Every column, because a released hold is a freed slot and the waitlist
-  // needs the doctor, the service and the end time to offer it.
+// A hold nobody confirmed. The clinic's policy decides what happens, in this
+// order and never out of it: the desk is warned before the deadline, the patient
+// is told before anything is let go, and the release itself records why, by whom
+// and when. A patient we could not reach is a reason to keep the slot, not to
+// drop it quietly.
+function holdPolicy(db, businessId) {
+  const biz = getBusiness(db, businessId) || {};
+  const hours = Number(biz.hold_release_hours);
+  const warn = Number(biz.hold_warn_hours);
+  return {
+    hours: Number.isFinite(hours) ? hours : 12,
+    warnHours: Number.isFinite(warn) ? Math.max(0, warn) : 6,
+    auto: String(biz.hold_release_policy || 'auto') === 'auto',
+  };
+}
+
+function hoursSince(stamp, nowMs) {
+  const at = Date.parse(String(stamp || '').replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(at)) return 0;
+  return (nowMs - at) / 3600000;
+}
+
+function clinicName(db, businessId) {
+  const biz = getBusiness(db, businessId) || {};
+  return biz.name || 'العيادة';
+}
+
+function slotLabelAr(row) {
+  return formatDateAr(String(row.start_at).slice(0, 10)) + ' ' + formatTimeAr(String(row.start_at).slice(11, 16));
+}
+
+// Why this booking no longer fits the doctor's week, or null when it does.
+function slotBlockedReason(db, businessId, row) {
+  const doctor = db.prepare('SELECT active FROM doctors WHERE id = ?').get(row.doctor_id);
+  if (!doctor || !doctor.active) return 'doctor_inactive';
+  const date = String(row.start_at).slice(0, 10);
+  if (isDayOff(db, businessId, row.doctor_id, date)) return 'day_off';
+  const weekday = weekdayOf(date);
+  const start = toMinutes(String(row.start_at).slice(11, 16));
+  const end = toMinutes(String(row.end_at).slice(11, 16));
+  const ranges = db.prepare(
+    'SELECT start_time, end_time FROM doctor_hours WHERE doctor_id = ? AND weekday = ?'
+  ).all(row.doctor_id, weekday);
+  const inside = ranges.some((r) => {
+    const open = toMinutes(r.start_time);
+    const close = toMinutes(r.end_time);
+    return open != null && close != null && start >= open && end <= close;
+  });
+  return inside ? null : 'outside_hours';
+}
+
+// Bookings that the doctor's new hours, new leave or deactivation just broke.
+// Nothing here moves or cancels them: the desk decides, the patient is not
+// surprised by a change nobody told him about.
+function affectedBookings(db, businessId, doctorId) {
+  const biz = getBusiness(db, businessId) || {};
+  const today = nowParts(biz.timezone || 'UTC').date;
   const rows = db.prepare(
     `SELECT * FROM bookings
-      WHERE business_id = ? AND status = 'pending'
-        AND created_at < datetime('now', ?)`
-  ).all(businessId, '-' + hours + ' hours');
-  const released = [];
-  for (const row of rows) {
-    db.prepare("UPDATE bookings SET status = 'released' WHERE id = ?").run(row.id);
-    // A released slot that nobody hears about is a patient who thinks they have
-    // an appointment. The shift gets told, once per booking.
-    notifications.emit(db, businessId, {
-      kind: 'booking',
-      title: 'انتهى حجز مبدئي بلا تأكيد',
-      body: `${row.patient_name} — ${row.start_at.slice(0, 10)} ${row.start_at.slice(11, 16)} · الموعد رجع للمواعيد المتاحة`,
-      entityType: 'booking',
-      entityId: row.id,
-      href: '/bookings?status=released',
-      patientName: row.patient_name,
-    }, { dedupeKey: 'released:' + row.id });
-    // The time is free again the moment the hold is released, so it goes where
-    // every other freed slot goes. Without this the slot sat blocked for nobody.
-    try {
-      const waitlist = require('./waitlist');
-      row.recovery = waitlist.recoverSlot(db, businessId, row);
-    } catch (err) {
-      console.error('[waitlist] release recovery failed:', err.message);
-      row.recovery = { ok: false, error: err.message };
-    }
-    released.push(row);
+      WHERE business_id = ? AND doctor_id = ? AND status IN ('confirmed', 'pending') AND start_at >= ?
+      ORDER BY start_at`
+  ).all(businessId, doctorId, today);
+  return rows
+    .map((row) => ({ booking: row, reason: slotBlockedReason(db, businessId, row) }))
+    .filter((item) => item.reason);
+}
+
+const REASON_AR = {
+  doctor_inactive: 'الطبيب موقوف',
+  day_off: 'يوم إجازة',
+  outside_hours: 'خارج ساعات العمل',
+};
+
+function warnAffectedBookings(db, businessId, doctorId, reason) {
+  const hit = affectedBookings(db, businessId, doctorId);
+  if (!hit.length) return { count: 0, bookings: [] };
+  const doctor = db.prepare('SELECT name FROM doctors WHERE id = ?').get(doctorId) || {};
+  const first = hit[0].booking;
+  const names = hit.slice(0, 3).map((item) => `${item.booking.patient_name} ${String(item.booking.start_at).slice(5, 16)}`).join(' · ');
+  notifications.emit(db, businessId, {
+    kind: 'booking',
+    title: 'حجوزات صارت خارج أوقات الطبيب',
+    body: `${doctor.name || 'الطبيب'}: ${hit.length} ${hit.length === 1 ? 'حجز يحتاج' : 'حجوزات تحتاج'} مراجعة — ${names}${hit.length > 3 ? ' …' : ''} · السبب: ${REASON_AR[reason] || reason}. ما تغيّر شيء فيها، راجعها وقرّر.`,
+    entityType: 'booking',
+    entityId: first.id,
+    href: '/bookings?status=affected',
+    patientName: first.patient_name,
+  }, { dedupeKey: 'affected:' + doctorId + ':' + hit.length + ':' + String(first.start_at).slice(0, 10) });
+  return { count: hit.length, bookings: hit.map((item) => item.booking) };
+}
+
+function holdNoticeText(db, row, hours) {
+  const left = hours ? `خلال ${hours} ساعة` : 'قريبًا';
+  return `تذكير بموعدك في ${clinicName(db, row.business_id)}: ${slotLabelAr(row)}.\n` +
+    `الموعد محفوظ لك، لكنه ما زال ينتظر تأكيد الاستقبال. لو ما قدرنا نأكده ${left} بنبلغك ونعطيك أقرب موعد ثاني.`;
+}
+
+function releaseText(db, row, reason) {
+  return `ما قدرنا نأكد موعدك في ${clinicName(db, row.business_id)}: ${slotLabelAr(row)}.\n` +
+    `لذلك رجع الموعد للمواعيد المتاحة (${reason}).\n` +
+    'تحب نحجز لك أقرب موعد ثاني يناسبك؟ اكتب "أبغى موعد".';
+}
+
+// The patient is told on whatever the clinic can actually reach him with: free
+// text inside the 24-hour window, the approved alert template outside it. A
+// failed notice is reported, never swallowed.
+async function sendPatientNotice(db, businessId, phone, text, params, options) {
+  const o = options || {};
+  if (typeof o.send === 'function') return o.send(db, businessId, phone, text);
+  const whatsapp = require('./whatsapp');
+  const session = findSession(db, businessId, phone);
+  const win = freeTextWindow(db, session && session.id);
+  try {
+    if (win.inside) return await whatsapp.sendToCustomer(db, businessId, phone, text);
+    const name = whatsapp.templates(db, businessId).alert;
+    if (!name) return { ok: false, error: 'no_template' };
+    return await whatsapp.sendTemplate(db, businessId, phone, name, params);
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
   }
-  return { released, hours };
+}
+
+// Let a hold go. Only a person or the clinic's own policy reaches this, and it
+// always leaves a reason behind.
+async function releaseHold(db, opts) {
+  const o = opts || {};
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(o.bookingId);
+  if (!row) return { ok: false, error: 'not_found' };
+  if (o.businessId && row.business_id !== Number(o.businessId)) return { ok: false, error: 'not_yours' };
+  if (row.status !== HELD) return { ok: false, error: 'not_pending', status: row.status };
+  const reason = String(o.reason || '').trim();
+  if (!reason) return { ok: false, error: 'reason_required' };
+  const by = String(o.by || 'الاستقبال').slice(0, 80);
+  db.prepare(
+    "UPDATE bookings SET status = 'released', released_at = datetime('now'), released_by = ?, released_reason = ? WHERE id = ?"
+  ).run(by, reason.slice(0, 200), row.id);
+  const released = db.prepare('SELECT * FROM bookings WHERE id = ?').get(row.id);
+  notifications.emit(db, row.business_id, {
+    kind: 'booking',
+    title: 'تحرير حجز معلّق',
+    body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · السبب: ${reason} · بواسطة: ${by}`,
+    entityType: 'booking',
+    entityId: row.id,
+    href: '/bookings?status=released',
+    patientName: row.patient_name,
+  }, { dedupeKey: 'released:' + row.id });
+  let sent = { ok: false, error: 'skipped' };
+  if (o.notify !== false) {
+    sent = await sendPatientNotice(db, row.business_id, row.patient_phone, releaseText(db, row, reason),
+      [row.patient_name || '', clinicName(db, row.business_id), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
+  }
+  let recovery = null;
+  try {
+    recovery = require('./waitlist').recoverSlot(db, row.business_id, released);
+  } catch (err) {
+    recovery = { ok: false, error: String(err.message || err) };
+  }
+  return { ok: true, booking: released, sent, recovery };
+}
+
+async function holdSweep(db, businessId, opts) {
+  const o = opts || {};
+  const nowMs = o.now == null ? Date.now() : Number(o.now);
+  const policy = holdPolicy(db, businessId);
+  const out = {
+    warned: [], notified: [], released: [], kept: [],
+    hours: policy.hours, warnHours: policy.warnHours, policy: policy.auto ? 'auto' : 'manual',
+  };
+  if (!policy.hours) return out;
+  const dueAt = policy.hours - policy.warnHours;
+  const rows = db.prepare(
+    "SELECT * FROM bookings WHERE business_id = ? AND status = 'pending' ORDER BY start_at"
+  ).all(businessId);
+  for (const row of rows) {
+    const age = hoursSince(row.created_at, nowMs);
+    if (age < dueAt) continue;
+    // 1. the desk hears about it while there is still time to act.
+    if (!row.hold_warned_at) {
+      notifications.emit(db, businessId, {
+        kind: 'booking',
+        title: 'حجز معلّق قرب انتهاء مهلته',
+        body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · باقي ${Math.max(0, Math.round(policy.hours - age))} ساعة ويصل للمهلة · ${policy.auto ? 'بعدها ينفك الحجز تلقائيًا' : 'وما ينفك إلا بقرارك'}`,
+        entityType: 'booking',
+        entityId: row.id,
+        href: '/bookings?status=pending',
+        patientName: row.patient_name,
+      }, { dedupeKey: 'hold-warn:' + row.id });
+      db.prepare("UPDATE bookings SET hold_warned_at = datetime('now') WHERE id = ?").run(row.id);
+      out.warned.push(row.id);
+    }
+    // 2. the patient is told before anything is let go.
+    let noticed = Boolean(row.hold_notice_at);
+    if (!noticed) {
+      const sent = await sendPatientNotice(db, businessId, row.patient_phone, holdNoticeText(db, row, policy.hours),
+        [row.patient_name || '', clinicName(db, businessId), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
+      if (sent && sent.ok) {
+        db.prepare("UPDATE bookings SET hold_notice_at = datetime('now') WHERE id = ?").run(row.id);
+        noticed = true;
+        out.notified.push(row.id);
+      } else {
+        const why = (sent && sent.error) || 'unknown';
+        notifications.emit(db, businessId, {
+          kind: 'booking',
+          title: 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
+          body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · السبب: ${why} · الحجز باقٍ وما ينفك لين يوصل للمريض خبر`,
+          entityType: 'booking',
+          entityId: row.id,
+          href: '/bookings?status=pending',
+          patientName: row.patient_name,
+        }, { dedupeKey: 'hold-notice-fail:' + row.id });
+        out.kept.push({ id: row.id, reason: why });
+      }
+    }
+    // 3. and only then, if the clinic said so, the slot goes back.
+    if (policy.auto && age >= policy.hours && noticed) {
+      const rel = await releaseHold(db, {
+        businessId, bookingId: row.id, reason: 'انتهت مهلة التأكيد ولم يرد الاستقبال',
+        by: 'النظام (سياسة العيادة)', send: o.send,
+      });
+      if (rel.ok) out.released.push(row.id);
+      else out.kept.push({ id: row.id, reason: rel.error });
+    }
+  }
+  return out;
+}
+
+// The name the sweeper and the old callers use.
+function releaseExpiredHolds(db, businessId, opts) {
+  return holdSweep(db, businessId, opts);
 }
 
 // The patient's own upcoming appointment, held or confirmed, matched on the phone number
@@ -338,7 +574,8 @@ function rescheduleBooking(db, opts) {
     db.prepare('UPDATE bookings SET start_at = ?, end_at = ?, doctor_id = ? WHERE id = ?')
       .run(startAt, endAt, targetDoctor, bookingId);
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
+    const message = String(err.message || '');
+    if (message.includes('slot_overlap') || message.includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
     throw err;
   }
   const moved = db.prepare(
@@ -413,5 +650,6 @@ module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
+  holdSweep, holdPolicy, releaseHold, slotBlockedReason, affectedBookings, warnAffectedBookings,
   HELD,
 };

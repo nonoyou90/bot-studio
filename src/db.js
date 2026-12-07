@@ -803,10 +803,51 @@ function migrate(db) {
   // A hold nobody confirms must not block a slot for days. Twelve hours covers a
   // night and a morning shift; a clinic that wants them left alone sets 0.
   if (!hadRelease) db.prepare('UPDATE businesses SET hold_release_hours = 12').run();
+  // The release policy belongs to the clinic, not to us: warn the desk first,
+  // tell the patient, and only then let the slot go. 'manual' keeps the slot
+  // until a person decides, and nothing frees itself.
+  add('businesses', 'hold_release_policy', "hold_release_policy TEXT NOT NULL DEFAULT 'auto'");
+  add('businesses', 'hold_warn_hours', 'hold_warn_hours INTEGER NOT NULL DEFAULT 6');
+  // A hold that is let go has to say why, by whom and when. Without these three
+  // the patient's slot disappears and nobody can answer for it.
+  add('bookings', 'hold_warned_at', 'hold_warned_at TEXT');
+  add('bookings', 'hold_notice_at', 'hold_notice_at TEXT');
+  add('bookings', 'released_at', 'released_at TEXT');
+  add('bookings', 'released_by', 'released_by TEXT');
+  add('bookings', 'released_reason', 'released_reason TEXT');
+  // A retried request must land on the row it already made, not on a second
+  // one. The key comes from the inbound message, so a re-delivery is a lookup.
+  add('bookings', 'idempotency_key', 'idempotency_key TEXT');
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_idem ON bookings(business_id, idempotency_key) WHERE idempotency_key IS NOT NULL");
   // A held booking owns its slot as firmly as a confirmed one. Without this a
   // 2am patient and a 3am patient are both promised the same nine o'clock.
   db.exec('DROP INDEX IF EXISTS ux_bookings_slot');
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_slot ON bookings(doctor_id, start_at) WHERE status IN ('confirmed', 'pending')");
+
+  // Two appointments for one doctor may not overlap, whatever their lengths. A
+  // unique index on the start time only catches an exact repeat; this catches a
+  // 30-minute booking dropped inside a 60-minute one. It lives in the database
+  // so a path that forgets to check still cannot write the row.
+  db.exec(`
+    DROP TRIGGER IF EXISTS bookings_no_overlap_ins;
+    CREATE TRIGGER bookings_no_overlap_ins BEFORE INSERT ON bookings
+    WHEN NEW.status IN ('confirmed', 'pending')
+     AND EXISTS (SELECT 1 FROM bookings b
+                  WHERE b.doctor_id = NEW.doctor_id
+                    AND b.status IN ('confirmed', 'pending')
+                    AND NEW.start_at < b.end_at AND NEW.end_at > b.start_at)
+    BEGIN SELECT RAISE(ABORT, 'slot_overlap'); END;
+  `);
+  db.exec(`
+    DROP TRIGGER IF EXISTS bookings_no_overlap_upd;
+    CREATE TRIGGER bookings_no_overlap_upd BEFORE UPDATE OF start_at, end_at, doctor_id, status ON bookings
+    WHEN NEW.status IN ('confirmed', 'pending')
+     AND EXISTS (SELECT 1 FROM bookings b
+                  WHERE b.doctor_id = NEW.doctor_id AND b.id <> NEW.id
+                    AND b.status IN ('confirmed', 'pending')
+                    AND NEW.start_at < b.end_at AND NEW.end_at > b.start_at)
+    BEGIN SELECT RAISE(ABORT, 'slot_overlap'); END;
+  `);
 
   // the bot editor
   add('businesses', 'bot_notes', 'bot_notes TEXT');

@@ -12,7 +12,7 @@ const notifications = require('./notifications');
 const { formatDateAr, formatTimeAr, normalizeArabic, normalizeDigits, AR_WEEKDAYS, weekdayOf, toMinutes, weekdayFromText } = require('./time');
 
 const DEFAULT_OFFER_MINUTES = 15;
-const BATCH = 3; // offers sent per freed slot at a time
+const BATCH = 1; // one patient at a time: a slot is never offered to two people at once
 const MAX_DECLINES = 2;
 const STATE_LABEL = {
   waiting: 'بانتظار موعد',
@@ -348,6 +348,9 @@ function recoverSlot(db, businessId, cancelled, options) {
   const today = new Date().toISOString().slice(0, 10);
   if (String(slot.startAt).slice(0, 10) < today) return { ok: true, offers: [], skipped: 'past' };
 
+  // The slot may already be in someone's hands from an earlier offer: then this
+  // cancellation has nothing new to give, and the queue keeps its place.
+  if (liveOfferOnSlot(db, slot.doctorId, slot.startAt)) return { ok: true, offers: [], skipped: 'already_offered' };
   const excludePhoneKey = opts.excludePhoneKey != null
     ? opts.excludePhoneKey
     : crm.phoneKey(cancelled.patient_phone || '');
@@ -382,6 +385,14 @@ function slotStillFree(db, doctorId, startAt) {
   return !db.prepare(
     "SELECT 1 FROM bookings WHERE doctor_id = ? AND start_at = ? AND status IN ('confirmed', 'pending')"
   ).get(doctorId, startAt);
+}
+
+// One live offer per slot, always. A slot offered to two people at once is two
+// patients told they can have an appointment that only one of them can keep.
+function liveOfferOnSlot(db, doctorId, startAt) {
+  return db.prepare(
+    "SELECT * FROM waitlist_offers WHERE slot_doctor_id = ? AND slot_start_at = ? AND state = 'sent' ORDER BY id LIMIT 1"
+  ).get(doctorId, startAt) || null;
 }
 
 function supersedeOthers(db, offer) {
@@ -494,6 +505,7 @@ function offerNext(db, businessId, slot, options) {
     doctorName: slot.doctorName || (doctorOf(db, slot.doctorId) || {}).name || '',
   });
   const candidates = candidatesFor(db, businessId, enriched, opts);
+  if (liveOfferOnSlot(db, enriched.doctorId, enriched.startAt)) return [];
   const batch = candidates.slice(0, opts.batch || 1);
   return batch.map((entry) => createOffer(db, biz, entry, enriched, {}));
 }
@@ -611,7 +623,24 @@ function handleReply(db, businessId, phone, text, options) {
   if (isExpired(offer)) {
     db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
     db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
-    return { handled: false, expired: true };
+    // A late yes is a patient who still wants an appointment. Answering nothing,
+    // or letting the general assistant improvise, is how he is lost.
+    const ended = 'انتهى وقت العرض قبل ما يوصلنا ردك، فما حجزت لك الموعد اللي عرضناه.';
+    const next = nextMatchingOffer(db, businessId, offer);
+    if (next) {
+      return {
+        handled: true,
+        kind: 'expired',
+        replies: [ended + '\nهذا أقرب موعد ثاني يناسبك:', next.message],
+        offer: next,
+      };
+    }
+    db.prepare("UPDATE waitlist SET priority = priority + 1, updated_at = datetime('now') WHERE id = ?").run(offer.waitlist_id);
+    return {
+      handled: true,
+      kind: 'expired',
+      replies: [ended + '\nما فيه موعد ثاني يناسبك الحين، ورجّعناك في أول قائمة الانتظار: أول ما يفضى موعد يناسبك نعرضه عليك.'],
+    };
   }
   if (isNo(text)) {
     const result = declineOffer(db, businessId, offer.id, opts);
@@ -736,6 +765,7 @@ async function deliverNotice(db, businessId, phone, body, name, options) {
 }
 
 module.exports = {
+  liveOfferOnSlot,
   STATE_LABEL,
   OFFER_LABEL,
   MAX_DECLINES,

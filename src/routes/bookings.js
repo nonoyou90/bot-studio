@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
 const booking = require('../lib/booking');
+const waitlist = require('../lib/waitlist');
 const { nowParts, addDays, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
@@ -70,6 +71,15 @@ function heldRow(db, b, biz, opts) {
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
         <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
       </form>
+      ${opts && opts.overdue ? `<form method="post" action="/bookings/${b.id}/release" style="display:flex;gap:6px;align-items:center" onsubmit="return confirm('تحرير الحجز؟ يرجع الموعد للجدول ويوصل المريض خبر أن حجزه ما تأكد.')">
+        <input type="hidden" name="back" value="${e(opts.back || '/bookings')}">
+        <select name="reason" class="in" style="max-width:160px" aria-label="سبب التحرير">
+          <option value="ما ردّ المريض على محاولات التأكيد">ما ردّ المريض</option>
+          <option value="الاستقبال ما قدر يغطي الموعد">الاستقبال ما قدر يغطيه</option>
+          <option value="طلب المريض إلغاء الحجز">طلب المريض الإلغاء</option>
+        </select>
+        <button class="btn btn-sm btn-ghost" type="submit">تحرير</button>
+      </form>` : ''}
     </div>
   </article>`;
 }
@@ -213,9 +223,20 @@ router.get('/', (req, res) => {
   // one tap. It sits above everything else, because this is the first thing a
   // receptionist works through.
   const held = platform.bookingRows(db, scope.businessId, { status: 'pending', from: addDays(today, -1), to: addDays(today, 30) });
+  // A hold close to its deadline is the one thing on this screen that cannot
+  // wait: it is flagged in the header and it can be released from the row with
+  // a reason, instead of disappearing on a timer.
+  const policy = booking.holdPolicy(db, scope.businessId);
+  const overdueOf = (b) => {
+    if (!policy.hours) return false;
+    const at = Date.parse(String(b.created_at || '').replace(' ', 'T') + 'Z');
+    if (!Number.isFinite(at)) return false;
+    return (Date.now() - at) / 3600000 >= policy.hours - policy.warnHours;
+  };
+  const overdue = held.filter(overdueOf);
   const heldBlock = held.length ? `<section class="card held-card">
-    <div class="card-h"><h3>بحاجة تأكيد</h3><span class="sub">${e(String(held.length))} حجز وصل والبوت ما أكّده</span></div>
-    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
+    <div class="card-h"><h3>بحاجة تأكيد</h3><span class="sub">${e(String(held.length))} حجز وصل والبوت ما أكّده${overdue.length ? ' · ' + e(String(overdue.length)) + ' قرب انتهاء مهلته' : ''}</span></div>
+    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', overdue: overdueOf(b), at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
   </section>` : '';
 
   const body = `${band}
@@ -348,7 +369,11 @@ router.post('/:id/confirm', async (req, res) => {
     staffId: scope.staffId,
   });
   if (!out.ok) {
-    const why = out.error === 'closed' ? 'هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.' : 'ما قدرنا نأكد الحجز.';
+    const why = out.error === 'closed' ? 'هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.'
+      : out.error === 'outside_hours' ? 'وقت الحجز صار خارج ساعات دوام الطبيب. انقله لوقت متاح قبل التأكيد.'
+      : out.error === 'day_off' ? 'هذا اليوم صار إجازة للطبيب. انقل الحجز قبل التأكيد.'
+      : out.error === 'doctor_inactive' ? 'الطبيب موقوف، فما ينفع تأكيد حجوزاته.'
+      : 'ما قدرنا نأكد الحجز.';
     return backTo('err', why);
   }
   // The appointment is confirmed at this point whatever the message did. What
@@ -358,6 +383,47 @@ router.post('/:id/confirm', async (req, res) => {
   else if (out.sent.error === 'outside_window') said += ' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.';
   else if (out.sent.error === 'not_connected') said += ' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.';
   else said += ' لكن ما قدرنا نرسل التأكيد للمريض.';
+  return backTo('ok', said);
+});
+
+// Letting a hold go is a decision, not an expiry: the reason is required, the
+// person who made it is recorded, the patient is told, and the slot goes back.
+router.post('/:id/release', async (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  const back = String(req.body.back || '/bookings');
+  const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
+  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (scope.businessId && row.business_id !== scope.businessId) {
+    return backTo('err', 'هذا الحجز ليس لعيادتك.');
+  }
+  const out = await booking.releaseHold(db, {
+    businessId: row.business_id,
+    bookingId: id,
+    reason: req.body.reason,
+    by: scope.name || 'الاستقبال',
+    staffId: scope.staffId,
+  });
+  if (!out.ok) {
+    const why = out.error === 'reason_required' ? 'اختر سبب التحرير قبل ما تحرر الحجز.'
+      : out.error === 'not_pending' ? 'هذا الحجز ما هو معلّق، ما ينفع تحريره.'
+      : 'ما قدرنا نحرر الحجز.';
+    return backTo('err', why);
+  }
+  const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers) ? out.recovery.offers.length : 0;
+  if (offers) {
+    try {
+      await waitlist.deliver(db, out.recovery.offers);
+    } catch (err) {
+      console.error('[waitlist] delivery failed:', err.message);
+    }
+  }
+  let said = 'تم تحرير الحجز، وانحفظ السبب والجهة.';
+  said += out.sent && out.sent.ok ? ' ووصل المريض خبر التحرير.' : ' لكن ما وصل المريض خبر التحرير، راجعه من المحادثة.';
+  if (offers) said += ` والموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
   return backTo('ok', said);
 });
 
@@ -384,6 +450,14 @@ router.post('/:id/cancel', async (req, res) => {
   const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers)
     ? out.recovery.offers.length
     : 0;
+  // An offer that only lives in the database is a slot nobody hears about.
+  if (offers) {
+    try {
+      await waitlist.deliver(db, out.recovery.offers);
+    } catch (err) {
+      console.error('[waitlist] delivery failed:', err.message);
+    }
+  }
   let said = 'تم إلغاء الحجز.';
   if (offers) said += ` الموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
   else if (out.recovery && out.recovery.ok) said += ' الموعد رجع للجدول، وما فيه أحد في قائمة الانتظار يناسبه.';

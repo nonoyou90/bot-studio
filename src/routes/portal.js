@@ -5,6 +5,7 @@ const { e, shell, authShell, card, stat, badge, field, input, textarea, select, 
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr, nowParts } = require('../lib/time');
 
 const security = require('../lib/security');
+const bookingLib = require('../lib/booking');
 
 const router = express.Router();
 
@@ -261,16 +262,28 @@ router.post('/doctors/:id/hours', (req, res) => {
       if (start2 && end2 && start2 < end2) ins.run(d.id, wd, start2, end2);
     }
   }
-  res.redirect('/portal?ok=' + encodeURIComponent('تم حفظ أوقات الدوام'));
+  // New hours can strand the bookings that already exist. The desk is told which
+  // ones; nothing is moved or cancelled behind the patient's back.
+  const warned = d ? bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, d.id, 'outside_hours') : { count: 0 };
+  const note = warned.count ? ` — ${warned.count} حجز صار خارج الأوقات الجديدة ويحتاج مراجعة` : '';
+  res.redirect('/portal?ok=' + encodeURIComponent('تم حفظ أوقات الدوام' + note));
 });
 
 router.post('/daysoff', (req, res) => {
   const db = getDb();
+  let warned = 0;
   if (req.body.date) {
+    const doctorId = req.body.doctor_id ? Number(req.body.doctor_id) : null;
     db.prepare('INSERT INTO days_off (business_id, doctor_id, date, reason) VALUES (?, ?, ?, ?)')
-      .run(req.session.portalBusinessId, req.body.doctor_id ? Number(req.body.doctor_id) : null, req.body.date, req.body.reason || null);
+      .run(req.session.portalBusinessId, doctorId, req.body.date, req.body.reason || null);
+    // Leave that lands on bookings already taken: the desk hears about them, and
+    // the clinic decides. An automatic move would surprise the patient.
+    const doctors = doctorId
+      ? [doctorId]
+      : db.prepare('SELECT id FROM doctors WHERE business_id = ? AND active = 1').all(req.session.portalBusinessId).map((row) => row.id);
+    for (const id of doctors) warned += bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, id, 'day_off').count;
   }
-  res.redirect('/portal?ok=' + encodeURIComponent('تمت إضافة الإجازة'));
+  res.redirect('/portal?ok=' + encodeURIComponent('تمت إضافة الإجازة' + (warned ? ` — ${warned} حجز صار في يوم إجازة ويحتاج مراجعة` : '')));
 });
 
 router.post('/daysoff/:id/delete', (req, res) => {

@@ -291,6 +291,7 @@ function runTool(db, biz, state, name, args) {
         time,
         source: 'chat-ai',
         hold: booking.closedNow(db, biz.id),
+        idempotencyKey: state && state.msg_id ? 'msg:' + state.msg_id : null,
       });
       // A booking taken while the clinic is shut is a hold, and the patient is
       // told one thing about it: a staff member will confirm it in the morning.

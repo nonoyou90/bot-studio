@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { open } = require('./src/db');
-const { nowParts, addDays, weekdayOf } = require('./src/lib/time');
+const { nowParts, addDays, weekdayOf, toMinutes } = require('./src/lib/time');
 const { getSlots } = require('./src/lib/booking');
 
 const DATA_DIR = path.join(__dirname, 'data');
@@ -592,13 +592,32 @@ function seedHistory(db) {
       const day = addDays(today, offset);
       if (weekdayOf(day) === 5) continue;
       const perDay = 2 + (Math.abs(offset) % 3);
+      // One doctor cannot be in two places at once, so each day is packed in
+      // order: a booking starts after the previous one on that doctor's day
+      // ends, whatever the service length is.
+      const lastEnd = new Map();
       for (let n = 0; n < perDay; n++) {
         const service = services[(Math.abs(offset) + n * 2) % services.length];
         const doctor = doctors[n % doctors.length];
-        const hour = 10 + n * 2;
-        const start = day + ' ' + pad(hour) + ':00';
-        const endMinutes = hour * 60 + service.duration_minutes;
-        const end = day + ' ' + pad(Math.floor(endMinutes / 60)) + ':' + pad(endMinutes % 60);
+        const key = doctor.id + ':' + day;
+        const earliest = 10 * 60 + n * 2 * 60;
+        // The clinic's own bookings (made earlier in the seed) come first: this
+        // history fills the gaps around them, it never sits on top of them.
+        const busy = db.prepare(
+          "SELECT start_at, end_at FROM bookings WHERE doctor_id = ? AND start_at LIKE ? AND status IN ('confirmed', 'pending')"
+        ).all(doctor.id, day + ' %').map((row) => [toMinutes(row.start_at.slice(11, 16)), toMinutes(row.end_at.slice(11, 16))]);
+        let startMinutes = Math.max(earliest, lastEnd.get(key) || 0);
+        let endMinutes = startMinutes + service.duration_minutes;
+        let guard = 0;
+        while (guard++ < 60 && busy.some(([from, to]) => startMinutes < to && endMinutes > from)) {
+          startMinutes += 15;
+          endMinutes = startMinutes + service.duration_minutes;
+        }
+        if (endMinutes > 20 * 60) continue;
+        lastEnd.set(key, endMinutes);
+        const clock = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+        const start = day + ' ' + clock(startMinutes);
+        const end = day + ' ' + clock(endMinutes);
         const patient = patients[(Math.abs(offset) * 3 + n) % patients.length];
         // Past slots stay "confirmed": that is the only word this product uses
         // for a booked slot, and the reports count it. A few are cancelled or

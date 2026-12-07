@@ -235,6 +235,19 @@ function seed(db) {
   // Bookings across the last three weeks and the next two.
   const random = rng(20261206);
   const used = new Set();
+  // One doctor cannot hold two appointments at once, whatever the service
+  // length. The demo clinic obeys the same rule the database enforces.
+  const busy = new Map();
+  const fits = (doctorId, date, start, end) => {
+    const list = busy.get(doctorId + ':' + date) || [];
+    return !list.some(([from, to]) => start < to && end > from);
+  };
+  const take = (doctorId, date, start, end) => {
+    const key = doctorId + ':' + date;
+    const list = busy.get(key) || [];
+    list.push([start, end]);
+    busy.set(key, list);
+  };
 
   // Two pinned appointments, so the reschedule and cancel threads work on a
   // real booking the visitor can find in the demo clinic.
@@ -245,6 +258,7 @@ function seed(db) {
     const date = addDays(today, daysAhead);
     const minutes = toMinutes(time);
     used.add(doctorIds[doctorIndex] + ':' + date + ':' + minutes);
+    take(doctorIds[doctorIndex], date, minutes, minutes + service[2]);
     db.prepare(
       `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', 'chat')`
@@ -269,9 +283,11 @@ function seed(db) {
       const slot = pick(slots);
       const key = doctorId + ':' + date + ':' + slot;
       if (used.has(key)) continue;
-      used.add(key);
       const serviceIndex = Math.floor(random() * serviceIds.length);
       const service = SERVICES[serviceIndex];
+      if (!fits(doctorId, date, slot, slot + service[2])) continue;
+      used.add(key);
+      take(doctorId, date, slot, slot + service[2]);
       const [name, phone] = pick(CUSTOMERS);
       const startAt = stamp(date, slot);
       const endAt = stamp(date, slot + service[2]);

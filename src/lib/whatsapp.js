@@ -475,7 +475,10 @@ async function handleInbound(db, payload, options) {
     // Everything the brain writes during this turn lands above this watermark,
     // so each reply keeps the outcome of its own send instead of a guess.
     const watermark = lastMessageId(db, session.id);
-    const result = await ai.handleMessageWithAI(db, session.id, message.text, opts.deps);
+    // The inbound id travels with the turn, so a booking made from this message
+    // can be found again if the same message is ever replayed.
+    const turnDeps = Object.assign({}, opts.deps, { messageId: message.messageId });
+    const result = await ai.handleMessageWithAI(db, session.id, message.text, turnDeps);
     const replies = result.replies || result.messages || [];
     const created = db.prepare(
       "SELECT id FROM chat_messages WHERE session_id = ? AND role = 'bot' AND id > ? ORDER BY id"

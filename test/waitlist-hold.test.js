@@ -65,13 +65,13 @@ test('الموعد المعلّق ما ينحجز مرتين', () => {
   assert.strictEqual(second.error, 'slot_unavailable');
 });
 
-test('الحجز المعلّق اللي ينتهي وقته يرجّع الموعد لقائمة الانتظار', () => {
+test('الحجز المعلّق اللي ينتهي وقته يرجّع الموعد لقائمة الانتظار', async () => {
   const { db, biz, svc, doctor } = fixture();
   const held = holdAt(db, biz, svc, doctor, '11:00');
   db.prepare("UPDATE bookings SET created_at = datetime('now', '-13 hours') WHERE id = ?").run(held.booking.id);
   waitlist.addEntry(db, biz, { name: 'منتظر', phone: '966500000999', serviceId: svc, doctorId: doctor, source: 'staff' });
 
-  const out = booking.releaseExpiredHolds(db, biz);
+  const out = await booking.holdSweep(db, biz, { send: async () => ({ ok: true }) });
   assert.strictEqual(out.released.length, 1);
   assert.strictEqual(db.prepare('SELECT status FROM bookings WHERE id = ?').get(held.booking.id).status, 'released');
 
@@ -81,13 +81,13 @@ test('الحجز المعلّق اللي ينتهي وقته يرجّع المو
   assert.strictEqual(offer.patient_phone, '966500000999');
 });
 
-test('الموعد المنتهي ما ينعرض على نفس المريض اللي كان معلّقاً عليه', () => {
+test('الموعد المنتهي ما ينعرض على نفس المريض اللي كان معلّقاً عليه', async () => {
   const { db, biz, svc, doctor } = fixture();
   const held = holdAt(db, biz, svc, doctor, '11:00', '0501111111');
   db.prepare("UPDATE bookings SET created_at = datetime('now', '-13 hours') WHERE id = ?").run(held.booking.id);
   waitlist.addEntry(db, biz, { name: 'مريض الليل', phone: '0501111111', serviceId: svc, doctorId: doctor, source: 'chat' });
 
-  booking.releaseExpiredHolds(db, biz);
+  await booking.holdSweep(db, biz, { send: async () => ({ ok: true }) });
   assert.strictEqual(db.prepare('SELECT COUNT(*) c FROM waitlist_offers').get().c, 0,
     'his own released time is not a new offer to him');
 });

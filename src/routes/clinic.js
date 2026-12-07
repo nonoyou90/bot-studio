@@ -12,6 +12,7 @@ const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
 const { saveHours } = require('../lib/hours');
 const botconfig = require('../lib/botconfig');
+const bookingLib = require('../lib/booking');
 const integrations = require('../lib/integrations');
 const mail = require('../lib/mail');
 const calendar = require('../lib/calendar');
@@ -722,15 +723,45 @@ router.post('/bookings', (req, res) => {
   res.redirect('/clinic/bookings?ok=' + encodeURIComponent('سُجّل الحجز وأصبح الموعد محجوزاً في البوت.'));
 });
 
-router.post('/bookings/:id/confirm', (req, res) => {
+// One tap closes a hold here too, through the same path as every other screen:
+// the row is confirmed first, the patient is told second, and a slot the doctor
+// no longer covers is refused instead of promised.
+router.post('/bookings/:id/confirm', async (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(Number(req.params.id), biz.id);
+  if (!row) return res.redirect('/clinic/bookings?err=' + encodeURIComponent('الحجز غير موجود.'));
+  const out = await bookingLib.confirmBooking(db, {
+    id: row.id, businessId: biz.id, staffName: scope.name, staffId: scope.staffId,
+  });
+  if (!out.ok) {
+    const why = out.error === 'closed' ? 'هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.'
+      : out.error === 'outside_hours' ? 'وقت الحجز صار خارج ساعات دوام الطبيب. انقله لوقت متاح قبل التأكيد.'
+      : out.error === 'day_off' ? 'هذا اليوم صار إجازة للطبيب. انقل الحجز قبل التأكيد.'
+      : out.error === 'doctor_inactive' ? 'الطبيب موقوف، فما ينفع تأكيد حجوزاته.'
+      : 'ما قدرنا نأكد الحجز.';
+    return res.redirect('/clinic/bookings?tab=pending&err=' + encodeURIComponent(why));
+  }
+  db.prepare("INSERT INTO channel_events (business_id, kind, detail, created_at) VALUES (?, 'booking', ?, datetime('now'))")
+    .run(biz.id, 'تأكيد يدوي للحجز ' + row.id);
+  let said = 'تم تأكيد الحجز.';
+  if (out.sent && out.sent.ok) said += ' ووصل المريض التأكيد على الواتساب.';
+  else said += ' لكن ما وصل المريض تأكيد — راجعه من المحادثة.';
+  res.redirect('/clinic/bookings?tab=pending&ok=' + encodeURIComponent(said));
+});
+
+// The clinic's own policy for a hold nobody confirmed: how long it waits, when
+// the desk hears about it, and whether the slot frees itself after the patient
+// has been told. Zero hours means it never frees itself.
+router.post('/hold-policy', (req, res) => {
   const c = ctx(req, res); if (!c) return;
   const { db, biz } = c;
-  const booking = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(Number(req.params.id), biz.id);
-  if (!booking) return res.redirect('/clinic/bookings?err=' + encodeURIComponent('الحجز غير موجود.'));
-  db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(booking.id);
-  db.prepare("INSERT INTO channel_events (business_id, kind, detail, created_at) VALUES (?, 'booking', ?, datetime('now'))")
-    .run(biz.id, 'تأكيد يدوي للحجز ' + booking.id);
-  res.redirect('/clinic/bookings?tab=pending&ok=' + encodeURIComponent('تم تأكيد الحجز.'));
+  const hours = Math.max(0, Math.min(72, Number(req.body.hold_release_hours) || 0));
+  const warn = Math.max(0, Math.min(72, Number(req.body.hold_warn_hours) || 0));
+  const policy = String(req.body.hold_release_policy) === 'manual' ? 'manual' : 'auto';
+  db.prepare('UPDATE businesses SET hold_release_hours = ?, hold_warn_hours = ?, hold_release_policy = ? WHERE id = ?')
+    .run(hours, hours ? Math.min(warn, hours) : warn, policy, biz.id);
+  res.redirect('/clinic/settings?ok=' + encodeURIComponent('انحفظت سياسة الحجز الليلي.'));
 });
 
 /* -------------------------------- revenue ------------------------------- */
@@ -1030,6 +1061,23 @@ router.get('/settings', (req, res) => {
         <div class="card-b"><div class="panel-list">${hoursPanel}</div></div>
         <div class="card-f"><a href="/clinic/hours">تعديل الساعات والخدمات</a></div>
       </section>
+      <form class="card" method="post" action="/clinic/hold-policy">
+        <div class="card-h"><h3>سياسة الحجز الليلي</h3><span class="sub">قبل ما ينفك حجز معلّق</span></div>
+        <div class="card-b">
+          <div class="fld"><label>مهلة انتظار تأكيد الحجز (ساعات)</label>
+            <input class="in" type="number" min="0" max="72" name="hold_release_hours" value="${e(String(Number(biz.hold_release_hours) || 0))}">
+            <span class="hint">صفر يعني الحجز ما ينفك تلقائيًا أبدًا.</span></div>
+          <div class="fld" style="margin-top:10px"><label>تنبيه الاستقبال قبل انتهاء المهلة (ساعات)</label>
+            <input class="in" type="number" min="0" max="72" name="hold_warn_hours" value="${e(String(Number(biz.hold_warn_hours) || 0))}"></div>
+          <div class="fld" style="margin-top:10px"><label>عند انتهاء المهلة</label>
+            <select class="in" name="hold_release_policy">
+              <option value="auto"${String(biz.hold_release_policy || 'auto') === 'auto' ? ' selected' : ''}>ينفك تلقائيًا بعد تنبيه الاستقبال وإبلاغ المريض</option>
+              <option value="manual"${String(biz.hold_release_policy) === 'manual' ? ' selected' : ''}>يبقى محفوظًا لين يقرر الاستقبال</option>
+            </select></div>
+          <p class="hint" style="margin-top:8px">في الحالتين: الحجز المؤكد ما ينلمس، والمريض يوصل له خبر قبل أي تحرير.</p>
+        </div>
+        <div class="pager"><button class="btn btn-sm" type="submit">حفظ السياسة</button></div>
+      </form>
       <section class="card"><div class="card-h"><h3>آخر نشاط</h3></div><div class="card-b"><div class="panel-list">
         <div class="panel-row"><b>آخر حجز</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(formatDateAr(lastBooking.start_at.slice(0, 10))) + ' ' + e(formatTimeAr(lastBooking.start_at.slice(11, 16))) : '—'}</span></div>
         <div class="panel-row"><b>آخر تحويل</b><span class="v">${lastHandoff ? e(lastHandoff.reason || 'طلب موظف') : '—'}</span></div>

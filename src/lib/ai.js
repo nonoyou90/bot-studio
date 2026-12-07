@@ -238,6 +238,9 @@ async function handleMessageWithAI(db, sessionId, text, deps) {
   }
 
   const state = JSON.parse(session.state || '{}');
+  // The message this turn answers. A booking made from it carries the id, so a
+  // replayed message finds the booking instead of making a second one.
+  if (options.messageId) state.msg_id = String(options.messageId).slice(0, 120);
   state.sessionId = sessionId;
   if (session.customer_name) state.customer_name = session.customer_name;
   if (session.customer_phone) state.customer_phone = session.customer_phone;

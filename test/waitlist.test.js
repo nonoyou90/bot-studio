@@ -44,7 +44,7 @@ function bookedSlot(db, c, time, phone) {
   return db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
 }
 
-test('a cancelled slot is offered to the waiting patients, oldest first', () => {
+test('a cancelled slot is offered to one waiting patient at a time, oldest first', () => {
   const db = open(':memory:');
   const c = clinic(db, 'عيادة النخيل', 'nakhil', 'BS-930001');
   waitlist.addEntry(db, c.id, { name: 'سارة', phone: '0551111111', serviceId: c.service });
@@ -54,16 +54,24 @@ test('a cancelled slot is offered to the waiting patients, oldest first', () => 
   const result = booking.cancelBooking(db, booked.id, c.id);
   assert.equal(result.ok, true);
   const offers = result.recovery.offers;
-  assert.equal(offers.length, 2, 'every waiting patient in the batch gets the offer');
+  assert.equal(offers.length, 1, 'one patient at a time, never two on the same slot');
   assert.match(offers[0].message, /سارة/, 'the oldest patient is first');
   assert.match(offers[0].message, /1/, 'the message says how to confirm');
   assert.match(offers[0].message, /15 دقيقة/, 'the offer says how long it stays open');
 
   const entries = waitlist.listEntries(db, c.id);
-  assert.deepEqual(entries.map((row) => row.state), ['offered', 'offered']);
+  assert.deepEqual(entries.map((row) => row.state), ['offered', 'waiting']);
+
+  // While that offer is live, the slot cannot go to a second patient.
+  const second = waitlist.offerNext(db, c.id, {
+    doctorId: c.doctor, serviceId: c.service, startAt: booked.start_at, endAt: booked.end_at,
+  }, {});
+  assert.deepEqual(second, [], 'no second offer while one is open');
+  const again = booking.cancelBooking(db, booked.id, c.id);
+  assert.equal(again.ok, false, 'the booking is already cancelled');
 });
 
-test('the first patient to confirm gets the slot, the others are told it went', () => {
+test('the patient holding the offer confirms and takes the freed slot', () => {
   const db = open(':memory:');
   const c = clinic(db, 'عيادة النخيل', 'nakhil', 'BS-930002');
   waitlist.addEntry(db, c.id, { name: 'سارة', phone: '0551111111', serviceId: c.service });
@@ -71,22 +79,19 @@ test('the first patient to confirm gets the slot, the others are told it went', 
   const booked = bookedSlot(db, c, '10:00');
   const offers = booking.cancelBooking(db, booked.id, c.id).recovery.offers;
 
-  const confirmed = waitlist.confirmOffer(db, c.id, offers[1].id);
+  const confirmed = waitlist.confirmOffer(db, c.id, offers[0].id);
   assert.equal(confirmed.ok, true);
   assert.equal(confirmed.booking.source, 'waitlist');
   assert.equal(confirmed.booking.start_at, booked.start_at, 'the same freed slot');
-  assert.equal(confirmed.losers.length, 1, 'the other patient is superseded');
 
-  const second = db.prepare('SELECT * FROM waitlist_offers WHERE id = ?').get(offers[0].id);
-  assert.equal(second.state, 'superseded');
   const entries = waitlist.listEntries(db, c.id);
   const byPhone = new Map(entries.map((row) => [row.phone_key, row.state]));
-  assert.equal(byPhone.get('551111111'), 'waiting', 'the superseded patient is waiting again');
-  assert.equal(byPhone.get('552222222'), 'booked');
+  assert.equal(byPhone.get('551111111'), 'booked');
+  assert.equal(byPhone.get('552222222'), 'waiting', 'the second patient keeps his place');
 
   const again = waitlist.confirmOffer(db, c.id, offers[0].id);
   assert.equal(again.ok, false, 'a closed offer cannot be confirmed twice');
-  const count = db.prepare('SELECT COUNT(*) c FROM bookings WHERE start_at = ? AND status = \'confirmed\'').get(booked.start_at).c;
+  const count = db.prepare("SELECT COUNT(*) c FROM bookings WHERE start_at = ? AND status = 'confirmed'").get(booked.start_at).c;
   assert.equal(count, 1, 'two patients can never take the same slot');
 });
 
@@ -97,14 +102,17 @@ test('an offer that runs out moves to the next patient, and the slot stays booka
     waitlist.addEntry(db, c.id, { name, phone, serviceId: c.service });
   }
   const booked = bookedSlot(db, c, '11:00');
-  const offers = booking.cancelBooking(db, booked.id, c.id).recovery.offers;
-  assert.equal(offers.length, 3, 'a small batch at a time, not the whole list');
+  const first = booking.cancelBooking(db, booked.id, c.id).recovery.offers;
+  assert.equal(first.length, 1, 'one patient at a time');
+  assert.equal(first[0].patient_phone, '0551111111');
 
+  // The first patient never answers: the offer expires and the slot moves on by
+  // itself, to the next patient in line, one at a time.
   db.prepare("UPDATE waitlist_offers SET expires_at = '2000-01-01 00:00:00' WHERE state = 'sent'").run();
   const sweep = waitlist.expireDue(db, { now: Date.now() });
-  assert.equal(sweep.expired.length, 3);
-  assert.equal(sweep.offers.length, 1, 'the fourth patient gets the slot next');
-  assert.equal(sweep.offers[0].patient_phone, '0554444444');
+  assert.equal(sweep.expired.length, 1);
+  assert.equal(sweep.offers.length, 1, 'the next patient gets the slot');
+  assert.equal(sweep.offers[0].patient_phone, '0552222222');
   assert.equal(sweep.offers[0].slot_start_at, booked.start_at);
 
   const free = booking.getSlots(db, {
@@ -125,14 +133,15 @@ test('opt-out and one offer a day keep a patient off the list', () => {
 
   const first = bookedSlot(db, c, '12:00', '0599999999');
   const firstOffers = booking.cancelBooking(db, first.id, c.id).recovery.offers;
-  assert.equal(firstOffers.length, 2, 'سارة is skipped because of the opt-out');
-  assert.equal(firstOffers.some((offer) => offer.patient_phone === '0551111111'), false);
-  assert.deepEqual(firstOffers.map((offer) => offer.patient_phone), ['0552222222', '0553333333']);
+  assert.equal(firstOffers.length, 1, 'one offer at a time');
+  assert.equal(firstOffers.some((offer) => offer.patient_phone === '0551111111'), false, 'سارة is skipped because of the opt-out');
+  assert.deepEqual(firstOffers.map((offer) => offer.patient_phone), ['0552222222']);
 
-  // A second cancellation the same day: the first two already had their offer today.
+  // A second cancellation the same day: نورة already had her offer today, so the
+  // next patient in line gets this one.
   const second = bookedSlot(db, c, '13:00', '0599999999');
   const secondOffers = booking.cancelBooking(db, second.id, c.id).recovery.offers;
-  assert.deepEqual(secondOffers, [], 'nobody gets more than one offer a day');
+  assert.deepEqual(secondOffers.map((offer) => offer.patient_phone), ['0553333333'], 'nobody gets more than one offer a day');
 
   const fourth = waitlist.addEntry(db, c.id, { name: 'ريم', phone: '0554444444', serviceId: c.service });
   assert.equal(fourth.ok, true);
