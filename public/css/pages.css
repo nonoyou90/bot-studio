@@ -603,3 +603,21 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 45%, var(--surface)) 100%);
 }
 .colchart .col small { font-size: 9.5px; color: var(--muted-2); text-align: center; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
+
+/* ---------------- the thread reads as a conversation ----------------
+   Each message is a bubble on its own side with no border and no shadow, the
+   patient on the start edge and the bot or the person on the end edge, and the
+   card fills the column so the newest message sits at the bottom instead of
+   leaving half the page blank. */
+.thread.has-av {
+  display: flex; flex-direction: column; gap: 10px; justify-content: flex-end;
+  min-height: max(460px, calc(100vh - 330px)); padding-block: 4px;
+}
+.thread .msg { border: 0; box-shadow: none; border-radius: 14px; max-width: min(78%, 520px); }
+.thread .msg-user { align-self: flex-start; background: var(--surface-3); }
+.thread .msg-bot { align-self: flex-end; background: var(--brand-soft); }
+.thread .msg-staff { align-self: flex-end; background: var(--accent-soft-2); }
+.has-av .msg-bot, .has-av .msg-staff { margin-inline-start: 0; margin-inline-end: 42px; }
+.has-av .msg-bot > .av, .has-av .msg-staff > .av { inset-inline-start: auto; inset-inline-end: -42px; }
+.thread .msg-who { margin-bottom: 3px; }
+.thread .msg-time { margin-top: 3px; text-align: start; }
