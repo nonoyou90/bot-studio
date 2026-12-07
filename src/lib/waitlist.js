@@ -371,6 +371,25 @@ function liveOfferFor(db, businessId, phone) {
   ).get(businessId, key) || null;
 }
 
+// The sweep can take an offer back a heartbeat before the patient's yes arrives.
+// The offer is no longer live, but the patient is still a person waiting for an
+// answer: the reply path looks back at the offer that just expired so the late
+// yes is answered here and never handed to the general assistant. A day is the
+// limit, so an old offer does not hijack an ordinary message months later.
+function recentlyExpiredFor(db, businessId, phone, now) {
+  const key = crm.phoneKey(phone);
+  if (!key) return null;
+  const row = db.prepare(
+    `SELECT * FROM waitlist_offers WHERE business_id = ? AND phone_key = ? AND state = 'expired'
+       ORDER BY id DESC LIMIT 1`
+  ).get(businessId, key);
+  if (!row) return null;
+  const when = Date.parse(String(row.resolved_at || row.expires_at || '').replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(when)) return null;
+  const age = ((now == null ? Date.now() : now) - when) / 3600000;
+  return age >= 0 && age <= 24 ? row : null;
+}
+
 function isExpired(offer, now) {
   const stamp = Date.parse(String(offer.expires_at).replace(' ', 'T') + 'Z');
   if (!Number.isFinite(stamp)) return false;
@@ -519,7 +538,7 @@ function expireDue(db, options) {
   const offers = [];
   for (const offer of rows) {
     if (!isExpired(offer, now)) continue;
-    db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = datetime('now') WHERE id = ?").run(offer.id);
+    db.prepare("UPDATE waitlist_offers SET state = 'expired', resolved_at = COALESCE(resolved_at, datetime('now')) WHERE id = ?").run(offer.id);
     db.prepare("UPDATE waitlist SET state = 'waiting', updated_at = datetime('now') WHERE id = ? AND state = 'offered'").run(offer.waitlist_id);
     expired.push(offer);
     const next = offerNext(db, offer.business_id, {
@@ -616,7 +635,7 @@ function nextMatchingOffer(db, businessId, offer) {
 // Called before the bot answers: if this patient has a live offer and the
 // message is a yes or a no, the waitlist handles it instead.
 function handleReply(db, businessId, phone, text, options) {
-  const offer = liveOfferFor(db, businessId, phone);
+  const offer = liveOfferFor(db, businessId, phone) || recentlyExpiredFor(db, businessId, phone);
   if (!offer) return { handled: false };
   const opts = options || {};
 
