@@ -33,7 +33,7 @@ function clinic(name, slug, serial, phone) {
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
   const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, 1, ?, ?)');
   for (let weekday = 0; weekday < 7; weekday += 1) {
-    hours.run(doctor, weekday, '09:00', '21:00');
+    hours.run(doctor, weekday, '00:00', '23:59');
     bizHours.run(id, weekday, '00:00', '23:59');
   }
   db.prepare("INSERT INTO subscriptions (business_id, plan_key, status) VALUES (?, 'pro', 'active')").run(id);

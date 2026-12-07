@@ -19,7 +19,7 @@ function clinic(db, name, slug, serial) {
   const doctor = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
     .run(id, 'د. نورة', 'تقويم').lastInsertRowid;
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-  for (let wd = 0; wd < 7; wd++) hours.run(doctor, wd, '09:00', '21:00');
+  for (let wd = 0; wd < 7; wd++) hours.run(doctor, wd, '00:00', '23:59');
   const service = db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
     .run(id, 'تنظيف الأسنان', 200, 30).lastInsertRowid;
   return { id, doctor, service };

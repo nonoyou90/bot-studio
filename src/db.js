@@ -823,6 +823,21 @@ function migrate(db) {
   // them, and a clinic can hold two confirmed bookings for one doctor without
   // anyone seeing it. The desk can say "I know about this pair", and that
   // decision is recorded instead of the warning being ignored forever.
+  // Every booking change that a person or the system makes, with who and why.
+  // Phase one needs it for the manual resends and the conflict decisions; the
+  // timeline in phase two reads the same table instead of inventing a second one.
+  db.exec(`CREATE TABLE IF NOT EXISTS booking_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    booking_id INTEGER,
+    kind TEXT NOT NULL,
+    actor TEXT,
+    actor_kind TEXT,
+    detail TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS ix_booking_events_booking ON booking_events(business_id, booking_id, id)');
+  add('bookings', 'hold_notice_last_by', 'hold_notice_last_by TEXT');
   db.exec(`CREATE TABLE IF NOT EXISTS overlap_acks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

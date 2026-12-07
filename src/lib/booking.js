@@ -436,6 +436,10 @@ async function releaseHold(db, opts) {
     "UPDATE bookings SET status = 'released', released_at = datetime('now'), released_by = ?, released_reason = ? WHERE id = ?"
   ).run(by, reason.slice(0, 200), row.id);
   const released = db.prepare('SELECT * FROM bookings WHERE id = ?').get(row.id);
+  logEvent(db, {
+    businessId: row.business_id, bookingId: row.id, kind: 'released',
+    actor: by, detail: 'تحرير الحجز المعلّق · السبب: ' + reason,
+  });
   notifications.emit(db, row.business_id, {
     kind: 'booking',
     title: 'تحرير حجز معلّق',
@@ -466,7 +470,8 @@ async function releaseHold(db, opts) {
 // loop. The order never changes: no release until the patient has been told.
 // Exponential, not a hand-written table: each attempt waits twice as long as
 // the one before, starting at five minutes and never longer than four hours.
-// Six attempts is the ceiling, after which the notice is a person's job.
+// Six attempts in total, and the first send is attempt one: five retries, not
+// six after the first. After the sixth failure the notice is a person's job.
 const NOTICE_BASE_MIN = 5;
 const NOTICE_FACTOR = 2;
 const NOTICE_CAP_MIN = 240;
@@ -516,17 +521,29 @@ async function sendHoldNotice(db, opts) {
   const sent = await sendPatientNotice(db, row.business_id, row.patient_phone, holdNoticeText(db, row, hours),
     [row.patient_name || '', clinicName(db, row.business_id), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
   const slot = `${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`;
+  const byPerson = o.by ? String(o.by).slice(0, 80) : null;
   if (sent && sent.ok) {
     db.prepare(`UPDATE bookings SET hold_notice_at = datetime('now'), hold_notice_attempts = ?,
-                hold_notice_error = NULL, hold_notice_next_at = NULL WHERE id = ?`).run(attempts, row.id);
+                hold_notice_error = NULL, hold_notice_next_at = NULL,
+                hold_notice_last_by = COALESCE(?, hold_notice_last_by) WHERE id = ?`).run(attempts, byPerson, row.id);
+    logEvent(db, {
+      businessId: row.business_id, bookingId: row.id, kind: 'notice_sent',
+      actor: byPerson || 'النظام', actorKind: byPerson ? 'person' : 'system',
+      detail: 'وصل المريض تنبيه الحجز · المحاولة ' + attempts + (byPerson ? ' · إعادة إرسال يدوية' : ' · تلقائي'),
+    });
     return { ok: true, attempts };
   }
   const why = (sent && sent.error) || 'unknown';
   const gaveUp = attempts >= NOTICE_MAX_ATTEMPTS;
   const delay = noticeDelayMin(attempts);
   const nextAt = gaveUp ? null : stampUtc(nowMs + delay * 60000);
-  db.prepare('UPDATE bookings SET hold_notice_attempts = ?, hold_notice_error = ?, hold_notice_next_at = ? WHERE id = ?')
-    .run(attempts, String(why).slice(0, 200), nextAt, row.id);
+  db.prepare('UPDATE bookings SET hold_notice_attempts = ?, hold_notice_error = ?, hold_notice_next_at = ?, hold_notice_last_by = COALESCE(?, hold_notice_last_by) WHERE id = ?')
+    .run(attempts, String(why).slice(0, 200), nextAt, byPerson, row.id);
+  logEvent(db, {
+    businessId: row.business_id, bookingId: row.id, kind: 'notice_failed',
+    actor: byPerson || 'النظام', actorKind: byPerson ? 'person' : 'system',
+    detail: 'فشل إبلاغ المريض · المحاولة ' + attempts + ' · السبب: ' + why + (byPerson ? ' · إعادة إرسال يدوية' : ''),
+  });
   notifications.emit(db, row.business_id, {
     kind: 'booking',
     title: gaveUp ? 'ما قدرنا نبلّغ المريض — يحتاج تدخّل' : 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
@@ -541,9 +558,37 @@ async function sendHoldNotice(db, opts) {
   return { ok: false, error: why, attempts, gaveUp, nextAt };
 }
 
+// One place that writes "who did what, when" for a booking. The card, the
+// conflict page and the phase-two timeline all read this instead of guessing
+// from the current row, which is the only way an audit trail stays honest.
+function logEvent(db, e) {
+  const row = e || {};
+  if (!row.businessId || !row.kind) return null;
+  const info = db.prepare(
+    'INSERT INTO booking_events (business_id, booking_id, kind, actor, actor_kind, detail) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(row.businessId, row.bookingId || null, String(row.kind), String(row.actor || 'النظام').slice(0, 80),
+    row.actorKind || (row.actor ? 'person' : 'system'), row.detail == null ? null : String(row.detail).slice(0, 2000));
+  return info.lastInsertRowid;
+}
+
+function eventsFor(db, businessId, bookingId, limit) {
+  return db.prepare(
+    'SELECT * FROM booking_events WHERE business_id = ? AND booking_id = ? ORDER BY id DESC LIMIT ?'
+  ).all(businessId, bookingId, limit || 20);
+}
+
 // Overlaps that predate the triggers are not erased by them. This finds every
 // pair, both sides, with the doctor and the times, and decides nothing: the desk
 // cancels one side or says the pair was intended.
+// Both bookings as they stood when the decision was taken, so the record does
+// not change meaning later when one of them is cancelled or moved.
+function pairSnapshot(pair) {
+  const one = (id, name, phone, service, start, end, status) =>
+    '#' + id + ' ' + name + ' ' + phone + ' ' + service + ' ' + start + '–' + end + ' (' + status + ')';
+  return one(pair.a_id, pair.a_patient, pair.a_phone, pair.a_service, pair.a_start, pair.a_end, pair.a_status)
+    + ' <> ' + one(pair.b_id, pair.b_patient, pair.b_phone, pair.b_service, pair.b_start, pair.b_end, pair.b_status);
+}
+
 function findConflicts(db, businessId) {
   const rows = db.prepare(
     `SELECT a.id AS a_id, b.id AS b_id, a.doctor_id, d.name AS doctor_name,
@@ -581,11 +626,20 @@ function ackConflict(db, opts) {
   if (!/^\d+:\d+$/.test(key)) return { ok: false, error: 'bad_pair' };
   const pair = findConflicts(db, o.businessId).find((c) => c.pair_key === key);
   if (!pair) return { ok: false, error: 'not_found' };
+  const note = String(o.note || '').trim();
+  // Marking two overlapping bookings as intended is a decision about two
+  // patients' time. It needs a reason on the record, not a silent click.
+  if (!note) return { ok: false, error: 'note_required' };
   db.prepare(
     `INSERT INTO overlap_acks (business_id, pair_key, ack_by, note) VALUES (?, ?, ?, ?)
        ON CONFLICT(business_id, pair_key)
        DO UPDATE SET ack_by = excluded.ack_by, ack_at = datetime('now'), note = excluded.note`
-  ).run(o.businessId, key, String(o.by || 'الاستقبال').slice(0, 80), String(o.note || '').slice(0, 200) || null);
+  ).run(o.businessId, key, String(o.by || 'الاستقبال').slice(0, 80), note.slice(0, 200));
+  logEvent(db, {
+    businessId: o.businessId, bookingId: pair.a_id, kind: 'conflict_acknowledged',
+    actor: o.by || 'الاستقبال',
+    detail: 'اعتُبر التعارض مقصوداً · السبب: ' + note + ' · الحجزان وقت القرار: ' + pairSnapshot(pair),
+  });
   return { ok: true, pair };
 }
 
@@ -733,7 +787,20 @@ function cancelBooking(db, bookingId, businessId, options) {
   const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
   if (!row) return { ok: false, error: 'not_found' };
   if (!['confirmed', 'pending'].includes(row.status)) return { ok: false, error: 'not_confirmed', status: row.status };
+  // Cancelling one side of an overlap is how most conflicts get resolved, so the
+  // pair is captured before the row changes, not after.
+  let pairBefore = null;
+  if (opts.pairKey) {
+    pairBefore = findConflicts(db, businessId).find((c) => c.pair_key === String(opts.pairKey)) || null;
+  }
   db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
+  logEvent(db, {
+    businessId, bookingId, kind: opts.pairKey ? 'conflict_resolved' : 'cancelled',
+    actor: opts.by || 'الاستقبال',
+    detail: (opts.pairKey ? 'حُلّ التعارض بإلغاء هذا الحجز' : 'إلغاء حجز')
+      + (opts.reason ? ' · السبب: ' + opts.reason : '')
+      + (pairBefore ? ' · الحجزان وقت القرار: ' + pairSnapshot(pairBefore) : ''),
+  });
   notifications.emit(db, row.business_id, {
     kind: 'cancellation',
     title: 'إلغاء موعد',
@@ -772,6 +839,6 @@ module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
-  holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, noticeDelayMin, findConflicts, conflictSummary, ackConflict, slotBlockedReason, affectedBookings, warnAffectedBookings,
+  holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, noticeDelayMin, findConflicts, conflictSummary, ackConflict, logEvent, eventsFor, pairSnapshot, slotBlockedReason, affectedBookings, warnAffectedBookings,
   HELD,
 };

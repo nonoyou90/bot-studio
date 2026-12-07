@@ -562,3 +562,62 @@ test('the notice backoff is exponential, increasing, and capped', () => {
   assert.ok(booking.noticeDelayMin(50) <= 240, 'and it never exceeds four hours');
   assert.equal(booking.NOTICE_MAX_ATTEMPTS, 6, 'a clear maximum');
 });
+
+/* ---------------- who pressed it, when, and what happened ---------------- */
+
+test('a manual resend records who pressed it, when, and what happened', async () => {
+  const f = fixture('ev1');
+  const id = agedHold(f, 8, '18:00');
+  await booking.holdSweep(f.db, f.biz, { send: NOTICE_FAIL, now: Date.now() });
+
+  const retry = await booking.sendHoldNotice(f.db, { businessId: f.biz, bookingId: id, send: NOTICE_OK, by: 'سالم' });
+  assert.equal(retry.ok, true);
+  const events = booking.eventsFor(f.db, f.biz, id, 10);
+  const sent = events.find((ev) => ev.kind === 'notice_sent' && ev.actor === 'سالم');
+  assert.ok(sent, 'the resend is on the record with the name');
+  assert.equal(sent.actor_kind, 'person');
+  assert.ok(sent.created_at, 'with its own timestamp');
+  assert.match(sent.detail, /إعادة إرسال يدوية/);
+  // The automatic attempt is on the record too, and marked as the system's.
+  const failed = events.find((ev) => ev.kind === 'notice_failed');
+  assert.ok(failed);
+  assert.equal(failed.actor_kind, 'system');
+  assert.match(failed.detail, /no_template/);
+  assert.equal(f.db.prepare('SELECT hold_notice_last_by b FROM bookings WHERE id = ?').get(id).b, 'سالم');
+});
+
+test('marking a conflict intended needs a reason, and the record keeps both bookings as they were', () => {
+  const f = fixture('ev2');
+  const ids = historicOverlap(f);
+  const key = ids.a + ':' + ids.b;
+  const refused = booking.ackConflict(f.db, { businessId: f.biz, pairKey: key, by: 'سالم', note: '   ' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error, 'note_required', 'a blank reason is refused');
+  assert.equal(booking.conflictSummary(f.db, f.biz).open, 1, 'and nothing was acknowledged');
+
+  const ok = booking.ackConflict(f.db, { businessId: f.biz, pairKey: key, by: 'سالم', note: 'حجز مزدوج لزوجين' });
+  assert.equal(ok.ok, true);
+  const ev = booking.eventsFor(f.db, f.biz, ids.a, 10).find((x) => x.kind === 'conflict_acknowledged');
+  assert.ok(ev, 'the decision is on the record');
+  assert.equal(ev.actor, 'سالم');
+  assert.ok(ev.created_at);
+  assert.match(ev.detail, /حجز مزدوج لزوجين/, 'the reason is kept');
+  assert.match(ev.detail, new RegExp('#' + ids.a), 'both bookings are captured as they stood');
+  assert.match(ev.detail, new RegExp('#' + ids.b));
+  assert.match(ev.detail, /confirmed/, 'with their status at that moment');
+});
+
+test('resolving a conflict by cancelling one side leaves the pair on the record', () => {
+  const f = fixture('ev3');
+  const ids = historicOverlap(f);
+  const key = ids.a + ':' + ids.b;
+  const out = booking.cancelBooking(f.db, ids.b, f.biz, { noWaitlist: true, pairKey: key, by: 'أم عبدالله', reason: 'المريض طلب موعداً آخر' });
+  assert.equal(out.ok, true);
+  const ev = booking.eventsFor(f.db, f.biz, ids.b, 10).find((x) => x.kind === 'conflict_resolved');
+  assert.ok(ev, 'the resolution is on the record');
+  assert.equal(ev.actor, 'أم عبدالله');
+  assert.match(ev.detail, /حُلّ التعارض/);
+  assert.match(ev.detail, new RegExp('#' + ids.a), 'the other side is captured too');
+  assert.match(ev.detail, new RegExp('#' + ids.b));
+  assert.match(ev.detail, /confirmed/, 'and the status they held at the moment of the decision');
+});

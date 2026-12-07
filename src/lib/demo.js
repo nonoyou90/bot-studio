@@ -215,11 +215,12 @@ function seed(db) {
     else bizHours.run(bizId, wd, 1, '09:00', '21:00');
   }
   const docHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  // A demo clinic is open around the clock on purpose: a prospect who tries it
+  // at eleven at night must get a real booking, not a hold that waits for a
+  // morning shift that never comes in a demo.
   for (const doctorId of doctorIds) {
     for (let wd = 0; wd < 7; wd++) {
-      if (wd === 5) continue;
-      if (wd === 6) docHours.run(doctorId, wd, '10:00', '18:00');
-      else docHours.run(doctorId, wd, '09:00', '21:00');
+      docHours.run(doctorId, wd, '00:00', '23:59');
     }
   }
 

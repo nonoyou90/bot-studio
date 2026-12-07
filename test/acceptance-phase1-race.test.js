@@ -29,7 +29,7 @@ function fixture(serial) {
   const service = db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
     .run(biz, 'تنظيف', 200, 30).lastInsertRowid;
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-  for (let wd = 0; wd < 7; wd += 1) hours.run(doctor, wd, '09:00', '21:00');
+  for (let wd = 0; wd < 7; wd += 1) hours.run(doctor, wd, '00:00', '23:59');
   return { db, biz, doctor, service };
 }
 

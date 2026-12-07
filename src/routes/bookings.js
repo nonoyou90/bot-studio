@@ -82,7 +82,7 @@ function heldRow(db, b, biz, opts) {
           ? `<b>ما وصل المريض خبر الحجز</b> · تعذّر الإبلاغ ${e(String(notice.attempts))} مرات · السبب: ${noticeWhy} · <b>يحتاج تدخّل من الاستقبال</b>`
           : notice.waiting
             ? `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · المحاولة القادمة ${e(noticeWhen)} (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`
-            : `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · بنحاول مرة ثانية في الدورة القادمة (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}</span>
+            : `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · بنحاول مرة ثانية في الدورة القادمة (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}${b.hold_notice_last_by ? ` · آخر إعادة إرسال: ${e(b.hold_notice_last_by)}` : ''}</span>
         <form method="post" action="/bookings/${b.id}/notice">
           <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
           <button class="btn btn-sm btn-ghost" type="submit">أرسل التنبيه مرة ثانية</button>
@@ -314,7 +314,7 @@ router.get('/conflicts', (req, res) => {
   const biz = platform.getBusiness(db, scope.businessId);
   const conflicts = booking.conflictSummary(db, scope.businessId);
 
-  const side = (id, name, phone, service, start, end, status, back) => `<div class="conflict-side">
+  const side = (id, name, phone, service, start, end, status, back, pairKey) => `<div class="conflict-side">
       <div class="cf-top"><b>${e(name || '')}</b>${chipOf(status)}</div>
       <div class="cf-facts">
         <span>${e(service || '')}</span><span class="sep">·</span>
@@ -323,6 +323,7 @@ router.get('/conflicts', (req, res) => {
       <div class="cf-time">${e(formatDateAr(String(start).slice(0, 10)))} · <bdi>${e(formatTimeAr(String(start).slice(11, 16)))} – ${e(formatTimeAr(String(end).slice(11, 16)))}</bdi></div>
       <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
         <input type="hidden" name="back" value="${e(back)}">
+        <input type="hidden" name="pair_key" value="${e(pairKey || '')}">
         <button class="btn btn-sm btn-ghost" type="submit">ألغِ هذا الحجز</button>
       </form>
     </div>`;
@@ -331,15 +332,15 @@ router.get('/conflicts', (req, res) => {
       <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? 'اعتُبرت مقصودة' : 'تحتاج قراراً'}</span></div>
       <div class="card-b">
         <div class="conflict-sides">
-          ${side(c.a_id, c.a_patient, c.a_phone, c.a_service, c.a_start, c.a_end, c.a_status, '/bookings/conflicts')}
+          ${side(c.a_id, c.a_patient, c.a_phone, c.a_service, c.a_start, c.a_end, c.a_status, '/bookings/conflicts', c.pair_key)}
           <div class="conflict-vs">↔</div>
-          ${side(c.b_id, c.b_patient, c.b_phone, c.b_service, c.b_start, c.b_end, c.b_status, '/bookings/conflicts')}
+          ${side(c.b_id, c.b_patient, c.b_phone, c.b_service, c.b_start, c.b_end, c.b_status, '/bookings/conflicts', c.pair_key)}
         </div>
         ${c.ack
           ? `<div class="cf-ack">اعتبرها مقصودة <b>${e(c.ack.ack_by || '')}</b> في ${e(String(c.ack.ack_at || '').slice(0, 16))}${c.ack.note ? ' · ' + e(c.ack.note) : ''}</div>`
           : `<form class="conflict-ack" method="post" action="/bookings/conflicts/ack">
               <input type="hidden" name="pair_key" value="${e(c.pair_key)}">
-              <input class="in" name="note" placeholder="ملاحظة (اختياري): ليش الحجزان مقصودان؟" style="max-width:320px">
+              <input class="in" name="note" required placeholder="سبب اعتبار الحجزين مقصودين (إلزامي)" style="max-width:320px">
               <button class="btn btn-sm btn-ghost" type="submit">اعتبرها مقصودة</button>
             </form>`}
       </div>
@@ -368,8 +369,9 @@ router.post('/conflicts/ack', (req, res) => {
     note: req.body.note,
   });
   const said = out.ok
-    ? 'انحفظ قرارك: الحجزان مقصودان، وباسمك ووقتها.'
-    : out.error === 'not_found' ? 'ما لقينا هذا التعارض، يمكن انحل من غيره.' : 'ما قدرنا نحفظ القرار.';
+    ? 'انحفظ قرارك: الحجزان مقصودان، وباسمك ووقتها والسبب.'
+    : out.error === 'note_required' ? 'اكتب سبب اعتبار الحجزين مقصودين قبل الحفظ.'
+      : out.error === 'not_found' ? 'ما لقينا هذا التعارض، يمكن انحل من غيره.' : 'ما قدرنا نحفظ القرار.';
   return res.redirect('/bookings/conflicts?' + (out.ok ? 'ok' : 'err') + '=' + encodeURIComponent(said));
 });
 
@@ -575,7 +577,12 @@ router.post('/:id/cancel', async (req, res) => {
     return backTo('err', 'هذا الحجز ليس لعيادتك.');
   }
 
-  const out = booking.cancelBooking(db, id, row.business_id, { actorStaffId: scope.staffId });
+  const out = booking.cancelBooking(db, id, row.business_id, {
+    actorStaffId: scope.staffId,
+    by: scope.name || 'الاستقبال',
+    pairKey: req.body.pair_key || null,
+    reason: req.body.reason || null,
+  });
   if (!out.ok) {
     const why = out.error === 'not_found' ? 'ما فيه حجز بهذا الرقم.' : 'هذا الحجز ملغى أصلاً، ما ينفع إلغاؤه.';
     return backTo('err', why);
