@@ -3,7 +3,7 @@ const crm = require('./crm');
 const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
 const calendar = require('./calendar');
-const { nowParts, weekdayOf, toMinutes, fromMinutes } = require('./time');
+const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr } = require('./time');
 
 function getBusiness(db, businessId) {
   return db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
@@ -18,10 +18,26 @@ function isDayOff(db, businessId, doctorId, date) {
   return !!row;
 }
 
+// A booking made while the clinic is shut is a hold: the slot is kept, the
+// patient is told a staff member will confirm it in the morning, and nothing
+// counts it as a promise until a person says so.
+const HELD = 'pending';
+
+// Is the clinic shut right now? A booking taken then is a hold: nobody is at
+// the desk to promise it, so the patient gets "we will confirm in the morning"
+// and the slot is kept until a person says yes.
+function closedNow(db, businessId) {
+  const botconfig = require('./botconfig');
+  const biz = getBusiness(db, businessId);
+  if (!biz) return false;
+  const now = botconfig.isOpenNow(db, businessId, biz.timezone);
+  return Boolean(now && now.known && !now.open);
+}
+
 function bookingsOn(db, doctorId, date) {
   return db.prepare(
     `SELECT start_at, end_at FROM bookings
-      WHERE doctor_id = ? AND status = 'confirmed' AND start_at LIKE ?`
+      WHERE doctor_id = ? AND status IN ('confirmed', 'pending') AND start_at LIKE ?`
   ).all(doctorId, date + ' %');
 }
 
@@ -79,7 +95,13 @@ function createBooking(db, opts) {
   const {
     businessId, doctorId, serviceId, patientName, patientPhone,
     date, time, source = 'chat', notes = null, nowOverride, patientEmail = null,
+    hold = false,
   } = opts;
+  // The patient paths pass this in: a booking the bot takes while the clinic is
+  // shut is a hold. A person at the desk taking one is a person making a
+  // promise, so the default here stays confirmed.
+  const held = Boolean(hold);
+  const status = held ? HELD : 'confirmed';
 
   const service = db.prepare('SELECT * FROM services WHERE id = ? AND business_id = ?').get(serviceId, businessId);
   if (!service || !service.active) return { ok: false, error: 'service_not_found' };
@@ -97,44 +119,160 @@ function createBooking(db, opts) {
   try {
     const info = db.prepare(
       `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, patient_email, start_at, end_at, status, source, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(businessId, doctorId, serviceId, patientName, patientPhone,
-      patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, source, notes);
+      patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, status, source, notes);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
     const customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });
     notifications.emit(db, businessId, {
       kind: 'booking',
-      title: 'حجز جديد مؤكد',
+      title: held ? 'حجز بحاجة تأكيد' : 'حجز جديد مؤكد',
       body: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
       entityType: 'booking',
       entityId: booking.id,
-      href: customer && customer.id ? '/customers/' + customer.id : '/waitlist',
+      href: held ? '/bookings?status=pending' : (customer && customer.id ? '/customers/' + customer.id : '/waitlist'),
       patientName,
       serviceName: service.name,
     }, { dedupeKey: 'booking:' + booking.id, actorStaffId: opts.actorStaffId });
-    // The confirmation went out on WhatsApp above, where it always goes. Email is
-    // the copy and the reminder, it runs after the booking is safe, and a mail
-    // server having a bad morning cannot cost the patient their appointment.
-    try {
-      mailEvents.bookingCreated(db, businessId, booking);
-    } catch (err) {
-      console.error('[mail] booking hook failed:', err.message);
-    }
-    // Same rule for the calendar: the booking is already committed, and the event
-    // is a copy of it that can fail on its own.
-    try {
-      calendar.bookingCreated(db, businessId, booking);
-    } catch (err) {
-      console.error('[calendar] booking hook failed:', err.message);
-    }
-    return { ok: true, booking, service, doctor, customer };
+    // A held booking is not a promise yet, so it does not go on the doctor's
+    // calendar and it does not start a reminder. Both happen when a person
+    // confirms it in the morning.
+    if (!held) afterConfirmed(db, businessId, booking);
+    return { ok: true, booking, service, doctor, customer, held };
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return { ok: false, error: 'slot_taken' };
     throw err;
   }
 }
 
-// The patient's own upcoming confirmed appointment, matched on the phone number
+
+// The copies that hang off a booking once it is a promise: the email, and the
+// doctor's calendar. Neither can cost the patient the appointment.
+function afterConfirmed(db, businessId, booking) {
+  try {
+    mailEvents.bookingCreated(db, businessId, booking);
+  } catch (err) {
+    console.error('[mail] booking hook failed:', err.message);
+  }
+  try {
+    calendar.bookingCreated(db, businessId, booking);
+  } catch (err) {
+    console.error('[calendar] booking hook failed:', err.message);
+  }
+}
+
+// The conversation this booking came out of, so the morning shift can read
+// what the patient actually said instead of guessing from a name.
+function findSession(db, businessId, phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return null;
+  const rows = db.prepare(
+    'SELECT id, customer_phone FROM chat_sessions WHERE business_id = ? AND customer_phone IS NOT NULL ORDER BY updated_at DESC LIMIT 200'
+  ).all(businessId);
+  return rows.find((row) => {
+    const theirs = String(row.customer_phone).replace(/\D/g, '');
+    return theirs && (theirs === digits || theirs.slice(-9) === digits.slice(-9));
+  }) || null;
+}
+
+// Meta allows free text to a patient for 24 hours after their last message.
+// Inside it, a confirmation is a normal message. Outside it, the send would be
+// refused, so the screen says so instead of pretending it went.
+function freeTextWindow(db, sessionId) {
+  if (!sessionId) return { inside: false, lastAt: null };
+  const row = db.prepare(
+    "SELECT created_at FROM chat_messages WHERE session_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1"
+  ).get(sessionId);
+  if (!row) return { inside: false, lastAt: null };
+  const at = Date.parse(String(row.created_at).replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(at)) return { inside: false, lastAt: row.created_at };
+  return { inside: Date.now() - at < 24 * 3600 * 1000, lastAt: row.created_at };
+}
+
+function confirmMessage(db, booking) {
+  const service = db.prepare('SELECT name FROM services WHERE id = ?').get(booking.service_id) || {};
+  const doctor = db.prepare('SELECT name FROM doctors WHERE id = ?').get(booking.doctor_id) || {};
+  const biz = getBusiness(db, booking.business_id) || {};
+  return `تم تأكيد موعدك ✓\n` +
+    `${service.name || 'موعدك'} — ${formatDateAr(booking.start_at.slice(0, 10))} ${formatTimeAr(booking.start_at.slice(11, 16))}` +
+    (doctor.name ? ` مع ${doctor.name}` : '') + `\n` +
+    `ننتظرك في ${biz.name || 'العيادة'}.`;
+}
+
+// One tap in the morning closes a hold. The booking is confirmed first and the
+// message second, so a dead WhatsApp channel can never leave the appointment
+// unconfirmed.
+async function confirmBooking(db, opts) {
+  const o = opts || {};
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(o.id);
+  if (!row) return { ok: false, error: 'not_found' };
+  if (o.businessId && row.business_id !== Number(o.businessId)) return { ok: false, error: 'not_yours' };
+  if (['cancelled', 'canceled', 'no_show', 'completed'].includes(row.status)) {
+    return { ok: false, error: 'closed' };
+  }
+  const wasHeld = row.status === HELD;
+  if (wasHeld) {
+    db.prepare(
+      "UPDATE bookings SET status = 'confirmed', confirmed_by = ?, confirmed_at = datetime('now') WHERE id = ?"
+    ).run(String(o.staffName || '').slice(0, 80) || null, row.id);
+  }
+  const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(row.id);
+  if (wasHeld) afterConfirmed(db, booking.business_id, booking);
+
+  const session = findSession(db, booking.business_id, booking.patient_phone);
+  const win = freeTextWindow(db, session && session.id);
+  const text = confirmMessage(db, booking);
+  let sent = { ok: false, error: 'no_channel' };
+  if (win.inside) {
+    // whatsapp requires this module, so it is pulled in here instead of at the
+    // top: a cycle there would leave the bot half-loaded.
+    const send = o.send || ((db2, bizId, phone, body) => require('./whatsapp').sendToCustomer(db2, bizId, phone, body));
+    try {
+      sent = await send(db, booking.business_id, booking.patient_phone, text);
+    } catch (err) {
+      sent = { ok: false, error: String(err.message || err) };
+    }
+  } else {
+    sent = { ok: false, error: 'outside_window' };
+  }
+  if (sent.ok && session) {
+    db.prepare("INSERT INTO chat_messages (session_id, role, body, author) VALUES (?, 'bot', ?, 'staff')")
+      .run(session.id, text);
+    db.prepare("UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?").run(session.id);
+  }
+  notifications.emit(db, booking.business_id, {
+    kind: 'booking',
+    title: 'تأكيد حجز',
+    body: `${booking.patient_name} — ${booking.start_at.slice(0, 10)} ${booking.start_at.slice(11, 16)}`,
+    entityType: 'booking',
+    entityId: booking.id,
+    href: '/bookings',
+    patientName: booking.patient_name,
+  }, { dedupeKey: 'confirm:' + booking.id + ':' + Date.now(), actorStaffId: o.staffId });
+  return { ok: true, booking, message: text, sent, window: win, wasHeld };
+}
+
+// Holds nobody confirmed. Off unless the clinic set a number of hours, because
+// releasing a patient's slot on a timer is the clinic's call, not ours.
+function releaseExpiredHolds(db, businessId, opts) {
+  const o = opts || {};
+  const biz = getBusiness(db, businessId);
+  const hours = o.hours != null ? Number(o.hours) : Number((biz && biz.hold_release_hours) || 0);
+  if (!hours) return { released: [] };
+  const rows = db.prepare(
+    `SELECT id, patient_name, patient_phone, start_at FROM bookings
+      WHERE business_id = ? AND status = 'pending'
+        AND created_at < datetime('now', ?)`
+  ).all(businessId, '-' + hours + ' hours');
+  const released = [];
+  for (const row of rows) {
+    db.prepare("UPDATE bookings SET status = 'released' WHERE id = ?").run(row.id);
+    released.push(row);
+  }
+  return { released, hours };
+}
+
+// The patient's own upcoming appointment, held or confirmed, matched on the phone number
 // whatever shape it was saved in.
 function upcomingForPhone(db, businessId, phone) {
   const key = crm.phoneKey(phone);
@@ -144,7 +282,7 @@ function upcomingForPhone(db, businessId, phone) {
        FROM bookings bk
        JOIN services s ON s.id = bk.service_id
        JOIN doctors d ON d.id = bk.doctor_id
-      WHERE bk.business_id = ? AND bk.status = 'confirmed'
+      WHERE bk.business_id = ? AND bk.status IN ('confirmed', 'pending')
       ORDER BY bk.start_at`
   ).all(businessId).filter((row) => crm.phoneKey(row.patient_phone) === key);
 }
@@ -161,7 +299,7 @@ function rescheduleBooking(db, opts) {
       WHERE bk.id = ? AND bk.business_id = ?`
   ).get(bookingId, businessId);
   if (!row) return { ok: false, error: 'not_found' };
-  if (row.status !== 'confirmed') return { ok: false, error: 'not_confirmed', status: row.status };
+  if (!['confirmed', 'pending'].includes(row.status)) return { ok: false, error: 'not_confirmed', status: row.status };
   const targetDoctor = doctorId || row.doctor_id;
   const same = targetDoctor === row.doctor_id && `${date} ${time}` === row.start_at;
   if (same) return { ok: true, booking: row, unchanged: true };
@@ -213,7 +351,7 @@ function cancelBooking(db, bookingId, businessId, options) {
   const opts = options || {};
   const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
   if (!row) return { ok: false, error: 'not_found' };
-  if (row.status !== 'confirmed') return { ok: false, error: 'not_confirmed', status: row.status };
+  if (!['confirmed', 'pending'].includes(row.status)) return { ok: false, error: 'not_confirmed', status: row.status };
   db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
   notifications.emit(db, row.business_id, {
     kind: 'cancellation',
@@ -252,4 +390,6 @@ function cancelBooking(db, bookingId, businessId, options) {
 module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
   isDayOff, upcomingForPhone,
+  closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
+  HELD,
 };

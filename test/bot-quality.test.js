@@ -45,6 +45,17 @@ function fixture(opts) {
     hours.run(doctor, wd, '09:00', '12:00');
     hours.run(doctor2, wd, '09:00', '12:00');
   }
+  // Open right now unless this is the after-hours variant: a booking the bot
+  // takes after hours is a hold by design, and these tests are about the flow
+  // that ends in a confirmed appointment.
+  if (!o.closedNow) {
+    const live = nowParts('Asia/Riyadh');
+    const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const from = hhmm(Math.max(0, live.minutes - 30));
+    const to = hhmm(Math.min(23 * 60 + 59, live.minutes + 180));
+    hours.run(doctor, live.weekday, from, to);
+    hours.run(doctor2, live.weekday, from, to);
+  }
   const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, 1, ?, ?)');
   const window = o.closedNow ? pastWindow() : { start: '00:00', end: '23:59' };
   for (let wd = 0; wd < 7; wd++) bizHours.run(biz, wd, window.start, window.end);

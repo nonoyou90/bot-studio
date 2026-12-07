@@ -290,7 +290,11 @@ function runTool(db, biz, state, name, args) {
         date,
         time,
         source: 'chat-ai',
+        hold: booking.closedNow(db, biz.id),
       });
+      // A booking taken while the clinic is shut is a hold, and the patient is
+      // told one thing about it: a staff member will confirm it in the morning.
+      const held = Boolean(result.ok && result.held);
       if (!result.ok) {
         const alternatives = slotsFor(db, biz, doctor.id, date, service.duration_minutes).slice(0, 8).map((s) => s.time);
         return {
@@ -321,6 +325,13 @@ function runTool(db, biz, state, name, args) {
         time: result.booking.start_at.slice(11, 16),
         time_label: formatTimeAr(result.booking.start_at.slice(11, 16)),
         patient_name: input.patient_name,
+        status: held ? 'held' : 'confirmed',
+        patient_line: held
+          ? `تم حفظ طلبك لموعد ${formatTimeAr(result.booking.start_at.slice(11, 16))} يوم ${formatDateAr(date)}، وموظف الاستقبال يثبته لك أول ما يفتح — الموعد محفوظ لك.`
+          : null,
+        instruction: held
+          ? 'الموعد محفوظ وليس مؤكدًا. قل للمريض إن موظف الاستقبال يثبته أول الدوام، ولا تقل إنه مؤكد.'
+          : null,
       };
     }
     case 'get_hours':

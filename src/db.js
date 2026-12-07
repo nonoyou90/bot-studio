@@ -775,6 +775,18 @@ function migrate(db) {
   // Recorded gender, read by the avatar set so a woman never lands on a
   // bearded face. Null means unknown, and unknown means no filtering.
   add('customers', 'gender', 'gender TEXT');
+  // Who closed an overnight hold, and when. A morning shift that confirms six
+  // bookings should be able to say who promised the patient what.
+  add('bookings', 'confirmed_by', 'confirmed_by TEXT');
+  add('bookings', 'confirmed_at', 'confirmed_at TEXT');
+  // A hold nobody confirms must not block a slot forever. 0 means "leave it",
+  // and the clinic chooses; nothing here releases a booking on its own until
+  // the number is set.
+  add('businesses', 'hold_release_hours', 'hold_release_hours INTEGER NOT NULL DEFAULT 0');
+  // A held booking owns its slot as firmly as a confirmed one. Without this a
+  // 2am patient and a 3am patient are both promised the same nine o'clock.
+  db.exec('DROP INDEX IF EXISTS ux_bookings_slot');
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_slot ON bookings(doctor_id, start_at) WHERE status IN ('confirmed', 'pending')");
 
   // the bot editor
   add('businesses', 'bot_notes', 'bot_notes TEXT');

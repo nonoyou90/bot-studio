@@ -24,11 +24,16 @@ function fixture() {
     `INSERT INTO businesses (name, slug, timezone, currency, serial, bot_name)
      VALUES ('عيادة الليل', 'night', ?, 'SAR', 'BS-880001', 'سارة')`
   ).run(TZ).lastInsertRowid;
-  const hours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, ?, ?, ?)');
-  for (let wd = 0; wd < 7; wd += 1) hours.run(biz, wd, wd === 5 ? 0 : 1, '09:00', '21:00');
   const service = db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
     .run(biz, 'تنظيف', 200, 30).lastInsertRowid;
   const doctor = db.prepare('INSERT INTO doctors (business_id, name) VALUES (?, ?)').run(biz, 'د. نورة').lastInsertRowid;
+  // The clinic's week lives in the doctors' hours: the same rows the bot reads
+  // before it says "we are closed". Friday is the day off.
+  const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  for (let wd = 0; wd < 7; wd += 1) {
+    if (wd === 5) continue;
+    hours.run(doctor, wd, '09:00', '21:00');
+  }
   const chat = db.prepare('INSERT INTO chat_sessions (id, business_id, state, created_at, updated_at, status) VALUES (?, ?, ?, ?, ?, ?)');
   const booking = db.prepare(
     `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, created_at)
@@ -64,8 +69,8 @@ test('a day the clinic is closed keeps the window open', () => {
 });
 
 test('no recorded hours means no window, not a guessed one', () => {
-  const { db, biz } = fixture();
-  db.prepare('DELETE FROM business_hours WHERE business_id = ?').run(biz);
+  const { db, biz, doctor } = fixture();
+  db.prepare('DELETE FROM doctor_hours WHERE doctor_id = ?').run(doctor);
   assert.equal(overnight.lastClosedWindow(db, biz, TZ), null);
 });
 

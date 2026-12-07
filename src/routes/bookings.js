@@ -8,10 +8,11 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, flash, badge, readings } = require('../views/layout');
+const { e, shell, card, flash, badge, readings, whenAr } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
+const booking = require('../lib/booking');
 const { nowParts, addDays, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
@@ -24,7 +25,50 @@ const STATUS = {
   canceled: { label: 'ملغى', chip: 'dgr' },
   no_show: { label: 'لم يحضر', chip: 'dgr' },
   completed: { label: 'مكتمل', chip: 'neu' },
+  released: { label: 'انتهى الحجز المبدئي', chip: 'neu' },
 };
+
+// A number a phone can dial and WhatsApp can open. A patient who typed his
+// number the local way gets the clinic's country code, because a link that does
+// not open is worse than no link.
+function waNumber(phone, biz) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('0') && biz && biz.whatsapp) {
+    const cc = String(biz.whatsapp).replace(/\D/g, '').slice(0, 3);
+    if (cc) digits = cc + digits.slice(1);
+  }
+  return digits;
+}
+
+// One held booking, as the morning shift needs it: who, what, when, and the
+// three things they will actually do with it.
+function heldRow(db, b, biz, opts) {
+  const digits = waNumber(b.patient_phone, biz);
+  const session = booking.findSession(db, b.business_id, b.patient_phone);
+  const made = opts && opts.at ? opts.at(b.created_at) : '';
+  return `<article class="held-row">
+    <div class="held-main">
+      <div class="held-top"><b>${e(b.patient_name)}</b><span class="chip warn"><span class="d"></span>بحاجة تأكيد</span>${made ? `<small>${e(made)}</small>` : ''}</div>
+      <div class="held-facts">
+        <span>${e(b.service_name || '')}</span><span class="sep">·</span>
+        <span>${e(formatDateAr(b.start_at.slice(0, 10)))} ${e(formatTimeAr(b.start_at.slice(11, 16)))}</span><span class="sep">·</span>
+        <span>${e(b.doctor_name || '')}</span><span class="sep">·</span>
+        <span dir="ltr">${e(b.patient_phone)}</span>
+      </div>
+    </div>
+    <div class="held-acts">
+      ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">المحادثة</a>` : ''}
+      ${digits ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${e(digits)}" target="_blank" rel="noopener">تواصل</a>` : ''}
+      ${digits ? `<a class="btn btn-sm btn-ghost" href="tel:${e(digits)}">اتصال</a>` : ''}
+      <form method="post" action="/bookings/${b.id}/confirm">
+        <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
+        <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
+      </form>
+    </div>
+  </article>`;
+}
 
 function chipOf(status) {
   // Every row gets its state, because a column of blank cells under a "الحالة"
@@ -141,7 +185,17 @@ router.get('/', (req, res) => {
     <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(formatDateAr(weekStart))} – ${e(formatDateAr(weekEnd))}</span>
   </form>`;
 
+  // The morning list: what the bot took while the doors were shut, waiting for
+  // one tap. It sits above everything else, because this is the first thing a
+  // receptionist works through.
+  const held = platform.bookingRows(db, scope.businessId, { status: 'pending', from: addDays(today, -1), to: addDays(today, 30) });
+  const heldBlock = held.length ? `<section class="card held-card">
+    <div class="card-h"><h3>بحاجة تأكيد</h3><span class="sub">${e(String(held.length))} حجز وصل والبوت ما أكّده</span></div>
+    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
+  </section>` : '';
+
   const body = `${band}
+  ${heldBlock}
   <section class="card fill">
     ${toolbar}
     <div class="fill-body">
@@ -246,19 +300,37 @@ router.get('/day', (req, res) => {
 
 /* ------------------------------- mutations ------------------------------ */
 
-router.post('/:id/confirm', (req, res) => {
+router.post('/:id/confirm', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings');
-  if (!row) return res.redirect(back + (back.includes('?') ? '&' : '?') + 'err=' + encodeURIComponent('ما فيه حجز بهذا الرقم.'));
+  const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
+  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
   if (scope.businessId && row.business_id !== scope.businessId) {
-    return res.redirect(back + (back.includes('?') ? '&' : '?') + 'err=' + encodeURIComponent('هذا الحجز ليس لعيادتك.'));
+    return backTo('err', 'هذا الحجز ليس لعيادتك.');
   }
-  db.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").run(id);
-  res.redirect(back + (back.includes('?') ? '&' : '?') + 'ok=' + encodeURIComponent('تم تأكيد الحجز.'));
+
+  const out = await booking.confirmBooking(db, {
+    id,
+    businessId: scope.businessId,
+    staffName: scope.name,
+    staffId: scope.staffId,
+  });
+  if (!out.ok) {
+    const why = out.error === 'closed' ? 'هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.' : 'ما قدرنا نأكد الحجز.';
+    return backTo('err', why);
+  }
+  // The appointment is confirmed at this point whatever the message did. What
+  // the shift needs to know is whether the patient heard about it.
+  let said = out.wasHeld ? 'تم تأكيد الحجز.' : 'الحجز مؤكد أصلاً.';
+  if (out.sent.ok) said += ' ووصل المريض التأكيد على الواتساب.';
+  else if (out.sent.error === 'outside_window') said += ' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.';
+  else if (out.sent.error === 'not_connected') said += ' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.';
+  else said += ' لكن ما قدرنا نرسل التأكيد للمريض.';
+  return backTo('ok', said);
 });
 
 module.exports = router;

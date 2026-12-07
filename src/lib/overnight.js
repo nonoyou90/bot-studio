@@ -10,6 +10,22 @@ const { nowParts, toMinutes, addDays, weekdayOf, toInstant, fromMinutes } = requ
 
 const DAYS_BACK = 14;
 
+// The clinic's week, from the same place the bot reads it: the doctors' hours.
+// If the card used a different source than the after-hours rule, the card would
+// say the doors shut at nine while the bot was answering "we are closed" at
+// three in the afternoon.
+function weekHours(db, businessId) {
+  const rows = db.prepare(
+    `SELECT h.weekday, MIN(h.start_time) AS open, MAX(h.end_time) AS close
+       FROM doctor_hours h JOIN doctors d ON d.id = h.doctor_id
+      WHERE d.business_id = ? AND d.active = 1
+      GROUP BY h.weekday`
+  ).all(businessId);
+  const out = new Map();
+  for (const row of rows) out.set(Number(row.weekday), { open: row.open, close: row.close });
+  return out;
+}
+
 function utcStamp(date, hhmm, tz) {
   const iso = toInstant(date + ' ' + (hhmm || '00:00'), tz);
   if (!iso) return null;
@@ -20,15 +36,11 @@ function utcStamp(date, hhmm, tz) {
 function lastClosedWindow(db, businessId, timezone, opts) {
   const tz = timezone || 'Asia/Riyadh';
   const now = (opts && opts.now) || nowParts(tz);
-  const rows = db.prepare(
-    'SELECT weekday, is_open, start_time, end_time FROM business_hours WHERE business_id = ?'
-  ).all(businessId);
-  if (!rows.length) return null;
-  const byDay = new Map(rows.map((row) => [Number(row.weekday), row]));
+  const byDay = weekHours(db, businessId);
+  if (!byDay.size) return null;
 
   const today = byDay.get(Number(now.weekday));
-  const todayOpen = Boolean(today && today.is_open);
-  const openNow = todayOpen && now.minutes >= toMinutes(today.start_time) && now.minutes < toMinutes(today.end_time);
+  const openNow = Boolean(today) && now.minutes >= toMinutes(today.open) && now.minutes < toMinutes(today.close);
 
   // The last day the clinic closed its doors, looking back from today. A day
   // that has not closed yet cannot be the last close.
@@ -37,16 +49,16 @@ function lastClosedWindow(db, businessId, timezone, opts) {
   for (let i = 0; i <= DAYS_BACK; i += 1) {
     const date = addDays(now.date, -i);
     const row = byDay.get(Number(weekdayOf(date)));
-    if (!row || !row.is_open) continue;
-    if (i === 0 && now.minutes < toMinutes(row.end_time)) continue;
+    if (!row) continue;
+    if (i === 0 && now.minutes < toMinutes(row.close)) continue;
     startDate = date;
-    startTime = row.end_time;
+    startTime = row.close;
     break;
   }
   if (!startDate) return null;
 
   const endDate = now.date;
-  const endTime = openNow ? today.start_time : fromMinutes(now.minutes);
+  const endTime = openNow ? today.open : fromMinutes(now.minutes);
   const start = utcStamp(startDate, startTime, tz);
   const end = utcStamp(endDate, endTime, tz);
   if (!start || !end || start >= end) return null;

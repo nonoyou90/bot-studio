@@ -929,3 +929,22 @@ body.chat-body .chips { flex: 0 0 auto; }
   background: transparent; border: 0; box-shadow: none; padding: 0;
 }
 .overnight-card .band .stat-value { font-size: 30px; margin-top: 4px; }
+
+/* ---------------- the morning list: overnight holds ----------------
+   One row per patient who booked while the doors were shut. The row carries
+   everything the shift needs, and the three actions sit at its end so the
+   hand goes to the same place on every row. */
+.held-card { border-color: var(--warn-line); }
+.held-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: 11px 0; border-bottom: var(--hair) solid var(--line);
+}
+.held-row:last-child { border-bottom: 0; }
+.held-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.held-top { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.held-top b { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.held-top small { font-size: var(--fs-xs); color: var(--muted-2); }
+.held-facts { font-size: var(--fs-xs); color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.held-facts .sep { color: var(--muted-2); }
+.held-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.held-acts form { margin: 0; }

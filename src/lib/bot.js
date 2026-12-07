@@ -280,6 +280,16 @@ function greetingReply(db, biz) {
 }
 
 function bookingSummary(biz, bookingRow, service, doctor) {
+  // A hold is not a confirmed appointment, and the patient must not read it as
+  // one. One line, and the same line whoever took the booking.
+  if (bookingRow.status === 'pending') {
+    return `تم حفظ طلبك ✓\n` +
+      `الخدمة: ${service.name}\n` +
+      `الدكتور: ${doctor.name}\n` +
+      `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}\n` +
+      `باسم: ${bookingRow.patient_name}\n\n` +
+      `العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.`;
+  }
   return `تم الحجز بنجاح ✓\n` +
     `الخدمة: ${service.name}\n` +
     `الدكتور: ${doctor.name}\n` +
@@ -809,6 +819,7 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         businessId: biz.id, doctorId: b.doctorId, serviceId: b.serviceId,
         patientName: b.name, patientPhone: b.phone, patientEmail: b.email || null,
         date: b.date, time: b.time, source: 'chat',
+        hold: booking.closedNow(db, biz.id),
       });
       if (!result.ok) {
         if (result.error === 'slot_unavailable' || result.error === 'slot_taken') {

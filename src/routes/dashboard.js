@@ -311,20 +311,27 @@ router.get('/', (req, res) => {
   // numbers are queries over exactly that window.
   const shut = overnight.lastClosedWindow(db, scope.businessId, biz.timezone);
   const night = overnight.counts(db, scope.businessId, shut);
+  // Bookings the bot took while the doors were shut and nobody has confirmed.
+  const held = db.prepare(
+    "SELECT COUNT(*) c FROM bookings WHERE business_id = ? AND status = 'pending'"
+  ).get(scope.businessId).c;
   const hoursOf = shut ? Math.max(1, Math.round((Date.parse(shut.end.replace(' ', 'T') + 'Z') - Date.parse(shut.start.replace(' ', 'T') + 'Z')) / 3600000)) : 0;
   const windowText = shut
     ? 'من ' + formatTimeAr(shut.startWall.time) + ' إلى ' + (shut.openNow ? formatTimeAr(shut.endWall.time) : 'الآن') + ' · ' + String(hoursOf) + ' ساعة'
     : '';
   const overnightBlock = night ? `<section class="card overnight-card">
     <div class="card-h"><h3>${shut.openNow ? 'الليلة' : 'بعد ما قفلت'}</h3><span class="sub">${e(windowText)}</span>
-      <div class="r">${night.needs ? `<a class="btn btn-sm" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>` : ''}</div></div>
+      <div class="r">${held ? `<a class="btn btn-sm btn-primary" href="/bookings?status=pending">راجع ${e(String(held))} بحاجة تأكيد</a>` : (night.needs ? `<a class="btn btn-sm" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>` : '')}</div></div>
     <div class="card-b">
       ${band([
         { label: 'محادثات', value: String(night.conversations) },
         { label: 'حجوزات', value: String(night.bookings) },
         { label: 'يحتاجون موظف', value: String(night.needs) },
+        held ? { label: 'بحاجة تأكيد', value: String(held) } : null,
       ])}
-      <p class="muted" style="margin-top:10px">${night.conversations || night.bookings
+      <p class="muted" style="margin-top:10px">${held
+        ? 'في ' + String(held) + ' حجز محفوظ من الليل ينتظر موظف يثبته للمريض.'
+        : night.conversations || night.bookings
         ? (night.needs ? 'في ناس ردّ عليهم البوت وهم ينتظرون موظف من ذاك الوقت.' : 'كل اللي دخل انحجز أو انرد عليه، وما فيه أحد ينتظر.')
         : 'ما دخل ولا رسالة والعيادة مقفلة.'}</p>
     </div>

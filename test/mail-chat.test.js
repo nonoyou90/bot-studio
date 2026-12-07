@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { open } = require('../src/db');
+const { nowParts } = require('../src/lib/time');
 const bot = require('../src/lib/bot');
 const mail = require('../src/lib/mail');
 const mailEvents = require('../src/lib/mail/events');
@@ -26,6 +27,13 @@ function fixture() {
     .run(biz, 'د. نورة العتيبي', 'تقويم').lastInsertRowid;
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
   for (let wd = 0; wd < 7; wd += 1) hours.run(doctor, wd, '09:00', '12:00');
+  // The clinic is open right now, whatever hour the suite runs at. A booking
+  // the bot takes after hours is a hold by design, and these tests are about
+  // the flow that ends in a confirmed appointment.
+  const live = nowParts('Asia/Riyadh');
+  const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  hours.run(doctor, live.weekday, hhmm(Math.max(0, live.minutes - 30)), hhmm(Math.min(23 * 60 + 59, live.minutes + 180)));
+
   const sessionId = bot.createSession(db, biz);
   return { db, biz, svc, doctor, sessionId };
 }
