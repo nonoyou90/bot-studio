@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, textarea, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, badge, field, textarea, table, flash, stamp, whenAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const assistant = require('../lib/assistant');
 const llm = require('../lib/llm');
@@ -36,7 +36,7 @@ function page(req, scope, extra) {
   const changes = assistant.recent(db, scope.businessId, 12);
 
   const rows = changes.map((row) => `<tr>
-    <td class="mono">${e(stamp(row.created_at))}</td>
+    <td class="mono">${e(whenAr(row.created_at))}</td>
     <td>${e(row.request || '')}</td>
     <td>${e(ACTION_LABEL[row.action] || row.action)}</td>
     <td>من ${e(row.before_text || '')} إلى ${e(row.after_text || '')}</td>

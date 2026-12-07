@@ -189,3 +189,11 @@ test('a hidden overlay stays hidden', async () => {
   const knowledge = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'knowledge.js'), 'utf8');
   assert.match(knowledge, /class="modal-overlay[^"]*"\s+id="kb-new"\s+hidden/, 'the new-base dialog ships closed');
 });
+
+test('a date in a list row reads in Arabic, not as a raw timestamp', () => {
+  const { whenAr } = require('../src/views/layout');
+  const older = whenAr('2026-01-05 09:00:00', 'Asia/Riyadh');
+  assert.match(older, /يناير/);
+  assert.match(older, /[٠-٩]/, 'the day is written in Arabic digits');
+  assert.doesNotMatch(older, /2026-01-05/, 'no ISO date reaches the row');
+});

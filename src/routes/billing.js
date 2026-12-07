@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const pages = require('../lib/botpages');
@@ -98,7 +98,7 @@ function invoiceRows(db, scope, state, opts) {
       <td class="mono">${e(money(row.amount))}</td>
       <td>${paid ? badge('مدفوعة', 'ok') : badge('مستحقة', 'warn')}
         ${row.reference ? `<div class="muted mono">${e(row.reference)}</div>` : ''}</td>
-      <td class="mono">${e(stamp(row.paid_at || row.issued_at))}</td>
+      <td class="mono">${e(whenAr(row.paid_at || row.issued_at))}</td>
       <td>
         <a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing/invoice/' + row.id, scope))}" target="_blank">عرض / طباعة</a>
         ${!paid && scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice/' + row.id + '/pay', scope))}" class="inline-form">
@@ -195,7 +195,7 @@ router.get('/', (req, res) => {
         title: 'سجل الاشتراك',
         summary: history.length ? history.length + ' حركة · آخرها ' + stamp(history[0].created_at) : 'ما فيه حركات بعد',
         body: table(['الوقت', 'الحدث', 'التفاصيل', 'بواسطة'], history.map((row) => `<tr>
-        <td class="mono">${e(stamp(row.created_at))}</td>
+        <td class="mono">${e(whenAr(row.created_at))}</td>
         <td>${e(EVENT_LABEL[row.kind] || row.kind)}</td>
         <td>${e(row.detail || '')}</td>
         <td>${e(row.actor || 'النظام')}</td>

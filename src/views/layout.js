@@ -424,6 +424,42 @@ function table(headers, rows, emptyText) {
 }
 
 // Stored timestamps are UTC; show them in the clinic's own timezone.
+// A date the way the rest of the app says it: today and yesterday by name, the
+// last week by how many days ago, older ones as a day and an Arabic month. Times
+// keep the clock the schedules use, with ص and م.
+const AR_MONTHS_SHORT = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const AR_DIGIT_MAP = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function arDigits(value) {
+  return String(value).replace(/[0-9]/g, (digit) => AR_DIGIT_MAP[Number(digit)]);
+}
+function whenAr(value, timezone) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  const iso = text.includes('T') ? text : text.replace(' ', 'T') + 'Z';
+  const ms = Date.parse(iso);
+  if (!ms) return text;
+  const tz = timezone || 'Asia/Riyadh';
+  const dayOf = (at) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(at);
+  const day = dayOf(new Date(ms));
+  const today = dayOf(new Date());
+  const diff = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(day + 'T00:00:00Z')) / 86400000);
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(ms));
+  const [hh, mm] = clock.split(':').map(Number);
+  const suffix = hh < 12 ? 'ص' : 'م';
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  const at = h12 + ':' + String(mm).padStart(2, '0') + ' ' + suffix;
+  if (diff === 0) return 'اليوم ' + at;
+  if (diff === 1) return 'أمس ' + at;
+  if (diff > 1 && diff <= 6) return 'قبل ' + arDigits(diff) + ' أيام';
+  const [year, month, date] = day.split('-').map(Number);
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  return arDigits(date) + ' ' + AR_MONTHS_SHORT[month - 1] + (sameYear ? '' : ' ' + arDigits(year));
+}
+
 function stamp(value, timezone) {
   const text = String(value == null ? '' : value).trim();
   if (!text) return '';
@@ -612,4 +648,4 @@ function bars(items, opts) {
 }
 
 
-module.exports = { e, shell, authShell, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, whenAr, arDigits, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };

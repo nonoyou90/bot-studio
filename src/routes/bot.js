@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const botconfig = require('../lib/botconfig');
 const knowledge = require('../lib/knowledge');
@@ -268,7 +268,7 @@ function historyTab(db, scope) {
   const rows = list.map((v) => `<tr>
     <td class="mono">#${v.id}</td>
     <td>${e(v.summary || '')}</td>
-    <td class="mono">${e(stamp(v.created_at, tz))}</td>
+    <td class="mono">${e(whenAr(v.created_at, tz))}</td>
     <td>${e(v.created_by || '')}</td>
     <td><form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
       <button class="btn btn-sm btn-ghost" type="submit">استرجاع</button></form></td>

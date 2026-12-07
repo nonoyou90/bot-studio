@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
@@ -319,7 +319,7 @@ router.get('/', (req, res) => {
   </div>`).join('');
 
   const eventList = events.map((row) => `<tr>
-    <td class="mono">${e(stamp(row.created_at))}</td>
+    <td class="mono">${e(whenAr(row.created_at))}</td>
     <td>${e(row.kind)}</td>
     <td>${e(row.detail || '')}</td>
   </tr>`);

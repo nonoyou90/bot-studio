@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, table, flash, stamp, whenAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const automations = require('../lib/automations');
 const pages = require('../lib/botpages');
@@ -50,7 +50,7 @@ router.get('/', (req, res) => {
     const meta = automations.KIND_MAP[row.kind] || {};
     const state = STATUS[row.status] || ['—', 'muted'];
     return `<tr>
-      <td class="mono">${e(stamp(row.created_at))}</td>
+      <td class="mono">${e(whenAr(row.created_at))}</td>
       <td>${e(meta.label || row.kind || '')}</td>
       <td class="mono">${e(row.target || '')}</td>
       <td>${badge(state[0], state[1])}${row.error ? `<div class="muted">${e(row.error)}</div>` : ''}</td>

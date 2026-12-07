@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, table, flash, stamp, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
 const campaigns = require('../lib/campaigns');
 const pages = require('../lib/botpages');
@@ -128,7 +128,7 @@ router.get('/', (req, res) => {
   const outs = campaigns.optOuts(db, scope.businessId).map((row) => `<tr>
     <td class="mono">${e(row.phone.length === 9 ? '0' + row.phone : row.phone)}</td>
     <td>${e(row.reason || '')}</td>
-    <td class="mono">${e(stamp(row.created_at))}</td>
+    <td class="mono">${e(whenAr(row.created_at))}</td>
     <td><form method="post" action="${e(pages.link('/campaigns/optin', scope))}">
       <input type="hidden" name="phone" value="${e(row.phone)}">
       <button class="btn btn-sm btn-ghost" type="submit">رجّعه</button></form></td>
@@ -208,7 +208,7 @@ router.get('/:id', (req, res) => {
     <td>${row.status === 'sent' ? badge('أُرسلت', 'ok') : row.status === 'failed' ? badge('فشلت', 'danger') : badge('تخطّينا', 'muted')}
       ${row.error ? `<div class="muted">${e(SKIP_LABEL[row.error] || row.error)}</div>` : ''}</td>
     <td>${row.replied ? badge('رد', 'ok') : '<span class="muted">—</span>'}</td>
-    <td class="mono">${e(stamp(row.created_at))}</td>
+    <td class="mono">${e(whenAr(row.created_at))}</td>
   </tr>`);
 
   res.send(shell({

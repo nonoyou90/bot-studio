@@ -3,7 +3,7 @@
 // when, and from whom. The data is webhook_hits, written before any decision
 // about the POST is taken, so a rejected hit still shows here.
 
-const { e, stamp } = require('./layout');
+const { e, stamp, whenAr } = require('./layout');
 const diag = require('../lib/wa-diag');
 
 const OUTCOME = {
@@ -15,7 +15,7 @@ const OUTCOME = {
 
 function describe(hit, timezone) {
   const kind = OUTCOME[hit.outcome] || OUTCOME.received;
-  const bits = [`<span class="mono">${e(stamp(hit.created_at, timezone))}</span>`];
+  const bits = [`<span class="mono">${e(whenAr(hit.created_at, timezone))}</span>`];
   if (hit.from_handle) bits.push('من <span class="mono" dir="ltr">' + e(hit.from_handle) + '</span>');
   if (hit.sender_name) bits.push(e(hit.sender_name));
   if (hit.body) bits.push('<span class="muted">«' + e(String(hit.body).slice(0, 70)) + '»</span>');
@@ -49,7 +49,7 @@ function inboundLine(db, businessId, timezone) {
   const orphanNewer = orphan && (!hit || orphan.id > hit.id);
   const warn = orphanNewer
     ? `<div class="inbound-warn">وصل POST على رقم <span class="mono" dir="ltr">${e(orphan.phone_number_id || '—')}</span>
-        مو مسجل في العيادة (<span class="mono">${e(stamp(orphan.created_at, timezone))}</span>) —
+        مو مسجل في العيادة (<span class="mono">${e(whenAr(orphan.created_at, timezone))}</span>) —
         يعني Meta بتوصل، لكن الـPhone number ID المحفوظ مختلف.</div>`
     : '';
 

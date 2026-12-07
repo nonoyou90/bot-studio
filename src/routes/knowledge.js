@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, activity } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, whenAr, activity } = require('../views/layout');
 const staff = require('../lib/staff');
 const knowledge = require('../lib/knowledge');
 const pages = require('../lib/botpages');
@@ -30,7 +30,7 @@ function entryRow(entry, withBase, tz) {
     ${withBase ? `<td>${e(entry.base_name || '')}</td>` : ''}
     <td><strong>${e(title || '')}</strong>
       <div class="muted">${e(String(preview || '').slice(0, 110))}${String(preview || '').length > 110 ? '…' : ''}</div></td>
-    <td class="mono">${e(stamp(entry.created_at, tz))}</td>
+    <td class="mono">${e(whenAr(entry.created_at, tz))}</td>
   </tr>`;
 }
 
@@ -58,7 +58,7 @@ router.get('/', (req, res) => {
     title: entry.kind === 'qa' ? (entry.question || 'سؤال') : (entry.title || 'معلومة'),
     sub: (entry.base_name || '') + ' · ' + (KIND_LABEL[entry.kind] || entry.kind),
     href: pages.link('/knowledge/' + entry.base_id, scope),
-    time: stamp(entry.created_at, tz),
+    time: whenAr(entry.created_at, tz),
   }));
 
   const resultTable = q
@@ -147,7 +147,7 @@ router.get('/:id', (req, res) => {
     <td><strong>${e(entry.kind === 'qa' ? entry.question : (entry.title || 'بدون عنوان'))}</strong>
       <div class="muted">${e(String(entry.kind === 'qa' ? entry.answer : entry.body || '').slice(0, 200))}</div>
       ${entry.source ? `<div class="muted">المصدر: ${e(entry.source)}</div>` : ''}</td>
-    <td class="mono">${e(stamp(entry.created_at, tz))}</td>
+    <td class="mono">${e(whenAr(entry.created_at, tz))}</td>
     <td><form method="post" action="${e(pages.link('/knowledge/' + base.id + '/entry/' + entry.id + '/delete', scope))}">
       <button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
   </tr>`).join('');

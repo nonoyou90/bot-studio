@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, table, flash, band, cols, panel, stamp } = require('../views/layout');
+const { e, shell, card, badge, field, input, table, flash, band, cols, panel, stamp, whenAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const notifications = require('../lib/notifications');
@@ -215,7 +215,7 @@ router.get('/', (req, res) => {
   // and who did it reach".
   const escalationTable = escalations.length ? `<h3 class="panel-sub">التصعيدات</h3>
     ${table(['الوقت', 'إلى', 'السبب', 'الحالة'], escalations.map((row) => `<tr>
-      <td class="mono">${e(stamp(row.at))}</td>
+      <td class="mono">${e(whenAr(row.at))}</td>
       <td>${e(row.to_name || '')}</td>
       <td class="muted">${e(row.reason === 'no_ack_' + (st.escalate_minutes || 5) + 'm' ? 'ما انقرأ خلال ' + (st.escalate_minutes || 5) + ' دقائق' : (row.reason || ''))}</td>
       <td>${badge(row.status === 'sent' ? 'وصل' : (row.status === 'sending' ? 'قيد الإرسال' : 'محجوب'), row.status === 'sent' ? 'ok' : 'muted')}</td>
@@ -228,7 +228,7 @@ router.get('/', (req, res) => {
     body: `${escalationTable}<h3 class="panel-sub">آخر الإرسال</h3>${table(['الوقت', 'القناة', 'الحالة', 'السبب', 'إلى'], logRows.map((row) => {
       const status = STATUS_LABEL[row.status] || [row.status, 'muted'];
       return `<tr>
-        <td class="mono">${e(stamp(row.created_at))}</td>
+        <td class="mono">${e(whenAr(row.created_at))}</td>
         <td>${e(row.channel === 'digest' ? 'ملخص' : (CHANNEL_LABEL[row.channel] || row.channel))}</td>
         <td>${badge(status[0], status[1])}</td>
         <td class="muted">${e(REASON_LABEL[row.reason] || row.reason || '')}</td>
