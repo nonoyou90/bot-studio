@@ -81,7 +81,7 @@ router.get('/', (req, res) => {
       <section class="card">
         <div class="card-h"><h3>الخطط والأسعار</h3><span class="sub">تُقرأ من كود الخطط، لا من هذه الشاشة</span></div>
         <div class="fill-body">
-          <table class="tbl"><thead><tr><th>الخطة</th><th>السعر</th><th>المحادثات</th><th>القنوات</th><th>الفريق</th><th>قواعد المعرفة</th></tr></thead>
+          <table class="tbl"><thead><tr><th>الخطة</th><th>السعر (ر.س)</th><th>المحادثات</th><th>القنوات</th><th>الفريق</th><th>قواعد المعرفة</th></tr></thead>
             <tbody>${plans.PLANS.map((plan) => `<tr>
               <td><b>${e(plan.name)}</b><br><small class="muted">${e(plan.tagline || '')}</small></td>
               <td class="svc-price">${e(String(plan.price))}</td>
