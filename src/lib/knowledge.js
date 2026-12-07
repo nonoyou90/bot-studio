@@ -115,6 +115,18 @@ function searchEntries(db, businessId, query) {
   ).all(businessId, like, like, like, like);
 }
 
+// The newest things the bot learned, across every base. The screen shows what
+// is inside the bases, not only how many bases there are.
+function recentEntries(db, businessId, limit) {
+  const take = Math.min(20, Math.max(1, Number(limit) || 6));
+  return db.prepare(
+    `SELECT e.*, kb.name AS base_name, kb.id AS base_id
+       FROM knowledge_entries e JOIN knowledge_bases kb ON kb.id = e.knowledge_base_id
+      WHERE kb.business_id = ?
+      ORDER BY e.id DESC LIMIT ?`
+  ).all(businessId, take);
+}
+
 function setLinked(db, kbId, businessId, on) {
   const base = getBase(db, kbId, businessId);
   if (!base) return false;
@@ -146,6 +158,7 @@ function stats(db, businessId) {
 
 module.exports = {
   MAX_ENTRY_CHARS,
+  recentEntries,
   listBases,
   getBase,
   createBase,

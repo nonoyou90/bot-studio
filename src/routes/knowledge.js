@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, activity } = require('../views/layout');
 const staff = require('../lib/staff');
 const knowledge = require('../lib/knowledge');
 const pages = require('../lib/botpages');
@@ -52,6 +52,15 @@ router.get('/', (req, res) => {
     <div class="kb-card-foot"><span>${b.entries} معلومة</span><span>فتح ←</span></div>
   </a>`).join('');
 
+  const recent = scope.businessId ? knowledge.recentEntries(db, scope.businessId, 6) : [];
+  const recentRows = recent.map((entry) => ({
+    icon: entry.kind === 'qa' ? 'chat' : 'book',
+    title: entry.kind === 'qa' ? (entry.question || 'سؤال') : (entry.title || 'معلومة'),
+    sub: (entry.base_name || '') + ' · ' + (KIND_LABEL[entry.kind] || entry.kind),
+    href: pages.link('/knowledge/' + entry.base_id, scope),
+    time: stamp(entry.created_at, tz),
+  }));
+
   const resultTable = q
     ? table(['النوع', 'القاعدة', 'المعلومة', 'أُضيفت'],
       [results.map((r) => entryRow(r, true, tz)).join('')],
@@ -80,6 +89,11 @@ router.get('/', (req, res) => {
       desc: 'كل قاعدة تجمع معلومات البوت. اربطها بالبوت من هنا أو من محرر البوت.',
       body: `${cards ? `<div class="kb-grid">${cards}</div>` : '<div class="empty">ما فيه قواعد بعد. أنشئ أول قاعدة من تحت.</div>'}`,
     })}
+    ${recentRows.length ? card({
+      title: 'أحدث المعلومات',
+      desc: 'آخر ما دخل القواعد، من أي قاعدة',
+      body: activity(recentRows),
+    }) : ''}
     <div class="modal-overlay scrim" id="kb-new" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kb-new-title">
         <form method="post" action="${e(pages.link('/knowledge/create', scope))}">
