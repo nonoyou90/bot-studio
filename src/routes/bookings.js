@@ -8,7 +8,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, flash, badge } = require('../views/layout');
+const { e, shell, card, flash, badge, readings } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
@@ -102,16 +102,12 @@ router.get('/', (req, res) => {
   const pending = week.filter((b) => b.status === 'pending').length;
   const value = week.filter((b) => !platform.isCanceled(b.status)).reduce((sum, b) => sum + Number(b.price || 0), 0);
 
-  const band = `<div class="kpis">
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">حجوزات هذا الأسبوع</span></div>
-      <div class="kpi-v"><b data-count="${week.length}">${e(String(week.length))}</b></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">مؤكدة</span></div>
-      <div class="kpi-v"><b data-count="${confirmed}">${e(String(confirmed))}</b><i>${week.length ? e(String(Math.round((confirmed / week.length) * 100))) + '%' : ''}</i></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">بانتظار التأكيد</span></div>
-      <div class="kpi-v"><b data-count="${pending}">${e(String(pending))}</b><i>تحتاج رداً من العيادة</i></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">الإيراد المتوقع</span></div>
-      <div class="kpi-v"><b data-count="${value}">${e(String(value))}</b><i>ر.س</i></div></div>
-  </div>`;
+  const band = readings([
+    { label: 'حجوزات هذا الأسبوع', value: week.length, count: week.length },
+    { label: 'مؤكدة', value: confirmed, count: confirmed, delta: week.length ? { text: Math.round((confirmed / week.length) * 100) + '%', tone: 'flat' } : null },
+    { label: 'بانتظار التأكيد', value: pending, count: pending, delta: pending ? { text: 'تحتاج رداً', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
+    { label: 'الإيراد المتوقع', value: value, count: value, unit: 'ر.س' },
+  ]);
 
   // A status column where every row says the same thing is a column of nothing,
   // so it is drawn only when some row is not confirmed.

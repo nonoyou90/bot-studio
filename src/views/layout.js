@@ -575,6 +575,20 @@ function activity(rows) {
   }).join('') + '</div>';
 }
 
+// The head line's readings: a label, a number that carries weight, an optional
+// unit, and an optional chip for the change against yesterday. One line, no
+// boxes — the same strip the home screen prints under the greeting.
+function readings(items) {
+  const list = (items || []).filter(Boolean);
+  if (!list.length) return '';
+  return '<div class="readings">' + list.map((item) => '<span class="reading">' +
+    '<span class="reading-label">' + e(item.label) + '</span>' +
+    '<b' + (item.key ? ' data-live="' + e(item.key) + '"' : '') + (item.count != null ? ' data-count="' + e(String(item.count)) + '"' : '') + '>' + e(String(item.value)) + '</b>' +
+    (item.unit ? '<span class="reading-unit">' + e(item.unit) + '</span>' : '') +
+    (item.delta ? '<span class="reading-delta is-' + e(item.delta.tone) + '">' + e(item.delta.text) + '</span>' : '') +
+    '</span>').join('') + '</div>';
+}
+
 // Label, one thin bar, the number. No grid, no axis.
 function bars(items, opts) {
   const options = opts || {};
@@ -590,4 +604,4 @@ function bars(items, opts) {
 }
 
 
-module.exports = { e, shell, authShell, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };
+module.exports = { e, shell, authShell, readings, card, stat, kpi, sparkline, band, cols, panel, spark, statCard, areaChart, attention, activity, bars, topTable, badge, field, input, textarea, select, checkbox, table, flash, navLink, viewControls, skeleton, countAttr, ICON, stamp, RAIL, tabsBar };

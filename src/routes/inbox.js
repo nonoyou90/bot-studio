@@ -90,7 +90,14 @@ function channelBadge(channel) {
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
-  const tab = ['needs', 'done', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : 'needs';
+  // The list opens where the work is: the waiting queue when someone is waiting,
+  // and the whole list when nobody is. Opening on an empty tab hides a full
+  // inbox behind a click.
+  const asked = ['needs', 'done', 'all'].includes(String(req.query.tab)) ? String(req.query.tab) : null;
+  const waiting = (scope.businessId
+    ? db.prepare('SELECT COUNT(*) c FROM chat_sessions WHERE status = ? AND business_id = ?').get('needs', scope.businessId)
+    : db.prepare('SELECT COUNT(*) c FROM chat_sessions WHERE status = ?').get('needs')).c;
+  const tab = asked || (waiting ? 'needs' : 'all');
   const q = String(req.query.q || '').trim();
   const doctorId = req.query.doctor ? Number(req.query.doctor) : null;
   const serviceId = req.query.service ? Number(req.query.service) : null;
@@ -121,6 +128,9 @@ router.get('/', (req, res) => {
       .filter((line) => line && !/https?:\/\/|tel:|wa\.me|واتساب:|اتصال:/.test(line))
       .filter((line) => !clinicName || line.indexOf(clinicName) === -1);
     const last = (lines[0] || '').replace(/\s+/g, ' ').slice(0, 90);
+    // A session with no text still has to say what it is, or the row reads as a
+    // failed render instead of a conversation nobody has started yet.
+    const preview = last || (row.last_at ? 'محادثة بدون نص' : 'ما وصلت رسالة بعد');
     // The row is the patient: their line needs no label. Only our own last
     // message says who spoke, so the list never reads as if they said it.
     const speaker = row.last_role === 'staff' ? '<span class="conv-who">الاستقبال</span>'
@@ -136,8 +146,8 @@ router.get('/', (req, res) => {
     return `<a class="conv${waiting ? ' is-waiting' : ''}" href="/inbox/c/${e(row.session_id)}">
       ${av}
       <span class="conv-main">
-        <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at))}</span></span>
-        <span class="conv-prev">${clinic}${speaker}${e(last)}</span>
+        <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at) || staff.agoLabel(row.created_at))}</span></span>
+        <span class="conv-prev">${clinic}${speaker}${e(preview)}</span>
       </span>
       ${state}
     </a>`;
