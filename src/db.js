@@ -341,6 +341,7 @@ CREATE TABLE IF NOT EXISTS waitlist (
   source TEXT NOT NULL DEFAULT 'staff',
   state TEXT NOT NULL DEFAULT 'waiting',
   declines INTEGER NOT NULL DEFAULT 0,
+  priority INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -817,6 +818,9 @@ function migrate(db) {
   // default moves with it; a clinic that picked its own number keeps it.
   if (hadOfferMinutes) db.prepare('UPDATE businesses SET waitlist_offer_minutes = 15 WHERE waitlist_offer_minutes = 30').run();
   add('businesses', 'waitlist_enabled', 'waitlist_enabled INTEGER NOT NULL DEFAULT 1');
+  // A patient whose yes lost the race goes to the front of the queue, not the
+  // back of it, so the queue has to remember that he was already at the front.
+  add('waitlist', 'priority', 'priority INTEGER NOT NULL DEFAULT 0');
 
   // the structured handoff card the staff reads at the top of a conversation
   add('handoffs', 'service_name', 'service_name TEXT');

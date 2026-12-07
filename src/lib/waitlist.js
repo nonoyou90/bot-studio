@@ -263,7 +263,8 @@ function candidatesFor(db, businessId, slot, options) {
   const opts = options || {};
   const alreadyOffered = offeredThisSlot(db, slot.doctorId, slot.startAt);
   const rows = db.prepare(
-    `SELECT * FROM waitlist WHERE business_id = ? AND state = 'waiting' AND declines < ? ORDER BY created_at, id`
+    `SELECT * FROM waitlist WHERE business_id = ? AND state = 'waiting' AND declines < ?
+      ORDER BY priority DESC, created_at, id`
   ).all(businessId, MAX_DECLINES);
 
   return rows.filter((row) => {
@@ -568,6 +569,38 @@ function isNo(text) {
   return NO_WORDS.some((word) => clean === normalizeArabic(word) || clean.startsWith(normalizeArabic(word) + ' '));
 }
 
+// The slot went while the patient was reading. Find the next time that matches
+// what they asked for, so the answer to their yes is another offer and not an
+// apology.
+function nextMatchingOffer(db, businessId, offer) {
+  const entry = db.prepare('SELECT * FROM waitlist WHERE id = ?').get(offer.waitlist_id);
+  if (!entry) return null;
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
+  const service = serviceOf(db, offer.slot_service_id);
+  const doctor = doctorOf(db, offer.slot_doctor_id);
+  if (!biz || !service || !doctor) return null;
+  const days = booking.nextOpenDays(db, {
+    businessId, doctorId: doctor.id, durationMinutes: service.duration_minutes, count: 5,
+  });
+  for (const day of days) {
+    for (const free of day.slots) {
+      const slot = {
+        doctorId: doctor.id,
+        serviceId: service.id,
+        startAt: day.date + ' ' + free.time,
+        endAt: day.date + ' ' + free.end,
+        serviceName: service.name,
+        doctorName: doctor.name,
+      };
+      if (slot.startAt === offer.slot_start_at) continue;
+      if (!matchesPreferences(entry, slot)) continue;
+      if (!slotStillFree(db, slot.doctorId, slot.startAt)) continue;
+      return createOffer(db, biz, entry, slot, {});
+    }
+  }
+  return null;
+}
+
 // Called before the bot answers: if this patient has a live offer and the
 // message is a yes or a no, the waitlist handles it instead.
 function handleReply(db, businessId, phone, text, options) {
@@ -590,7 +623,28 @@ function handleReply(db, businessId, phone, text, options) {
   const result = confirmOffer(db, businessId, offer.id, opts);
   if (!result.ok) {
     if (result.error === 'offer_expired') return { handled: true, kind: 'expired', replies: ['انتهى وقت العرض قبل ما يوصلنا ردك. لو تبغى، اكتب "أبغى موعد" ونساعدك.'] };
-    return { handled: true, kind: 'failed', replies: ['الموعد انحجز قبلنا. بنعرض عليك موعد ثاني قريب إن شاء الله.'], result };
+    // The slot went between the offer and this yes. Saying "we will offer you
+    // something soon" and then going quiet is how a patient waits for a message
+    // that never comes, so he is told plainly and handed the next thing that
+    // matches, or his place at the front of the queue back.
+    const lost = 'الموعد اللي عرضناه عليك انحجز قبلك قبل ما يوصلنا ردك، وما حجزته لك على موعد محجوز.';
+    const next = nextMatchingOffer(db, businessId, offer);
+    if (next) {
+      return {
+        handled: true,
+        kind: 'moved',
+        replies: [lost + '\nهذا أقرب موعد ثاني يناسبك:', next.message],
+        result,
+        offer: next,
+      };
+    }
+    db.prepare("UPDATE waitlist SET priority = priority + 1, updated_at = datetime('now') WHERE id = ?").run(offer.waitlist_id);
+    return {
+      handled: true,
+      kind: 'failed',
+      replies: [lost + '\nما فيه موعد ثاني يناسبك الحين، ورجّعناك في أول قائمة الانتظار: أول ما يفضى موعد يناسبك نعرضه عليك.'],
+      result,
+    };
   }
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
   if (result.held) {
