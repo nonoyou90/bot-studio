@@ -66,8 +66,30 @@ function heldRow(db, b, biz, opts) {
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
         <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
       </form>
+      <form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+        <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
+        <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
+      </form>
     </div>
   </article>`;
+}
+
+// What a receptionist can do with this row, in the row. A held booking can be
+// confirmed or dropped; a confirmed one can be dropped, and the slot goes
+// straight to the waitlist either way.
+function actsFor(b, back) {
+  const cancel = `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+    <input type="hidden" name="back" value="${e(back || '/bookings')}">
+    <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
+  </form>`;
+  if (b.status === 'pending') {
+    return `<div class="row-acts"><form method="post" action="/bookings/${b.id}/confirm">
+      <input type="hidden" name="back" value="${e(back || '/bookings')}">
+      <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
+    </form>${cancel}</div>`;
+  }
+  if (b.status === 'confirmed') return `<div class="row-acts">${cancel}</div>`;
+  return '';
 }
 
 function chipOf(status) {
@@ -154,6 +176,8 @@ router.get('/', (req, res) => {
     { label: 'الإيراد المتوقع', value: value, count: value, unit: 'ر.س' },
   ]);
 
+  // Where a row action returns to: the list as it is, filters and all.
+  const backTo = req.originalUrl || '/bookings';
   // A status column where every row says the same thing is a column of nothing,
   // so it is drawn only when some row is not confirmed.
   const showStatus = rows.some((b) => b.status !== 'confirmed');
@@ -165,7 +189,7 @@ router.get('/', (req, res) => {
     <td>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))}</td>
     <td class="svc-price">${e(String(b.price || 0))}</td>
     ${showStatus ? `<td>${chipOf(b.status)}</td>` : ''}
-    <td>${b.status === 'pending' ? `<form method="post" action="/bookings/${b.id}/confirm"><button class="btn btn-sm btn-primary" type="submit">تأكيد</button></form>` : ''}</td>
+    <td>${actsFor(b, backTo)}</td>
   </tr>`).join('');
 
   const seg = `<div class="seg"><b class="on">قائمة</b><a href="/bookings/day?clinic=${e(String(scope.businessId))}&date=${e(today)}">يوم</a></div>`;
@@ -256,9 +280,13 @@ router.get('/day', (req, res) => {
   const nowLine = date === today && nowOffset >= 0 && nowOffset <= model.rows.length * 54
     ? `<div class="nowline" style="top:${nowOffset}px"></div>` : '';
 
+  const backUrl = req.originalUrl || '/bookings/day';
   const pendingRows = pending.map((b) => `<div class="att-row">
     <div class="att-tx"><b>${e(b.patient_name)} · ${e(b.service_name)}</b><span>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))} · ${e(b.doctor_name)}</span></div>
-    <form method="post" action="/bookings/${b.id}/confirm"><button class="btn btn-sm btn-primary" type="submit">تأكيد</button></form>
+    <div class="row-acts">
+      <form method="post" action="/bookings/${b.id}/confirm"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-primary" type="submit">تأكيد</button></form>
+      <form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-ghost" type="submit">إلغاء</button></form>
+    </div>
   </div>`).join('');
 
   const body = `${strip}
@@ -330,6 +358,36 @@ router.post('/:id/confirm', async (req, res) => {
   else if (out.sent.error === 'outside_window') said += ' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.';
   else if (out.sent.error === 'not_connected') said += ' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.';
   else said += ' لكن ما قدرنا نرسل التأكيد للمريض.';
+  return backTo('ok', said);
+});
+
+// Cancelling from the row: the slot goes to the waitlist, and the shift is told
+// whether anyone was actually offered it.
+router.post('/:id/cancel', async (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  const back = String(req.body.back || '/bookings');
+  const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
+  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (scope.businessId && row.business_id !== scope.businessId) {
+    return backTo('err', 'هذا الحجز ليس لعيادتك.');
+  }
+
+  const out = booking.cancelBooking(db, id, row.business_id, { actorStaffId: scope.staffId });
+  if (!out.ok) {
+    const why = out.error === 'not_found' ? 'ما فيه حجز بهذا الرقم.' : 'هذا الحجز ملغى أصلاً، ما ينفع إلغاؤه.';
+    return backTo('err', why);
+  }
+  const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers)
+    ? out.recovery.offers.length
+    : 0;
+  let said = 'تم إلغاء الحجز.';
+  if (offers) said += ` الموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
+  else if (out.recovery && out.recovery.ok) said += ' الموعد رجع للجدول، وما فيه أحد في قائمة الانتظار يناسبه.';
+  else said += ' الموعد رجع للجدول.';
   return backTo('ok', said);
 });
 

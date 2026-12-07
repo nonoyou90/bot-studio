@@ -947,4 +947,7 @@ body.chat-body .chips { flex: 0 0 auto; }
 .held-facts { font-size: var(--fs-xs); color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
 .held-facts .sep { color: var(--muted-2); }
 .held-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+/* Two actions in one table cell or one pending row, level and quiet. */
+.row-acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.row-acts form { margin: 0; }
 .held-acts form { margin: 0; }

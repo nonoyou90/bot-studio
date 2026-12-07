@@ -4,7 +4,7 @@ const crm = require('./crm');
 const crypto = require('crypto');
 const {
   normalizeArabic, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
-  toMinutes, AR_WEEKDAYS, weekdayFromText,
+  toMinutes, AR_WEEKDAYS, weekdayOf, weekdayFromText,
 } = require('./time');
 const booking = require('./booking');
 const insights = require('./insights');
@@ -417,10 +417,20 @@ function showSlotsFor(db, biz, state, ctx, date) {
   });
   if (!slots.length) {
     insights.logEvent(db, biz.id, 'no_availability', service.name, { detail: date, sessionId: state.sessionId });
-    return [
-      `ما فيه مواعيد فاضية ${formatDateAr(date)} مع ${doctor.name}.`,
-      'تبغى يوم ثاني؟ اكتب التاريخ أو "بكرة".',
-    ];
+    // Moving an existing appointment: the day they named is gone, so ask for
+    // another one instead of queueing them behind their own booking.
+    if (state.booking.rescheduleOf) {
+      return [
+        `ما فيه مواعيد فاضية ${formatDateAr(date)} مع ${doctor.name}.`,
+        'تبغى يوم ثاني؟ اكتب التاريخ أو "بكرة".',
+      ];
+    }
+    state.booking.date = date;
+    const part = state.booking.dayPart
+      ? DAYPARTS.find((d) => d.key === state.booking.dayPart) || null
+      : null;
+    state.waitlist = { date, part };
+    return offerWaitlist(state, `ما فيه مواعيد فاضية ${formatDateAr(date)} مع ${doctor.name}.`);
   }
   state.booking.date = date;
   state.step = 'slot';
@@ -504,6 +514,8 @@ const STEP_PROMPTS = {
   reschedule_pick: 'اختر رقم الموعد اللي تبغى تأجله.',
   reschedule_date: 'اكتب اليوم الجديد اللي يناسبك.',
   reschedule_confirm: 'اكتب "نعم" لتأكيد التأجيل أو "لا" للتغيير.',
+  waitlist_ask: 'أضيفك لقائمة الانتظار؟ اكتب "نعم" أو "لا".',
+  waitlist_name: 'اكتب اسمك الكامل عشان أضيفك لقائمة الانتظار.',
 };
 
 const STEP_LABELS = {
@@ -511,6 +523,7 @@ const STEP_LABELS = {
   name: 'كتابة الاسم', phone: 'كتابة الجوال', confirm: 'تأكيد الحجز',
   cancel_phone: 'إلغاء موعد', reschedule_phone: 'تأجيل موعد', reschedule_pick: 'اختيار الموعد',
   reschedule_date: 'اختيار اليوم الجديد', reschedule_confirm: 'تأكيد التأجيل',
+  waitlist_ask: 'قائمة الانتظار', waitlist_name: 'اسم قائمة الانتظار',
 };
 
 // The step's own question, repeated with whatever list the patient needs to see.
@@ -645,6 +658,62 @@ function startReschedule(db, biz, state) {
   return ['أبشر، نأجل لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'];
 }
 
+// A day with nothing free used to end the booking with "pick another day". The
+// waitlist already hands a freed slot to the right patient, so the rules bot
+// puts them on it instead, remembering the day and the part of the day they
+// asked for.
+function offerWaitlist(state, head) {
+  state.step = 'waitlist_ask';
+  return [
+    head,
+    'أضيفك لقائمة الانتظار؟ أول موعد يفضى يناسبك نعرضه عليك هنا، وتثبته بالرد بكلمة "نعم".',
+  ];
+}
+
+// The rules bot has no join_waitlist tool; this is the same entry the model
+// path creates, built from what the patient already told the bot.
+function joinWaitlist(db, biz, state, ctx) {
+  const waitlist = require('./waitlist');
+  const b = state.booking || {};
+  const wl = state.waitlist || {};
+  if (!state.customer_name) {
+    state.step = 'waitlist_name';
+    return ['أبشر. اكتب اسمك الكامل وأضيفك لقائمة الانتظار.'];
+  }
+  const service = ctx.services.find((s) => s.id === b.serviceId);
+  const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
+  // The weekday, not the date: the slot that frees up is rarely that same day.
+  const day = wl.date ? AR_WEEKDAYS[weekdayOf(wl.date)] : null;
+  const times = wl.part ? `${wl.part.from}-${wl.part.to}` : null;
+  const added = waitlist.addEntry(db, biz.id, {
+    name: state.customer_name,
+    phone: state.customer_phone,
+    serviceId: service ? service.id : null,
+    doctorId: doctor ? doctor.id : null,
+    preferredDays: day,
+    preferredTimes: times,
+    notes: wl.date ? formatDateAr(wl.date) : null,
+    source: 'chat',
+  });
+  state.step = 'idle';
+  state.waitlist = null;
+  state.booking = {};
+  state.misses = 0;
+  if (!added.ok) {
+    insights.logEvent(db, biz.id, 'waitlist_failed', String(added.error || ''), { sessionId: state.sessionId });
+    return ['ما قدرت أضيفك لقائمة الانتظار. حولت طلبك للاستقبال وبيتواصلون معك.'];
+  }
+  const what = [
+    service ? service.name : null,
+    day ? 'يوم ' + day : null,
+    times ? `من ${formatTimeAr(times.slice(0, 5))} إلى ${formatTimeAr(times.slice(6))}` : null,
+  ].filter(Boolean).join(' · ');
+  return [
+    `تم، أضفتك لقائمة الانتظار${what ? ' — ' + what : ''}.`,
+    'أول موعد يفضى يناسبك نعرضه عليك هنا، وتثبته بالرد بكلمة "نعم".',
+  ];
+}
+
 // The window the patient asked for is full: show the nearest day that has one
 // instead of leaving them stuck.
 function offerNextDay(db, biz, state, ctx, part) {
@@ -668,8 +737,9 @@ function offerNextDay(db, biz, state, ctx, part) {
       'اختر رقم الموعد أو اكتب الوقت.',
     ];
   }
-  state.step = 'date';
-  return ['ما فيه مواعيد فاضية قريبة. اكتب يوم ثاني وأشوف لك.'];
+  // Nothing in the next five days either: the queue is the honest answer.
+  state.waitlist = { date: null, part: part || null };
+  return offerWaitlist(state, `ما فيه مواعيد فاضية ${part ? part.label + ' ' : ''}قريبة.`);
 }
 
 // One attempt at the current step. Returns the replies, or null when this text
@@ -711,6 +781,21 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       const date = parseDate(text, now.date);
       if (!date) return null;
       return showSlotsFor(db, biz, state, ctx, date);
+    }
+    case 'waitlist_ask': {
+      if (RE_YES.test(text)) return joinWaitlist(db, biz, state, ctx);
+      if (RE_NO.test(text)) {
+        state.waitlist = null;
+        state.step = 'date';
+        return ['تمام. اكتب اليوم اللي يناسبك وأشوف لك.'];
+      }
+      return null;
+    }
+    case 'waitlist_name': {
+      const name = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (name.length < 2 || /\d/.test(name)) return null;
+      state.customer_name = name;
+      return joinWaitlist(db, biz, state, ctx);
     }
     case 'slot': {
       const slots = (b.slots || []).map((t) => ({ time: t }));
