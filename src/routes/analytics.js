@@ -9,7 +9,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, flash, areaChart } = require('../views/layout');
+const { e, shell, flash, areaChart, readings, bars } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
@@ -83,30 +83,41 @@ function collect(db, { clinicId, days, from, to }) {
     grid.set(key, (grid.get(key) || 0) + 1);
   }
 
-  // Who answered: the last message that was not the patient's.
+  // Who answered: whether a person ever stepped in, otherwise whether the bot
+  // did. Reading only the last message would call a chat bot-answered after a
+  // human had already taken it over.
   const answered = { bot: 0, staff: 0, none: 0 };
-  const bySession = new Map();
+  const spoke = new Map();
   for (const message of messages) {
     if (message.role === 'user') continue;
-    const prev = bySession.get(message.session_id);
-    if (prev !== 'staff') bySession.set(message.session_id, message.role === 'staff' ? 'staff' : 'bot');
+    const cur = spoke.get(message.session_id) || { bot: false, staff: false };
+    if (message.role === 'staff') cur.staff = true; else cur.bot = true;
+    spoke.set(message.session_id, cur);
   }
   for (const session of sessions) {
-    const who = bySession.get(session.id);
-    if (who === 'staff') answered.staff += 1;
-    else if (who === 'bot') answered.bot += 1;
+    const who = spoke.get(session.id);
+    if (who && who.staff) answered.staff += 1;
+    else if (who && who.bot) answered.bot += 1;
     else answered.none += 1;
   }
 
-  const askedForSlot = new Set(messages
-    .filter((m) => m.role === 'user' && /موعد|حجز|أبغى|ابغى|متى/.test(String(m.body || '')))
-    .map((m) => m.session_id));
+  // Which of these conversations ended in a booking. One chat books once, so
+  // every step of the funnel is a subset of the one before it; counting
+  // bookings instead would let a step outgrow the conversations above it.
+  const bookedSessions = db.prepare(
+    `SELECT s.id AS session_id, MAX(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed
+       FROM chat_sessions s
+       JOIN bookings b ON b.patient_phone = s.customer_phone
+        AND b.source = 'chat' AND b.created_at >= s.created_at
+      WHERE s.created_at >= ? AND s.created_at <= ?${clinicId ? ' AND s.business_id = ?' : ''}
+      GROUP BY s.id`
+  ).all(fromStamp, toStamp, ...scopeParams);
 
   const revenue = bookings
     .filter((b) => !platform.isCanceled(b.status))
     .reduce((sum, b) => sum + Number(b.price || 0), 0);
 
-  return { sessions, messages, bookings, topics, perDay, grid, answered, askedForSlot, revenue };
+  return { sessions, messages, bookings, bookedSessions, topics, perDay, grid, answered, revenue };
 }
 
 
@@ -123,20 +134,16 @@ router.get('/', (req, res) => {
   const model = collect(db, { clinicId, days, from, to: today });
   const series = [...model.perDay.values()];
   const totalSessions = model.sessions.length;
-  const bookedFromChat = model.bookings.filter((b) => b.source === 'chat').length;
+  const bookedFromChat = model.bookedSessions.length;
   const conversion = totalSessions ? Math.round((bookedFromChat / totalSessions) * 100) : 0;
   const botShare = totalSessions ? Math.round((model.answered.bot / totalSessions) * 100) : 0;
 
-  const kpis = `<div class="kpis">
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">محادثات</span></div>
-      <div class="kpi-v"><b data-count="${totalSessions}">${e(String(totalSessions))}</b></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">نسبة التحويل إلى حجز</span></div>
-      <div class="kpi-v"><b data-count="${conversion}">${e(String(conversion))}</b><i>%</i></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">ردود دون تدخل بشري</span></div>
-      <div class="kpi-v"><b data-count="${botShare}">${e(String(botShare))}</b><i>%</i></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">إيراد الحجوزات</span></div>
-      <div class="kpi-v"><b data-count="${model.revenue}">${e(String(model.revenue))}</b><i>ر.س</i></div></div>
-  </div>`;
+  const kpis = readings([
+    { label: 'محادثات', value: totalSessions, count: totalSessions },
+    { label: 'نسبة التحويل إلى حجز', value: conversion, unit: '%', count: conversion },
+    { label: 'ردود دون تدخل بشري', value: botShare, unit: '%', count: botShare },
+    { label: 'إيراد الحجوزات', value: model.revenue, unit: 'ر.س', count: model.revenue },
+  ]);
 
   const chartCard = `<section class="card">
     <div class="card-h"><h3>حجم المحادثات</h3><span class="sub">${e(RANGES[days])}</span>
@@ -163,23 +170,14 @@ router.get('/', (req, res) => {
       </div></div>
   </section>`;
 
-  const asked = model.askedForSlot.size;
   const steps = [
     { label: 'محادثات بدأت', value: totalSessions },
-    { label: 'سأل عن موعد', value: asked },
     { label: 'حجز من المحادثة', value: bookedFromChat },
-    { label: 'حجز مؤكد', value: model.bookings.filter((b) => b.source === 'chat' && b.status === 'confirmed').length },
+    { label: 'حجز مؤكد', value: model.bookedSessions.filter((row) => row.confirmed).length },
   ];
-  const top = Math.max(1, totalSessions);
   const funnelCard = `<section class="card">
     <div class="card-h"><h3>مسار الحجز</h3><span class="sub">من أول رسالة إلى موعد مؤكد</span></div>
-    <div class="card-b funnel">
-      ${steps.map((step, index) => `<div class="fr">
-        <span style="width:110px;color:var(--ink-2)">${e(step.label)}</span>
-        <div style="flex:1"><div class="fb" style="width:${Math.max(6, Math.round((step.value / top) * 100))}%;opacity:${(1 - index * 0.16).toFixed(2)}">${e(String(step.value))}</div></div>
-        <span class="num" style="width:40px;font-weight:600">${e(String(Math.round((step.value / top) * 100)))}%</span>
-      </div>`).join('')}
-    </div>
+    <div class="card-b">${bars(steps.map((step) => ({ label: step.label, value: step.value })))}</div>
   </section>`;
 
   const topicCard = `<section class="card fill">

@@ -587,8 +587,19 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .readings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
 .reading-delta {
   font-size: 10.5px; font-weight: 600; border-radius: var(--r-pill); padding: 0 6px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; unicode-bidi: isolate; white-space: nowrap;
 }
 .reading-delta.is-good { background: var(--ok-soft); color: var(--ok); }
 .reading-delta.is-bad { background: var(--danger-soft); color: var(--danger); }
 .reading-delta.is-flat { background: var(--surface-3); color: var(--muted); }
+
+/* A week-by-week column chart: rounded tops, a soft fade, the label under the
+   bar, one hairline for the floor. No SVG, so the type is the page's type. */
+.colchart { display: flex; align-items: flex-end; gap: 12px; height: 196px; border-bottom: var(--hair) solid var(--line-soft); }
+.colchart .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 8px; min-width: 0; }
+.colchart .col-track { flex: 1; display: flex; align-items: flex-end; }
+.colchart .col i {
+  display: block; width: 100%; max-width: 42px; margin-inline: auto; border-radius: 8px 8px 2px 2px;
+  background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 45%, var(--surface)) 100%);
+}
+.colchart .col small { font-size: 9.5px; color: var(--muted-2); text-align: center; padding-bottom: 6px; font-variant-numeric: tabular-nums; }

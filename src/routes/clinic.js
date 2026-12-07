@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, flash, areaChart } = require('../views/layout');
+const { e, shell, flash, areaChart, readings } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
@@ -19,6 +19,25 @@ const mailEvents = require('../lib/mail/events');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
 
 const router = express.Router();
+
+// A change against the previous period, as the readings strip wants it: the
+// text and whether that direction is good. Nothing is drawn without a period to
+// compare against.
+function chipOf(now, before, goodWhenDown) {
+  if (before == null) return null;
+  const diff = now - before;
+  if (!diff) return { text: 'مثل السابق', tone: 'flat' };
+  const good = goodWhenDown ? diff < 0 : diff > 0;
+  return { text: (diff > 0 ? '+' : '') + diff, tone: good ? 'good' : 'bad' };
+}
+function pctOf(now, before, goodWhenDown) {
+  if (!before) return null;
+  const pct = Math.round(((now - before) / before) * 100);
+  if (!pct) return { text: 'مثل السابق', tone: 'flat' };
+  const good = goodWhenDown ? pct < 0 : pct > 0;
+  return { text: (pct > 0 ? '+' : '') + pct + '%', tone: good ? 'good' : 'bad' };
+}
+
 router.use(staff.requireStaff);
 
 const VERTICAL = {
@@ -175,16 +194,12 @@ router.get('/', (req, res) => {
       WHERE s.business_id = ? AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role <> 'user')`
   ).get(biz.id).c;
 
-  const kpis = `<div class="kpis">
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">حجوزات اليوم</span></div>
-      <div class="kpi-v"><b>${e(num(todayRows.length))}</b>${deltaChip(todayRows.length, yesterdayRows.length)}</div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">بانتظار تأكيدك</span></div>
-      <div class="kpi-v"><b>${e(num(pending))}</b>${pending ? '<span class="delta dn"><span>يحتاج قرارك</span></span>' : ''}</div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">إيراد اليوم المتوقع</span></div>
-      <div class="kpi-v"><b>${e(num(sum(todayRows)))}</b><i>${e(curLabel(biz))}</i>${pctChip(sum(todayRows), sum(yesterdayRows))}</div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">محادثات البوت اليوم</span></div>
-      <div class="kpi-v"><b>${e(num(sessionsToday))}</b>${deltaChip(sessionsToday, sessionsYesterday)}</div></div>
-  </div>`;
+  const kpis = readings([
+    { label: 'حجوزات اليوم', value: num(todayRows.length), delta: chipOf(todayRows.length, yesterdayRows.length) },
+    { label: 'بانتظار تأكيدك', value: num(pending), delta: pending ? { text: 'يحتاج قرارك', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
+    { label: 'إيراد اليوم المتوقع', value: num(sum(todayRows)), unit: curLabel(biz), delta: pctOf(sum(todayRows), sum(yesterdayRows)) },
+    { label: 'محادثات البوت اليوم', value: num(sessionsToday), delta: chipOf(sessionsToday, sessionsYesterday) },
+  ]);
 
   const upcomingRows = upcoming.length
     ? upcoming.map((row) => `<div class="att-row">
@@ -714,18 +729,14 @@ router.post('/bookings/:id/confirm', (req, res) => {
 /* -------------------------------- revenue ------------------------------- */
 
 function barChart(series) {
-  const width = 700, height = 190, pad = 14, gap = 12;
-  const max = Math.max(1, ...series.map((point) => point.value));
-  const bw = (width - pad * 2 - gap * (series.length - 1)) / series.length;
-  const bars = series.map((point, index) => {
-    const barHeight = Math.max(2, (point.value / max) * (height - 46));
-    const x = pad + index * (bw + gap);
-    return `<rect x="${x.toFixed(1)}" y="${(height - 26 - barHeight).toFixed(1)}" width="${bw.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="4" fill="var(--accent)" opacity="${point.value ? 0.9 : 0.2}"/>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${height - 8}" font-size="9" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">${e(point.label)}</text>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" style="display:block;overflow:visible">
-    <line x1="${pad}" y1="${height - 26}" x2="${width - pad}" y2="${height - 26}" stroke="var(--line-soft)" stroke-width="1"/>
-    ${bars}</svg>`;
+  const max = Math.max(1, ...series.map((point) => Number(point.value) || 0));
+  return '<div class="colchart">' + series.map((point) => {
+    const value = Number(point.value) || 0;
+    const height = value ? Math.max(4, Math.round((value / max) * 88)) : 0;
+    return '<span class="col"><span class="col-track">' +
+      '<i style="height:' + height + '%"></i></span>' +
+      '<small>' + e(point.label) + '</small></span>';
+  }).join('') + '</div>';
 }
 
 router.get('/revenue', (req, res) => {
@@ -776,16 +787,12 @@ router.get('/revenue', (req, res) => {
   }
   const busiest = days.slice().sort((a, b) => b.value - a.value)[0];
 
-  const kpis = `<div class="kpis">
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">الإيراد المتوقع</span></div>
-      <div class="kpi-v"><b>${e(num(monthRevenue))}</b><i>${e(curLabel(biz))}</i>${pctChip(monthRevenue, prevRevenue)}</div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">حجوزات الشهر</span></div>
-      <div class="kpi-v"><b>${e(num(monthLive.length))}</b>${deltaChip(monthLive.length, prevLive.length)}</div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">متوسط قيمة الحجز</span></div>
-      <div class="kpi-v"><b>${e(num(avg))}</b><i>${e(curLabel(biz))}</i></div></div>
-    <div class="kpi"><div class="kpi-t"><span class="kpi-l">نسبة الإلغاء</span></div>
-      <div class="kpi-v"><b>${e(cancelRate.toFixed(1))}</b><i>%</i>${prevRows.length ? `<span class="delta ${cancelRate > prevCancel ? 'dn' : 'up'}"><span>${(cancelRate - prevCancel) >= 0 ? '+' : ''}${(cancelRate - prevCancel).toFixed(1)}</span></span>` : ''}</div></div>
-  </div>`;
+  const kpis = readings([
+    { label: 'الإيراد المتوقع', value: num(monthRevenue), unit: curLabel(biz), delta: pctOf(monthRevenue, prevRevenue) },
+    { label: 'حجوزات الشهر', value: num(monthLive.length), delta: chipOf(monthLive.length, prevLive.length) },
+    { label: 'متوسط قيمة الحجز', value: num(avg), unit: curLabel(biz) },
+    { label: 'نسبة الإلغاء', value: cancelRate.toFixed(1), unit: '%', delta: prevRows.length ? { text: (cancelRate - prevCancel >= 0 ? '+' : '') + (cancelRate - prevCancel).toFixed(1), tone: cancelRate > prevCancel ? 'bad' : 'good' } : null },
+  ]);
 
   const weekly = `<section class="card">
     <div class="card-h"><h3>الإيراد الأسبوعي</h3><span class="sub">${e(curLabel(biz))} · ثمانية أسابيع</span></div>

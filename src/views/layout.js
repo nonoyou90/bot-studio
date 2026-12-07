@@ -578,6 +578,14 @@ function activity(rows) {
 // The head line's readings: a label, a number that carries weight, an optional
 // unit, and an optional chip for the change against yesterday. One line, no
 // boxes — the same strip the home screen prints under the greeting.
+// A signed number has to keep its sign on the side it was written on: inside an
+// RTL line, "-26" otherwise paints as "26-" and reads as a different number.
+function deltaText(text) {
+  const raw = String(text);
+  if (/[\u0600-\u06FF]/.test(raw) || !/[0-9]/.test(raw)) return e(raw);
+  return '<bdi dir="ltr">' + e(raw) + '</bdi>';
+}
+
 function readings(items) {
   const list = (items || []).filter(Boolean);
   if (!list.length) return '';
@@ -585,7 +593,7 @@ function readings(items) {
     '<span class="reading-label">' + e(item.label) + '</span>' +
     '<b' + (item.key ? ' data-live="' + e(item.key) + '"' : '') + (item.count != null ? ' data-count="' + e(String(item.count)) + '"' : '') + '>' + e(String(item.value)) + '</b>' +
     (item.unit ? '<span class="reading-unit">' + e(item.unit) + '</span>' : '') +
-    (item.delta ? '<span class="reading-delta is-' + e(item.delta.tone) + '">' + e(item.delta.text) + '</span>' : '') +
+    (item.delta ? '<span class="reading-delta is-' + e(item.delta.tone) + '">' + deltaText(item.delta.text) + '</span>' : '') +
     '</span>').join('') + '</div>';
 }
 
