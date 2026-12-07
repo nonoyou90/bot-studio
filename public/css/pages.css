@@ -621,3 +621,9 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 .has-av .msg-bot > .av, .has-av .msg-staff > .av { inset-inline-start: auto; inset-inline-end: -42px; }
 .thread .msg-who { margin-bottom: 3px; }
 .thread .msg-time { margin-top: 3px; text-align: start; }
+
+/* The bot's channel rows carry a glyph like every other row in the app, and the
+   text takes the room between it and the action. */
+.bot-channel { justify-content: flex-start; gap: var(--s3); }
+.bot-channel > div:first-of-type { flex: 1; min-width: 0; }
+.bot-channel .btn-row { flex: 0 0 auto; }

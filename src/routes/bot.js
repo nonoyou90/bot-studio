@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, stat, badge, field, input, textarea, select, checkbox, table, flash, stamp, whenAr, band, cols, panel, topTable, ICON } = require('../views/layout');
 const staff = require('../lib/staff');
 const botconfig = require('../lib/botconfig');
 const knowledge = require('../lib/knowledge');
@@ -155,7 +155,6 @@ function abilitiesTab(cfg, scope) {
       <div class="bot-ability-head">
         <label class="check"><input type="checkbox" name="ability_${ability.key}" value="1"${on ? ' checked' : ''}>
           <span><strong>${e(ability.label)}</strong></span></label>
-        ${badge(on ? 'مسموح' : 'ممنوع', on ? 'ok' : 'danger')}
       </div>
       <p class="muted">${e(ability.desc)}</p>
     </div>`;
@@ -176,14 +175,17 @@ function abilitiesTab(cfg, scope) {
 
 function channelsTab(cfg, scope) {
   const web = `<div class="bot-channel">
+    <span class="act-ico">${ICON.chat}</span>
     <div><strong>محادثة الموقع</strong><div class="muted">الصفحة اللي تجرب منها البوت الآن، ونفسها اللي تنحط في موقع العيادة.</div></div>
     <div class="btn-row">${badge('مربوط', 'ok')}<a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">افتح</a></div>
   </div>`;
   const wa = `<div class="bot-channel">
+    <span class="act-ico">${ICON.plug}</span>
     <div><strong>واتساب</strong><div class="muted">يحتاج رقم واتساب أعمال (WhatsApp Business API) وربطه من لوحة المالك. لسه ما هو مربوط في هذي النسخة، فالبوت ما يرد على واتساب بعد.</div></div>
-    <div class="btn-row">${badge('غير مربوط', 'muted')}</div>
+    <div class="btn-row">${badge('غير مربوط', 'muted')}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/channels', scope))}">اربط</a></div>
   </div>`;
   const other = ['إنستقرام', 'سناب شات', 'الموقع (شات مخصص)'].map((name) => `<div class="bot-channel">
+    <span class="act-ico">${ICON.plug}</span>
     <div><strong>${e(name)}</strong><div class="muted">ما هو مربوط. نفس البوت يشتغل عليه لما نضيف القناة.</div></div>
     <div class="btn-row">${badge('قريبًا', 'muted')}</div>
   </div>`).join('');
@@ -265,19 +267,18 @@ function settingsTab(db, scope, cfg) {
 function historyTab(db, scope) {
   const list = botconfig.versions(db, scope.businessId);
   const tz = (db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {}).timezone;
-  const rows = list.map((v) => `<tr>
-    <td class="mono">#${v.id}</td>
-    <td>${e(v.summary || '')}</td>
-    <td class="mono">${e(whenAr(v.created_at, tz))}</td>
-    <td>${e(v.created_by || '')}</td>
-    <td><form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
-      <button class="btn btn-sm btn-ghost" type="submit">استرجاع</button></form></td>
-  </tr>`).join('');
+  const rows = list.map((v, index) => `<div class="act-row">
+    <span class="act-ico">${ICON.bolt}</span>
+    <span class="act-main"><b>#${v.id} · ${e(v.summary || 'بدون ملخص')}</b>
+      <small>${e(v.created_by || 'غير معروف')} · ${e(whenAr(v.created_at, tz))}</small></span>
+    ${index === 0 ? badge('الحالية', 'ok') : `<form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
+      <button class="btn btn-sm btn-ghost" type="submit">استرجاع</button></form>`}
+  </div>`).join('');
 
   return card({
     title: 'السجل',
     desc: 'كل حفظ يسجّل نسخة باسم اللي تغيّر. الاسترجاع يرجع كل الإعدادات لحالتها في تلك النسخة.',
-    body: `${table(['النسخة', 'الملخص', 'التاريخ', 'بواسطة', ''], [rows], 'ما فيه نسخ محفوظة بعد. أي حفظ من التبويبات يسجّل نسخة.')}
+    body: `${rows ? `<div class="act-list">${rows}</div>` : '<div class="empty"><b>ما فيه نسخ محفوظة بعد</b><p>أي حفظ من تبويبات البوت يسجّل نسخة هنا.</p></div>'}
       <p class="muted">نحفظ آخر 50 نسخة لكل عيادة، والأقدم ينحذف تلقائيًا.</p>`,
   });
 }
