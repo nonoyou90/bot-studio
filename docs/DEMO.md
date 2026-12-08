@@ -76,12 +76,27 @@ here so the choice can be re-examined later.
 Cost: **$0**. The catch: the first click after a quiet period waits about a minute, and a visitor's
 changes disappear when the service sleeps.
 
-### 2. Railway, free plan — if the demo's data should survive a sleep
+### 2. Railway, free plan — the fallback if Render insists on a card
 
-- Free plan, **no card required**: $5 of usage a month, 1 project with up to 3 services, 0.5 vCPU
-  and 0.5 GB RAM per service, **0.5 GB of volume storage**.
-- Services sleep after 5–10 minutes without outbound traffic and wake on the next request.
-- Source: <https://railway.com/pricing>
+- Free plan, **no card required**: $5 of usage a month, one project, one replica per service,
+  **1 vCPU and 0.5 GB RAM**, 1 GB of ephemeral disk and 0.5 GB of volume.
+- Services sleep when idle and wake on the next request, so the first click after a quiet period
+  waits, the same trade as Render.
+- Deploys from the private repo using the `railway.json` in this repository: it builds the
+  `Dockerfile`, runs the same seed, then demo-logins, then server command as the Render blueprint,
+  and healthchecks `/`.
+- The disk is ephemeral, which is what the demo wants: every boot re-seeds the fictional clinic.
+- Sources: <https://railway.com/pricing> and <https://docs.railway.com/reference/pricing/plans>
+
+What a deploy there needs, in the order it is needed:
+
+1. Sign in at railway.com with the GitHub account that owns the repository, then New Project, Deploy
+   from GitHub repo, and pick `nonoyou90/bot-studio`. The Railway GitHub app has to be allowed on
+   that one repository, the same way Render's was.
+2. In the service's Settings, generate a public domain.
+3. Set four variables: `ADMIN_PASSWORD=DemoConsole2026`, `SESSION_SECRET` (any long random string),
+   `DEMO_MODE=1`, and `PUBLIC_BASE` set to the domain from step 2.
+4. Redeploy. The first boot seeds the data, creates the three role logins and starts the server.
 
 ### 3. Fly.io, free plan — always on, but a card
 
