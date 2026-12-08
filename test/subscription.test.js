@@ -142,3 +142,40 @@ test('عيادة انتهى اشتراكها تشوف شاشة تقول لها �
   assert.equal(billing.status, 200, 'the billing page still opens');
   assert.ok(!billing.body.includes('انتهت فترة الاشتراك'), 'the stopped screen does not swallow the page that fixes it');
 });
+
+test('عيادة في التجربة تشوف الباقي من التجربة ورسائلها، والعداد في صفحة الاشتراك', async (t) => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  db.prepare("UPDATE subscriptions SET status = 'trial', trial_ends_at = datetime('now', '+9 days') WHERE business_id = ?").run(biz);
+  const auto = db.prepare('SELECT id FROM automations WHERE business_id = ? LIMIT 1').get(biz);
+  if (auto) {
+    for (let i = 0; i < 4; i += 1) {
+      db.prepare("INSERT INTO automation_log (business_id, automation_id, kind, target, ref, body, status) VALUES (?, ?, 'reminder', '966500000301', ?, 'تذكير', 'sent')")
+        .run(biz, auto.id, 'msg-' + i);
+    }
+  }
+  db.close();
+
+  const server = await listen();
+  const port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+
+  const form = 'serial=BS-955001&phone=0115555555';
+  const login = await request(port, '/inbox/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(form) },
+    body: form,
+  });
+  const cookie = (login.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');
+  const get = (urlPath) => request(port, urlPath, { headers: { Cookie: cookie } });
+
+  const dash = await get('/dashboard');
+  assert.ok(dash.body.includes('تجربة — باقي'), 'the trial banner is on the page they land on');
+  assert.ok(/باقي\s*9\s*يوم/.test(dash.body) || dash.body.includes('باقي 9 يوم'), 'and it counts the days left');
+
+  const billing = await get('/billing');
+  assert.equal(billing.status, 200);
+  assert.ok(billing.body.includes('الرسائل هذا الشهر'), 'the clinic sees its own message count');
+  assert.ok(billing.body.includes('الحد ما تحدد'), 'and is told the allowance is not set rather than shown a zero');
+});

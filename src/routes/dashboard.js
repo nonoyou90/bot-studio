@@ -39,6 +39,21 @@ function overlapBand(conflicts, href) {
     </a>`;
 }
 
+
+// The trial, said on the page the clinic lands on: how many days are left and
+// how many messages it has sent against its allowance, so nobody is surprised.
+function trialLine(db, scope) {
+  if (!scope.businessId) return '';
+  const plans = require('../lib/plans');
+  const state = plans.state(db, scope.businessId);
+  if (state.status !== 'trial') return '';
+  const used = state.used.messages;
+  const allowance = state.messageAllowance == null
+    ? 'والحد ما تحدد بعد'
+    : 'من ' + String(state.messageAllowance);
+  return `<div class="flash flash-ok">تجربة — باقي ${e(String(state.trialDaysLeft))} يوم، والرسائل هذا الشهر ${e(String(used))} ${e(allowance)}.</div>`;
+}
+
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
@@ -385,6 +400,7 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
+    ${trialLine(db, scope)}
     ${overlapBand(booking.conflictSummary(db, scope.businessId), pages.link('/bookings/conflicts', scope))}
     ${overnightBlock}
     ${cols(

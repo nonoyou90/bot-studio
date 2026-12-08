@@ -54,7 +54,14 @@ function bannerFor(state) {
 }
 
 function usageTable(state) {
-  const rows = Object.keys(plans.LIMIT_LABEL).map((key) => {
+  const messagesRow = `<tr>
+      <td>الرسائل هذا الشهر</td>
+      <td>${e(String(state.used.messages))}${state.messageAllowance == null ? ' <span class="muted">(الحد ما تحدد)</span>' : ' من ' + e(String(state.messageAllowance))}</td>
+      <td>${state.messageAllowance == null
+        ? badge('ما تحدد', 'warn')
+        : state.used.messages > state.messageAllowance ? badge('تجاوز', 'danger') : badge('داخل الحد', 'ok')}</td>
+    </tr>`;
+  const rows = messagesRow + Object.keys(plans.LIMIT_LABEL).map((key) => {
     const used = state.used[key] || 0;
     const limit = state.limits[key] || 0;
     const over = used > limit;
