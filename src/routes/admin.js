@@ -24,6 +24,7 @@ const ADMIN_NAV = (active) => [
   navLink('/campaigns', 'الحملات', active === 'campaigns', ICON.mail),
   navLink('/billing', 'الاشتراك', active === 'billing', ICON.card),
   navLink('/reports', 'التقارير', active === 'reports', ICON.chart),
+  navLink('/admin/plans', 'الخطط والاشتراكات', active === 'plans', ICON.card),
   navLink('/admin/backup', 'النسخ الاحتياطي', active === 'backup', ICON.panel),
   navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
   navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
@@ -466,6 +467,124 @@ router.get('/', (req, res) => {
 });
 
 /* ---------------- create clinic ---------------- */
+
+
+/* ------------------------------------------------- plans and subscriptions -- */
+// The plans are rows the platform owner edits, because what a clinic pays is his
+// decision. Nothing here charges anyone: the status of a clinic is set by hand
+// until he chooses how clinics will pay.
+
+router.get('/plans', (req, res) => {
+  const db = getDb();
+  const plansLib = require('../lib/plans');
+  const rows = plansLib.planRows(db);
+  const clinics = plansLib.overview(db);
+  const money = (v) => (v == null ? '<span class="muted">ما تحدد</span>' : Number(v).toLocaleString('en-US'));
+  const num = (v) => (v == null ? '<span class="muted">—</span>' : Number(v).toLocaleString('en-US'));
+
+  const planRow = (row) => `<form method="post" action="/admin/plans/${e(row.key)}" class="plan-row" style="display:grid;grid-template-columns:minmax(150px,2fr) repeat(3,minmax(110px,1fr)) auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid #eef0f5">
+      <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">الاسم</span><input class="input" name="name" value="${e(row.name)}" required></div>
+      <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">السعر الشهري</span><input class="input" type="number" min="0" step="1" dir="ltr" name="price_monthly" value="${row.price_monthly == null ? '' : e(String(row.price_monthly))}" placeholder="ما تحدد"></div>
+      <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">حد الرسائل شهريًا</span><input class="input" type="number" min="0" step="1" dir="ltr" name="message_allowance" value="${row.message_allowance == null ? '' : e(String(row.message_allowance))}" placeholder="ما تحدد"></div>
+      <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">طول التجربة (يوم)</span><input class="input" type="number" min="0" step="1" dir="ltr" name="trial_days" value="${e(String(row.trial_days))}"></div>
+      <div class="plan-cell plan-cell-action" style="display:flex;align-items:end"><button class="btn btn-sm" type="submit">احفظ</button></div>
+    </form>`;
+
+  const planOptions = (selected) => rows.map((row) =>
+    `<option value="${e(row.key)}"${row.key === selected ? ' selected' : ''}>${e(row.name)}</option>`).join('');
+  const statusOptions = (selected) => [['trial', 'تجربة'], ['active', 'نشط'], ['expired', 'منتهي'], ['suspended', 'موقوف']]
+    .map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`).join('');
+
+  const clinicRows = clinics.map((c) => `<tr>
+      <td>${e(c.business.name)}</td>
+      <td>${badge(c.label, c.status === 'active' ? 'ok' : c.status === 'trial' ? 'warn' : 'danger')}</td>
+      <td class="mono" dir="ltr">${c.trialEndsAt ? e(String(c.trialEndsAt).slice(0, 10)) : '—'}</td>
+      <td class="mono">${e(String(c.trialDaysLeft))} يوم</td>
+      <td class="mono" dir="ltr">${e(String(c.used.messages))}${c.messageAllowance == null ? ' / —' : ' / ' + e(String(c.messageAllowance))}</td>
+      <td>
+        <form method="post" action="/admin/clinics/${e(String(c.business.id))}/subscription" class="inline-form" style="display:flex;gap:6px;margin:0 0 6px">
+          <select class="input" name="plan_key">${planOptions(c.planKey)}</select>
+          <button class="btn btn-sm btn-ghost" type="submit" name="act" value="plan">انقل للخطة</button>
+        </form>
+        <form method="post" action="/admin/clinics/${e(String(c.business.id))}/subscription" class="inline-form" style="display:flex;gap:6px;margin:0 0 6px">
+          <input class="input" type="number" min="1" step="1" dir="ltr" name="days" value="14" style="width:80px">
+          <button class="btn btn-sm btn-ghost" type="submit" name="act" value="trial">مدّ التجربة</button>
+        </form>
+        <form method="post" action="/admin/clinics/${e(String(c.business.id))}/subscription" class="inline-form" style="display:flex;gap:6px;margin:0 0 6px">
+          <select class="input" name="status">${statusOptions(c.status)}</select>
+          <button class="btn btn-sm btn-ghost" type="submit" name="act" value="status">غيّر الحالة</button>
+        </form>
+      </td>
+    </tr>`).join('');
+
+  res.send(shell({
+    title: 'الخطط والاشتراكات',
+    subtitle: 'الأسعار والحدود بيدك، والحالة تتغير يدوي لحد ما تحدد طريقة الدفع',
+    active: 'plans',
+    nav: ADMIN_NAV('plans'),
+    userName: req.session && req.session.adminUser ? req.session.adminUser : '',
+    body: `${flash(req)}
+    ${card({
+      title: 'الخطط',
+      desc: 'السعر وحد الرسائل وطول التجربة. اللي تتركه فاضي يظهر للعيادة على إنه ما تحدد بعد، وما تتطلع فاتورة على خطة بدون سعر.',
+      body: `${rows.map(planRow).join('')}
+        <form method="post" action="/admin/plans" class="plan-row" style="display:grid;grid-template-columns:minmax(150px,2fr) repeat(3,minmax(110px,1fr)) auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid #eef0f5">
+          <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">مفتاح الخطة</span><input class="input" name="key" dir="ltr" placeholder="basic" required></div>
+          <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">الاسم</span><input class="input" name="name" required></div>
+          <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">السعر الشهري</span><input class="input" type="number" min="0" step="1" dir="ltr" name="price_monthly"></div>
+          <div class="plan-cell" style="display:flex;flex-direction:column;gap:4px"><span class="muted">حد الرسائل</span><input class="input" type="number" min="0" step="1" dir="ltr" name="message_allowance"></div>
+          <div class="plan-cell plan-cell-action" style="display:flex;align-items:end"><button class="btn btn-sm btn-ghost" type="submit">أضف خطة</button></div>
+        </form>`,
+    })}
+    ${card({
+      title: 'العيادات',
+      desc: 'كل عيادة وخططتها وتجربتها ورسائلها هذا الشهر مقابل الحد.',
+      body: table(['العيادة', 'الحالة', 'نهاية التجربة', 'باقي', 'الرسائل هذا الشهر', 'إجراء'], clinicRows, 'ما فيه عيادات.'),
+    })}`,
+  }));
+});
+
+router.post('/plans', (req, res) => {
+  const db = getDb();
+  const plansLib = require('../lib/plans');
+  const key = String(req.body.key || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+  if (!key) return res.redirect('/admin/plans?err=' + encodeURIComponent('مفتاح الخطة لازم حروف إنجليزية أو أرقام.'));
+  const out = plansLib.savePlan(db, key, req.body, 'admin');
+  if (!out.ok) return res.redirect('/admin/plans?err=' + encodeURIComponent('ما حفظنا الخطة: ' + out.error));
+  res.redirect('/admin/plans?ok=' + encodeURIComponent('أضفنا خطة ' + out.plan.name + '.'));
+});
+
+router.post('/plans/:key', (req, res) => {
+  const db = getDb();
+  const plansLib = require('../lib/plans');
+  const out = plansLib.savePlan(db, String(req.params.key), req.body, 'admin');
+  if (!out.ok) return res.redirect('/admin/plans?err=' + encodeURIComponent('ما حفظنا الخطة: ' + out.error));
+  res.redirect('/admin/plans?ok=' + encodeURIComponent('حفظنا خطة ' + out.plan.name + '.'));
+});
+
+router.post('/clinics/:id/subscription', (req, res) => {
+  const db = getDb();
+  const plansLib = require('../lib/plans');
+  const id = Number(req.params.id);
+  const act = String(req.body.act || '');
+  const back = (note, bad) => res.redirect('/admin/plans?' + (bad ? 'err=' : 'ok=') + encodeURIComponent(note));
+  if (act === 'plan') {
+    const out = plansLib.setPlan(db, id, String(req.body.plan_key || ''), 'admin');
+    if (!out) return back('الخطة ما اتغيرت.', true);
+    return back('العيادة صارت على خطة ' + out.plan.name + (out.invoice ? '، وفاتورة ' + out.invoice.number + ' صدرت.' : '، وما صدرت فاتورة لأن سعر الخطة ما تحدد.'));
+  }
+  if (act === 'trial') {
+    const out = plansLib.extendTrial(db, id, Number(req.body.days || 0), 'admin');
+    if (!out) return back('عدد الأيام لازم يكون أكبر من صفر.', true);
+    return back('التجربة صارت تنتهي في ' + String(out.trialEndsAt).slice(0, 10) + '.');
+  }
+  if (act === 'status') {
+    const out = plansLib.setStatus(db, id, String(req.body.status || ''), 'admin');
+    if (!out) return back('الحالة ما اتغيرت.', true);
+    return back('حالة العيادة صارت ' + out.label + '.');
+  }
+  return back('ما عرفنا الإجراء.', true);
+});
 
 router.get('/clinics/new', (req, res) => {
   res.send(shell({
