@@ -78,6 +78,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_slot
   ON bookings(doctor_id, start_at) WHERE status = 'confirmed';
 CREATE INDEX IF NOT EXISTS ix_bookings_business ON bookings(business_id, start_at);
 
+CREATE TABLE IF NOT EXISTS offsite_copies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  destination TEXT NOT NULL,
+  file TEXT NOT NULL,
+  bytes INTEGER,
+  status TEXT NOT NULL,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS webhooks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

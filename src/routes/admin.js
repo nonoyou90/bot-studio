@@ -966,6 +966,19 @@ router.get('/backup', (req, res) => {
   const files = backupFiles(db);
   const lastOk = backup.lastOk(db);
   const lastFail = backup.lastFailed(db);
+  const offsite = require('../lib/offsite');
+  const copies = offsite.recent(db, 8);
+  const lastCopy = offsite.lastOk(db);
+  const targets = offsite.targets();
+  const where = targets.map((t) => (t.kind === 'folder' ? 'مجلد ' + t.to : 'رابط ' + t.to)).join(' و ');
+  const copyRow = (c) => `<tr>
+    <td>${e(whenAr(c.created_at))}</td>
+    <td>${c.kind === 'folder' ? 'مجلد' : 'رابط'}</td>
+    <td class="mono" dir="ltr">${e(c.destination)}</td>
+    <td>${c.status === 'ok' ? badge('وصلت', 'ok') : badge('فشلت', 'danger')}</td>
+    <td>${c.bytes == null ? '—' : Math.round(c.bytes / 1024) + ' ك.ب'}</td>
+    <td>${c.error ? `<span class="muted mono" dir="ltr" style="font-size:11px">${e(c.error)}</span>` : '—'}</td>
+  </tr>`;
   const row = (r) => `<tr>
     <td>${e(whenAr(r.finished_at || r.started_at))}</td>
     <td>${r.status === 'ok' ? badge('سليمة', 'ok') : badge('فاشلة', 'danger')}</td>
@@ -990,6 +1003,15 @@ router.get('/backup', (req, res) => {
       actions: `<form method="post" action="/admin/backup"><button class="btn btn-sm" type="submit">خذ نسخة الآن</button></form>`,
       body: `${lastFail ? `<p class="chip danger" style="display:inline-block">آخر محاولة فاشلة: ${e(backup.reasonAr(lastFail.error))}</p>` : '<p>ما فيه فشل مسجل.</p>'}
         <p class="muted">النسخ تُحفظ داخل مجلد <span class="mono">backups</span> بجانب قاعدة البيانات، ويُحتفظ بآخر ${e(String(require('../lib/backup').KEEP))} نسخة.</p>`,
+    })}
+    ${card({
+      title: 'خارج السيرفر',
+      desc: targets.length ? 'النسخة بتتبعت كمان لـ ' + where : 'ما فيه وجهة خارجية مضبوطة',
+      body: `${targets.length
+        ? `<p>${lastCopy ? 'آخر نسخة وصلت: ' + e(whenAr(lastCopy.created_at)) : 'ما فيه نسخة وصلت بعد.'}</p>
+           <p class="muted">الوجهة بتتضبط في إعدادات التشغيل: <span class="mono">OFFSITE_DIR</span> لمجلد مش على قرص السيرفر، أو <span class="mono">OFFSITE_URL</span> لرابط بياخد PUT (ومعه <span class="mono">OFFSITE_TOKEN</span> لو محتاج توكن).</p>`
+        : `<p>النسخة دلوقتي بتتحفظ على نفس السيرفر، فلو السيرفر وقع بتضيع معاه. عشان تطلع برة، اضبط <span class="mono">OFFSITE_DIR</span> (مجلد على درايف أو NAS) أو <span class="mono">OFFSITE_URL</span> (رابط بياخد PUT من مساحة سحابية) في التشغيل، وأول نسخة بعدها هتتبعت لوحدها.</p>`}
+        ${copies.length ? table(['الوقت', 'النوع', 'الوجهة', 'الحالة', 'الحجم', 'الخطأ'], [copies.map(copyRow)], 'ما فيه محاولات.') : ''}`,
     })}
     ${card({
       title: 'استعادة',

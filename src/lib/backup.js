@@ -129,6 +129,15 @@ function run(db, opts) {
       return { ok: false, error: check.error, file: null };
     }
     prune(dir, o.keep);
+    // The copy that leaves the building. It never blocks the backup that just
+    // succeeded, and its failure is a row the owner sees, not an exception.
+    try {
+      const offsite = require('./offsite');
+      if (offsite.configured()) {
+        const job = offsite.send(db, file);
+        if (job && job.catch) job.catch(() => {});
+      }
+    } catch (err) { /* nothing about the offsite copy may undo a good backup */ }
     return { ok: true, file, bytes: check.bytes, counts: check.counts, error: null };
   } catch (err) {
     try { if (fs.existsSync(file)) fs.rmSync(file); } catch (e) { /* nothing to clean */ }
