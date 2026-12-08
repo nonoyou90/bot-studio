@@ -57,7 +57,7 @@ the start, light and dark, installable as a PWA.
 </tr>
 </table>
 
-64 more screens, one line each: [`docs/SCREENS.md`](docs/SCREENS.md).
+Every screen, one line each, in [`docs/SCREENS.md`](docs/SCREENS.md).
 
 ## Architecture
 
