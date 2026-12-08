@@ -591,6 +591,18 @@ function showSlotsFor(db, biz, state, ctx, date) {
         'اختر رقم الموعد أو اكتب الوقت.',
       ];
     }
+    // The window they named is full. Say it in the patient's own word, and show
+    // the nearest times in the same day — a list that quietly ignores "الصبح"
+    // reads as if the bot did not hear them.
+    const after = slots.filter((s) => toMinutes(s.time) >= toMinutes(wanted.to));
+    const alt = (after.length ? after : slots).slice(0, MAX_SLOTS_SHOWN);
+    state.booking.dayPart = null;
+    state.booking.slots = alt.map((s) => s.time);
+    return [
+      `${wanted.label} مليان ${formatDateAr(date)} مع ${doctor.name}.`,
+      `أقرب مواعيد نفس اليوم:\n${slotsText(alt)}`,
+      'اختر رقم الموعد أو اكتب الوقت، أو اكتب يوم ثاني.',
+    ];
   }
   state.booking.slots = slots.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
   return [
@@ -924,6 +936,10 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
     case 'date': {
       const date = parseDate(text, now.date);
       if (!date) return null;
+      // "بكرة الصبح" names a day and a window. Keep the window: the list answers
+      // the morning, and says so when the morning is full.
+      const part = parseDayPart(text);
+      state.booking.dayPart = part ? part.key : null;
       return showSlotsFor(db, biz, state, ctx, date);
     }
     case 'waitlist_ask': {
@@ -968,6 +984,17 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
           return [
             `مواعيد ${part.label} ${formatDateAr(b.date)}:\n${slotsText(inWindow.slice(0, MAX_SLOTS_SHOWN))}`,
             'اختر رقم الموعد أو اكتب الوقت.',
+          ];
+        }
+        // Full today: say it, then the nearest times today, and only then
+        // another day — the patient is standing in today.
+        const after = live.filter((s) => toMinutes(s.time) >= toMinutes(part.to));
+        if (after.length) {
+          state.booking.slots = after.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
+          state.step = 'slot';
+          return [
+            `${part.label} مليان ${formatDateAr(b.date)}.\nأقرب مواعيد نفس اليوم:\n${slotsText(after.slice(0, MAX_SLOTS_SHOWN))}`,
+            'اختر رقم الموعد أو اكتب الوقت، أو اكتب يوم ثاني.',
           ];
         }
         return offerNextDay(db, biz, state, ctx, part);
