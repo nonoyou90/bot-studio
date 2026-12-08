@@ -8,6 +8,7 @@ const crm = require('./crm');
 const metrics = require('./metrics');
 const { nowParts, addDays, toMinutes } = require('./time');
 const bot = require('./bot');
+const personas = require('./personas');
 
 const SLUG = 'demo-clinic';
 const MARK = 'عرض تجريبي';
@@ -226,6 +227,22 @@ function seed(db) {
   for (const shift of shifts) {
     for (const wd of shift.weekdays) docHours.run(shift.doctor, wd, shift.start, shift.end);
   }
+
+  // One saved personality, applied, so Personas shows a preset that is doing
+  // something rather than an empty card. It carries the demo's own greeting and
+  // reply length, so applying it does not quietly change the voice the rest of
+  // the demo was seeded with.
+  const persona = personas.create(db, bizId, {
+    name: 'سارة الودودة',
+    bot_name: 'سارة',
+    tone: 'ودود',
+    dialect: 'خليجي',
+    greeting: 'وعليكم السلام ورحمة الله، حياك الله في عيادة الابتسامة. أنا سارة، كيف أقدر أساعدك؟',
+    reply_length: 'متوسط',
+    use_emoji: true,
+    shared: false,
+  });
+  if (persona) personas.apply(db, bizId, persona.id, 'أ. عبدالعزيز السالم');
 
   db.prepare('INSERT INTO staff_contacts (business_id, name, phone, role) VALUES (?, ?, ?, ?)')
     .run(bizId, 'أ. ريم الحربي', '966555000111', 'staff');
