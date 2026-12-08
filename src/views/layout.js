@@ -95,10 +95,11 @@ const RAIL_GROUPS = [
   { key: 'settings', label: 'الإعدادات' },
 ];
 
-// The owner's rail carries the platform screens: every clinic, every clinic's
+// The owner's rail carries the console's own screens: its overview, every clinic, every clinic's
 // appointments, the queue of changes waiting on a decision, support, and the
 // numbers across all of them. A clinic's staff never see these.
 const OWNER_RAIL = [
+  { key: 'admin', href: '/admin', label: 'نظرة عامة', short: 'نظرة عامة', icon: 'grid', group: 'platform' },
   { key: 'businesses', href: '/businesses', label: 'المنشآت', short: 'المنشآت', icon: 'home', group: 'platform' },
   { key: 'bookings', href: '/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: 'book', group: 'platform' },
   { key: 'review', href: '/review', label: 'طلبات المراجعة', short: 'المراجعة', icon: 'panel', group: 'platform' },
@@ -117,7 +118,7 @@ const ACTIVE_TO_RAIL = {
   bot: 'agents', agents: 'agents', knowledge: 'agents', personas: 'agents', automations: 'agents',
   channels: 'connections', connections: 'connections',
   reports: 'pages', campaigns: 'pages', billing: 'pages', onboarding: 'pages',
-  portal: 'pages', admin: 'pages', new: 'pages',
+  portal: 'pages', admin: 'admin', new: 'admin', plans: 'admin', backup: 'admin',
   integrations: 'integrations',
 };
 

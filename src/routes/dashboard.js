@@ -227,7 +227,7 @@ router.get('/', (req, res) => {
   }
 
   const attentionCard = `<section class="card">
-    <div class="card-h"><h3>${T('يحتاج انتباهك', 'Needs your attention')}</h3><span class="sub">${attnRows.length ? e(String(attnRows.length)) + T(' بنود', attnRows.length === 1 ? ' item' : ' items') : T('ما فيه شي معلّق', 'Nothing is waiting')}</span></div>
+    <div class="card-h"><h3>${T('يحتاج انتباهك', 'Needs your attention')}</h3><span class="sub">${attnRows.length ? e(i18n.counted(lang, attnRows.length, 'item', ['item', 'items'])) : T('ما فيه شي معلّق', 'Nothing is waiting')}</span></div>
     ${attention(attnRows)}
   </section>`;
 

@@ -366,6 +366,7 @@ router.get('/', (req, res) => {
     } : null,
   ].filter(Boolean);
 
+  const lang = i18n.langOf(req);
   const seg = `<div class="seg">${[[7, '٧ أيام'], [14, '١٤ يوم'], [30, '٣٠ يوم']].map(([n, label]) => (
     n === days ? `<b class="on">${label}</b>` : `<a href="/admin?days=${n}">${label}</a>`
   )).join('')}</div>`;
@@ -418,7 +419,7 @@ router.get('/', (req, res) => {
   </section>`;
 
   const attentionCard = `<section class="card">
-    <div class="card-h"><h3>يحتاج انتباهك</h3><span class="sub">${attnRows.length ? attnRows.length + ' بنود' : 'ما فيه شي معلّق'}</span></div>
+    <div class="card-h"><h3>يحتاج انتباهك</h3><span class="sub">${attnRows.length ? e(i18n.counted(lang, attnRows.length, 'item', ['item', 'items'])) : 'ما فيه شي معلّق'}</span></div>
     ${attention(attnRows)}
     <div class="card-b"><a class="btn btn-sm btn-ghost" href="/pages">فتح قائمة المهام التشغيلية</a></div>
   </section>`;
@@ -466,6 +467,7 @@ router.get('/', (req, res) => {
     title: 'لوحة التحكم',
     subtitle: 'كل العيادات المسجلة في المنصة',
     active: 'admin',
+    owner: true,
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     roleLabel: 'مدير المنصة',
@@ -547,6 +549,7 @@ router.get('/plans', (req, res) => {
     title: 'الخطط والاشتراكات',
     subtitle: 'الأسعار والحدود بيدك، والحالة تتغير يدوي لحد ما تحدد طريقة الدفع',
     active: 'plans',
+    owner: true,
     nav: ADMIN_NAV('plans'),
     userName: req.session && req.session.adminUser ? req.session.adminUser : '',
     body: `${flash(req)}
@@ -618,6 +621,7 @@ router.get('/clinics/new', (req, res) => {
     title: 'إضافة عيادة',
     subtitle: 'أنشئ عيادة جديدة وابدأ إعداد البوت',
     active: 'new',
+    owner: true,
     nav: ADMIN_NAV('new'),
     userName: 'مالك المنصة',
     body: `${flash(req)}
@@ -798,6 +802,7 @@ router.get('/clinics/:id', (req, res) => {
     title: biz.name,
     subtitle: `الرقم التسلسلي ${biz.serial} · ${biz.city || ''}`,
     active: 'admin',
+    owner: true,
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     actions: `<a class="btn btn-ghost" href="/chat?b=${encodeURIComponent(biz.slug)}">تجربة البوت</a>
@@ -1022,6 +1027,7 @@ router.get('/backup', (req, res) => {
     title: 'النسخ الاحتياطي',
     subtitle: 'نسخة من قاعدة البيانات كلها، مفحوصة، وممكن ترجّعها',
     active: 'backup',
+    owner: true,
     nav: ADMIN_NAV('backup'),
     userName: 'مالك المنصة',
     roleLabel: 'مدير المنصة',
