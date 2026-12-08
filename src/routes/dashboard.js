@@ -15,6 +15,7 @@ const metrics = require('../lib/metrics');
 const platform = require('../lib/platform');
 const overnight = require('../lib/overnight');
 const { addDays, weekdayOf, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -29,9 +30,16 @@ function todayIn(timezone) {
 
 // A clinic with two bookings on one doctor at the same time has to see it the
 // moment it opens the product, not when it thinks to look.
-function overlapBand(conflicts, href) {
+function overlapBand(conflicts, href, lang) {
   if (!conflicts || !conflicts.open) return '';
   const n = conflicts.open;
+  if (lang === 'en') {
+    return `<a class="overlap-band" href="${e(href)}">
+      <span class="ob-ic">!</span>
+      <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'booking conflict' : 'booking conflicts'}</b> — two bookings for one doctor at the same time. Review them and decide.</span>
+      <span class="ob-go">Review</span>
+    </a>`;
+  }
   return `<a class="overlap-band" href="${e(href)}">
       <span class="ob-ic">!</span>
       <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'تعارض في المواعيد' : 'تعارضات في المواعيد'}</b> — حجزان لطبيب واحد في نفس الوقت. راجعهما وقرر.</span>
@@ -42,12 +50,17 @@ function overlapBand(conflicts, href) {
 
 // The trial, said on the page the clinic lands on: how many days are left and
 // how many messages it has sent against its allowance, so nobody is surprised.
-function trialLine(db, scope) {
+function trialLine(db, scope, lang) {
   if (!scope.businessId) return '';
   const plans = require('../lib/plans');
   const state = plans.state(db, scope.businessId);
   if (state.status !== 'trial') return '';
+  const en = lang === 'en';
   const used = state.used.messages;
+  if (en) {
+    const allowance = state.messageAllowance == null ? 'no limit set yet' : 'of ' + String(state.messageAllowance);
+    return `<div class="flash flash-ok">Trial — ${e(String(state.trialDaysLeft))} ${state.trialDaysLeft === 1 ? 'day' : 'days'} left, and ${e(String(used))} messages this month ${e(allowance)}.</div>`;
+  }
   const allowance = state.messageAllowance == null
     ? 'والحد ما تحدد بعد'
     : 'من ' + String(state.messageAllowance);
@@ -60,6 +73,11 @@ router.get('/', (req, res) => {
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
 
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  const clock = (hhmm) => (lang === 'en' ? i18n.timeEn(hhmm) : formatTimeAr(hhmm));
+  const dayName = (iso) => (lang === 'en' ? i18n.dateEn(iso, true).split(',')[0].slice(0, 3) : AR_WEEKDAYS[weekdayOf(iso)]);
+  const shortDate = (iso) => { const full = i18n.dateEn(iso, false).split(' '); return full[0] + ' ' + String(full[1] || '').slice(0, 3); };
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
   const today = todayIn(biz.timezone);
   const report = reports.collect(db, scope.businessId, today, today, { compare: false });
@@ -81,10 +99,10 @@ router.get('/', (req, res) => {
   const usedPct = allowance == null ? 0 : Math.min(100, Math.round((state.used.messages / Math.max(1, allowance)) * 100));
 
   const setupSteps = [
-    { label: 'البوت جاهز', done: Boolean(biz.bot_enabled) },
-    { label: 'قناة واتساب', done: Boolean(connected) },
-    { label: 'قاعدة معرفة', done: state.used.knowledge > 0 },
-    { label: 'خطة مفعّلة', done: state.status === 'active' },
+    { label: T('البوت جاهز', 'Bot ready'), done: Boolean(biz.bot_enabled) },
+    { label: T('قناة واتساب', 'WhatsApp channel'), done: Boolean(connected) },
+    { label: T('قاعدة معرفة', 'Knowledge base'), done: state.used.knowledge > 0 },
+    { label: T('خطة مفعّلة', 'Active plan'), done: state.status === 'active' },
   ];
   const left = setupSteps.filter((step) => !step.done);
 
@@ -92,28 +110,28 @@ router.get('/', (req, res) => {
   const hero = `<div class="hero-main">
       <div class="hero-ring" style="--pct:${doneCount * 25}">
         <span>${e(String(doneCount * 25))}%</span>
-        <small>جاهز</small>
+        <small>${T('جاهز', 'ready')}</small>
       </div>
       <div class="hero-text">
-        <div class="eyebrow">${left.length ? 'باقي خطوة وتكتمل' : 'كل شي جاهز'}</div>
-        <h2>${left.length ? 'باقي ' + e(String(left.length)) + ' خطوة' : 'البوت شغال بالكامل'}</h2>
-        <p>${left.length ? 'أكمل: ' + e(left.map((s) => s.label).join('، ')) + '.' : 'يرد ويحجز ويحوّل لك اللي يحتاج تدخل.'}</p>
+        <div class="eyebrow">${left.length ? T('باقي خطوة وتكتمل', 'One step to go') : T('كل شي جاهز', 'Everything is ready')}</div>
+        <h2>${left.length ? T('باقي ', '') + e(String(left.length)) + T(' خطوة', left.length === 1 ? ' step left' : ' steps left') : T('البوت شغال بالكامل', 'The bot is fully running')}</h2>
+        <p>${left.length ? T('أكمل: ', 'Finish: ') + e(left.map((s) => s.label).join(T('، ', ', '))) + '.' : T('يرد ويحجز ويحوّل لك اللي يحتاج تدخل.', 'It replies, books, and hands you whatever needs a person.')}</p>
       </div>
     </div>
     <div class="btn-row" style="margin-top:10px">
-      ${connected ? '' : `<a class="btn btn-sm btn-primary" href="${e(pages.link('/channels', scope))}">اربط واتساب</a>`}
-      ${state.status === 'active' ? '' : `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">اختر خطة</a>`}
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>
+      ${connected ? '' : `<a class="btn btn-sm btn-primary" href="${e(pages.link('/channels', scope))}">${T('اربط واتساب', 'Connect WhatsApp')}</a>`}
+      ${state.status === 'active' ? '' : `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">${T('اختر خطة', 'Choose a plan')}</a>`}
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">${T('افتح المحادثات', 'Open the conversations')}</a>
     </div>`;
 
   // The two decisions worth the most right now, straight on the home screen.
-  const decisionModel = decisions.build(db, scope.businessId, {});
+  const decisionModel = decisions.build(db, scope.businessId, { lang });
   const topCards = decisionModel.cards.slice(0, 2);
   const decisionBlock = topCards.length ? `<section class="stack">
     <div class="section-head">
-      <div><h2>قرارات تستاهل انتباهك</h2>
-        <p class="muted">محسوبة من أرقام آخر ٣٠ يوم — كل واحدة فيها الرقم والسبب والحل.</p></div>
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">كل القرارات</a>
+      <div><h2>${T('قرارات تستاهل انتباهك', 'Decisions worth your attention')}</h2>
+        <p class="muted">${T('محسوبة من أرقام آخر ٣٠ يوم — كل واحدة فيها الرقم والسبب والحل.', 'Worked out from the last 30 days, each with the number, the reason and the fix.')}</p></div>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">${T('كل القرارات', 'All decisions')}</a>
     </div>
     <div class="decision-grid">${topCards.map((card) => `<article class="decision-card is-compact">
       <h3>${e(card.title)}</h3>
@@ -126,19 +144,19 @@ router.get('/', (req, res) => {
           <input type="hidden" name="hour" value="${e(card.action.hour == null ? '' : String(card.action.hour))}">
           <button class="btn btn-sm" type="submit">${e(card.action.label)}</button>
         </form>` : ''}
-        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">التفاصيل</a>
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">${T('التفاصيل', 'Details')}</a>
       </div>
     </article>`).join('')}</div>
   </section>` : '';
 
   // Only a row that needs a person carries a word; "تم" on every line is a column
   // of identical chips that says nothing.
-  const statusOf = (row) => (row.status === 'needs' ? badge('\u064a\u062d\u062a\u0627\u062c \u062a\u062f\u062e\u0644\u0643', 'warn') : '');
+  const statusOf = (row) => (row.status === 'needs' ? badge(T('يحتاج تدخلك', 'Needs you'), 'warn') : '');
 
   const recentList = recent.slice(0, 5).map((row) => `<a class="mini-row" href="${e(pages.link('/inbox', scope, { session: row.id }))}">
     <span class="mini-main">
-      <strong>${e(row.customer_name || (row.channel === 'whatsapp' ? '\u0632\u0627\u0626\u0631 \u0648\u0627\u062a\u0633\u0627\u0628' : '\u0632\u0627\u0626\u0631 \u0627\u0644\u0645\u0648\u0642\u0639'))}</strong>
-      <span class="muted">${row.customer_name ? e(row.channel === 'whatsapp' ? '\u0648\u0627\u062a\u0633\u0627\u0628' : '\u0627\u0644\u0645\u0648\u0642\u0639') + ' \u00b7 ' : ''}${e(String(row.updated_at || '').slice(11, 16))}</span>
+      <strong>${e(row.customer_name || (row.channel === 'whatsapp' ? T('زائر واتساب', 'WhatsApp visitor') : T('زائر الموقع', 'Website visitor')))}</strong>
+      <span class="muted">${row.customer_name ? e(row.channel === 'whatsapp' ? T('واتساب', 'WhatsApp') : T('الموقع', 'Website')) + ' · ' : ''}<bdi dir="ltr">${e(String(row.updated_at || '').slice(11, 16))}</bdi></span>
     </span>
     ${statusOf(row)}
   </a>`).join('');
@@ -154,7 +172,12 @@ router.get('/', (req, res) => {
     .slice(0, 6);
   const whenLabel = (startAt) => {
     const day = startAt.slice(0, 10);
-    const time = formatTimeAr(startAt.slice(11, 16));
+    const time = clock(startAt.slice(11, 16));
+    if (lang === 'en') {
+      if (day === today) return 'Today ' + time;
+      if (day === addDays(today, 1)) return 'Tomorrow ' + time;
+      return i18n.dateEn(day, false) + ' · ' + time;
+    }
     if (day === today) return 'اليوم ' + time;
     if (day === addDays(today, 1)) return 'غداً ' + time;
     return day.slice(8, 10) + '/' + day.slice(5, 7) + ' · ' + time;
@@ -185,10 +208,10 @@ router.get('/', (req, res) => {
   const deltaOf = (series) => {
     const last = series[series.length - 1] || 0;
     const prev = series[series.length - 2] || 0;
-    if (!prev && !last) return { text: 'بلا تغيير', tone: 'flat' };
-    if (!prev) return { text: 'أول يوم فيه نشاط', tone: 'good' };
+    if (!prev && !last) return { text: T('بلا تغيير', 'no change'), tone: 'flat' };
+    if (!prev) return { text: T('أول يوم فيه نشاط', 'first day with activity'), tone: 'good' };
     const pct = Math.round(((last - prev) / prev) * 100);
-    if (!pct) return { text: 'مثل أمس', tone: 'flat' };
+    if (!pct) return { text: T('مثل أمس', 'same as yesterday'), tone: 'flat' };
     return { text: (pct > 0 ? '+' : '') + pct + '%', tone: pct > 0 ? 'good' : 'bad' };
   };
 
@@ -198,46 +221,46 @@ router.get('/', (req, res) => {
   if (live.needs > 0) {
     attnRows.push({
       n: live.needs,
-      title: 'محادثات تنتظر موظف',
-      why: 'العميل ينتظر رد، والبوت وقف عند هذي النقطة.',
+      title: T('محادثات تنتظر موظف', 'Conversations waiting for staff'),
+      why: T('العميل ينتظر رد، والبوت وقف عند هذي النقطة.', 'The customer is waiting for a reply and the bot stopped there.'),
       href: pages.link('/inbox', scope),
     });
   }
   if (pendingBookings > 0) {
     attnRows.push({
       n: pendingBookings,
-      title: 'حجوزات بانتظار التأكيد',
-      why: 'التأكيد يقلل الإلغاء ويخلي الموعد ثابت.',
+      title: T('حجوزات بانتظار التأكيد', 'Bookings waiting for confirmation'),
+      why: T('التأكيد يقلل الإلغاء ويخلي الموعد ثابت.', 'Confirming cuts cancellations and holds the slot.'),
       href: '/clinic/bookings',
     });
   }
   if (left.length > 0) {
     attnRows.push({
       n: left.length,
-      title: 'خطوات تشغيل ناقصة',
-      why: 'باقي: ' + left.map((step) => step.label).join('، ') + '.',
+      title: T('خطوات تشغيل ناقصة', 'Setup steps left'),
+      why: T('باقي: ', 'Still missing: ') + left.map((step) => step.label).join(T('، ', ', ')) + '.',
       href: connected ? pages.link('/billing', scope) : pages.link('/channels', scope),
     });
   }
 
   const attentionCard = `<section class="card">
-    <div class="card-h"><h3>يحتاج انتباهك</h3><span class="sub">${attnRows.length ? e(String(attnRows.length)) + ' بنود' : 'ما فيه شي معلّق'}</span></div>
+    <div class="card-h"><h3>${T('يحتاج انتباهك', 'Needs your attention')}</h3><span class="sub">${attnRows.length ? e(String(attnRows.length)) + T(' بنود', attnRows.length === 1 ? ' item' : ' items') : T('ما فيه شي معلّق', 'Nothing is waiting')}</span></div>
     ${attention(attnRows)}
   </section>`;
 
-  const chartSeg = `<div class="seg">${[[7, '٧ أيام'], [14, '١٤ يوم']].map(([n, label]) => (
+  const chartSeg = `<div class="seg">${[[7, T('٧ أيام', '7 days')], [14, T('١٤ يوم', '14 days')]].map(([n, label]) => (
     n === chartDays ? `<b class="on">${label}</b>` : `<a href="${e(pages.link('/dashboard', scope, { days: n }))}">${label}</a>`
   )).join('')}</div>`;
   const chartCard = `<section class="card">
-    <div class="card-h"><h3>الحجوزات اليومية</h3><span class="sub">آخر ${chartDays} يوم</span>
-      <div class="r">${chartSeg}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">التحليلات</a></div></div>
-    <div class="card-b">${areaChart(bookSeries, { label: 'عدد الحجوزات في اليوم' })}</div>
+    <div class="card-h"><h3>${T('الحجوزات اليومية', 'Daily bookings')}</h3><span class="sub">${T('آخر ', 'last ')}${chartDays}${T(' يوم', ' days')}</span>
+      <div class="r">${chartSeg}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">${T('التحليلات', 'Analytics')}</a></div></div>
+    <div class="card-b">${areaChart(bookSeries, { label: T('عدد الحجوزات في اليوم', 'Bookings per day'), lang })}</div>
   </section>`;
 
   // The strongest single decision, with the action that acts on it.
   const lead = topCards[0];
   const decisionCard = lead ? `<section class="card">
-    <div class="card-h"><h3>قرار الأسبوع</h3><span class="sub">محسوب من أرقام آخر ٣٠ يوم</span></div>
+    <div class="card-h"><h3>${T('قرار الأسبوع', 'Decision of the week')}</h3><span class="sub">${T('محسوب من أرقام آخر ٣٠ يوم', 'Worked out from the last 30 days')}</span></div>
     <div class="card-b">
       <div class="decision-lead">
         <b>${e(lead.title)}</b>
@@ -250,7 +273,7 @@ router.get('/', (req, res) => {
             <input type="hidden" name="hour" value="${e(lead.action.hour == null ? '' : String(lead.action.hour))}">
             <button class="btn btn-sm" type="submit">${e(lead.action.label)}</button>
           </form>` : ''}
-          <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">كل القرارات</a>
+          <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">${T('كل القرارات', 'All decisions')}</a>
         </div>
       </div>
     </div>
@@ -260,15 +283,15 @@ router.get('/', (req, res) => {
     icon: 'book',
     title: row.patient_name + ' · ' + row.service_name,
     sub: whenLabel(row.start_at) + ' · ' + row.doctor_name,
-    pill: row.status === 'pending' ? { text: 'بانتظار التأكيد', tone: 'warn' } : null,
+    pill: row.status === 'pending' ? { text: T('بانتظار التأكيد', 'Waiting for confirmation'), tone: 'warn' } : null,
     href: '/clinic/bookings',
   }));
   const upcomingCard = `<section class="card">
-    <div class="card-h"><h3>الحجوزات القادمة</h3><span class="sub">${e(String(upcoming.length))} موعد</span>
-      <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">كل الحجوزات</a></div></div>
+    <div class="card-h"><h3>${T('الحجوزات القادمة', 'Upcoming bookings')}</h3><span class="sub">${e(String(upcoming.length))} ${T('موعد', upcoming.length === 1 ? 'appointment' : 'appointments')}</span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">${T('كل الحجوزات', 'All bookings')}</a></div></div>
     <div class="card-b">${upcoming.length
       ? activity(upcomingRows)
-      : '<div class="empty"><b>لا مواعيد قادمة</b><p>أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.</p></div>'}</div>
+      : `<div class="empty"><b>${T('لا مواعيد قادمة', 'No upcoming appointments')}</b><p>${T('أول ما يحجز مريض عبر البوت أو من الاستقبال، يظهر موعده هنا.', 'As soon as a patient books through the bot or at the desk, the appointment shows here.')}</p></div>`}</div>
   </section>`;
 
   const serviceRows = db.prepare(
@@ -277,44 +300,48 @@ router.get('/', (req, res) => {
       WHERE b.business_id = ? AND b.start_at >= ?
         AND b.status NOT IN ('cancelled','canceled','no_show','noshow')
       GROUP BY COALESCE(s.name, 'غير محدد') ORDER BY value DESC LIMIT 5`
-  ).all(scope.businessId, addDays(today, -30)).map((row) => ({ label: row.label, value: row.value }));
+  ).all(scope.businessId, addDays(today, -30)).map((row) => ({ label: row.label === 'غير محدد' ? T('غير محدد', 'Not set') : row.label, value: row.value }));
   const servicesCard = `<section class="card">
-    <div class="card-h"><h3>الخدمات الأكثر طلباً</h3><span class="sub">آخر ٣٠ يوم</span></div>
+    <div class="card-h"><h3>${T('الخدمات الأكثر طلباً', 'Most booked services')}</h3><span class="sub">${T('آخر ٣٠ يوم', 'last 30 days')}</span></div>
     <div class="card-b">${bars(serviceRows)}</div>
   </section>`;
 
   const recentRows = recent.map((row) => ({
     icon: 'chat',
-    title: row.customer_name || (row.channel === 'whatsapp' ? 'زائر واتساب' : 'زائر الموقع'),
-    sub: row.channel === 'whatsapp' ? 'واتساب' : 'الموقع',
-    pill: row.status === 'needs' ? { text: 'يحتاج تدخلك', tone: 'warn' } : null,
+    title: row.customer_name || (row.channel === 'whatsapp' ? T('زائر واتساب', 'WhatsApp visitor') : T('زائر الموقع', 'Website visitor')),
+    sub: row.channel === 'whatsapp' ? T('واتساب', 'WhatsApp') : T('الموقع', 'Website'),
+    pill: row.status === 'needs' ? { text: T('يحتاج تدخلك', 'Needs you'), tone: 'warn' } : null,
     time: String(row.updated_at || '').slice(11, 16),
     href: pages.link('/inbox', scope, { session: row.id }),
   }));
   const recentCard = `<section class="card">
-    <div class="card-h"><h3>أحدث المحادثات</h3><span class="sub"></span>
-      <div class="r"><a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">كل المحادثات</a></div></div>
-    <div class="card-b">${recent.length ? activity(recentRows) : '<div class="empty">ما فيه محادثات بعد.</div>'}</div>
+    <div class="card-h"><h3>${T('أحدث المحادثات', 'Latest conversations')}</h3><span class="sub"></span>
+      <div class="r"><a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">${T('كل المحادثات', 'All conversations')}</a></div></div>
+    <div class="card-b">${recent.length ? activity(recentRows) : `<div class="empty">${T('ما فيه محادثات بعد.', 'No conversations yet.')}</div>`}</div>
   </section>`;
 
   const usageCard = card({
-    title: 'الاشتراك والاستخدام',
-    desc: state.plan.name + ' · ' + state.label,
+    title: T('الاشتراك والاستخدام', 'Subscription and usage'),
+    desc: i18n.t(lang, state.plan.name) + ' · ' + i18n.t(lang, state.label),
     body: `<div class="usage-line">
       <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
-      <div class="usage-text">${e(String(state.used.messages))} من ${allowance == null ? 'ما تحدد' : e(String(allowance))} رسالة هذا الشهر</div>
+      <div class="usage-text">${allowance == null
+        ? e(String(state.used.messages)) + T(' رسالة هذا الشهر — الحد ما تحدد', ' messages this month — no limit set')
+        : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + T(' رسالة هذا الشهر', ' messages this month')}</div>
     </div>
     <div class="usage-line">
-      <div class="usage-text">${e(String(state.used.conversations))} محادثة${convLimit == null ? ' — الحد ما تحدد' : ' من ' + e(String(convLimit))}</div>
+      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? T(' — الحد ما تحدد', ' — no limit set') : T(' من ', ' of ') + e(String(convLimit))}</div>
     </div>
-    <p class="muted">${state.status === 'trial' ? 'باقي ' + e(String(state.trialDaysLeft)) + ' يوم في التجربة، بدون بطاقة.' : 'التجديد ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
-    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">الاشتراك</a>`,
+    <p class="muted">${state.status === 'trial'
+      ? T('باقي ', '') + e(String(state.trialDaysLeft)) + T(' يوم في التجربة، بدون بطاقة.', state.trialDaysLeft === 1 ? ' day left in the trial, no card needed.' : ' days left in the trial, no card needed.')
+      : (state.periodEnd ? T('التجديد ', 'Renews ') + e(lang === 'en' ? i18n.dateEn(String(state.periodEnd).slice(0, 10)) : String(state.periodEnd).slice(0, 10)) : '')}</p>`,
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">${T('الاشتراك', 'Subscription')}</a>`,
   });
 
   const setupPanel = panel({
     key: 'setup',
-    title: 'خطوات التشغيل',
-    summary: `${doneCount} من ${setupSteps.length} جاهزة`,
+    title: T('خطوات التشغيل', 'Setup steps'),
+    summary: `${doneCount} ${T('من', 'of')} ${setupSteps.length} ${T('جاهزة', 'done')}`,
     body: hero,
   });
 
@@ -331,11 +358,11 @@ router.get('/', (req, res) => {
     ahead.push({ day, wd, count, closed: open ? !open.is_open : false });
   }
   const aheadRows = ahead.map((row) => `<a class="day-row" href="${e(pages.link('/bookings/day', scope, { date: row.day }))}">
-    <span class="day-when"><b>${e(AR_WEEKDAYS[row.wd])}</b><small>${e(row.day.slice(8, 10) + '/' + row.day.slice(5, 7))}</small></span>
-    <span class="day-state${row.closed ? ' is-closed' : ''}">${row.closed ? 'إجازة' : e(String(row.count)) + ' موعد'}</span>
+    <span class="day-when"><b>${e(dayName(row.day))}</b><small dir="ltr">${e(lang === 'en' ? shortDate(row.day) : row.day.slice(8, 10) + '/' + row.day.slice(5, 7))}</small></span>
+    <span class="day-state${row.closed ? ' is-closed' : ''}">${row.closed ? T('إجازة', 'Closed') : e(String(row.count)) + T(' موعد', row.count === 1 ? ' appointment' : ' appointments')}</span>
   </a>`).join('');
   const aheadCard = `<section class="card">
-    <div class="card-h"><h3>الأيام السبعة القادمة</h3><span class="sub">من اليوم</span></div>
+    <div class="card-h"><h3>${T('الأيام السبعة القادمة', 'The next seven days')}</h3><span class="sub">${T('من اليوم', 'from today')}</span></div>
     <div class="card-b tight"><div class="day-list">${aheadRows}</div></div>
   </section>`;
 
@@ -354,29 +381,31 @@ router.get('/', (req, res) => {
   ).get(scope.businessId, shut.start, shut.end).c : 0;
   const hoursOf = shut ? Math.max(1, Math.round((Date.parse(shut.end.replace(' ', 'T') + 'Z') - Date.parse(shut.start.replace(' ', 'T') + 'Z')) / 3600000)) : 0;
   const windowText = shut
-    ? 'من ' + formatTimeAr(shut.startWall.time) + ' إلى ' + (shut.openNow ? formatTimeAr(shut.endWall.time) : 'الآن') + ' · ' + String(hoursOf) + ' ساعة'
+    ? T('من ', 'from ') + clock(shut.startWall.time) + T(' إلى ', ' to ') + (shut.openNow ? clock(shut.endWall.time) : T('الآن', 'now')) + ' · ' + String(hoursOf) + T(' ساعة', hoursOf === 1 ? ' hour' : ' hours')
     : '';
   const overnightBlock = night ? `<section class="card overnight-card">
-    <div class="card-h"><h3>${shut.openNow ? 'الليلة' : 'بعد ما قفلت'}</h3><span class="sub">${e(windowText)}</span>
-      <div class="r">${held ? `<a class="btn btn-sm btn-primary" href="/bookings?status=pending">راجع ${e(String(held))} بحاجة تأكيد</a>` : (night.needs ? `<a class="btn btn-sm" href="${e(pages.link('/inbox', scope))}">افتح المحادثات</a>` : '')}</div></div>
+    <div class="card-h"><h3>${shut.openNow ? T('الليلة', 'Tonight') : T('بعد ما قفلت', 'Since the clinic closed')}</h3><span class="sub">${e(windowText)}</span>
+      <div class="r">${held ? `<a class="btn btn-sm btn-primary" href="/bookings?status=pending">${T('راجع ', 'Review ')}${e(String(held))} ${T('بحاجة تأكيد', 'waiting for confirmation')}</a>` : (night.needs ? `<a class="btn btn-sm" href="${e(pages.link('/inbox', scope))}">${T('افتح المحادثات', 'Open the conversations')}</a>` : '')}</div></div>
     <div class="card-b">
       ${band([
-        { label: 'محادثات', value: String(night.conversations) },
-        { label: 'حجوزات', value: String(night.bookings) },
-        { label: 'يحتاجون موظف', value: String(night.needs) },
-        held ? { label: 'بحاجة تأكيد', value: String(held) } : null,
+        { label: T('محادثات', 'Conversations'), value: String(night.conversations) },
+        { label: T('حجوزات', 'Bookings'), value: String(night.bookings) },
+        { label: T('يحتاجون موظف', 'Need staff'), value: String(night.needs) },
+        held ? { label: T('بحاجة تأكيد', 'Need confirming'), value: String(held) } : null,
       ])}
       <p class="muted" style="margin-top:10px">${held
-        ? 'في ' + String(held) + ' حجز محفوظ من الليل ينتظر موظف يثبته للمريض.'
+        ? T('في ', 'There ') + String(held) + T(' حجز محفوظ من الليل ينتظر موظف يثبته للمريض.', held === 1 ? 'booking was held overnight and needs someone to confirm it with the patient.' : 'bookings were held overnight and need someone to confirm them with the patient.')
         : night.conversations || night.bookings
-        ? (night.needs ? 'في ناس ردّ عليهم البوت وهم ينتظرون موظف من ذاك الوقت.' : 'كل اللي دخل انحجز أو انرد عليه، وما فيه أحد ينتظر.')
-        : 'ما دخل ولا رسالة والعيادة مقفلة.'}</p>
+        ? (night.needs ? T('في ناس ردّ عليهم البوت وهم ينتظرون موظف من ذاك الوقت.', 'The bot replied to some people and they have been waiting for staff since then.') : T('كل اللي دخل انحجز أو انرد عليه، وما فيه أحد ينتظر.', 'Everything that came in was booked or answered, and nobody is waiting.'))
+        : T('ما دخل ولا رسالة والعيادة مقفلة.', 'Nothing came in while the clinic was closed.')}</p>
     </div>
   </section>` : '';
 
   // «أم عبدالله» هو اسم، مش كلمة: التحية بالاسم كامل أحسن من قطعه لكلمة تقرأ غلط.
   const staffName = String(scope.name || '').trim();
-  const nameParts = staffName.split(/\s+/).filter(Boolean);
+  // A greeting is the person's name, not their title: «د. ريم» greets as «ريم».
+  const plainName = staffName.replace(/^(د\.?|dr\.?|الدكتور|الدكتورة)\s+/i, '').trim() || staffName;
+  const nameParts = plainName.split(/\s+/).filter(Boolean);
   const kunya = ['أم', 'أبو', 'ابو', 'ابن', 'بنت'];
   const firstName = kunya.includes(nameParts[0]) && nameParts[1]
     ? nameParts[0] + ' ' + nameParts[1]
@@ -389,7 +418,7 @@ router.get('/', (req, res) => {
   const change = (today, yesterday) => {
     if (!yesterday && !today) return null;
     const diff = today - yesterday;
-    if (!diff) return { text: 'مثل أمس', tone: 'flat' };
+    if (!diff) return { text: T('مثل أمس', 'same as yesterday'), tone: 'flat' };
     return { text: (diff > 0 ? '+' : '') + diff, tone: diff > 0 ? 'good' : 'bad' };
   };
   const reading = (label, value, key, delta) => `<span class="reading"><span class="reading-label">${e(label)}</span>` +
@@ -397,24 +426,26 @@ router.get('/', (req, res) => {
     (delta ? `<span class="reading-delta is-${e(delta.tone)}">${e(delta.text)}</span>` : '') +
     '</span>';
   const readings = [
-    reading('محادثات اليوم', report.conversations, 'conversations', change(convByDay[6], convByDay[5])),
-    reading('يحتاج تدخلك', live.needs, 'needs', live.needs > 0 ? { text: 'بانتظار رد', tone: 'bad' } : { text: 'صفر', tone: 'good' }),
-    reading('مفتوحة الآن', live.open_sessions, 'open_sessions', null),
-    reading('حجوزات اليوم', report.bookings.confirmed, 'confirmed', change(bookByDay[6], bookByDay[5])),
+    reading(T('محادثات اليوم', 'Conversations today'), report.conversations, 'conversations', change(convByDay[6], convByDay[5])),
+    reading(T('يحتاج تدخلك', 'Needs you'), live.needs, 'needs', live.needs > 0 ? { text: T('بانتظار رد', 'waiting for a reply'), tone: 'bad' } : { text: T('صفر', 'zero'), tone: 'good' }),
+    reading(T('مفتوحة الآن', 'Open now'), live.open_sessions, 'open_sessions', null),
+    reading(T('حجوزات اليوم', 'Bookings today'), report.bookings.confirmed, 'confirmed', change(bookByDay[6], bookByDay[5])),
   ].join('');
 
   res.send(shell({
-    title: 'أهلاً ' + firstName,
+    lang,
+    title: T('أهلاً ', 'Hello ') + firstName,
     subtitleHtml: readings,
     active: 'dashboard',
     nav: pages.nav(scope, 'dashboard'),
     userName: scope.name,
     live: { from: today, to: today },
-    actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">التقارير</a>`,
+    roleLabel: T('فريق العيادة', 'Clinic team'),
+    actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">${T('التقارير', 'Reports')}</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}
-    ${trialLine(db, scope)}
-    ${overlapBand(booking.conflictSummary(db, scope.businessId), pages.link('/bookings/conflicts', scope))}
+    ${trialLine(db, scope, lang)}
+    ${overlapBand(booking.conflictSummary(db, scope.businessId), pages.link('/bookings/conflicts', scope), lang)}
     ${overnightBlock}
     ${cols(
       `${decisionBlock}

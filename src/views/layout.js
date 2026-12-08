@@ -695,7 +695,7 @@ function statCard(o) {
 function areaChart(series, opts) {
   const options = opts || {};
   const rows = (series || []).map((pt) => ({ day: String(pt.day || ''), value: Number(pt.value || 0) }));
-  if (rows.length < 2) return '<p class="muted">ما فيه بيانات كافية للرسم بعد.</p>';
+  if (rows.length < 2) return `<p class="muted">${options.lang === 'en' ? 'Not enough data to draw this yet.' : 'ما فيه بيانات كافية للرسم بعد.'}</p>`;
   const width = 700, height = options.height || 200, padX = 16, top = 18, bottom = 30;
   const max = Math.max.apply(null, rows.map((r) => r.value).concat([1]));
   const step = (width - padX * 2) / (rows.length - 1);
@@ -710,7 +710,11 @@ function areaChart(series, opts) {
     return '<line x1="' + padX + '" y1="' + y + '" x2="' + (width - padX) + '" y2="' + y + '" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 5"/>';
   }).join('');
   const labels = pts.map((pt, i) => (i % 2 === 0 || i === pts.length - 1
-    ? '<text x="' + pt.x.toFixed(1) + '" y="' + (height - 10) + '" font-size="9.5" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">' + e(pt.day.slice(8, 10)) + '/' + e(pt.day.slice(5, 7)) + '</text>'
+    ? '<text x="' + pt.x.toFixed(1) + '" y="' + (height - 10) + '" font-size="9.5" fill="var(--muted-2)" text-anchor="middle" font-family="Inter">'
+      + (options.lang === 'en'
+        ? (() => { const full = i18n.dateEn(pt.day, false).split(' '); return e(full[0]) + ' ' + e(String(full[1] || '').slice(0, 3)); })()
+        : e(pt.day.slice(8, 10)) + '/' + e(pt.day.slice(5, 7)))
+      + '</text>'
     : '')).join('');
   const hits = pts.map((pt, i) => '<circle class="chart-hit" data-i="' + i + '" cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="11" fill="transparent"/>').join('');
   const points = JSON.stringify(pts.map((pt) => ({ label: pt.day, value: pt.value })));
