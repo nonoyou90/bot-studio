@@ -13,6 +13,9 @@ const pages = require('../lib/botpages');
 const { formatTimeAr, nowParts } = require('../lib/time');
 const plans = require('../lib/plans');
 const model = require('../lib/model');
+const i18n = require('../lib/i18n');
+// What an action says when it comes back follows the language being read.
+const say = (req, text) => i18n.t(i18n.langOf(req), text);
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -28,8 +31,8 @@ const TABS = [
   { key: 'history', label: 'السجل' },
 ];
 
-function tabItems() {
-  return TABS.map((t) => Object.assign({ base: 'bot' }, t));
+function tabItems(T) {
+  return TABS.map((t) => Object.assign({ base: 'bot' }, t, { label: T(t.label) }));
 }
 
 function one(body) {
@@ -39,7 +42,7 @@ function one(body) {
 
 /* ---------------- tabs ---------------- */
 
-function overviewTab(db, scope, cfg) {
+function overviewTab(db, scope, cfg, T, lang) {
   const services = tools.servicesOf(db, scope.businessId);
   const doctors = tools.doctorsOf(db, scope.businessId);
   const hours = tools.weeklyHours(db, scope.businessId);
@@ -54,78 +57,83 @@ function overviewTab(db, scope, cfg) {
   ).all(scope.businessId);
 
   const missing = [];
-  if (!services.length) missing.push('ما فيه خدمات مسجّلة، فالبوت ما يقدر يجاوب عن الأسعار.');
-  if (!doctors.length) missing.push('ما فيه دكاترة، فالحجز ما يشتغل.');
-  if (!hours.length) missing.push('دوام الدكاترة غير مسجّل، فالمواعيد ما تنحسب.');
-  if (!biz.address) missing.push('عنوان العيادة غير مسجّل، فالبوت ما يقدر يعطيه.');
-  if (!cfg.greeting) missing.push('رسالة الترحيب فاضية، فالبوت يستخدم ترحيب افتراضي.');
-  if (!cfg.notes) missing.push('ما فيه ملاحظات عن العيادة في تبويب «اللي يعرفه».');
-  if (!kb.linkedEntries) missing.push('ما فيه قاعدة معرفة مربوطة بالبوت، فأي سؤال خارج الخدمات والدوام ما عنده جواب.');
-  if (!biz.phone && !biz.whatsapp) missing.push('جوال العيادة غير مسجّل، فالتحويل للموظف ما يوصل رقم.');
+  if (!services.length) missing.push(T('ما فيه خدمات مسجّلة، فالبوت ما يقدر يجاوب عن الأسعار.'));
+  if (!doctors.length) missing.push(T('ما فيه دكاترة، فالحجز ما يشتغل.'));
+  if (!hours.length) missing.push(T('دوام الدكاترة غير مسجّل، فالمواعيد ما تنحسب.'));
+  if (!biz.address) missing.push(T('عنوان العيادة غير مسجّل، فالبوت ما يقدر يعطيه.'));
+  if (!cfg.greeting) missing.push(T('رسالة الترحيب فاضية، فالبوت يستخدم ترحيب افتراضي.'));
+  if (!cfg.notes) missing.push(T('ما فيه ملاحظات عن العيادة في تبويب «اللي يعرفه».'));
+  if (!kb.linkedEntries) missing.push(T('ما فيه قاعدة معرفة مربوطة بالبوت، فأي سؤال خارج الخدمات والدوام ما عنده جواب.'));
+  if (!biz.phone && !biz.whatsapp) missing.push(T('جوال العيادة غير مسجّل، فالتحويل للموظف ما يوصل رقم.'));
 
   const statusBody = `<div class="bot-status">
     <div class="bot-status-main">
-      ${badge(cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف', cfg.botEnabled ? 'ok' : 'muted')}
-      <span class="muted">${cfg.botEnabled ? 'يرد على العملاء في قناة الموقع.' : 'أي رسالة تجيه ما بينرد عليها.'}</span>
+      ${badge(T(cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف'), cfg.botEnabled ? 'ok' : 'muted')}
+      <span class="muted">${T(cfg.botEnabled ? 'يرد على العملاء في قناة الموقع.' : 'أي رسالة تجيه ما بينرد عليها.')}</span>
     </div>
     <form method="post" action="${e(pages.link('/bot/toggle', scope))}">
       <input type="hidden" name="tab" value="overview">
-      <button class="btn btn-sm${cfg.botEnabled ? ' btn-ghost' : ''}" type="submit">${cfg.botEnabled ? 'إيقاف مؤقت' : 'تشغيل البوت'}</button>
+      <button class="btn btn-sm${cfg.botEnabled ? ' btn-ghost' : ''}" type="submit">${e(T(cfg.botEnabled ? 'إيقاف مؤقت' : 'تشغيل البوت'))}</button>
     </form>
   </div>
-  <p class="muted" style="margin-top:10px">${openNow.known ? (openNow.open ? 'العيادة مفتوحة الآن حسب الدوام المسجّل.' : 'العيادة مقفلة الآن حسب الدوام المسجّل — تنطبق قاعدة بعد الدوام.') : 'ما فيه دوام مسجّل، فالبوت يعتبر العيادة مفتوحة.'}</p>`;
+  <p class="muted" style="margin-top:10px">${openNow.known ? (openNow.open ? T('العيادة مفتوحة الآن حسب الدوام المسجّل.') : T('العيادة مقفلة الآن حسب الدوام المسجّل — تنطبق قاعدة بعد الدوام.')) : T('ما فيه دوام مسجّل، فالبوت يعتبر العيادة مفتوحة.')}</p>`;
 
   const knowsBody = `<ul class="bot-list">
-    <li><strong>الخدمات والأسعار:</strong> ${services.length ? services.slice(0, 6).map((s) => e(s.name)).join(' · ') : 'ما فيه'}</li>
-    <li><strong>الدكاترة:</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : 'ما فيه'}</li>
-    <li><strong>الدوام:</strong> ${hours.length ? hours.map((h) => e(h.day + ' ' + h.open + '-' + h.close)).join(' · ') : 'غير مسجّل'}</li>
-    <li><strong>قواعد المعرفة المربوطة:</strong> ${kb.linkedBases ? kb.linkedBases + ' قاعدة (' + kb.linkedEntries + ' معلومة)' : 'ما فيه'}</li>
-    <li><strong>ملاحظات العيادة:</strong> ${cfg.notes ? e(cfg.notes.slice(0, 120)) + (cfg.notes.length > 120 ? '…' : '') : 'ما فيه'}</li>
+    <li><strong>${e(T('الخدمات والأسعار:'))}</strong> ${services.length ? services.slice(0, 6).map((s) => e(s.name)).join(' · ') : e(T('ما فيه'))}</li>
+    <li><strong>${e(T('الدكاترة:'))}</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : e(T('ما فيه'))}</li>
+    <li><strong>${e(T('الدوام:'))}</strong> ${hours.length ? hours.map((h) => e(h.day + ' ' + h.open + '-' + h.close)).join(' · ') : e(T('غير مسجّل'))}</li>
+    <li><strong>${e(T('قواعد المعرفة المربوطة:'))}</strong> ${kb.linkedBases ? e(T('{n} قاعدة ({m} معلومة)').replace('{n}', String(kb.linkedBases)).replace('{m}', String(kb.linkedEntries))) : e(T('ما فيه'))}</li>
+    <li><strong>${e(T('ملاحظات العيادة:'))}</strong> ${cfg.notes ? e(cfg.notes.slice(0, 120)) + (cfg.notes.length > 120 ? '…' : '') : e(T('ما فيه'))}</li>
   </ul>
   <div class="btn-row">
-    <a class="btn btn-sm" href="${e(pages.link('/bot', scope, { tab: 'knows' }))}">أضف اللي يعرفه</a>
-    <a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">قواعد المعرفة</a>
-    <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">جرّب البوت</a>
+    <a class="btn btn-sm" href="${e(pages.link('/bot', scope, { tab: 'knows' }))}">${e(T('أضف اللي يعرفه'))}</a>
+    <a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">${e(T('قواعد المعرفة'))}</a>
+    <a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">${e(T('جرّب البوت'))}</a>
   </div>`;
 
   return `${band([
-    { label: 'الخدمات', value: String(services.length) },
-    { label: 'الدكاترة', value: String(doctors.length) },
-    { label: 'قواعد المعرفة', value: String(kb.bases) },
-    { label: 'معلومات محفوظة', value: String(kb.entries) },
+    { label: T('الخدمات'), value: String(services.length) },
+    { label: T('الدكاترة'), value: String(doctors.length) },
+    { label: T('قواعد المعرفة'), value: String(kb.bases) },
+    { label: T('معلومات محفوظة'), value: String(kb.entries) },
   ])}
   ${cols(
-    `${card({ title: 'حالة البوت', desc: 'شغّال أو متوقف، وعلى أي قناة', body: statusBody })}
+    `${card({ title: T('حالة البوت'), desc: T('شغّال أو متوقف، وعلى أي قناة'), body: statusBody })}
     ${card({
-      title: 'اللي ناقص',
-      desc: missing.length ? 'أشياء لو كمّلتها البوت يجاوب أفضل' : 'كل الأساسيات موجودة',
+      title: T('اللي ناقص'),
+      desc: T(missing.length ? 'أشياء لو كمّلتها البوت يجاوب أفضل' : 'كل الأساسيات موجودة'),
       body: missing.length
         ? '<ul class="bot-list">' + missing.map((m) => '<li>' + e(m) + '</li>').join('') + '</ul>'
-        : '<p class="muted">ما فيه نقص واضح. جرّب البوت بأسئلة صعبة عشان تتأكد.',
+        : '<p class="muted">' + e(T('ما فيه نقص واضح. جرّب البوت بأسئلة صعبة عشان تتأكد.')) + '</p>',
     })}`,
     `${panel({
       key: 'knows',
-      title: 'اللي يعرفه',
-      summary: services.length + ' خدمة · ' + doctors.length + ' دكتور · ' + kb.entries + ' معلومة',
+      title: T('اللي يعرفه'),
+      // "1 service" and "2 services": a count that reads like a person wrote it.
+      summary: lang === 'en'
+        ? [services.length + (services.length === 1 ? ' service' : ' services'),
+          doctors.length + (doctors.length === 1 ? ' doctor' : ' doctors'),
+          kb.entries + (kb.entries === 1 ? ' fact' : ' facts')].join(' · ')
+        : T('{s} خدمة · {d} دكتور · {k} معلومة').replace('{s}', String(services.length)).replace('{d}', String(doctors.length)).replace('{k}', String(kb.entries)),
       body: knowsBody,
     })}
     ${card({
-      title: 'روابط سريعة',
+      title: T('روابط سريعة'),
       desc: '',
       body: `<div class="btn-row">
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'abilities' }))}">الصلاحيات</a>
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'style' }))}">الأسلوب</a>
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'settings' }))}">الإعدادات</a>
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/personas', scope))}">الشخصيات</a>
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">المحادثات</a>
-      <a class="btn btn-sm btn-ghost" href="/portal">الخدمات والدوام</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'abilities' }))}">${e(T('الصلاحيات'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'style' }))}">${e(T('الأسلوب'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'settings' }))}">${e(T('الإعدادات'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/personas', scope))}">${e(T('الشخصيات'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">${e(T('المحادثات'))}</a>
+      <a class="btn btn-sm btn-ghost" href="/portal">${e(T('الخدمات والدوام'))}</a>
     </div>`,
     })}
     ${unsure.length ? card({
-      title: 'آخر ما تردد فيه',
-      desc: 'أسئلة وصلت والبوت ما لقى لها جواب',
+      title: T('آخر ما تردد فيه'),
+      desc: T('أسئلة وصلت والبوت ما لقى لها جواب'),
       body: `<div class="panel-list">${unsure.map((row) => `<div class="panel-row">
-        <b>${e(String(row.topic || '').slice(0, 54))}</b><span class="v">${e(staff.agoLabel(row.created_at))}</span>
+        <b>${e(String(row.topic || '').slice(0, 54))}</b><span class="v">${e(staff.agoLabel(row.created_at, lang))}</span>
       </div>`).join('')}</div>`,
     }) : ''}`
   )}`;
@@ -467,6 +475,8 @@ function modelTab(db, scope, cfg) {
 /* ---------------- pages ---------------- */
 
 router.get('/', (req, res) => {
+  const lang = i18n.langOf(req);
+  const T = (text) => i18n.t(lang, text);
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
@@ -474,11 +484,12 @@ router.get('/', (req, res) => {
   const cfg = scope.businessId ? botconfig.getConfig(db, scope.businessId) : null;
   if (!cfg) {
     return res.send(shell({
-      title: 'محرر البوت',
+      lang,
+      title: T('محرر البوت'),
       subtitle: '',
       active: 'bot',
       nav: pages.nav(scope, 'bot'),
-    tabs: pages.agentTabs(scope, 'bot'),
+    tabs: pages.agentTabs(scope, 'bot').map((item) => Object.assign({}, item, { label: T(item.label) })),
       userName: scope.name,
       body: `<div class="notice notice-warn"><strong>ما فيه عيادة بعد.</strong>
         <p>أضف عيادة من <a href="/admin/clinics/new">لوحة المالك</a> أول، وبعدها يشتغل محرر البوت.</p></div>`,
@@ -487,7 +498,7 @@ router.get('/', (req, res) => {
 
   const tab = TABS.some((t) => t.key === req.query.tab) ? req.query.tab : 'overview';
   let body = '';
-  if (tab === 'overview') body = overviewTab(db, scope, cfg);
+  if (tab === 'overview') body = overviewTab(db, scope, cfg, T, lang);
   else if (tab === 'knows') body = knowsTab(db, scope, cfg);
   else if (tab === 'abilities') body = abilitiesTab(cfg, scope);
   else if (tab === 'channels') body = channelsTab(cfg, scope);
@@ -497,13 +508,14 @@ router.get('/', (req, res) => {
   else body = historyTab(db, scope);
 
   res.send(shell({
-    title: 'محرر البوت',
-    subtitle: cfg.name + (cfg.botEnabled ? ' · البوت شغّال' : ' · البوت متوقف'),
+    lang,
+    title: T('محرر البوت'),
+    subtitle: cfg.name + T(cfg.botEnabled ? ' · البوت شغّال' : ' · البوت متوقف'),
     active: 'bot',
     nav: pages.nav(scope, 'bot'),
-    tabs: pages.agentTabs(scope, 'bot'),
+    tabs: pages.agentTabs(scope, 'bot').map((item) => Object.assign({}, item, { label: T(item.label) })),
     userName: scope.name,
-    body: `${flash(req)}${pages.switcher(scope, '/bot')}${pages.tabs(scope, tab, tabItems())}${body}`,
+    body: `${flash(req)}${pages.switcher(scope, '/bot')}${pages.tabs(scope, tab, tabItems(T))}${body}`,
   }));
 });
 
@@ -522,7 +534,7 @@ router.post('/save', (req, res) => {
     body.knowledge_ids = ids ? [].concat(ids) : [];
   }
   const result = botconfig.saveConfig(db, scope.businessId, body, scope.name);
-  const ok = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
+  const ok = result ? say(req, 'تم الحفظ: ') + result.summary : say(req, 'ما قدرنا نحفظ');
   res.redirect(pages.link('/bot', scope, { tab, ok }));
 });
 
@@ -533,7 +545,7 @@ router.post('/toggle', (req, res) => {
   const biz = db.prepare('SELECT bot_enabled FROM businesses WHERE id = ?').get(scope.businessId);
   const next = biz && biz.bot_enabled ? 0 : 1;
   const result = botconfig.saveConfig(db, scope.businessId, { bot_enabled: next }, scope.name);
-  res.redirect(pages.link('/bot', scope, { tab: 'overview', ok: result ? result.summary : 'تم' }));
+  res.redirect(pages.link('/bot', scope, { tab: 'overview', ok: result ? result.summary : say(req, 'تم') }));
 });
 
 router.post('/persona', (req, res) => {
@@ -542,7 +554,7 @@ router.post('/persona', (req, res) => {
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const personas = require('../lib/personas');
   const applied = personas.apply(db, scope.businessId, Number(req.body.persona_id), scope.name);
-  const ok = applied ? 'تم تطبيق الشخصية: ' + applied.persona.name : 'الشخصية غير موجودة';
+  const ok = applied ? say(req, 'تم تطبيق الشخصية: ') + applied.persona.name : say(req, 'الشخصية غير موجودة');
   res.redirect(pages.link('/bot', scope, { tab: 'style', ok }));
 });
 
@@ -551,7 +563,7 @@ router.post('/restore/:id', (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const result = botconfig.restoreVersion(db, Number(req.params.id), scope.businessId, scope.name);
-  const ok = result ? 'تم استرجاع النسخة #' + req.params.id : 'ما قدرنا نسترجع هذي النسخة';
+  const ok = result ? say(req, 'تم استرجاع النسخة #') + req.params.id : say(req, 'ما قدرنا نسترجع هذي النسخة');
   res.redirect(pages.link('/bot', scope, { tab: 'history', ok }));
 });
 
@@ -579,7 +591,7 @@ router.post('/model/check', async (req, res) => {
   } catch (err) {
     out = { ok: false, error: 'check_failed', note: err.message };
   }
-  const ok = out.ok ? 'المفتاح شغّال' : out.error === 'no_key' ? 'ما فيه مفتاح محفوظ تفحصه' : 'الفحص ما نجح';
+  const ok = out.ok ? say(req, 'المفتاح شغّال') : out.error === 'no_key' ? say(req, 'ما فيه مفتاح محفوظ تفحصه') : say(req, 'الفحص ما نجح');
   res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
 });
 
