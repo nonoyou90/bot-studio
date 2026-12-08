@@ -7,6 +7,9 @@
 const { weekdayOf, AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('./time');
 const insights = require('./insights');
 const metrics = require('./metrics');
+const i18n = require('./i18n');
+
+const EN_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const CANCEL_STATUSES = ['cancelled', 'canceled', 'no_show', 'noshow'];
 const MIN_BOOKINGS = 5; // below this, a cancellation rate means nothing
@@ -39,13 +42,22 @@ function hourOf(startAt) {
   return Number.isFinite(hour) ? hour : null;
 }
 
-function hourLabel(hour) {
-  return formatTimeAr(String(hour).padStart(2, '0') + ':00');
+function hourLabel(hour, lang) {
+  const hhmm = String(hour).padStart(2, '0') + ':00';
+  return lang === 'en' ? i18n.timeEn(hhmm) : formatTimeAr(hhmm);
 }
 
-function money(amount, currency) {
+function money(amount, currency, lang) {
   const labels = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
-  return Number(Math.round(amount || 0)).toLocaleString('en-US') + ' ' + (labels[currency] || currency || 'ريال');
+  const unit = lang === 'en' ? (currency || 'SAR') : (labels[currency] || currency || 'ريال');
+  return Number(Math.round(amount || 0)).toLocaleString('en-US') + ' ' + unit;
+}
+
+// One sentence from the language map, with its numbers dropped in.
+function fill(text, vars) {
+  let out = text;
+  for (const key of Object.keys(vars || {})) out = out.split('{' + key + '}').join(String(vars[key]));
+  return out;
 }
 
 function pct(value) {
@@ -83,7 +95,12 @@ function build(db, businessId, options) {
   const to = opts.to || new Date().toISOString().slice(0, 10);
   const today = opts.today || new Date().toISOString().slice(0, 10);
   const currency = biz.currency;
-  const period = 'من ' + formatDateAr(from) + ' إلى ' + formatDateAr(to);
+  const lang = opts.lang || 'ar';
+  const t = (text) => i18n.t(lang, text);
+  const week = (key) => (lang === 'en' ? EN_WEEKDAYS[key] : AR_WEEKDAYS[key]);
+  const day = (iso) => (lang === 'en' ? i18n.dateEn(iso, false) : formatDateAr(iso));
+  const cash = (amount) => money(amount, currency, lang);
+  const period = lang === 'en' ? 'from ' + day(from) + ' to ' + day(to) : 'من ' + formatDateAr(from) + ' إلى ' + formatDateAr(to);
 
   // one computation for the whole app: the same rows the reports page counts
   const m = metrics.summary(db, businessId, { from, to, compare: false, light: true });
@@ -118,19 +135,19 @@ function build(db, businessId, options) {
       hits.push({
         key: 'cancel:' + serviceId,
         rule: 'cancel_rate',
-        title: '«' + (service.name || 'خدمة') + '» تتلغي أكثر من غيرها',
-        number: entry.cancelled + ' من ' + entry.total + ' موعد',
-        numberLabel: 'نسبة الإلغاء ' + pct(rate) + ' مقابل ' + pct(rateAll) + ' للعيادة',
+        title: fill(t('«{s}» تتلغي أكثر من غيرها'), { s: service.name || t('خدمة') }),
+        number: fill(t('{c} من {m} موعد'), { c: entry.cancelled, m: entry.total }),
+        numberLabel: fill(t('نسبة الإلغاء {a} مقابل {b} للعيادة'), { a: pct(rate), b: pct(rateAll) }),
         period,
-        why: 'كل موعد يلغي يضيع فيه وقت الدكتور، والموعد الفاضي ما يرجع فلوس. لو قلّلنا الإلغاء هنا رجع ' +
-          money(entry.cancelled * Number(service.price || 0), currency) + ' تقديري.',
-        action: { type: 'post', act: 'enable_reminder', label: 'شغّل تذكير قبل ٢٤ ساعة', key: 'cancel:' + serviceId },
+        why: fill(t('كل موعد يلغي يضيع فيه وقت الدكتور، والموعد الفاضي ما يرجع فلوس. لو قلّلنا الإلغاء هنا رجع {m} تقديري.'),
+          { m: cash(entry.cancelled * Number(service.price || 0)) }),
+        action: { type: 'post', act: 'enable_reminder', label: t('شغّل تذكير قبل ٢٤ ساعة'), key: 'cancel:' + serviceId },
         evidence: [
-          { label: 'حجوزات الخدمة', value: String(entry.total) },
-          { label: 'ملغاة', value: String(entry.cancelled) },
-          { label: 'نسبة الإلغاء', value: pct(rate) },
-          { label: 'معدل العيادة', value: pct(rateAll) },
-          { label: 'قيمة تقديرية', value: money(entry.cancelled * Number(service.price || 0), currency) },
+          { label: t('حجوزات الخدمة'), value: String(entry.total) },
+          { label: t('ملغاة'), value: String(entry.cancelled) },
+          { label: t('نسبة الإلغاء'), value: pct(rate) },
+          { label: t('معدل العيادة'), value: pct(rateAll) },
+          { label: t('قيمة تقديرية'), value: cash(entry.cancelled * Number(service.price || 0)) },
         ],
         worth: entry.cancelled * Number(service.price || 0),
         thin: false,
@@ -142,15 +159,15 @@ function build(db, businessId, options) {
       thin.push({
         key: 'cancel:none',
         rule: 'cancel_rate',
-        title: 'إلغاء المواعيد',
-        number: 'محتاج بيانات أكتر',
+        title: t('إلغاء المواعيد'),
+        number: t('محتاج بيانات أكتر'),
         numberLabel: bookings.length < MIN_BOOKINGS
-          ? 'لازم ' + MIN_BOOKINGS + ' حجوزات على الأقل، عندنا ' + bookings.length
-          : 'ما فيه خدمة نسبة إلغائها أعلى من المعدل بوضوح',
+          ? fill(t('لازم {n} حجوزات على الأقل، عندنا {m}'), { n: MIN_BOOKINGS, m: bookings.length })
+          : t('ما فيه خدمة نسبة إلغائها أعلى من المعدل بوضوح'),
         period,
-        why: 'نقارن نسبة إلغاء كل خدمة بمعدل العيادة، وما نطلع نتيجة قبل ما يكون فيه حجوزات كافية.',
+        why: t('نقارن نسبة إلغاء كل خدمة بمعدل العيادة، وما نطلع نتيجة قبل ما يكون فيه حجوزات كافية.'),
         action: null,
-        evidence: [{ label: 'حجوزات الفترة', value: String(bookings.length) }, { label: 'ملغاة', value: String(cancelled.length) }],
+        evidence: [{ label: t('حجوزات الفترة'), value: String(bookings.length) }, { label: t('ملغاة'), value: String(cancelled.length) }],
         worth: 0,
         thin: true,
       });
@@ -168,18 +185,18 @@ function build(db, businessId, options) {
       cards.push({
         key: 'peak:hour',
         rule: 'busiest',
-        title: 'الزحمة كلها على ' + hourLabel(peakHour.key) + ' و' + AR_WEEKDAYS[peakDay.key],
-        number: peakHour.count + ' موعد في ' + hourLabel(peakHour.key) + ' · ' + peakDay.count + ' موعد يوم ' + AR_WEEKDAYS[peakDay.key],
-        numberLabel: 'من ' + confirmed.length + ' موعد مؤكد',
+        title: fill(t('الزحمة كلها على {h} و{d}'), { h: hourLabel(peakHour.key, lang), d: week(peakDay.key) }),
+        number: fill(t('{a} موعد في {h} · {b} موعد يوم {d}'), { a: peakHour.count, h: hourLabel(peakHour.key, lang), b: peakDay.count, d: week(peakDay.key) }),
+        numberLabel: fill(t('من {n} موعد مؤكد'), { n: confirmed.length }),
         period,
-        why: 'ساعة واحدة فيها ' + pct(share) + ' من مواعيد العيادة. الموعد اللي ما يلقى مكان في هذي الساعة يروح لعيادة ثانية، ' +
-          'وسعة زيادة هنا ترجع ' + money(peakHour.count * avgPrice * 0.2, currency) + ' تقديري.',
-        action: { type: 'post', act: 'mark_done', label: 'تم — قررنا نضيف سعة في هذي الساعة', key: 'peak:hour' },
+        why: fill(t('ساعة واحدة فيها {p} من مواعيد العيادة. الموعد اللي ما يلقى مكان في هذي الساعة يروح لعيادة ثانية، وسعة زيادة هنا ترجع {m} تقديري.'),
+          { p: pct(share), m: cash(peakHour.count * avgPrice * 0.2) }),
+        action: { type: 'post', act: 'mark_done', label: t('تم — قررنا نضيف سعة في هذي الساعة'), key: 'peak:hour' },
         evidence: [
-          { label: 'أكثر ساعة', value: hourLabel(peakHour.key) + ' (' + peakHour.count + ')' },
-          { label: 'أكثر يوم', value: AR_WEEKDAYS[peakDay.key] + ' (' + peakDay.count + ')' },
-          { label: 'نصيب الساعة', value: pct(share) },
-          { label: 'مواعيد مؤكدة', value: String(confirmed.length) },
+          { label: t('أكثر ساعة'), value: hourLabel(peakHour.key, lang) + ' (' + peakHour.count + ')' },
+          { label: t('أكثر يوم'), value: week(peakDay.key) + ' (' + peakDay.count + ')' },
+          { label: t('نصيب الساعة'), value: pct(share) },
+          { label: t('مواعيد مؤكدة'), value: String(confirmed.length) },
         ],
         worth: peakHour.count * avgPrice * 0.2,
         thin: false,
@@ -188,13 +205,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'peak:none',
         rule: 'busiest',
-        title: 'أكثر ساعة وأكثر يوم',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_PEAK + ' موعد مؤكد، عندنا ' + confirmed.length,
+        title: t('أكثر ساعة وأكثر يوم'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} موعد مؤكد، عندنا {m}'), { n: MIN_PEAK, m: confirmed.length }),
         period,
-        why: 'ما نسمي ساعة «الأكثر ازدحامًا» قبل ما يكون فيه مواعيد كافية نقارن فيها.',
+        why: t('ما نسمي ساعة «الأكثر ازدحامًا» قبل ما يكون فيه مواعيد كافية نقارن فيها.'),
         action: null,
-        evidence: [{ label: 'مواعيد مؤكدة', value: String(confirmed.length) }],
+        evidence: [{ label: t('مواعيد مؤكدة'), value: String(confirmed.length) }],
         worth: 0,
         thin: true,
       });
@@ -250,18 +267,18 @@ function build(db, businessId, options) {
       cards.push({
         key: 'idle:' + idleTop.key,
         rule: 'idle_hours',
-        title: 'ساعة ' + hourLabel(idleTop.key) + ' فاضية في ' + idleTop.count + ' يوم',
-        number: idleSlots + ' موعد فاضي',
-        numberLabel: 'على ' + openDays + ' يوم دوام',
+        title: fill(t('ساعة {h} فاضية في {n} يوم'), { h: hourLabel(idleTop.key, lang), n: idleTop.count }),
+        number: fill(t('{n} موعد فاضي'), { n: idleSlots }),
+        numberLabel: fill(t('على {n} يوم دوام'), { n: openDays }),
         period,
-        why: 'الدكتور موجود والوقت محجوز للعيادة، وما فيه مريض. لو عبيّنا ربعها يرجع ' +
-          money(idleSlots * avgPrice * 0.25, currency) + ' تقديري.',
-        action: { type: 'post', act: 'create_campaign', label: 'جهّز حملة لملء الساعة', key: 'idle:' + idleTop.key, hour: idleTop.key },
+        why: fill(t('الدكتور موجود والوقت محجوز للعيادة، وما فيه مريض. لو عبيّنا ربعها يرجع {m} تقديري.'),
+          { m: cash(idleSlots * avgPrice * 0.25) }),
+        action: { type: 'post', act: 'create_campaign', label: t('جهّز حملة لملء الساعة'), key: 'idle:' + idleTop.key, hour: idleTop.key },
         evidence: [
-          { label: 'أيام الدوام', value: String(openDays) },
-          { label: 'مواعيد فاضية', value: String(idleSlots) },
-          { label: 'أكثر ساعة فاضية', value: hourLabel(idleTop.key) + ' (' + idleTop.count + ' يوم)' },
-          { label: 'متوسط سعر الخدمة', value: money(avgPrice, currency) },
+          { label: t('أيام الدوام'), value: String(openDays) },
+          { label: t('مواعيد فاضية'), value: String(idleSlots) },
+          { label: t('أكثر ساعة فاضية'), value: hourLabel(idleTop.key, lang) + ' (' + fill(t('{n} يوم'), { n: idleTop.count }) + ')' },
+          { label: t('متوسط سعر الخدمة'), value: cash(avgPrice) },
         ],
         worth: idleSlots * avgPrice * 0.25,
         thin: false,
@@ -270,13 +287,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'idle:none',
         rule: 'idle_hours',
-        title: 'الساعات الفاضية',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_OPEN_DAYS + ' يوم دوام في الفترة، عندنا ' + openDays,
+        title: t('الساعات الفاضية'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} يوم دوام في الفترة، عندنا {m}'), { n: MIN_OPEN_DAYS, m: openDays }),
         period,
-        why: 'ما نقول إن ساعة فاضية قبل ما نشوف دوام كافي في الفترة.',
+        why: t('ما نقول إن ساعة فاضية قبل ما نشوف دوام كافي في الفترة.'),
         action: null,
-        evidence: [{ label: 'أيام الدوام', value: String(openDays) }],
+        evidence: [{ label: t('أيام الدوام'), value: String(openDays) }],
         worth: 0,
         thin: true,
       });
@@ -292,17 +309,17 @@ function build(db, businessId, options) {
       cards.push({
         key: 'unmet:' + best.key,
         rule: 'unmet_demand',
-        title: 'الناس تسأل عن ' + best.label + ' وماهو عندكم',
-        number: best.count + ' استفسار',
-        numberLabel: 'من ' + best.sessionCount + ' محادثة',
+        title: fill(t('الناس تسأل عن {s} وماهو عندكم'), { s: best.label }),
+        number: fill(t('{n} استفسار'), { n: best.count }),
+        numberLabel: fill(t('من {n} محادثة'), { n: best.sessionCount }),
         period,
-        why: 'كل واحد من هؤلاء دخل يسأل عن خدمة وطلع بدون حجز. لو أضفتها، هذي الطلبات تتحول لحجوزات بقيمة تقديرية ' +
-          money(best.count * avgPrice, currency) + '.',
-        action: { type: 'post', act: 'add_service', label: 'أضف الخدمة للعيادة', key: 'unmet:' + best.key, name: best.label },
+        why: fill(t('كل واحد من هؤلاء دخل يسأل عن خدمة وطلع بدون حجز. لو أضفتها، هذي الطلبات تتحول لحجوزات بقيمة تقديرية {m}.'),
+          { m: cash(best.count * avgPrice) }),
+        action: { type: 'post', act: 'add_service', label: t('أضف الخدمة للعيادة'), key: 'unmet:' + best.key, name: best.label },
         evidence: [
-          { label: 'مرات السؤال', value: String(best.count) },
-          { label: 'محادثات مختلفة', value: String(best.sessionCount) },
-          { label: 'أمثلة', value: best.samples.slice(0, 2).join(' · ') || '—' },
+          { label: t('مرات السؤال'), value: String(best.count) },
+          { label: t('محادثات مختلفة'), value: String(best.sessionCount) },
+          { label: t('أمثلة'), value: best.samples.slice(0, 2).join(' · ') || '—' },
         ],
         worth: best.count * avgPrice,
         thin: false,
@@ -311,13 +328,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'unmet:none',
         rule: 'unmet_demand',
-        title: 'خدمات يسألون عنها وماهي موجودة',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_UNMET + ' أسئلة عن نفس الخدمة، عندنا ' + rows.length,
+        title: t('خدمات يسألون عنها وماهي موجودة'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} أسئلة عن نفس الخدمة، عندنا {m}'), { n: MIN_UNMET, m: rows.length }),
         period,
-        why: 'نسجل كل سؤال عن خدمة غير مسجلة، وما نرشح خدمة قبل ما يتكرر السؤال.',
+        why: t('نسجل كل سؤال عن خدمة غير مسجلة، وما نرشح خدمة قبل ما يتكرر السؤال.'),
         action: null,
-        evidence: [{ label: 'أسئلة مسجلة', value: String(rows.length) }],
+        evidence: [{ label: t('أسئلة مسجلة'), value: String(rows.length) }],
         worth: 0,
         thin: true,
       });
@@ -333,15 +350,15 @@ function build(db, businessId, options) {
       cards.push({
         key: 'unsure:' + best.key,
         rule: 'unanswered',
-        title: 'سؤال يتكرر والبوت ما يعرف جوابه: ' + best.label,
-        number: best.count + ' مرة',
-        numberLabel: 'في ' + best.sessionCount + ' محادثة',
+        title: fill(t('سؤال يتكرر والبوت ما يعرف جوابه: {s}'), { s: best.label }),
+        number: fill(t('{n} مرة'), { n: best.count }),
+        numberLabel: fill(t('في {n} محادثة'), { n: best.sessionCount }),
         period,
-        why: 'كل مرة البوت ما يعرف، إما يحول لموظف أو يخسر العميل. جواب واحد في قاعدة المعرفة يغطيها كلها.',
-        action: { type: 'link', act: 'add_knowledge', label: 'أضف الجواب لقاعدة المعرفة', key: 'unsure:' + best.key, topic: best.samples[0] || best.label },
+        why: t('كل مرة البوت ما يعرف، إما يحول لموظف أو يخسر العميل. جواب واحد في قاعدة المعرفة يغطيها كلها.'),
+        action: { type: 'link', act: 'add_knowledge', label: t('أضف الجواب لقاعدة المعرفة'), key: 'unsure:' + best.key, topic: best.samples[0] || best.label },
         evidence: [
-          { label: 'مرات السؤال', value: String(best.count) },
-          { label: 'أمثلة', value: best.samples.slice(0, 2).join(' · ') || '—' },
+          { label: t('مرات السؤال'), value: String(best.count) },
+          { label: t('أمثلة'), value: best.samples.slice(0, 2).join(' · ') || '—' },
         ],
         worth: best.count * avgPrice * 0.5,
         thin: false,
@@ -350,13 +367,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'unsure:none',
         rule: 'unanswered',
-        title: 'أسئلة البوت ما عرف يجاوبها',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_UNSURE + ' أسئلة متكررة، عندنا ' + rows.length,
+        title: t('أسئلة البوت ما عرف يجاوبها'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} أسئلة متكررة، عندنا {m}'), { n: MIN_UNSURE, m: rows.length }),
         period,
-        why: 'نسجل كل سؤال ما لقى جواب في قاعدة المعرفة، وننتظر يتكرر قبل ما نرشح إضافة.',
+        why: t('نسجل كل سؤال ما لقى جواب في قاعدة المعرفة، وننتظر يتكرر قبل ما نرشح إضافة.'),
         action: null,
-        evidence: [{ label: 'أسئلة مسجلة', value: String(rows.length) }],
+        evidence: [{ label: t('أسئلة مسجلة'), value: String(rows.length) }],
         worth: 0,
         thin: true,
       });
@@ -375,15 +392,15 @@ function build(db, businessId, options) {
       cards.push({
         key: 'handoff:' + best.key,
         rule: 'handoff_topic',
-        title: 'التحويلات كلها على ' + best.label,
-        number: best.count + ' من ' + rows.length + ' تحويل',
-        numberLabel: 'نصيب الموضوع ' + pct(best.count / rows.length),
+        title: fill(t('التحويلات كلها على {s}'), { s: best.label }),
+        number: fill(t('{a} من {b} تحويل'), { a: best.count, b: rows.length }),
+        numberLabel: fill(t('نصيب الموضوع {p}'), { p: pct(best.count / rows.length) }),
         period,
-        why: 'كل تحويل لموظف يوقف البوت ويرفع شغل الاستقبال. الموضوع اللي يتكرر يستاهل جواب جاهز عشان البوت يقفله بنفسه.',
-        action: { type: 'link', act: 'add_knowledge', label: 'أضف جواب للموضوع', key: 'handoff:' + best.key, topic: best.samples[0] || best.label },
+        why: t('كل تحويل لموظف يوقف البوت ويرفع شغل الاستقبال. الموضوع اللي يتكرر يستاهل جواب جاهز عشان البوت يقفله بنفسه.'),
+        action: { type: 'link', act: 'add_knowledge', label: t('أضف جواب للموضوع'), key: 'handoff:' + best.key, topic: best.samples[0] || best.label },
         evidence: [
-          { label: 'تحويلات الفترة', value: String(rows.length) },
-          { label: 'على هذا الموضوع', value: String(best.count) },
+          { label: t('تحويلات الفترة'), value: String(rows.length) },
+          { label: t('على هذا الموضوع'), value: String(best.count) },
         ],
         worth: best.count * avgPrice * 0.3,
         thin: false,
@@ -392,13 +409,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'handoff:none',
         rule: 'handoff_topic',
-        title: 'مواضيع التحويل للموظف',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_HANDOFF + ' تحويلات، عندنا ' + rows.length,
+        title: t('مواضيع التحويل للموظف'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} تحويلات، عندنا {m}'), { n: MIN_HANDOFF, m: rows.length }),
         period,
-        why: 'ما نرشح أتمتة موضوع قبل ما نشوف تحويلات كافية عليه.',
+        why: t('ما نرشح أتمتة موضوع قبل ما نشوف تحويلات كافية عليه.'),
         action: null,
-        evidence: [{ label: 'تحويلات الفترة', value: String(rows.length) }],
+        evidence: [{ label: t('تحويلات الفترة'), value: String(rows.length) }],
         worth: 0,
         thin: true,
       });
@@ -424,17 +441,17 @@ function build(db, businessId, options) {
       cards.push({
         key: 'noslot:' + best.key,
         rule: 'no_availability',
-        title: 'طلبات على ' + AR_WEEKDAYS[best.key] + ' وما فيه مواعيد',
-        number: best.count + ' طلب',
-        numberLabel: 'على ' + entry.days.size + ' يوم مختلف',
+        title: fill(t('طلبات على {d} وما فيه مواعيد'), { d: week(best.key) }),
+        number: fill(t('{n} طلب'), { n: best.count }),
+        numberLabel: fill(t('على {n} يوم مختلف'), { n: entry.days.size }),
         period,
-        why: 'المريض طلب يوم وما لقى موعد، وأغلبهم ما يرجع يسأل تاني. فتح ساعات إضافية في هذا اليوم يرجع بعضهم بقيمة تقديرية ' +
-          money(best.count * avgPrice * 0.5, currency) + '.',
-        action: { type: 'post', act: 'mark_done', label: 'تم — قررنا نوسع دوام ' + AR_WEEKDAYS[best.key], key: 'noslot:' + best.key },
+        why: fill(t('المريض طلب يوم وما لقى موعد، وأغلبهم ما يرجع يسأل تاني. فتح ساعات إضافية في هذا اليوم يرجع بعضهم بقيمة تقديرية {m}.'),
+          { m: cash(best.count * avgPrice * 0.5) }),
+        action: { type: 'post', act: 'mark_done', label: fill(t('تم — قررنا نوسع دوام {d}'), { d: week(best.key) }), key: 'noslot:' + best.key },
         evidence: [
-          { label: 'طلبات بلا موعد', value: String(best.count) },
-          { label: 'أيام متأثرة', value: String(entry.days.size) },
-          { label: 'اليوم', value: AR_WEEKDAYS[best.key] },
+          { label: t('طلبات بلا موعد'), value: String(best.count) },
+          { label: t('أيام متأثرة'), value: String(entry.days.size) },
+          { label: t('اليوم'), value: week(best.key) },
         ],
         worth: best.count * avgPrice * 0.5,
         thin: false,
@@ -443,13 +460,13 @@ function build(db, businessId, options) {
       thin.push({
         key: 'noslot:none',
         rule: 'no_availability',
-        title: 'أيام طلبوها وما لقوا موعد',
-        number: 'محتاج بيانات أكتر',
-        numberLabel: 'لازم ' + MIN_NO_SLOT + ' طلبات على نفس اليوم، عندنا ' + rows.length,
+        title: t('أيام طلبوها وما لقوا موعد'),
+        number: t('محتاج بيانات أكتر'),
+        numberLabel: fill(t('لازم {n} طلبات على نفس اليوم، عندنا {m}'), { n: MIN_NO_SLOT, m: rows.length }),
         period,
-        why: 'نسجل كل طلب ما لقى موعد، وننتظر يتكرر على نفس اليوم قبل ما نرشح توسيع الدوام.',
+        why: t('نسجل كل طلب ما لقى موعد، وننتظر يتكرر على نفس اليوم قبل ما نرشح توسيع الدوام.'),
         action: null,
-        evidence: [{ label: 'طلبات مسجلة', value: String(rows.length) }],
+        evidence: [{ label: t('طلبات مسجلة'), value: String(rows.length) }],
         worth: 0,
         thin: true,
       });

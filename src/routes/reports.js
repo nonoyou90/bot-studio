@@ -220,7 +220,7 @@ function actUrl(scope) {
 
 function factsHtml(card) {
   return `<div class="decision-facts">${(card.evidence || []).map((item) =>
-    `<span><b>${e(item.label)}</b>${e(item.value)}</span>`).join('')}</div>`;
+    `<span><b>${e(item.label)}</b> ${e(item.value)}</span>`).join('')}</div>`;
 }
 
 function actionHtml(card, scope, baseId) {
@@ -241,84 +241,87 @@ function actionHtml(card, scope, baseId) {
   </form>`;
 }
 
-function doneHtml(card, scope) {
+function doneHtml(card, scope, T = (x) => x) {
   return `<form method="post" action="${e(actUrl(scope))}">
     <input type="hidden" name="key" value="${e(card.key)}">
     <input type="hidden" name="act" value="mark_done">
-    <button class="btn btn-sm btn-ghost" type="submit">تم</button>
+    <button class="btn btn-sm btn-ghost" type="submit">${e(T('تم'))}</button>
   </form>`;
 }
 
-function decisionCard(card, scope, baseId) {
+function decisionCard(card, scope, baseId, T = (x) => x) {
   return `<article class="decision-card${card.thin ? ' is-thin' : ''}">
     <h3>${e(card.title)}</h3>
     <div class="decision-number">${e(card.number)}</div>
     <div class="decision-sub">${e(card.numberLabel)}${card.thin ? '' : ' · ' + e(card.period)}</div>
     <p class="decision-why">${e(card.why)}</p>
     ${factsHtml(card)}
-    <div class="btn-row decision-actions">${actionHtml(card, scope, baseId)}${card.thin ? '' : doneHtml(card, scope)}</div>
+    <div class="btn-row decision-actions">${actionHtml(card, scope, baseId)}${card.thin ? '' : doneHtml(card, scope, T)}</div>
   </article>`;
 }
 
 function sendDecisions(req, res, db, scope, range) {
+  const lang = i18n.langOf(req);
+  const T = (text) => i18n.t(lang, text);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
-  const model = decisions.build(db, scope.businessId, { from: range.from, to: range.to });
+  const model = decisions.build(db, scope.businessId, { from: range.from, to: range.to, lang });
   const base = db.prepare('SELECT id FROM knowledge_bases WHERE business_id = ? ORDER BY id LIMIT 1').get(scope.businessId);
   const baseId = base ? base.id : null;
   const doneCount = model.done.length;
 
   const summary = band([
-    { label: 'حجزوا', value: String(model.summary.booked), liveKey: 'booked' },
-    { label: 'مواعيد عدّت', value: String(model.summary.completed), liveKey: 'passed' },
-    { label: 'ألغوا أو غابوا', value: String(model.summary.cancelled), liveKey: 'canceled_pair' },
-    { label: 'متوسط سعر الخدمة', value: metrics.money(model.avgPrice, biz.currency), liveKey: 'avg_price' },
+    { label: T('حجزوا'), value: String(model.summary.booked), liveKey: 'booked' },
+    { label: T('مواعيد عدّت'), value: String(model.summary.completed), liveKey: 'passed' },
+    { label: T('ألغوا أو غابوا'), value: String(model.summary.cancelled), liveKey: 'canceled_pair' },
+    { label: T('متوسط سعر الخدمة'), value: metrics.money(model.avgPrice, biz.currency, lang), liveKey: 'avg_price' },
   ]);
 
   const empty = model.empty
-    ? `<div class="notice notice-warn"><strong>ما فيه بيانات كافية بعد.</strong>
-        <p>أول ما يبدأ البوت يستقبل محادثات وتحجيزات، الصفحة بتطلع لك قرارات مبنية على أرقامك — وش الخدمة اللي تتلغي، وأي ساعة فاضية، ووش يسألون عنه وما هو موجود.</p>
-        <p><a class="btn btn-sm" href="${e(pages.link('/channels', scope))}">وصّل قناة واتساب</a>
-        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/chat', scope))}">جرّب البوت</a></p></div>`
+    ? `<div class="notice notice-warn"><strong>${e(T('ما فيه بيانات كافية بعد.'))}</strong>
+        <p>${e(T('أول ما يبدأ البوت يستقبل محادثات وتحجيزات، الصفحة بتطلع لك قرارات مبنية على أرقامك — وش الخدمة اللي تتلغي، وأي ساعة فاضية، ووش يسألون عنه وما هو موجود.'))}</p>
+        <p><a class="btn btn-sm" href="${e(pages.link('/channels', scope))}">${e(T('وصّل قناة واتساب'))}</a>
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/chat', scope))}">${e(T('جرّب البوت'))}</a></p></div>`
     : '';
 
   const shownCards = model.cards.slice(0, 2);
   const restCards = model.cards.slice(2);
   const activeCards = model.cards.length
-    ? `<div class="decision-grid">${shownCards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>
+    ? `<div class="decision-grid">${shownCards.map((card) => decisionCard(card, scope, baseId, T)).join('')}</div>
       ${restCards.length ? panel({
         key: 'more-decisions',
-        title: 'بقية القرارات',
-        summary: restCards.length + ' قرار أقل أولوية',
-        body: `<div class="decision-grid">${restCards.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`,
+        title: T('بقية القرارات'),
+        summary: restCards.length === 1 ? T('قرار واحد أقل أولوية') : T('{n} قرار أقل أولوية').replace('{n}', String(restCards.length)),
+        body: `<div class="decision-grid">${restCards.map((card) => decisionCard(card, scope, baseId, T)).join('')}</div>`,
       }) : ''}`
-    : (model.empty ? '' : `<div class="empty">ما فيه قرار يحتاج تدخلك في هذي الفترة. الأرقام تحت المراقبة.</div>`);
+    : (model.empty ? '' : `<div class="empty">${e(T('ما فيه قرار يحتاج تدخلك في هذي الفترة. الأرقام تحت المراقبة.'))}</div>`);
 
   const thinCards = model.thin.length
     ? panel({
       key: 'thin',
-      title: 'محتاج بيانات أكتر',
-      summary: `${model.thin.length} قاعدة ما نقدر نحكم فيها من البيانات الحالية`,
-      body: `<p class="muted">ما نطلع لك توصية على الفاضي — ننتظر بيانات أكتر.</p>
-        <div class="decision-grid">${model.thin.map((card) => decisionCard(card, scope, baseId)).join('')}</div>`,
+      title: T('محتاج بيانات أكتر'),
+      summary: T('{n} قاعدة ما نقدر نحكم فيها من البيانات الحالية').replace('{n}', String(model.thin.length)),
+      body: `<p class="muted">${e(T('ما نطلع لك توصية على الفاضي — ننتظر بيانات أكتر.'))}</p>
+        <div class="decision-grid">${model.thin.map((card) => decisionCard(card, scope, baseId, T)).join('')}</div>`,
     })
     : '';
 
   res.send(shell({
-    title: 'القرارات',
+    title: T('القرارات'),
     subtitle: biz ? biz.name + ' · ' + model.period : '',
     active: 'reports',
+    lang,
     nav: pages.nav(scope, 'reports'),
-    tabs: reportTabs(scope, range, 'decisions'),
+    tabs: reportTabs(scope, range, 'decisions', T),
     userName: scope.name,
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
-    ${rangeForm(scope, range)}
+    ${rangeForm(scope, range, T, lang)}
     ${summary}
     ${empty}
     ${cols(
       `${activeCards}
-      ${doneCount ? `<p class="muted">تم تنفيذ ${e(String(doneCount))} قرار في هذي العيادة.</p>` : ''}`,
+      ${doneCount ? `<p class="muted">${e(T('تم تنفيذ {n} قرار في هذي العيادة.').replace('{n}', String(doneCount)))}</p>` : ''}`,
       `${thinCards}`
     )}`,
   }));
@@ -447,7 +450,7 @@ function lapsedPage(db, scope, query, T = (x) => x, lang) {
       <td>${e(row.doctor || '—')}</td>
       <td>${e(row.service || '—')}</td>
       <td class="mono" dir="ltr">${e(row.phone)}
-        <button class="btn btn-sm btn-ghost" type="button" data-copy="${e(row.phone)}" data-copied="${e(T('تم'))}" data-idle="${e(T('انسخ'))}">${e(T('انسخ'))}</button></td>
+        <button class="btn btn-sm btn-ghost" type="button" data-copy="${e(row.phone)}" data-copied="${e(T('اتنسخ'))}" data-idle="${e(T('انسخ'))}">${e(T('انسخ'))}</button></td>
     </tr>`).join('');
 
   // The date inside the sentence and the card title is a number: wrapped so an
