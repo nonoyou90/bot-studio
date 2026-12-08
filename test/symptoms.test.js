@@ -37,8 +37,12 @@ const DENTAL = [
   ['تنظيف الأسنان', 200, 30],
 ];
 
+// One phone per case: two cases sharing a number share a thread, and the second
+// one then lands inside the first one's question.
+let caseNo = 0;
 function reply(db, biz, text) {
-  const session = whatsapp.sessionForPhone(db, biz, '9665512345' + Math.floor(10 + Math.random() * 89), 'مريض');
+  caseNo += 1;
+  const session = whatsapp.sessionForPhone(db, biz, '9665000000' + String(caseNo).padStart(2, '0'), 'مريض');
   const result = bot.handleMessage(db, session.id, text);
   return { replies: (result.replies || []), text: (result.replies || []).join('\n'), session };
 }

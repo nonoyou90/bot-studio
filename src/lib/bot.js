@@ -864,7 +864,13 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         }
         return offerNextDay(db, biz, state, ctx, part);
       }
-      if (!picked) return null;
+      if (!picked) {
+        // A patient answering the slot list with a day ("بكرة" / "الأحد") moves
+        // the day, not the conversation into "ما فهمت".
+        const otherDay = parseDate(text, now.date);
+        if (otherDay) return showSlotsFor(db, biz, state, ctx, otherDay);
+        return null;
+      }
 
       if (!live.some((s) => s.time === picked)) {
         const free = live.slice(0, MAX_SLOTS_SHOWN);
@@ -939,6 +945,10 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
     }
     case 'confirm': {
       if (RE_NO.test(text)) {
+        // Declining the review usually means the time is wrong, not the day: the
+        // same day's free slots come back so the patient can pick another one,
+        // instead of a bare "choose a day" that then rejects a slot number.
+        if (b.date) return ['تمام، نختار وقت ثاني.'].concat(showSlotsFor(db, biz, state, ctx, b.date));
         state.step = 'date';
         return ['تمام، اختر يوم ثاني.'];
       }
