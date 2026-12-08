@@ -8,7 +8,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, flash, table, field, input, select } = require('../views/layout');
+const { e, shell, card, badge, flash, table, field, input, select, whenAr } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, AR_WEEKDAYS } = require('../lib/time');
@@ -263,7 +263,7 @@ router.get('/:id', (req, res) => {
         <div class="card-h"><h3>الدخول</h3><span class="sub">${withPass}/${team.length || 0} بكلمة سر</span></div>
         <div class="card-b tight">
           <div class="kvl"><span>طريقة الدخول</span><b>${biz.password_required ? 'رقم العيادة + كلمة سر' : 'رقم العيادة + رقم الجوال'}</b></div>
-          <div class="kvl"><span>آخر تحديث لكلمة سر</span><b>${e(lastPasswordSet || 'ما فيه')}</b></div>
+          <div class="kvl"><span>آخر تحديث لكلمة سر</span><b>${e(lastPasswordSet ? whenAr(lastPasswordSet) : 'ما فيه')}</b></div>
         </div>
         <div class="card-b">
           ${biz.password_required ? '' : `<form method="post" action="/businesses/${id}/access/require"><button class="btn btn-sm" type="submit">اطلب كلمة سر من العيادة</button></form>`}
