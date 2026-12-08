@@ -299,13 +299,19 @@ a:hover { text-decoration: underline; }
    puts the column's name above each value, so nothing is cut off and nothing
    scrolls sideways. The name comes from the cell's data-label. */
 @container (max-width: 619.98px) {
-  .table thead { display: none; }
-  .table, .table tbody, .table tr, .table td { display: block; width: auto; }
-  .table tbody { display: flex; flex-direction: column; gap: 10px; }
-  .table tbody tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-  .table td { padding: 0; border: 0; white-space: normal; }
-  .table td + td { margin-top: 8px; }
-  .table td[data-label]::before {
+  .table-wrap thead { display: none; }
+  .table-wrap :is(.table, .tbl),
+  .table-wrap :is(.table, .tbl) tbody,
+  .table-wrap :is(.table, .tbl) tr,
+  .table-wrap :is(.table, .tbl) td { display: block; width: auto; }
+  .table-wrap :is(.table, .tbl) tbody { display: flex; flex-direction: column; gap: 10px; }
+  .table-wrap :is(.table, .tbl) tbody tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .table-wrap :is(.table, .tbl) td {
+    padding: 0; border: 0; height: auto;
+    white-space: normal; max-width: none; overflow: visible; text-overflow: clip;
+  }
+  .table-wrap :is(.table, .tbl) td + td { margin-top: 8px; }
+  .table-wrap :is(.table, .tbl) td[data-label]::before {
     content: attr(data-label);
     display: block;
     font-size: 11px;
@@ -313,10 +319,10 @@ a:hover { text-decoration: underline; }
     color: var(--muted, #6b7280);
     margin-bottom: 2px;
   }
-  .table td:empty { display: none; }
-  .table .btn-row { display: flex; gap: 8px; margin-top: 2px; }
-  .table .btn-row .btn { flex: 1; width: 100%; }
-  .table .btn-row form { flex: 1; display: flex; }
+  .table-wrap :is(.table, .tbl) td:empty { display: none; }
+  .table-wrap :is(.table, .tbl) :is(.btn-row, .row-acts) { display: flex; gap: 8px; margin-top: 2px; }
+  .table-wrap :is(.table, .tbl) :is(.btn-row, .row-acts) .btn { flex: 1; width: 100%; }
+  .table-wrap :is(.table, .tbl) :is(.btn-row, .row-acts) form { flex: 1; display: flex; }
 }
 .more-row { padding-top: var(--s3); }
 

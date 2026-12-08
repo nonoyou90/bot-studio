@@ -309,16 +309,21 @@ router.get('/', (req, res) => {
   // A status column where every row says the same thing is a column of nothing,
   // so it is drawn only when some row is not confirmed.
   const showStatus = rows.some((b) => b.status !== 'confirmed');
+  // The column names are written once and read twice: in the header on a wide
+  // screen, and above each value when the row becomes a card on a phone.
+  const cols = [L('المريض'), L('الخدمة'), L('الطبيب'), L('الموعد'), L('السعر (ر.س)')];
+  if (showStatus) cols.push(L('الحالة'));
+  const lab = (i) => ` data-label="${e(cols[i])}"`;
   const tableRows = rows.map((b) => `<tr>
-    <td><div class="cell"><span class="ava">${e((b.patient_name || '؟').charAt(0))}</span>
+    <td${lab(0)}><div class="cell"><span class="ava">${e((b.patient_name || '؟').charAt(0))}</span>
       <div><b>${e(b.patient_name)}</b><small><span dir="ltr">${e(b.patient_phone)}</span></small></div></div></td>
-    <td>${e(b.service_name)}</td>
-    <td>${e(b.doctor_name)}</td>
-    <td>${lang === 'en'
+    <td${lab(1)}>${e(b.service_name)}</td>
+    <td${lab(2)}>${e(b.doctor_name)}</td>
+    <td${lab(3)}>${lang === 'en'
       ? e(i18n.dateEn(b.start_at.slice(0, 10), true) + ' · ' + i18n.timeEn(b.start_at.slice(11, 16)))
       : e(formatDateAr(b.start_at.slice(0, 10)) + ' · ' + formatTimeAr(b.start_at.slice(11, 16)))}</td>
-    <td class="svc-price">${e(String(b.price || 0))}</td>
-    ${showStatus ? `<td>${chipOf(b.status, lang)}</td>` : ''}
+    <td class="svc-price"${lab(4)}>${e(String(b.price || 0))}</td>
+    ${showStatus ? `<td${lab(5)}>${chipOf(b.status, lang)}</td>` : ''}
     <td>${actsFor(b, backTo, perms, lang)}</td>
   </tr>`).join('');
 
@@ -368,7 +373,7 @@ router.get('/', (req, res) => {
     ${toolbar}
     <div class="fill-body">
       ${rows.length
-        ? `<table class="tbl"><thead><tr><th>${e(L('المريض'))}</th><th>${e(L('الخدمة'))}</th><th>${e(L('الطبيب'))}</th><th>${e(L('الموعد'))}</th><th>${e(L('السعر (ر.س)'))}</th>${showStatus ? `<th>${e(L('الحالة'))}</th>` : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
+        ? `<div class="table-wrap"><table class="tbl"><thead><tr>${cols.map((c) => `<th>${e(c)}</th>`).join('')}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table></div>`
         : `<div class="empty fill"><span class="eic">⌁</span><b>${e(L('لا حجوزات في هذه الفترة'))}</b><p>${e(L('غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.'))}</p></div>`}
     </div>
     <div class="pager"><span>${lang === 'en'
