@@ -211,6 +211,7 @@ router.get('/:id', (req, res) => {
   <div class="crumbs"><a href="/businesses">المنشآت</a><span>‹</span><b>${e(biz.name)}</b></div>
   <div class="row2 side-340">
     <div class="stackcol">
+      ${branchCard}
       <section class="card">
         <div class="card-h"><h3>الخدمات والأسعار</h3><span class="sub">${e(String(services.length))} خدمات · تظهر للبوت والعميل</span>
           <div class="r"><a class="btn btn-sm btn-ghost" href="/businesses/${id}/services/new">＋ إضافة خدمة</a></div></div>
@@ -233,7 +234,6 @@ router.get('/:id', (req, res) => {
       </section>
     </div>
     <div class="sidecards">
-      ${branchCard}
       <section class="card">
         <div class="card-h"><h3>ساعات العمل</h3><span class="sub">${e(biz.timezone || 'Asia/Riyadh')}</span></div>
         <div class="card-b">${hoursForm}</div>
@@ -258,7 +258,7 @@ router.get('/:id', (req, res) => {
 
   res.send(shell({
     title: biz.name,
-    subtitle: `${VERTICAL_LABEL[biz.vertical] || biz.vertical || ''} · ${biz.city || 'بلا مدينة'} · ${biz.serial}`,
+    subtitle: `${VERTICAL_LABEL[biz.vertical] || biz.vertical || ''} · ${biz.city || 'بلا مدينة'} · ${biz.serial}${biz.parent_id ? ' · فرع من ' + ((db.prepare('SELECT name FROM businesses WHERE id = ?').get(biz.parent_id) || {}).name || '') : ''}`,
     active: 'businesses',
     nav: ownerNav('businesses'),
     userName: 'مالك المنصة',
