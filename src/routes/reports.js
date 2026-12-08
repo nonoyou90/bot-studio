@@ -5,7 +5,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable, ICON } = require('../views/layout');
+const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable, ICON, dateAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
 const reporting = require('../lib/reporting');
@@ -97,8 +97,8 @@ function reportTabs(scope, range, active) {
 function rangeForm(scope, range) {
   return `<form class="inbox-filters" method="get" action="/reports">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field('من', input('from', range.from, { type: 'date' }))}
-    ${field('إلى', input('to', range.to, { type: 'date' }))}
+    ${field('من', dateAr('from', range.from))}
+    ${field('إلى', dateAr('to', range.to))}
     <div style="display:flex;align-items:end;gap:8px">
       <button class="btn btn-sm" type="submit">اعرض</button>
       <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">تصدير CSV</a>

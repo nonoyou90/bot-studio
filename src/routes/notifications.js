@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, table, flash, band, cols, panel, stamp, whenAr } = require('../views/layout');
+const { e, shell, card, badge, field, input, table, flash, band, cols, panel, stamp, whenAr, timeAr } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const notifications = require('../lib/notifications');
@@ -82,8 +82,8 @@ router.get('/', (req, res) => {
     body: `<form method="post" action="${e(pages.link('/notifications/save', scope))}">
       <div class="notif-prefs">${table(['الحدث', 'داخل المنصة', 'الموبايل', 'واتساب', 'إيميل'], prefRows(prefs, truth), 'ما فيه أحداث.')}</div>
       <div class="form-grid" style="margin-top:14px">
-        ${field('ساعات الهدوء من', input('quiet_from', st.quiet_from || '', { type: 'time' }), 'ما ينرسل خلالها شي')}
-        ${field('إلى', input('quiet_to', st.quiet_to || '', { type: 'time' }))}
+        ${field('ساعات الهدوء من', timeAr('quiet_from', st.quiet_from || ''), 'ما ينرسل خلالها شي')}
+        ${field('إلى', timeAr('quiet_to', st.quiet_to || ''))}
         ${field('ملخص يومي الساعة', `<select class="input" name="digest_hour">
           <option value="">بدون ملخص يومي</option>
           ${Array.from({ length: 24 }).map((_, h) => {

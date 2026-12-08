@@ -361,7 +361,7 @@ router.get('/hours', (req, res) => {
   const doctorsCard = `<section class="card">
     <div class="card-h"><h3>ساعات الأطباء</h3><span class="sub">${e(num(doctors.length))} طبيباً</span></div>
     <div class="card-b">${doctors.length
-      ? `<div class="panel-list">${doctors.map((doc) => `<div class="panel-row"><b>${e(doc.name)}</b><span class="v">${e(doc.hoursLabel)}</span></div>`).join('')}</div>`
+      ? `<div class="panel-list doctor-hours">${doctors.map((doc) => `<div class="panel-row"><b>${e(doc.name)}</b><span class="v">${e(doc.hoursLabel)}</span></div>`).join('')}</div>`
       : '<div class="empty"><b>لا أطباء بعد</b><p>ساعات الأطباء تظهر هنا بعد إضافتهم من المنصة.</p></div>'}</div>
     <div class="card-f"><a href="/clinic/team">الأطباء والفريق</a></div>
   </section>`;
