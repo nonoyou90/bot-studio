@@ -46,7 +46,7 @@ const SHOT = new Set(['/dashboard', '/inbox', '/bookings', '/bot', '/pages', '/c
       await sleep(220);
       const m = await page.evaluate(() => {
         const vw = document.documentElement.clientWidth;
-        const out = { pageOver: document.documentElement.scrollWidth - vw, wide: [], small: [], zoom: [], hidden: [] };
+        const out = { pageOver: document.documentElement.scrollWidth - vw, wide: [], small: [], zoom: [], hidden: [], nativeLeak: [] };
         document.querySelectorAll('body *').forEach((el) => {
           const r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) return;
@@ -68,6 +68,10 @@ const SHOT = new Set(['/dashboard', '/inbox', '/bookings', '/bot', '/pages', '/c
           const scrollable = box && (getComputedStyle(box).overflowX === 'auto' || getComputedStyle(box).overflowX === 'scroll');
           if (t.scrollWidth > t.clientWidth + 2 && !scrollable) out.hidden.push('table ' + t.scrollWidth + '>' + t.clientWidth);
         });
+        document.querySelectorAll('input[type=file], input[type=date], input[type=time], input[type=datetime-local]').forEach((el) => {
+          if (el.closest('.file-pick, .date-pick, .time-pick, .togwrap, [data-custom]')) return;
+          out.nativeLeak.push(el.type + (el.name ? ' ' + el.name : ''));
+        });
         return out;
       });
       const tag = vp.name + ' ' + route;
@@ -76,6 +80,7 @@ const SHOT = new Set(['/dashboard', '/inbox', '/bookings', '/bot', '/pages', '/c
       if (m.small.length) problems.push(tag + ' · أهداف صغيرة: ' + m.small.slice(0, 4).join(', '));
       if (m.zoom.length) problems.push(tag + ' · حقول تصغّر الشاشة: ' + m.zoom.slice(0, 3).join(', '));
       if (m.hidden.length) problems.push(tag + ' · جدول مقطوع: ' + m.hidden.slice(0, 2).join(', '));
+      if (m.nativeLeak.length) problems.push(tag + ' · أداة متصفح بإنجليزي: ' + m.nativeLeak.slice(0, 3).join(', '));
       if ((vp.name === '768' || vp.name === '1024') && SHOT.has(route)) {
         await page.screenshot({ path: OUT + '/' + vp.name + '-' + route.replace(/\//g, '_') + '.png' });
       }

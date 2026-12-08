@@ -322,3 +322,14 @@
   .btn-sm { min-height: 40px; }
   .filter-link, .link-sm { padding: 10px 4px; display: inline-block; }
 }
+
+/* --- tablet and phone: ranges read as one line, and lists are thumb-sized --- */
+@media (max-width: 1100px) {
+  .row2.side-340 { grid-template-columns: minmax(0, 1fr); }
+  .banner.warn { width: 100%; max-width: none; }
+  .rng { flex-wrap: wrap; }
+  .range-v { white-space: nowrap; }
+  .row-link, .panel-list a, .card-f a, .day-row a { display: inline-flex; align-items: center; min-height: 40px; }
+  label.togwrap { min-height: 40px; display: inline-flex; align-items: center; padding: 6px 4px; }
+  input[type=checkbox] { width: 24px; height: 24px; }
+}

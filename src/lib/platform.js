@@ -125,10 +125,31 @@ function team(db, businessId) {
   return doctors.concat(staffRows);
 }
 
+// A doctor's week in words a person reads at a glance: runs of days that share
+// the same shift are said once, and a day that differs is said on its own.
 function hoursLabel(ranges) {
   if (!ranges || !ranges.length) return 'بلا ساعات محددة';
-  const days = [...new Set(ranges.map((r) => AR_WEEKDAYS[r.weekday]))];
-  return days.length > 4 ? 'يومياً' : days.join('، ');
+  const { formatTimeAr } = require('./time');
+  const byDay = {};
+  for (const row of ranges) byDay[row.weekday] = row;
+  const runs = [];
+  for (let day = 0; day < 7; day += 1) {
+    const row = byDay[day];
+    if (!row) continue;
+    const key = row.start_time + '-' + row.end_time;
+    const last = runs[runs.length - 1];
+    if (last && last.key === key && last.to === day - 1) {
+      last.to = day;
+    } else {
+      runs.push({ key, from: day, to: day, start: row.start_time, end: row.end_time });
+    }
+  }
+  const days = (run) => (run.from === run.to
+    ? AR_WEEKDAYS[run.from]
+    : AR_WEEKDAYS[run.from] + '–' + AR_WEEKDAYS[run.to]);
+  return runs
+    .map((run) => days(run) + ' ' + formatTimeAr(run.start) + ' – ' + formatTimeAr(run.end))
+    .join(' · ');
 }
 
 // Bookings for the list view, newest first, with the filters the screen shows.

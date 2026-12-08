@@ -351,7 +351,7 @@ router.get('/hours', (req, res) => {
     <div class="card-b"><div class="panel-list">${nextDays.map((entry) => `<div class="panel-row">
       <b>${e(AR_WEEKDAYS[weekdayOf(entry.day)])} ${e(entry.day.slice(8, 10))}/${e(entry.day.slice(5, 7))}</b>
       ${entry.row && entry.row.isOpen
-        ? `<div class="rng"><bdi class="v">${e(formatTimeAr(entry.row.start))}</bdi><i>إلى</i><bdi class="v">${e(formatTimeAr(entry.row.end))}</bdi></div>`
+        ? `<div class="rng"><bdi class="v range-v">${e(formatTimeAr(entry.row.start))} – ${e(formatTimeAr(entry.row.end))}</bdi></div>`
         : '<span class="v">مغلق</span>'}
       <span class="chip neu">${e(num(entry.count))}</span>
     </div>`).join('')}</div></div>
