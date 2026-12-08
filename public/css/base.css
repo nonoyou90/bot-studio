@@ -785,3 +785,23 @@ html[data-rail="collapsed"] .rail-nav { gap: 14px; }
 }
 .mini-main strong { font-weight: 600; color: var(--ink); }
 .mini-main .muted { font-size: var(--fs-meta); }
+
+/* ---------------------------------------------------------------------------
+   One automation's controls on one line: the switch, the delay and the save.
+   The markup carried these classes with no rules behind them, so in English the
+   switch, the field and the button landed at arbitrary spots and the field's
+   hint wrapped in a column too narrow to read.
+   --------------------------------------------------------------------------- */
+.auto-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+}
+.auto-toggle { flex: 0 1 auto; }
+.auto-delay { flex: 1 1 220px; min-inline-size: 180px; }
+.auto-save { flex: 0 0 auto; }
+.auto-history { margin-block-start: var(--s2); font-size: var(--fs-meta); }
+.auto-history-list { margin: 4px 0 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+.auto-preview { margin-block: var(--s3); padding: var(--s3); border-radius: var(--r-md); background: var(--surface-2); }
+.auto-msg { white-space: pre-wrap; }
