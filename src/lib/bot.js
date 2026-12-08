@@ -153,6 +153,58 @@ function readSymptom(services, text) {
   return null;
 }
 
+// The patient's dialect, followed without changing a single fact.
+//
+// Only the bot's own scaffolding lines are written in the patient's dialect:
+// the questions it asks and the asides it adds. Prices, times, dates, service
+// names and the booking number are the same words in both, because those are
+// the facts the clinic is responsible for.
+const DIALECT_WORDS = {
+  eg: ['عايز', 'عاوز', 'عايزه', 'عاوزة', 'ايه', 'ازاي', 'دلوقتي', 'كده', 'كدا', 'مش', 'بتاع', 'خالص', 'اوي', 'حضرتك', 'عندكوا', 'معلش', 'بكام', 'فين', 'امتى', 'لسه', 'برضه', 'عشان', 'النهارده', 'النهاردة', 'يعني', 'بقى', 'تحب', 'ايوه', 'دكاترة'],
+  gulf: ['ابغى', 'ابي', 'ابا', 'وش', 'الحين', 'زين', 'تبغى', 'تبون', 'عندكم', 'خلاص', 'يالله', 'وشلون', 'عساك', 'حياك', 'بغيت', 'ابشر'],
+};
+
+function detectDialect(text) {
+  const t = normalizeArabic(text);
+  let eg = 0;
+  let gulf = 0;
+  for (const word of DIALECT_WORDS.eg) if (t.includes(normalizeArabic(word))) eg += 1;
+  for (const word of DIALECT_WORDS.gulf) if (t.includes(normalizeArabic(word))) gulf += 1;
+  if (!eg && !gulf) return null;
+  return eg >= gulf ? 'eg' : 'gulf';
+}
+
+// The bot's own lines, in Egyptian. Anything not listed is left exactly as it
+// is, which is what keeps the facts identical between the two.
+const EGYPTIAN = [
+  [/^أي يوم يناسبك؟/, 'تحب تحجز أنهي يوم؟'],
+  [/^اختر رقم الموعد أو اكتب الوقت/, 'اختار رقم الموعد أو اكتب الوقت'],
+  [/^تمام\. باسم مين الحجز؟$/, 'تمام. الحجز باسم مين؟'],
+  [/^و رقم جوالك للتأكيد؟$/, 'ورقم موبايلك للتأكيد؟'],
+  [/^أحجز لك؟/, 'أحجزلك؟'],
+  [/^تبغى شي ثاني؟$/, 'تحب حاجة تانية؟'],
+  [/^تقدر تسألني عن الأسعار، الدوام، أو تحجز موعد\.$/, 'تقدر تسألني عن الأسعار، المواعيد، أو تحجز.'],
+  [/^تمام، اختر يوم ثاني\.$/, 'تمام، اختار يوم تاني.'],
+  [/^تمام، نختار وقت ثاني\.$/, 'تمام، نختار وقت تاني.'],
+  [/^تمام، نبدأ الحجز\. أي خدمة تبغى؟$/, 'تمام، نبدأ الحجز. عايز أنهي خدمة؟'],
+  [/(مثلًا: )اليوم/, '$1النهارده'],
+  [/\(نعم \/ لا\)/, '(أيوه / لأ)'],
+  [/^ما فهمت اليوم\./, 'ما فهمتش اليوم.'],
+];
+
+function egyptian(line) {
+  let out = String(line);
+  for (const [pattern, replacement] of EGYPTIAN) {
+    if (pattern.test(out)) out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
+function speak(lines, dialect) {
+  if (dialect !== 'eg' || !Array.isArray(lines)) return lines;
+  return lines.map(egyptian);
+}
+
 const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
 
 function money(biz, amount) {
@@ -1304,10 +1356,14 @@ function buildContext(db, biz) {
 // The closed-hours line is said once per conversation, wherever it came from:
 // the greeting says it, and the booking that follows does not repeat it.
 function respond(db, biz, state, rawText) {
+  // The dialect the patient writes in is kept for the conversation, so a reply
+  // does not switch style halfway through a booking.
+  const said = detectDialect(rawText);
+  if (said) state.dialect = said;
   const replies = respondInner(db, biz, state, rawText);
   const note = closedNote(db, biz);
   if (note && Array.isArray(replies) && replies.includes(note)) state.closedSaid = true;
-  return replies;
+  return speak(replies, state.dialect);
 }
 
 function respondInner(db, biz, state, rawText) {
