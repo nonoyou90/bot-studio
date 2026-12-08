@@ -154,7 +154,7 @@ a:hover { text-decoration: underline; }
 .page-head-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 /* the one search field the owner's header carries, sized so it reads as a
    field and not as a second button */
-.head-search .input { width: 240px; padding: 7px 11px; }
+.head-search .input { width: 240px; max-width: 100%; padding: 7px 11px; }
 
 .content {
   padding: 0 var(--s7) var(--s7);
@@ -680,13 +680,17 @@ html[data-rail="collapsed"] .rail-user { justify-content: center; }
    doors take their own row rather than squeezing the name to nothing. The name
    keeps a floor, so the date and the description under it always have a column
    to sit in. */
-.page-head.top { flex-wrap: nowrap; gap: var(--s4); }
-.page-head.top .page-head-main { flex: 1 1 auto; min-inline-size: 240px; }
+/* The name never gets squeezed. The console's header carries a search field and
+   three buttons that do not fit beside it, and with both the band and the row
+   set to nowrap the name was the thing that gave way: the date and the
+   description under it collapsed to a column a word wide. Now the doors give
+   way instead - they shrink and wrap inside their own column, capped so they
+   can never take the whole band - and the name keeps its column. */
+.page-head.top { flex-wrap: wrap; gap: var(--s4); }
+.page-head.top .page-head-main { flex: 1 1 320px; min-inline-size: 0; }
 .page-head.top .page-head-text { min-inline-size: 0; }
 .page-head.top h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The doors give way before the name does: they wrap inside their own column,
-   so the date and the description keep a column of their own at every width. */
-.page-head.top .page-head-actions { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 62%; flex-wrap: wrap; justify-content: flex-end; }
+.page-head.top .page-head-actions { flex: 0 1 auto; min-inline-size: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: var(--s2); column-gap: var(--s2); }
 /* Collapsed, the clinic card and the user row are marks, not cards. */
 html[data-rail="collapsed"] .rail-clinic { border-color: transparent; background: transparent; }
 html[data-rail="collapsed"] .rail-user { gap: 0; }
