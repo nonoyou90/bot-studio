@@ -85,7 +85,7 @@ router.get('/', (req, res) => {
     ${pages.switcher(scope, '/knowledge')}
     <form class="inbox-filters" method="get" action="/knowledge">
       <label class="field" style="min-width:300px"><span class="field-label">${T('بحث داخل كل القواعد', 'Search every base')}</span>
-        <input class="input" name="q" value="${e(q)}" placeholder="${T('مثال: تأمين، دوام رمضان، سن التقويم', 'For example: insurance, Ramadan hours, braces age')}"></label>
+        <input class="input" name="q" value="${e(q)}" placeholder="${T('مثال: تأمين، دوام رمضان، سن التقويم', 'For example: insurance, braces')}"></label>
       <button class="btn btn-sm" type="submit">${T('بحث', 'Search')}</button>
       ${q ? `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">${T('مسح', 'Clear')}</a>` : ''}
     </form>
