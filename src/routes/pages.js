@@ -101,15 +101,18 @@ router.get('/', (req, res) => {
       <form method="post" action="/inbox/logout"><button class="btn btn-ghost" type="submit">خروج</button></form>
     </section>`;
 
+  // The index is interface text only - the clinic's own name rides in the
+  // switcher, already isolated - so the whole body reads in the page language.
+  const lang = i18n.langOf(req);
   res.send(shell({
-    lang: i18n.langOf(req),
-    title: 'المزيد',
-    subtitle: 'كل شاشة في النظام، مجمّعة مثل القائمة',
+    lang,
+    title: i18n.t(lang, 'المزيد'),
+    subtitle: i18n.t(lang, 'كل شاشة في النظام، مجمّعة مثل القائمة'),
     active: 'pages',
     nav: pages.nav(scope, 'pages'),
     userName: scope.name,
     railClinic: pages.railClinic(scope),
-    body,
+    body: i18n.html(lang, body),
   }));
 });
 
