@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in the app is broken or wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report a security problem here. See [SECURITY.md](../SECURITY.md) for the private route.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and where.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. sign in as ...
+        2. open ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Where it happened
+      placeholder: local, Node 22, seeded with npm run seed
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or a screenshot
+      description: Paste the server output or attach a screenshot. Remove anything private first.
+    validations:
+      required: false
+  - type: checkboxes
+    id: not-security
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is not a security report.
+          required: true

@@ -1,323 +1,228 @@
+<div align="center">
+
 # Bot Studio
 
-A multi-tenant WhatsApp booking and support platform for Gulf clinics. Each clinic gets an Arabic
-bot that answers patients, quotes the clinic's own prices, books real appointments, and hands over
-to a person when it should. The clinic works from a dashboard; the platform owner runs every clinic
-from one console.
+**Arabic-first WhatsApp booking for Gulf clinics.** A bot that answers patients, quotes the clinic's
+own prices and books real appointments, and the dashboard the clinic runs it from.
 
-The screens are Arabic (RTL) and Latin-digit, because the customers are Arabic-speaking clinics.
-This file, the code, and the rest of `docs/` are English, so anyone opening the repo can read it.
+[![tests](https://img.shields.io/badge/tests-703%20passing-brightgreen)](#tests)
+[![node](https://img.shields.io/badge/node-22.x-339933)](#run-it-locally)
+[![license](https://img.shields.io/badge/license-source--available-blue)](LICENSE)
+[![release](https://img.shields.io/badge/release-v0.1.0-informational)](https://github.com/nonoyou90/bot-studio/releases)
 
-![The public site](docs/screenshots/site-home.png)
+</div>
 
-> **Public demo — not live yet.** The deployment is ready (`render.yaml`, `docs/DEMO.md`) and waiting on
-> a hosting account. When it is up, the four links land here: public site, console, clinic dashboard and
-> bot, with the demo credentials. Two things about it in advance: it runs on **sample data for a
-> fictional clinic**, and the console password is public on purpose, so anything a visitor changes is
-> wiped when the service restarts and re-seeds.
+![The clinic dashboard: today's bookings, what came in overnight, and what needs a person](docs/screenshots/clinic-dashboard.png)
 
----
+> **The public demo is not live yet.** One deployment will serve all four surfaces on one host: the
+> public site, the platform console, the clinic dashboard and the bot. The blueprint is in
+> [`render.yaml`](render.yaml), the plan is in [`docs/DEMO.md`](docs/DEMO.md), and the links and the
+> demo logins go here as soon as it is up.
 
-## Contents
+## Why it exists
 
-- [What it is](#what-it-is) · [Who it is for](#who-it-is-for) · [The four surfaces](#the-four-surfaces)
-- [What happens when a patient writes](#what-happens-when-a-patient-writes)
-- [Roles and permissions](#roles-and-permissions) · [Stack](#stack) · [Run it locally](#run-it-locally)
-- [Logins](#logins) · [Environment variables](#environment-variables) · [The data model](#the-data-model)
-- [How the bot decides](#how-the-bot-decides) · [WhatsApp: today and the real number](#whatsapp-today-and-the-real-number)
-- [Architecture](#architecture) · [Screens](#screens) · [Tests](#tests)
-- [What is built, what is not](#what-is-built-what-is-not) · [Docs](#docs)
+A small clinic in Riyadh takes most of its bookings on WhatsApp. After six nobody answers, and the
+messages that would have become appointments are gone by morning. The receptionist who does answer
+is quoting prices from memory and writing appointments into a paper diary.
 
----
+Bot Studio gives the clinic a bot that knows its services, prices, doctors and hours, books into real
+slots, and hands the conversation to a person the moment it should. The platform owner runs every
+clinic from one console.
 
-## What it is
+## What it does
 
-One Node process and one SQLite file serve the whole platform:
+**The bot.** Answers in Gulf Arabic, quotes prices from the clinic's own catalogue, checks the
+doctor's hours and the bookings already in the diary, books, reschedules or cancels, offers the
+waitlist when a day is full, and escalates to staff with the conversation attached.
 
-- a **public marketing site** for the product,
-- a **platform-owner console** where the operator creates clinics, watches health, manages plans,
-  invoices, support tickets and review requests,
-- a **clinic dashboard** where the reception team reads conversations, confirms and moves bookings,
-  runs the waitlist, edits services, hours and the bot's knowledge,
-- a **WhatsApp bot** that talks to patients in Gulf Arabic, answers from the clinic's data, books
-  into real slots, and escalates to staff with the context attached.
+**The clinic dashboard.** Today's bookings, an inbox of the conversations that need a human, the
+patient record, the waitlist, services, hours, the bot editor with versions and a knowledge base,
+reports and CSV export.
 
-Every clinic is a tenant. Every row that belongs to a clinic carries `business_id`, and one scope
-function decides what a signed-in person can see, so a clinic can never read another clinic's
-conversation, patient or booking.
+**The platform console.** Every clinic with its plan, health and bot status, invoices, serials, the
+review queue, support tickets, API keys, backups.
 
-## Who it is for
-
-Small and mid-size clinics in Saudi Arabia and the wider Gulf that take bookings on WhatsApp and
-lose messages after hours: dental, dermatology, aesthetics, general practice. The buyer is the
-clinic owner; the daily users are reception and the front desk.
-
-The operator (whoever runs the platform) sells access per clinic: create the clinic in the console,
-configure its bot, hand over a serial number, and the clinic signs in.
-
-## The four surfaces
-
-| Surface | Who uses it | Starts at |
-| --- | --- | --- |
-| Public site | a clinic owner deciding whether to sign up | `/` |
-| Platform console | the operator of the platform | `/admin` |
-| Clinic dashboard | the clinic's owner, reception and staff | `/dashboard`, `/inbox` |
-| Bot | patients, on WhatsApp or the web widget | `/webhook/whatsapp`, `/w/<clinic>` |
+**The plumbing.** One tenant rule that no screen or route can get around, one permission table that
+both the routes and the screens read, an audit log, a night digest, Arabic and English with RTL from
+the start, light and dark, installable as a PWA.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/admin-overview.png" alt="Platform console overview"><br><sub><b>Platform console</b> — every clinic, its health, and the work waiting for a decision.</sub></td>
-<td width="50%"><img src="docs/screenshots/clinic-dashboard.png" alt="Clinic dashboard"><br><sub><b>Clinic dashboard</b> — today's bookings, what came in overnight, what needs a person.</sub></td>
+<td width="50%"><img src="docs/screenshots/clinic-inbox.png" alt="Clinic inbox"><br><sub><b>Inbox</b>: the conversations that need a person, answered as a person, handed back to the bot when the work is done.</sub></td>
+<td width="50%"><img src="docs/screenshots/clinic-chat-preview.png" alt="Bot preview"><br><sub><b>Bot preview</b>: the clinic talks to its own bot, and the booking it makes is a real booking.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/clinic-inbox.png" alt="Clinic inbox"><br><sub><b>Inbox</b> — conversations that need a human, answered as a human, handed back to the bot when done.</sub></td>
-<td><img src="docs/screenshots/clinic-chat-preview.png" alt="Bot preview"><br><sub><b>Bot preview</b> — the clinic can talk to its own bot; the booking it makes is a real booking.</sub></td>
+<td><img src="docs/screenshots/admin-businesses.png" alt="Platform console"><br><sub><b>Console</b>: every clinic, its plan, its status and how its bot is doing.</sub></td>
+<td><img src="docs/screenshots/site-home.png" alt="Public site"><br><sub><b>Public site</b>: where a clinic owner decides to sign up.</sub></td>
 </tr>
 </table>
 
-The patient's side of the bot, in the public demo (`/demo`) and inside the clinic's preview, is the
-same brain that answers WhatsApp.
+Every screen, one line each, in [`docs/SCREENS.md`](docs/SCREENS.md).
 
-## What happens when a patient writes
+## Where the project is
 
-1. **A message arrives.** WhatsApp Cloud API posts to `/webhook/whatsapp`. The route checks the
-   signature header (`X-Hub-Signature-256` for Meta, `X-Webhook-Signature` for the Kapso proxy),
-   dedupes the delivery, and finds or creates the conversation for that phone number and clinic.
-2. **The brain answers.** `src/lib/ai.js` gives the model the clinic's facts (services and prices,
-   doctors, weekly hours, days off, staff numbers, knowledge entries, persona) and 12 tools. The
-   model may call up to 5 tools per turn. With no model configured, or if the provider fails,
-   `src/lib/bot.js` — a deterministic rule engine — answers instead.
-3. **Facts come from the database, never from the model.** Prices, slots and availability are read
-   by tools (`get_price`, `get_availability`, `book_slot`, …). The prompt tells the model to never
-   state a price it did not get from a tool, and the tests check that it does not.
-4. **A booking is a real booking.** `book_slot` runs through `src/lib/booking.js`, which checks the
-   doctor's hours, the day off, the service length and existing bookings, and refuses a double
-   booking. Inside working hours the booking is confirmed; while the clinic is shut it is stored as
-   a **hold** (`pending`) and the patient is told a person will confirm it in the morning.
-5. **Staff get the context.** When the bot hands over — or a booking needs confirming — the desk
-   gets the conversation, the patient's number, the last messages, and a `wa.me` link back.
-6. **The desk answers.** A reply typed in `/inbox` is sent as the clinic, the conversation closes
-   when the work is done, and the bot takes the next message again.
+**Working today.** The bot answers, quotes from the clinic's own catalogue and books real slots, over
+WhatsApp payloads and in the web widget. The clinic dashboard runs the day: bookings, the inbox and
+the handoff, patients, the waitlist, hours, the bot editor. The console runs every clinic: plans,
+invoices, serials, tickets, backups. Tenant isolation and the permission table are enforced on every
+route, not only in the navigation.
 
-The same path serves the web widget (`/w/<clinic-slug>`), the public demo (`/demo`) and the clinic's
-own preview (`/chat`).
+**Not built yet.** No clinic is on a live WhatsApp number, so sending is simulated and messages stay
+in the app's own store. Meta message templates are not approved, so a notice outside the 24-hour
+window fails and the booking stays held until staff act. Invoices are marked paid by hand, with a
+reference. There is no production host yet. No voice calls, and no Instagram or Messenger. The brand
+name and the logo are placeholders.
 
-## Roles and permissions
+**Next, in this order.**
 
-| Role | Signs in with | Sees | Cannot |
-| --- | --- | --- | --- |
-| Platform owner | password (`ADMIN_PASSWORD` or the one set in the app) | every clinic, every conversation, plans, invoices, review queue, tickets, backups | — |
-| Clinic owner (`owner`) | clinic serial + password | their clinic only: bookings, chats, patients, waitlist, bot, settings, money, team | reach another clinic |
-| Reception (`reception`) | clinic serial + password | bookings, chats, patients, waitlist, the bot's daily settings | change prices, hours, team, money, the bot itself |
-| Staff (`staff`) | clinic serial + password | bookings and conversations | everything else |
-| Client portal | clinic serial + clinic phone | the clinic's own settings, hours, services, bookings | see conversations or patients |
+1. The public demo on a free host, with the four links and the demo logins published.
+2. A clinic's own WhatsApp number connected, and the message templates approved.
+3. Online payments, and a managed database behind the app.
+4. Screenshots re-shot against the deployed build, once the visual shell is signed off.
+5. Voice calls.
 
-The matrix lives in `src/lib/permissions.js`: one table that both the route guard and the screens
-read, so a page and the route behind it cannot disagree. Clinic passwords are scrypt hashes; the
-first login proves the clinic's own phone number and sets the password, and the number stops being
-a key from then on.
-
-Reads and writes both go through that table: a `staff` login that opens `/customers`, `/knowledge`
-or `/reports` is refused with 403, and a reception login is refused on the money pages and on the
-clinic's own setup. Every route that takes an id in its URL also checks that the id belongs to the
-caller's clinic.
-
-## Stack
-
-| Layer | Choice | Why |
-| --- | --- | --- |
-| Runtime | Node.js 20+ | one process, no build step |
-| Web | Express 4 | plain routes and server-rendered HTML |
-| Data | SQLite via `better-sqlite3` | one file, no service to run, fast enough for many clinics |
-| Sessions | `express-session` (in-process) | one instance; a restart signs everyone out |
-| Views | template strings in `src/views/` | no template engine to learn or break |
-| Styling | hand-written CSS with tokens | one palette, light and dark, RTL from the start |
-| Bot | Gemini / Groq / any OpenAI-compatible model, with a rule engine fallback | free tiers work; the clinic can bring its own key |
-| Tests | `node:test` | 697 tests, no framework, no network |
-
-No bundler, no framework, no ORM. `npm install` pulls three dependencies.
-
-## Run it locally
-
-```bash
-npm install          # once
-npm run seed         # demo clinics, bookings, conversations (about a second)
-npm start            # http://localhost:3000
-```
-
-`npm run reset` wipes the database and rebuilds it. `bash start.sh` (or `start.bat` on Windows)
-does install + seed-if-empty + start in one step.
-
-Requirements: Node 20 or newer. Nothing else. No internet is needed to run the app: the fonts are
-embedded and the bot falls back to the rule engine without a model key.
-
-## Logins
-
-After `npm run seed`, the demo clinic is **عيادة الابتسامة** (Riyadh), serial `BS-100001`, phone
-`0112345678`.
-
-| Who | How to get in |
-| --- | --- |
-| Platform owner | `/admin/login` — password `admin123` (change `ADMIN_PASSWORD` in `.env`) |
-| Clinic staff, first time | `/inbox/login` with serial `BS-100001` and phone `0112345678`, then set a password |
-| Client portal | `/portal/login` with serial `BS-100001` and phone `0112345678` |
-| Patient side | `/demo` (no login) or `/chat` (signed-in staff) |
-
-For a demo where each role has its own account, run:
-
-```bash
-node scripts/demo-logins.js
-```
-
-It creates (or updates) three people on the demo clinic and prints their passwords:
-owner, reception and staff. That is what the hosted demo uses, so a visitor can be each role in
-turn. Run it twice and nothing changes.
-
-## Environment variables
-
-Everything has a working default; none of these are needed to run the app locally. Copy
-`.env.example` to `.env` to set them.
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `PORT` | `3000` | HTTP port |
-| `ADMIN_PASSWORD` | `admin123` | the platform owner's password until one is set inside the app |
-| `SESSION_SECRET` | a dev value | signs session cookies — set a real one anywhere public |
-| `DB_PATH` | `data/botstudio.db` | where the SQLite file lives |
-| `PUBLIC_BASE` | — | the public https URL; used to build webhook URLs and links in messages |
-| `LLM_PROVIDER` | `rules` | `gemini`, `groq`, `openai`, or empty for the rule engine only |
-| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` | — | the key for that provider |
-| `GEMINI_MODEL` / `GROQ_MODEL` / `OPENAI_MODEL` | provider default | which model to call |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | point at any OpenAI-compatible endpoint |
-| `LLM_RETRY_MAX_SECONDS` | `20` | how long to wait out a provider rate limit before falling back |
-| `META_APP_SECRET` | — | verifies Meta's webhook signature |
-| `META_APP_ID`, `META_ES_CONFIG_ID` | — | the embedded-signup flow for connecting a number |
-| `CHANNEL_KEY`, `BS_SECRET_KEY` | — | key material for encrypting channel secrets |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | Google Calendar per clinic (optional) |
-| `OFFSITE_URL`, `OFFSITE_TOKEN` | — | off-site copy of backups (optional) |
-| `PAY_PROVIDER`, `PAY_CURRENCY`, `PAY_CALLBACK_URL` | — | online payment rail (not wired to a live provider yet) |
-| `VAPID_SUBJECT` | — | web-push identity for browser notifications |
-| `TRANSCRIBE_PROVIDER`, `DEEPGRAM_API_KEY`, `WHISPER_MODEL` | — | voice-note transcription |
-
-Every clinic's own WhatsApp credentials are **not** environment variables: they are stored per
-clinic, encrypted with AES-256-GCM (`src/lib/crypto.js`), and never shown back on a screen.
-
-## The data model
-
-One SQLite file, 65 tables, schema and migrations in `src/db.js` (`CREATE TABLE IF NOT EXISTS` for
-new installs, then additive `ALTER`s — nothing destructive runs automatically).
-
-| Group | Tables | Holds |
-| --- | --- | --- |
-| Tenancy | `businesses`, `business_hours`, `serials`, `subscriptions`, `subscription_events`, `plans`, `invoices` | the clinic, its hours, its activation code, its plan and money |
-| Catalogue | `services`, `doctors`, `doctor_hours`, `days_off`, `staff_contacts` | what the clinic sells, who works when, who is on the team |
-| Booking | `bookings`, `booking_events`, `overlap_acks`, `waitlist`, `waitlist_offers`, `nightly_digests` | appointments, their history, the waitlist and its offers |
-| Conversations | `chat_sessions`, `chat_messages`, `handoffs`, `customers`, `review_requests` | the patient's thread, the handover to a person, the patient record |
-| Bot | `bot_versions`, `knowledge_bases`, `knowledge_entries`, `bot_knowledge`, `personas`, `bot_models`, `assistant_changes` | what the bot knows, how it speaks, every version of it |
-| Channels | `channels`, `channel_events`, `integrations`, `api_keys`, `app_keys`, `webhooks`, `webhook_deliveries`, `webhook_hits`, `webhook_seen` | WhatsApp and other channels, their secrets and delivery log |
-| Automation | `automations`, `automation_log`, `campaigns`, `campaign_targets`, `opt_outs`, `mail_log`, `mail_queue`, `contact_targets`, `contact_otps` | follow-ups, campaigns, what was sent and who opted out |
-| Operations | `notifications`, `notification_*`, `push_subscriptions`, `audit_log`, `backups`, `offsite_copies`, `insight_events`, `insight_decisions`, `tickets`, `ticket_messages`, `password_resets`, `platform_settings`, `site_leads` | the audit trail, notifications, backups, support, the owner's settings |
-
-Conventions: tables plural snake_case, columns singular, every tenant-owned row has `business_id`
-with `ON DELETE CASCADE`. Deleting a clinic deletes its data.
-
-## How the bot decides
-
-```
-patient message
-   → botconfig: is the bot on? which permissions? which persona? outside hours?
-   → ai.js: one model turn over the clinic's facts + 12 tools (max 5 steps)
-        tools: get_price · list_services · get_availability · get_hours · get_location
-               book_slot · reschedule_appointment · cancel_appointment · confirm_appointment
-               join_waitlist · handoff_to_human · not_sure
-   → no key, provider error, or empty answer → bot.js rule engine answers instead
-   → reply sent through the clinic's own channel, logged with the booking it produced
-```
-
-Three tiers, chosen per clinic in the bot editor:
-
-1. **Rules only** — no model, no cost, the deterministic engine.
-2. **Platform model** — the platform's key, billed by usage.
-3. **The clinic's own key** — the clinic plugs in its own OpenAI/Claude-compatible key (and can
-   add ElevenLabs for voice later).
-
-The knowledge base, personas and the bot's permissions all feed the prompt: turn a permission off
-and its tool disappears from the model's list and its data leaves the prompt.
-
-## WhatsApp: today and the real number
-
-**Today:** sending is simulated. The webhook, the signature check, the send path and the message
-templates are all built and tested against Meta's and Kapso's payload shapes, but no clinic has a
-live number connected, so messages land in the app's own conversation store instead of a phone.
-
-**What a real number needs**, per clinic:
-
-1. A Meta app with the WhatsApp product and a phone number (the clinic's own, or a number they
-   dedicate to the bot). The clinic scans the embedded-signup flow in `/channels/connect`.
-2. A permanent access token and the WhatsApp Business Account id, stored per clinic (encrypted).
-3. The webhook pointed at `https://<public-host>/webhook/whatsapp` with the verify token and the
-   app secret — `PUBLIC_BASE` must be set so the app can show the exact URL to paste.
-4. **Approved message templates** for anything sent outside the 24-hour customer-service window
-   (confirmations, reminders, review requests). Without them those notices fail and the booking
-   stays held until staff act — by design, not by accident.
-5. A fixed public https host. A tunnel is fine for a test; a clinic needs a stable address.
-
-The Kapso proxy is supported as an alternative to calling Meta directly (`provider` per channel);
-the request and response shapes are Meta's, only the host and auth header differ.
+This block belongs to the pull request that changes it: if a line here stops being true, the same
+commit fixes it. If it outgrows a screen it moves to `docs/STATUS.md` and the README keeps a summary.
 
 ## Architecture
 
 ![Architecture](docs/diagrams/architecture.svg)
 
-Full detail — naming rules, the request lifecycle, the security controls, the design system, the
-mail and calendar integrations — is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+One Node process, one SQLite file, server-rendered HTML. No bundler, no ORM, no template engine.
+Every row that belongs to a clinic carries `business_id`, and a single scope function decides what a
+signed-in person may see, so a hand-written URL cannot reach another clinic's data.
 
-### Folder map
+<details>
+<summary>Folder map</summary>
 
 ```
 server.js                the only entry point: middleware, routes, boot banner, timers
-seed.js                  demo platform data (clinics, bookings, conversations, tickets, serials)
+seed.js                  demo platform data: clinics, bookings, conversations, tickets, serials
 seed-demo.js             one clinic with a realistic single day, for screenshots and tests
 scripts/demo-logins.js   one account per role on the demo clinic
-start.sh / start.bat     install + seed-if-empty + start
-src/
-  db.js                  schema + additive migrations, in one place
-  store.js               the single database handle
-  lib/                   the rules (see below)
-  routes/                one file per screen area: read scope → call lib → render
-  views/                 layout.js (the shell and shared components), site.js, inbound.js
-public/                  CSS (tokens, base, pages, screens, phone, motion), JS, fonts, icons
+src/db.js                schema and additive migrations, in one place
+src/store.js             the single database handle
+src/lib/                 the rules: booking, bot, ai, crm, permissions, whatsapp, plans, ...
+src/routes/              one file per screen area: read scope, call lib, render
+src/views/               the shell, the shared components, the templates
+public/                  CSS with tokens, JS, embedded fonts, icons
 test/                    one file per area, node:test, no network
 docs/                    ARCHITECTURE.md, SCREENS.md, DEMO.md, screenshots/, diagrams/
-data/                    the SQLite file (created on first run, git-ignored)
 ```
 
-The modules worth knowing in `src/lib/`:
+</details>
 
-| Module | Owns |
+Naming rules, the request lifecycle, the security controls and the design system:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Run it locally
+
+```bash
+npm install     # once
+npm run seed    # demo clinics, bookings and conversations
+npm start       # http://localhost:3000
+```
+
+Node 20 or newer, and nothing else. No internet needed: the fonts are embedded, and the bot falls
+back to its rule engine when no model key is set. `npm run reset` wipes the database and rebuilds it.
+
+Sign in at `/admin/login` with `admin123`, or as the clinic with serial `BS-100001` and phone
+`0112345678`. `node scripts/demo-logins.js` creates one account per role on the demo clinic.
+
+## Reference
+
+<details>
+<summary>Roles and permissions</summary>
+
+| Role | Signs in with | Sees | Cannot |
+| --- | --- | --- | --- |
+| Platform owner | password (`ADMIN_PASSWORD`, or the one set in the app) | every clinic, every conversation, plans, invoices, the review queue, tickets, backups | nothing is out of scope |
+| Clinic owner (`owner`) | clinic serial and password | their clinic: bookings, chats, patients, waitlist, bot, settings, money, team | reach another clinic |
+| Reception (`reception`) | clinic serial and password | bookings, chats, patients, waitlist, the bot's daily settings | change prices, hours, team, money, or the bot itself |
+| Staff (`staff`) | clinic serial and password | bookings and conversations | everything else |
+| Client portal | clinic serial and phone | the clinic's settings, hours, services, bookings | see conversations or patients |
+
+The matrix is one table in `src/lib/permissions.js`, and both the route guard and the screens read
+it, so a page and the route behind it cannot disagree. A `staff` login that opens `/customers`,
+`/knowledge` or `/reports` is refused with 403.
+
+</details>
+
+<details>
+<summary>Environment variables</summary>
+
+Everything has a working default, and none of these are needed to run the app locally. Copy
+`.env.example` to `.env` to set them.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `ADMIN_PASSWORD` | `admin123` | the platform owner's password until one is set in the app |
+| `SESSION_SECRET` | a dev value | signs session cookies; set a real one anywhere public |
+| `DB_PATH` | `data/botstudio.db` | where the SQLite file lives |
+| `PUBLIC_BASE` | none | the public https address, used to build webhook URLs and links |
+| `DEMO_MODE` | off | set `1` to show the demo strip with the sample logins on the demo surfaces |
+| `LLM_PROVIDER` | rules | `gemini`, `groq`, `openai`, or empty for the rule engine only |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` | none | the key for that provider |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | point at any OpenAI-compatible endpoint |
+| `LLM_RETRY_MAX_SECONDS` | `20` | how long to wait out a provider rate limit before falling back |
+| `META_APP_SECRET` | none | verifies Meta's webhook signature |
+| `META_APP_ID`, `META_ES_CONFIG_ID` | none | the embedded signup that connects a number |
+| `CHANNEL_KEY`, `BS_SECRET_KEY` | none | key material for encrypting channel secrets |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Google Calendar per clinic |
+| `OFFSITE_URL`, `OFFSITE_TOKEN` | none | off-site copy of backups |
+| `PAY_PROVIDER`, `PAY_CURRENCY`, `PAY_CALLBACK_URL` | none | the payment rail, not wired to a live provider yet |
+| `VAPID_SUBJECT` | none | web push identity for browser notifications |
+| `TRANSCRIBE_PROVIDER`, `DEEPGRAM_API_KEY`, `WHISPER_MODEL` | none | voice-note transcription |
+
+A clinic's own WhatsApp credentials are not environment variables. They are stored per clinic,
+encrypted with AES-256-GCM, and never shown back on a screen.
+
+</details>
+
+<details>
+<summary>The data model</summary>
+
+One SQLite file, 65 tables, schema and migrations in `src/db.js`. New installs get
+`CREATE TABLE IF NOT EXISTS`; after that, only additive `ALTER`s run.
+
+| Group | Holds |
 | --- | --- |
-| `booking.js` | slots, double-booking prevention, holds, cancel/reschedule |
-| `bot.js` | the rule engine (intents, replies, the safety net) |
-| `ai.js`, `tools.js`, `llm.js`, `model.js` | the model turn, the tools it may call, the provider adapter |
-| `crm.js` | conversations, patients, and the tenant isolation rule |
-| `staff.js`, `permissions.js` | who is signed in, and what each role may do |
-| `whatsapp.js`, `meta-hooks.js`, `kapso-events.js`, `wa-diag.js` | sending, signatures, webhook payloads, connection diagnosis |
-| `channels.js`, `crypto.js`, `integrations.js` | channel records, secret encryption, email/calendar connections |
-| `plans.js`, `billing.js` (route), `tax.js` | plans, trials, usage limits, invoices |
-| `waitlist.js`, `overnight.js`, `nightly.js` | the waitlist, the after-hours window, the morning digest |
-| `notifications.js`, `push.js` | the notification centre, escalation, web push |
-| `automations.js`, `campaigns.js`, `optout.js` | follow-ups, campaigns, consent |
-| `i18n.js` | Arabic/English strings, the Arabic plural rule for every count |
-| `security.js`, `password.js`, `ownerPassword.js` | headers, same-origin guard, rate limits, scrypt hashes |
+| Tenancy | the clinic, its hours, its activation serial, its plan and money |
+| Catalogue | services, doctors, their hours, days off, the team |
+| Booking | appointments and their history, the waitlist and its offers, the night digest |
+| Conversations | the patient's thread, the handoff to a person, the patient record, review requests |
+| Bot | what the bot knows, how it speaks, and every version of it |
+| Channels | WhatsApp and other channels, their secrets, the delivery log |
+| Automation | follow-ups, campaigns, what was sent, who opted out |
+| Operations | notifications, audit trail, backups, support tickets, the owner's settings |
 
-## Screens
+Conventions: tables plural snake_case, columns singular, and every tenant-owned row carries
+`business_id` with `ON DELETE CASCADE`. Deleting a clinic deletes its data.
 
-64 screenshots from the running app, one line each, grouped by role:
-[`docs/SCREENS.md`](docs/SCREENS.md).
+</details>
 
-They were shot from the build of 8 December 2026. The visual shell is still being reviewed with the
-product owner, so expect to re-shoot them after the next design pass — the URLs, roles and flows in
-that file will not change.
+<details>
+<summary>How the bot decides</summary>
+
+```
+patient message
+   -> botconfig: is the bot on? which permissions? which persona? is the clinic open?
+   -> ai.js: one model turn over the clinic's facts and 12 tools, at most 5 steps
+        get_price, list_services, get_availability, get_hours, get_location,
+        book_slot, reschedule_appointment, cancel_appointment, confirm_appointment,
+        join_waitlist, handoff_to_human, not_sure
+   -> no key, provider error, or an empty answer: bot.js rule engine answers instead
+   -> the reply goes out on the clinic's own channel, logged with the booking it produced
+```
+
+Prices, slots and availability are read by tools, never stated by the model, and the tests check
+that. A booking goes through `src/lib/booking.js`, which checks the doctor's hours, the day off, the
+service length and the bookings already there, and refuses a double booking. Inside working hours it
+is confirmed; while the clinic is shut it is stored as a hold and the patient is told a person will
+confirm it in the morning.
+
+</details>
 
 ## Tests
 
@@ -325,32 +230,11 @@ that file will not change.
 npm test
 ```
 
-697 tests across 98 files, `node:test`, no network: booking rules, the rule engine, the model layer
-with a stub provider, tenant isolation, permissions, webhook signatures, plans and limits, mail and
-calendar, the screens themselves (each page renders and refuses the wrong role), and the acceptance
-cases for the booking lifecycle. They run in about 50 seconds.
-
-`npm test` needs nothing but `npm install`. There is no coverage gate and no CI yet.
-
-## What is built, what is not
-
-**Built and tested:** the four surfaces above, multi-tenant isolation, the bot with tools and a
-rule-engine fallback, bookings with holds and a waitlist, the inbox and handoff, the bot editor with
-versions and knowledge, personas, channels with a connection wizard and diagnosis, automations and
-campaigns with opt-out, reports and CSV export, plans/trials/invoices (manual activation), the
-notification centre, audit log, backups (local and off-site), the Arabic plural rules, light/dark,
-RTL, PWA install.
-
-**Not built yet, honestly:**
-
-- **A live WhatsApp number.** Everything around it exists; no clinic is connected.
-- **Approved Meta templates**, so out-of-window notices currently fail and stay held.
-- **Online payments.** Invoices are marked paid by hand with a reference.
-- **A production deployment.** No public host, no managed database, no backup schedule, no domain.
-  See [`docs/DEMO.md`](docs/DEMO.md) for where this is going.
-- **Voice calls** (the benchmark product answers phone calls; this one does not).
-- **Instagram / Messenger**: listed in the channel log as coming soon.
-- **The brand name and logo** are placeholders.
+703 tests across 99 files with `node:test`, no framework and no network, in about a minute. They
+cover the booking rules, the rule engine, the model layer against a stub provider, tenant isolation,
+the permission table, webhook signatures, plans and limits, mail and calendar, every screen (it
+renders, and it refuses the wrong role), and the acceptance cases for the booking lifecycle. CI runs
+`npm ci` and `npm test` on every push and pull request.
 
 ## Docs
 
@@ -358,10 +242,14 @@ RTL, PWA install.
 | --- | --- |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | structure, naming rules, request lifecycle, security, design system, integrations |
 | [`docs/SCREENS.md`](docs/SCREENS.md) | every screen, with a screenshot and one line each |
-| [`docs/DEMO.md`](docs/DEMO.md) | hosting the public demo: options, what it costs, what is needed |
-| [`README.ar.md`](README.ar.md) | the earlier Arabic guide (Arabic, written for the product owner) |
+| [`docs/DEMO.md`](docs/DEMO.md) | hosting the public demo: the options, what they cost, what is needed |
+| [`CHANGELOG.md`](CHANGELOG.md) | what changed in each version |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to work on the code, and the rules that are not negotiable |
+| [`SECURITY.md`](SECURITY.md) | reporting a vulnerability privately |
+| [`README.ar.md`](README.ar.md) | the earlier Arabic guide, written for the product owner |
 | [`README-WINDOWS.md`](README-WINDOWS.md) | running it on Windows, step by step |
 
-## Licence and ownership
+## Licence
 
-Private repository, all rights reserved. Built for the platform's owner; not open source.
+Source-available, all rights reserved. You may read it, clone it and run it to evaluate it. No
+commercial use and no redistribution. See [LICENSE](LICENSE).
