@@ -334,14 +334,14 @@ ${THEME_SCRIPT}
   <main class="auth-main">
     <a class="brand auth-brand" href="/">
       <span class="brand-mark">BS</span>
-      <span class="brand-text"><strong>Bot Studio</strong><small>منصة بوت الواتساب</small></span>
+      <span class="brand-text"><strong>Bot Studio</strong><small>${language === 'en' ? 'The WhatsApp bot platform' : 'منصة بوت الواتساب'}</small></span>
     </a>
     <div class="auth-inner">
       <h1 class="auth-title">${e(title)}</h1>
       ${subtitle ? `<p class="auth-sub">${e(subtitle)}</p>` : ''}
       ${body}
     </div>
-    <div class="auth-foot"><span></span>${viewControls()}</div>
+    <div class="auth-foot"><span></span>${i18n.html(language, viewControls())}</div>
   </main>
   ${panel}
   <script src="/assets/app.js"></script>

@@ -848,6 +848,7 @@ const EN = {
   'تنظيف الأسنان': 'Teeth cleaning',
   'تقويم أسنان': 'Orthodontics',
   'إجازة رسمية': 'Public holiday',
+  'أضف التطبيق على جوالك': 'Add the app to your phone',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.

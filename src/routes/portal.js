@@ -41,6 +41,7 @@ function hoursOf(db, doctorId) {
 }
 
 function hoursEditor(hours, T = (x) => x, lang) {
+  const en = lang === 'en';
   const rows = [];
   for (let wd = 0; wd < 7; wd++) {
     const ranges = hours.filter((h) => h.weekday === wd);
@@ -50,12 +51,13 @@ function hoursEditor(hours, T = (x) => x, lang) {
       <label class="check"><input type="checkbox" name="on_${wd}" value="1"${ranges.length ? ' checked' : ''}><span class="day">${e(lang === 'en' ? EN_DAYS[wd] : AR_WEEKDAYS[wd])}</span></label>
       ${timeAr('start_' + wd, a.start_time, lang)}
       ${timeAr('end_' + wd, a.end_time, lang)}
-      ${timeAr('start2_' + wd, b.start_time, lang)}
-      ${timeAr('end2_' + wd, b.end_time, lang)}
+      ${en && !b.start_time
+        ? ''
+        : timeAr('start2_' + wd, b.start_time, lang) + timeAr('end2_' + wd, b.end_time, lang)}
     </div>`);
   }
   return `<div class="hours-grid">
-    <div class="hours-row hours-head"><span></span><span>${e(T('من'))}</span><span>${e(T('إلى'))}</span><span>${e(T('فترة ثانية من'))}</span><span>${e(T('إلى'))}</span></div>
+    <div class="hours-row hours-head"><span></span><span>${e(T('من'))}</span><span>${e(T('إلى'))}</span>${en ? '' : `<span>${e(T('فترة ثانية من'))}</span><span>${e(T('إلى'))}</span>`}</div>
     ${rows.join('')}</div>`;
 }
 
