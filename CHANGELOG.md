@@ -24,7 +24,8 @@ The first tagged version. What exists today:
 - Automations, campaigns and opt-out, notifications with web push, Google Calendar and mail
   integrations, backups (local and off-site).
 - Arabic and English strings with RTL from the start, light and dark themes, installable as a PWA.
-- 703 tests across 99 files with `node:test`, and CI running them on every push and pull request.
+- 705 tests across 100 files with `node:test`; the CI workflow is ready in `docs/ci-workflow.yml`,
+  waiting on the owner to add it to `.github/workflows/`.
 
 ### Known limits
 
