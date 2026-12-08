@@ -27,7 +27,7 @@ own prices and books real appointments, and the dashboard the clinic runs it fro
 > | The bot | <https://web-production-783c0ba2.up.railway.app/demo> | nothing, just type a question in the box |
 >
 > The passwords are demo-only and public on purpose: they exist only on the seeded clinic, and they
-> are not the owner's credentials. On the free plan the service sleeps after a few minutes without
+> are not anyone's real credentials. On the free plan the service sleeps after a few minutes without
 > traffic, so the first click after a quiet spell takes a few seconds.
 
 ## Why it exists
@@ -259,7 +259,7 @@ repository owner adds it, because the token that prepared this repo may not writ
 | [`CHANGELOG.md`](CHANGELOG.md) | what changed in each version |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to work on the code, and the rules that are not negotiable |
 | [`SECURITY.md`](SECURITY.md) | reporting a vulnerability privately |
-| [`README.ar.md`](README.ar.md) | the earlier Arabic guide, written for the product owner |
+| [`README.ar.md`](README.ar.md) | the earlier Arabic guide, kept as it was written, with the Windows steps |
 | [`README-WINDOWS.md`](README-WINDOWS.md) | running it on Windows, step by step |
 
 ## Licence
