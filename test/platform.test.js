@@ -100,7 +100,7 @@ test('the serial flow creates a real account, and a serial works once', async ()
     const redeem = await request(port, '/activate', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
-      body: form({ serial: minted.serial, name: 'عيادة سمايل', phone: '+966 55 612 3480', email: 'rima@smile.sa', city: 'جدة', vertical: 'clinic' }),
+      body: form({ serial: minted.serial, name: 'عيادة سمايل', phone: '+966 55 612 3480', email: 'rima@smile.sa', city: 'جدة', vertical: 'clinic', password: 'Smile-2026-clinic', password2: 'Smile-2026-clinic' }),
     });
     assert.equal(redeem.status, 302);
     assert.match(String(redeem.headers.location), /^\/dashboard\?ok=/);

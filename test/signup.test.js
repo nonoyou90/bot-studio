@@ -145,7 +145,7 @@ test('الصفحة بتفتح، والتسجيل بيدخّل العيادة ع�
     const posted = await request(port, '/signup', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
-      body: form({ name: CLINIC.name, owner: CLINIC.owner, phone: CLINIC.phone, email: CLINIC.email, city: 'جدة', vertical: 'clinic' }),
+      body: form({ name: CLINIC.name, owner: CLINIC.owner, phone: CLINIC.phone, email: CLINIC.email, city: 'جدة', vertical: 'clinic', password: 'Rima-2026-clinic', password2: 'Rima-2026-clinic' }),
     });
     assert.equal(posted.status, 302);
     assert.equal(posted.headers.location, '/signup/done');
@@ -159,11 +159,11 @@ test('الصفحة بتفتح، والتسجيل بيدخّل العيادة ع�
     assert.equal(done.status, 200);
     assert.ok(done.body.includes(biz.serial), 'رقم الدخول ظاهر للعيادة');
 
-    // ونفس الرقم بيدخل من صفحة الدخول العادية
+    // ويدخل برقم العيادة وكلمة السر من صفحة الدخول العادية
     const login = await request(port, '/inbox/login', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
-      body: form({ serial: biz.serial, phone: CLINIC.phone }),
+      body: form({ serial: biz.serial, password: 'Rima-2026-clinic' }),
     });
     assert.equal(login.status, 302);
     assert.match(String(login.headers.location), /^\/inbox/);
@@ -172,7 +172,7 @@ test('الصفحة بتفتح، والتسجيل بيدخّل العيادة ع�
     const again = await request(port, '/signup', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
-      body: form({ name: 'عيادة تانية', phone: CLINIC.phone, email: 'z@z.sa' }),
+      body: form({ name: 'عيادة تانية', phone: CLINIC.phone, email: 'z@z.sa', password: 'Another-2026-x', password2: 'Another-2026-x' }),
     });
     assert.equal(again.status, 400);
     assert.match(again.body, /مسجل لعيادة موجودة/);

@@ -39,6 +39,11 @@ router.get('/', (req, res) => {
       <label class="field"><span class="field-label">رقم واتساب العيادة</span>
         <input class="input input-ltr" name="phone" placeholder="+966 55 612 3480" required inputmode="tel" dir="ltr">
         <span class="field-hint">هذا الرقم هو مفتاح دخول العيادة بعد التفعيل، فيجب أن يكون رقمها الفعلي.</span></label>
+      <label class="field"><span class="field-label">كلمة السر</span>
+        <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ حروف على الأقل">
+        <span class="field-hint">بها تدخل مع الرقم التسلسلي. ما تكونش رقم الجوال ولا رقم العيادة.</span></label>
+      <label class="field"><span class="field-label">تأكيد كلمة السر</span>
+        <input class="input" name="password2" type="password" required minlength="8" autocomplete="new-password"></label>
       <label class="field"><span class="field-label">البريد الإلكتروني</span>
         <input class="input input-ltr" name="email" type="email" placeholder="rima@smile-clinic.sa" required dir="ltr"></label>
       <div class="form-grid">
@@ -48,7 +53,7 @@ router.get('/', (req, res) => {
           <select class="input" name="vertical">${VERTICALS.map((v) => `<option value="${e(v.value)}">${e(v.label)}</option>`).join('')}</select></label>
       </div>
       <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px">تفعيل الحساب</button>
-      <div class="hint-box" style="margin-top:12px">الكود يُستخدم مرة واحدة ويرتبط برقم واتساب العيادة. بعد التفعيل تدخل بالرقم التسلسلي وهذا الرقم.</div>
+      <div class="hint-box" style="margin-top:12px">الكود يُستخدم مرة واحدة ويرتبط برقم واتساب العيادة. بعد التفعيل تدخل بالرقم التسلسلي وكلمة السر.</div>
     </form>`, 'فعّل حساب عيادتك', 'أدخل كود التفعيل الذي أرسله لك فريق بوت ستوديو، ثم رقم واتساب العيادة.'));
 });
 
@@ -70,6 +75,9 @@ router.post('/', redeemLimit, (req, res) => {
   const serial = String(req.body.serial || '').trim().toUpperCase();
   const fail = (message) => res.redirect('/activate?serial=' + encodeURIComponent(serial) + '&err=' + encodeURIComponent(message));
 
+  if (!String(req.body.password || '')) return fail('حدّد كلمة سر للحساب.');
+  if (String(req.body.password) !== String(req.body.password2 || '')) return fail('كلمة السر والتأكيد ما اتطابقوش.');
+
   let out;
   try {
     out = signup.provision(db, {
@@ -79,9 +87,11 @@ router.post('/', redeemLimit, (req, res) => {
       email: req.body.email,
       city: req.body.city,
       vertical: req.body.vertical,
+      password: req.body.password,
       source: 'activate',
     });
   } catch (err) {
+    if (err.code === 'password') return fail(err.message);
     if (FAIL_TEXT[err.code]) return fail(FAIL_TEXT[err.code]);
     return fail('تعذّر إنشاء الحساب: ' + err.message);
   }

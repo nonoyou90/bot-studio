@@ -32,6 +32,7 @@ function dateLabel(value) {
 
 const FAIL_TEXT = {
   name: 'اكتب اسم العيادة.',
+  password: '',
   phone: 'رقم واتساب العيادة ناقص. اكتبه مع مفتاح الدولة.',
   phone_taken: 'الرقم هذا مسجل لعيادة موجودة. سجّل الدخول من صفحة الدخول، أو استخدم رقم ثاني.',
   email: 'البريد الإلكتروني غير صالح.',
@@ -75,12 +76,20 @@ function page(opts) {
       <input class="input mono" name="phone" required maxlength="20" inputmode="tel" dir="ltr" value="${e(v.phone || '')}" placeholder="+966 55 612 3480">
     </label>
     <label class="mk-field">
+      <span>كلمة السر</span>
+      <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ حروف على الأقل">
+    </label>
+    <label class="mk-field">
+      <span>تأكيد كلمة السر</span>
+      <input class="input" name="password2" type="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <label class="mk-field">
       <span>البريد الإلكتروني</span>
       <input class="input mono" name="email" type="email" required dir="ltr" maxlength="120" value="${e(v.email || '')}" placeholder="rima@smile-clinic.sa">
     </label>
     <div class="mk-form-foot">
       <button class="btn" type="submit">افتح الحساب</button>
-      <span class="mk-note">التجربة ${e(arDigits(TRIAL_DAYS))} يوم، بدون بطاقة وبدون دفع من الموقع. رقم الواتساب هو مفتاح الدخول، فيكون رقم العيادة الفعلي.</span>
+      <span class="mk-note">التجربة ${e(arDigits(TRIAL_DAYS))} يوم، بدون بطاقة وبدون دفع من الموقع. رقم الواتساب يكون رقم العيادة الفعلي، والدخول بعد كده برقم العيادة وكلمة السر.</span>
     </div>
   </form>
   <p class="mk-note" style="margin-top:14px">عندك كود تفعيل من فريقنا؟ <a href="/activate">فعّل حسابك بالكود</a>.</p>
@@ -96,6 +105,12 @@ const signupLimit = security.limiter({ windowMs: 60 * 60 * 1000, max: 10 });
 router.post('/', signupLimit, (req, res) => {
   const body = req.body || {};
   const db = getDb();
+  if (!String(body.password || '')) {
+    return res.status(400).send(page({ error: 'حدّد كلمة سر للحساب: ٨ حروف على الأقل.', values: body }));
+  }
+  if (String(body.password || '') !== String(body.password2 || '')) {
+    return res.status(400).send(page({ error: 'كلمة السر والتأكيد ما اتطابقوش.', values: body }));
+  }
   let out;
   try {
     out = signup.provision(db, {
@@ -105,10 +120,11 @@ router.post('/', signupLimit, (req, res) => {
       email: body.email,
       city: body.city,
       vertical: body.vertical,
+      password: body.password,
       source: 'signup',
     });
   } catch (err) {
-    return res.status(400).send(page({ error: FAIL_TEXT[err.code] || 'تعذّر فتح الحساب: ' + err.message, values: body }));
+    return res.status(400).send(page({ error: (err.code === 'password' ? err.message : FAIL_TEXT[err.code]) || 'تعذّر فتح الحساب: ' + err.message, values: body }));
   }
 
   req.session.staffBusinessId = out.businessId;
@@ -134,7 +150,7 @@ router.get('/done', (req, res) => {
 <section class="mk-page-head">
   <span class="pill">تم</span>
   <h1>حساب ${e(biz.name)} جاهز</h1>
-  <p class="mk-lead">احفظ رقم الدخول هذا. تدخل به مع رقم واتساب العيادة <span class="mono" dir="ltr">${e(biz.whatsapp || '')}</span> من صفحة الدخول في أي وقت.</p>
+  <p class="mk-lead">احفظ رقم الدخول هذا. تدخل به مع كلمة السر اللي حددتها من <a href="/inbox/login">صفحة الدخول</a> في أي وقت.</p>
 </section>
 <section class="mk-section mk-form-wrap">
   <div class="hint-box" style="text-align:center">

@@ -72,6 +72,11 @@ function provision(db, opts) {
   const city = String(o.city || '').trim() || null;
   const vertical = VERTICALS.some((v) => v.value === o.vertical) ? o.vertical : 'clinic';
   const serialIn = String(o.serial || '').trim().toUpperCase();
+  const password = String(o.password || '');
+  if (password) {
+    const weak = require('./password').weak(password, { phone, serial: serialIn });
+    if (weak) throw fail('password', weak);
+  }
   const source = o.source === 'activate' ? 'activate' : 'signup';
   const today = nowParts('Asia/Riyadh').date;
 
@@ -109,8 +114,8 @@ function provision(db, opts) {
     db.prepare("INSERT INTO subscriptions (business_id, plan_key, status, trial_ends_at) VALUES (?, ?, 'trial', ?)")
       .run(businessId, plan.key, trialEndsAt);
     db.prepare("INSERT INTO channels (business_id, kind, status) VALUES (?, 'whatsapp', 'off')").run(businessId);
-    const contact = db.prepare("INSERT INTO staff_contacts (business_id, name, phone, role) VALUES (?, ?, ?, 'owner')")
-      .run(businessId, owner, phone);
+    const contact = db.prepare("INSERT INTO staff_contacts (business_id, name, phone, role, password_hash, password_set_at) VALUES (?, ?, ?, 'owner', ?, ?)")
+      .run(businessId, owner, phone, password ? require('./password').hash(password) : null, password ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null);
     for (let weekday = 0; weekday < 7; weekday++) {
       db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, ?, ?, ?)')
         .run(businessId, weekday, weekday === 5 ? 0 : 1, '09:00', weekday === 4 ? '18:00' : '21:00');
