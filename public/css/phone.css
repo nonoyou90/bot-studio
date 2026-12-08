@@ -317,6 +317,10 @@
   .field input, .field select, .field textarea, .input, select { font-size: 15px; }
 }
 @media (max-width: 760px) {
+  /* Two cards side by side on a phone leave each column too narrow to read, so
+     they stack at full width instead. The named variants set their columns on
+     the base rule, which outranks a plain .row2 here, so they are named too. */
+  .row2, .row2.side-300, .row2.side-340, .row2.side-360, .row2.split { grid-template-columns: minmax(0, 1fr); }
   input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
   .tabs a, .inbox-tabs a { min-height: 40px; display: inline-flex; align-items: center; }
   .btn-sm { min-height: 40px; }
