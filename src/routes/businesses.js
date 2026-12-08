@@ -147,6 +147,7 @@ router.get('/:id', (req, res) => {
   const reviews = db.prepare("SELECT * FROM review_requests WHERE business_id = ? AND status = 'pending' ORDER BY id DESC").all(id);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(id);
   const branchRows = branches.list(db, id);
+  const branchMode = branches.modeOf(db, id);
 
   const branchCard = `<section class="card">
     <div class="card-h"><h3>الفروع</h3><span class="sub">${e(String(branchRows.length))} ${branchRows.length === 1 ? 'فرع' : 'فروع'} · نفس الحساب</span></div>
@@ -157,6 +158,13 @@ router.get('/:id', (req, res) => {
         <a class="btn btn-sm btn-ghost" style="margin-inline-start:auto" href="/businesses/${b.id}">فتح</a>
       </div>`).join('')}</div>
     <div class="card-b">
+      <form method="post" action="/businesses/${id}/branches/mode" class="form-grid">
+        <label>طريقة استقبال الفروع<select name="mode">
+          <option value="separate"${branchMode === 'separate' ? ' selected' : ''}>كل فرع برقمه وصفحته</option>
+          <option value="one_number"${branchMode === 'one_number' ? ' selected' : ''}>رقم واحد، والبوت يسأل أي فرع أول</option>
+        </select></label>
+        <div class="btn-row"><button class="btn btn-ghost" type="submit">حفظ الطريقة</button></div>
+      </form>
       <form method="post" action="/businesses/${id}/branches" class="form-grid">
         <label>اسم الفرع<input class="in" name="name" required maxlength="80" placeholder="فرع العليا"></label>
         <label>المدينة<input class="in" name="city" maxlength="60" value="${e(biz.city || '')}"></label>
@@ -266,6 +274,19 @@ router.get('/:id', (req, res) => {
     owner: true,
     body,
   }));
+});
+
+router.post('/:id/branches/mode', (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const biz = platform.getBusiness(db, id);
+  if (!biz) return res.redirect('/businesses?err=' + encodeURIComponent('ما فيه منشأة بهذا الرقم.'));
+  const out = branches.setMode(db, id, req.body.mode);
+  if (!out.ok) return res.redirect(`/businesses/${id}?err=` + encodeURIComponent('ما قدرنا نحفظ الطريقة.'));
+  const said = out.mode === 'one_number'
+    ? 'تم: رقم واحد، والبوت بيسأل أي فرع قبل الخدمة.'
+    : 'تم: كل فرع برقمه وصفحته.';
+  return res.redirect(`/businesses/${id}?ok=` + encodeURIComponent(said));
 });
 
 /* -------------------------------- branches ------------------------------ */

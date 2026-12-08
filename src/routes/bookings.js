@@ -193,6 +193,21 @@ function clinicPicker(scope, path, extra) {
   </form>`;
 }
 
+// The account's own branches, for the clinic owner: the desk switches place
+// without leaving the list. Staff see only their branch, so no switch is drawn.
+function branchPicker(scope, path, extra) {
+  if (!scope || scope.isAdmin || scope.role !== 'owner') return '';
+  const list = scope.branches || [];
+  if (list.length < 2) return '';
+  const params = new URLSearchParams(extra || {});
+  return `<form class="sel" method="get" action="${e(path)}">
+    ${[...params.entries()].filter(([k, v]) => k !== 'clinic' && v).map(([k, v]) => `<input type="hidden" name="${e(k)}" value="${e(v)}">`).join('')}
+    <select name="clinic" onchange="this.form.submit()" aria-label="الفرع">
+      ${list.map((b) => `<option value="${b.id}"${scope.businessId === b.id ? ' selected' : ''}>${e(b.name)}</option>`).join('')}
+    </select>
+  </form>`;
+}
+
 function shellFor(req, scope, opts) {
   return shell({
     title: opts.title,
@@ -316,7 +331,7 @@ router.get('/', (req, res) => {
   res.send(shellFor(req, scope, {
     title: 'الحجوزات',
     subtitle: `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
-    actions: `${clinicPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">حجز متكرر</a>`,
+    actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">حجز متكرر</a>`,
     body,
   }));
 });

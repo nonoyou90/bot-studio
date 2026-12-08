@@ -110,3 +110,45 @@ test('فرع من غير اسم ما بيتعملش', () => {
   assert.equal(out.error, 'no_name');
   assert.equal(branches.list(db, biz).length, 1);
 });
+
+/* ------------------------------- the setting ---------------------------- */
+
+const bot = require('../src/lib/bot');
+
+test('طريقة الفروع بتتحفظ على حساب العيادة، والفرع بيقراها', () => {
+  const { db, biz } = fixture();
+  const branch = branches.create(db, biz, { name: 'فرع العليا' });
+  assert.equal(branches.modeOf(db, biz), 'separate');
+  assert.equal(branches.setMode(db, branch.id, 'one_number').ok, true);
+  assert.equal(branches.modeOf(db, biz), 'one_number');
+  assert.equal(branches.modeOf(db, branch.id), 'one_number');
+  assert.equal(branches.setMode(db, biz, 'nonsense').ok, false);
+  assert.equal(branches.modeOf(db, biz), 'one_number');
+});
+
+test('رقم واحد وفروع: البوت بيسأل أي فرع قبل الخدمة', () => {
+  const { db, biz } = fixture();
+  branches.create(db, biz, { name: 'فرع العليا', city: 'الرياض' });
+  branches.create(db, biz, { name: 'فرع النخيل', city: 'الرياض' });
+  branches.setMode(db, biz, 'one_number');
+  const sessionId = bot.createSession(db, biz);
+  const ask = bot.handleMessage(db, sessionId, 'أبغى أحجز تنظيف').replies.join('\n');
+  assert.match(ask, /أي فرع/);
+  assert.match(ask, /فرع العليا/);
+  assert.match(ask, /فرع النخيل/);
+  const next = bot.handleMessage(db, sessionId, '2').replies.join('\n');
+  assert.doesNotMatch(next, /أي فرع/);
+  // الخدمة اللي قالها قبل السؤال ما بتضيع
+  assert.match(next, /تنظيف الأسنان/);
+  const state = JSON.parse(db.prepare('SELECT state FROM chat_sessions WHERE id = ?').get(sessionId).state);
+  const branch = db.prepare("SELECT id FROM businesses WHERE name = 'فرع العليا'").get();
+  assert.equal(state.branchId, branch.id);
+});
+
+test('كل فرع برقمه: ما بيسألش عن الفرع', () => {
+  const { db, biz } = fixture();
+  branches.create(db, biz, { name: 'فرع العليا' });
+  const sessionId = bot.createSession(db, biz);
+  const reply = bot.handleMessage(db, sessionId, 'أبغى أحجز تنظيف').replies.join('\n');
+  assert.doesNotMatch(reply, /أي فرع/);
+});

@@ -111,4 +111,30 @@ function create(db, parentId, input) {
   return { ok: true, id, slug, serial, parentId: root };
 }
 
-module.exports = { row, rootOf, isMain, list, ids, inGroup, create, freeSlug, freeSerial };
+// How a clinic with branches answers the phone: every branch on its own number
+// and page (the default), or one number where the bot asks which branch first.
+const MODES = ['separate', 'one_number'];
+
+function modeOf(db, businessId) {
+  const root = rootOf(db, businessId);
+  if (!root) return 'separate';
+  const row = db.prepare('SELECT branch_mode FROM businesses WHERE id = ?').get(root);
+  return row && MODES.indexOf(row.branch_mode) !== -1 ? row.branch_mode : 'separate';
+}
+
+function setMode(db, businessId, mode) {
+  const root = rootOf(db, businessId);
+  if (!root) return { ok: false, error: 'no_business' };
+  if (MODES.indexOf(String(mode)) === -1) return { ok: false, error: 'bad_mode' };
+  db.prepare('UPDATE businesses SET branch_mode = ? WHERE id = ?').run(String(mode), root);
+  return { ok: true, mode: String(mode) };
+}
+
+// True only when the patient has to be asked: one number, and more than one place.
+function needsChoice(db, biz) {
+  if (!biz) return false;
+  if (modeOf(db, biz.id) !== 'one_number') return false;
+  return list(db, biz.id).length > 1;
+}
+
+module.exports = { row, rootOf, isMain, list, ids, inGroup, create, freeSlug, freeSerial, MODES, modeOf, setMode, needsChoice };

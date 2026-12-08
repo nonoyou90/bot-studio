@@ -832,6 +832,9 @@ function migrate(db) {
   // A branch is the same account in another place: its own address, phone,
   // doctors, hours and bookings. The row the others hang from carries NULL.
   add('businesses', 'parent_id', 'parent_id INTEGER');
+  // 'separate' (a number and a page per branch) or 'one_number' (the bot asks
+  // which branch before it asks for a service).
+  add('businesses', 'branch_mode', "branch_mode TEXT NOT NULL DEFAULT 'separate'");
   add('chat_sessions', 'status', "status TEXT NOT NULL DEFAULT 'open'");
   add('chat_sessions', 'handled_at', 'handled_at TEXT');
   add('chat_sessions', 'channel', "channel TEXT NOT NULL DEFAULT 'chat'");

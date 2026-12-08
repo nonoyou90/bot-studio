@@ -1,9 +1,10 @@
 'use strict';
 const plans = require('./plans');
+const branchesLib = require('./branches');
 const crm = require('./crm');
 const crypto = require('crypto');
 const {
-  normalizeArabic, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
+  normalizeArabic, normalizeDigits, nowParts, formatDateAr, formatTimeAr, parseDate, parseTime,
   toMinutes, AR_WEEKDAYS, weekdayOf, weekdayFromText,
 } = require('./time');
 const booking = require('./booking');
@@ -527,8 +528,56 @@ function handoff(db, biz, state, text, ctx, reason) {
   return [`أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال وبيكلمونك في أقرب وقت.\n${contactLine}`];
 }
 
+// One number for the whole clinic: the branch comes before the service, so the
+// doctor, the slot and the address all belong to the place the patient picked.
+function branchQuestion(db, biz, state, pending) {
+  const options = branchesLib.list(db, biz.id);
+  state.branchOptions = options.map((b) => b.id);
+  state.branchPending = pending || {};
+  state.step = 'branch';
+  const lines = options.map((b, i) => `${i + 1}) ${b.name}${b.city ? ' - ' + b.city : ''}`);
+  return [`أي فرع يناسبك؟\n${lines.join('\n')}`];
+}
+
+function branchStep(db, biz, state, rawText) {
+  const text = normalizeArabic(rawText);
+  const options = branchesLib.list(db, biz.id);
+  const digits = normalizeDigits(text).replace(/[^\d]/g, '');
+  const order = state.branchOptions && state.branchOptions.length ? state.branchOptions : options.map((b) => b.id);
+  let chosen = null;
+  if (digits) {
+    const want = Number(order[Number(digits) - 1]);
+    chosen = options.find((b) => b.id === want) || null;
+  }
+  if (!chosen) chosen = options.find((b) => b.name && text.includes(normalizeArabic(b.name))) || null;
+  if (!chosen) {
+    const lines = options.map((b, i) => `${i + 1}) ${b.name}`);
+    return [`ما وصلني الفرع. اكتب رقمه من القائمة:\n${lines.join('\n')}`];
+  }
+  state.branchId = chosen.id;
+  state.step = 'idle';
+  const pending = state.branchPending || {};
+  delete state.branchPending;
+  const branchRow = db.prepare('SELECT * FROM businesses WHERE id = ?').get(chosen.id);
+  const ctx = buildContext(db, branchRow);
+  // What the patient already said carries over by name: the same service and
+  // doctor exist in the branch as copies, with their own ids.
+  const svc = pending.serviceName ? ctx.services.find((s) => s.name === pending.serviceName) || null : null;
+  const doc = pending.doctorName ? ctx.doctors.find((d) => d.name === pending.doctorName) || null : null;
+  return startBooking(db, branchRow, state, ctx, svc, doc, pending.when || null);
+}
+
 function startBooking(db, biz, state, ctx, service, doctor, when) {
   const w = when || {};
+  // Ask which branch first, unless this is a reschedule of a booking that
+  // already has one.
+  if (!state.branchId && !(state.booking && state.booking.rescheduleOf) && branchesLib.needsChoice(db, biz)) {
+    return branchQuestion(db, biz, state, {
+      serviceName: service ? service.name : null,
+      doctorName: doctor ? doctor.name : null,
+      when: when || null,
+    });
+  }
   state.booking = {
     serviceId: service ? service.id : null,
     doctorId: doctor ? doctor.id : null,
@@ -1311,6 +1360,8 @@ function runStep(db, biz, state, rawText, ctx) {
   const text = normalizeArabic(rawText);
   const b = state.booking || {};
 
+  if (state.step === 'branch') return branchStep(db, biz, state, rawText);
+
   if (RE_RESET.test(text)) {
     state.step = 'idle';
     state.booking = {};
@@ -1636,6 +1687,13 @@ function handleMessage(db, sessionId, rawText) {
   state.sessionId = sessionId;
   if (session.customer_name) state.customer_name = session.customer_name;
   if (session.customer_phone) state.customer_phone = session.customer_phone;
+
+  // The patient picked a branch earlier in this thread: the rest of the
+  // conversation is that branch, if it still belongs to this account.
+  if (state.branchId && state.branchId !== biz.id && branchesLib.inGroup(db, biz.id, state.branchId)) {
+    const chosen = db.prepare('SELECT * FROM businesses WHERE id = ?').get(state.branchId);
+    if (chosen) biz = chosen;
+  }
 
   addMessage(db, sessionId, 'user', String(rawText).slice(0, 2000));
   const replies = respond(db, biz, state, String(rawText));
