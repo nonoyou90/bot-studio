@@ -500,7 +500,7 @@ function seriesCard(db, row) {
   if (visits.length < 2) return '';
   const open = visits.filter((v) => ['confirmed', 'pending'].includes(v.status));
   const rows = visits.map((v) => `<tr>
-    <td class="mono" dir="ltr">${e(String(v.start_at).slice(0, 16))}</td>
+    <td>${e(formatDateAr(String(v.start_at).slice(0, 10)))} · <span class="mono">${e(formatTimeAr(String(v.start_at).slice(11, 16)))}</span></td>
     <td>${v.status === 'cancelled' ? '<span class="chip err">ملغي</span>' : v.status === 'pending' ? '<span class="chip warn">معلّق</span>' : '<span class="chip ok">مؤكد</span>'}</td>
     <td><a href="/bookings/${e(String(v.id))}">فتح</a></td>
   </tr>`).join('');
