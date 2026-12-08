@@ -25,7 +25,7 @@ const KEY = 'kapso-project-key';
 const SECRET = 'kapso-webhook-secret';
 const KAPSO_BASE = 'https://api.kapso.ai/meta/whatsapp/v24.0';
 const PLATFORM = 'https://api.kapso.ai/platform/v1';
-const PHONE = '201036701884';
+const PHONE = '966501234567';
 
 function clinic(db, serial) {
   const id = db.prepare(

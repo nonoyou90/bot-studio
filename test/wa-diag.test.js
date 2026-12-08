@@ -47,7 +47,7 @@ test('a working number comes back with its real name, number and quality', async
 });
 
 test('131030: the number is not in the test recipient list', async () => {
-  const out = await diag.sendTest(row, '+20 103 670 1884', 'تجربة', {
+  const out = await diag.sendTest(row, '+966 50 123 4567', 'تجربة', {
     fetchImpl: answer(400, {
       error: {
         message: '(#131030) Recipient phone number not in allowed list',
@@ -65,7 +65,7 @@ test('131030: the number is not in the test recipient list', async () => {
   assert.equal(out.error.userMessage, 'أضف الرقم في قائمة المستقبلين في لوحة Meta.');
   assert.equal(out.error.trace, 'AbCdEf123');
   assert.ok(out.error.label.includes('قائمة المستقبلين'));
-  assert.equal(out.to, '201036701884');
+  assert.equal(out.to, '966501234567');
   assert.equal(out.messageId, null);
 });
 
@@ -83,7 +83,7 @@ test('190: an expired or wrong token says so, and names the fix', async () => {
 });
 
 test('131042: no payment method on the WhatsApp account', async () => {
-  const out = await diag.sendTest(row, '201036701884', 'تجربة', {
+  const out = await diag.sendTest(row, '966501234567', 'تجربة', {
     fetchImpl: answer(400, {
       error: {
         message: '(#131042) Business eligibility payment issue',
@@ -98,14 +98,14 @@ test('131042: no payment method on the WhatsApp account', async () => {
 });
 
 test('an accepted message returns Meta id, and its status can be read back', async () => {
-  const sent = await diag.sendTest(row, '201036701884', 'رسالة تجريبية', {
+  const sent = await diag.sendTest(row, '966501234567', 'رسالة تجريبية', {
     fetchImpl: answer(200, { messaging_product: 'whatsapp', messages: [{ id: 'wamid.HBgM123' }] }),
   });
   assert.equal(sent.ok, true);
   assert.equal(sent.messageId, 'wamid.HBgM123');
 
   const status = await diag.statusOf(row, sent.messageId, {
-    fetchImpl: answer(200, { status: 'delivered', to: '201036701884', recipient_id: '201036701884' }),
+    fetchImpl: answer(200, { status: 'delivered', to: '966501234567', recipient_id: '966501234567' }),
   });
   assert.equal(status.ok, true);
   assert.equal(status.deliveryStatus, 'delivered');
@@ -128,7 +128,7 @@ test('a status read that comes back failed carries the reason', async () => {
 
 test('the record keeps the code and the message, and never the token', async () => {
   const { db, id } = fixture();
-  const out = await diag.sendTest(row, '201036701884', 'تجربة', {
+  const out = await diag.sendTest(row, '966501234567', 'تجربة', {
     fetchImpl: answer(400, { error: { message: 'nope', code: 131030, error_user_msg: 'أضف الرقم' } }),
   });
   const detail = diag.record(db, id, out);
@@ -137,7 +137,7 @@ test('the record keeps the code and the message, and never the token', async () 
   assert.equal(saved.error_code, 131030);
   assert.equal(saved.http_status, 400);
   assert.equal(saved.error_message, 'أضف الرقم');
-  assert.equal(saved.recipient, '201036701884');
+  assert.equal(saved.recipient, '966501234567');
   const all = JSON.stringify(db.prepare('SELECT * FROM channel_events').all());
   assert.ok(!all.includes(TOKEN), 'the token must never be written to the record');
   assert.ok(saved.raw.includes('131030'));

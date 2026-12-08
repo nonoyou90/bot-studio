@@ -21,7 +21,7 @@ const PID = '110987654321';
 const KEY = 'kapso-project-key';
 const SECRET = 'kapso-webhook-secret';
 const PLATFORM = 'https://api.kapso.ai/platform/v1';
-const PHONE = '201036701884';
+const PHONE = '966501234567';
 
 function clinic(db, serial) {
   const id = db.prepare(

@@ -90,12 +90,12 @@ test('credentials saved from the form send without a connection check first', as
   assert.equal(view.sendable, true, 'a send only needs the number id and the token');
 
   const stub = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'أهلًا، موعدك بكرة الساعة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'أهلًا، موعدك بكرة الساعة ١٠', { fetchImpl: stub.fetchImpl });
   assert.equal(out.ok, true);
   assert.equal(out.messageId, 'wamid.OUT1');
   assert.equal(stub.calls.length, 1);
   const body = JSON.parse(stub.calls[0].init.body);
-  assert.equal(body.to, '201036701884');
+  assert.equal(body.to, '966501234567');
   assert.equal(body.text.body, 'أهلًا، موعدك بكرة الساعة ١٠');
 });
 
@@ -105,7 +105,7 @@ test('the guard still holds when the token was never saved', async () => {
   saveFromForm(db, biz, { access_token: '' });
 
   const stub = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl: stub.fetchImpl });
   assert.equal(out.ok, false);
   assert.equal(out.error, 'not_connected');
   assert.equal(out.reason, 'no_credentials');
@@ -122,7 +122,7 @@ test('a Graph rejection comes back as the code and the text Meta sent, not as "n
   saveFromForm(db, biz);
 
   const stub = failStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl: stub.fetchImpl });
   assert.equal(out.ok, false);
   assert.notEqual(out.error, 'not_connected');
   assert.equal(out.status, 400);
@@ -148,11 +148,11 @@ test('a staff reply records the wamid and the real status', async () => {
   const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
   saveFromForm(db, biz);
   const session = bot.createSession(db, biz);
-  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('201036701884', session);
+  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('966501234567', session);
 
   const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة ١٠', 'أم عبدالله');
   const stub = okStub(['wamid.STAFF1']);
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
   whatsapp.applyOutcome(db, reply.messageId, out);
 
   const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(reply.messageId);
@@ -167,11 +167,11 @@ test('a staff reply that Meta refused is marked failed with the code, never done
   const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
   saveFromForm(db, biz);
   const session = bot.createSession(db, biz);
-  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('201036701884', session);
+  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('966501234567', session);
 
   const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة ١٠', 'أم عبدالله');
   const stub = failStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
   whatsapp.applyOutcome(db, reply.messageId, out);
 
   const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(reply.messageId);
@@ -187,7 +187,7 @@ test('the bot\'s own replies carry what actually happened to them', async () => 
   saveFromForm(db, biz);
 
   const ok = okStub();
-  const first = await whatsapp.handleInbound(db, whatsapp.simulatePayload('1443554542181183', '201036701884', 'محمد', 'السلام عليكم'), { fetchImpl: ok.fetchImpl });
+  const first = await whatsapp.handleInbound(db, whatsapp.simulatePayload('1443554542181183', '966501234567', 'محمد', 'السلام عليكم'), { fetchImpl: ok.fetchImpl });
   assert.equal(first.handled[0].ok, true);
   const sent = db.prepare("SELECT * FROM chat_messages WHERE role = 'bot' ORDER BY id").all();
   assert.ok(sent.length >= 1);
@@ -201,7 +201,7 @@ test('the bot\'s own replies carry what actually happened to them', async () => 
   const biz2 = clinic(db2, 'عيادة النور', 'noor', 'BS-100002');
   saveFromForm(db2, biz2);
   const bad = failStub();
-  await whatsapp.handleInbound(db2, whatsapp.simulatePayload('1443554542181183', '201036701884', 'محمد', 'السلام عليكم'), { fetchImpl: bad.fetchImpl });
+  await whatsapp.handleInbound(db2, whatsapp.simulatePayload('1443554542181183', '966501234567', 'محمد', 'السلام عليكم'), { fetchImpl: bad.fetchImpl });
   const failed = db2.prepare("SELECT * FROM chat_messages WHERE role = 'bot' ORDER BY id").all();
   assert.ok(failed.length >= 1);
   for (const row of failed) {
@@ -215,7 +215,7 @@ test('a delivery receipt from Meta moves the message to delivered, and a failure
   const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
   saveFromForm(db, biz);
   const stub = okStub(['wamid.TRACK1']);
-  await whatsapp.handleInbound(db, whatsapp.simulatePayload('1443554542181183', '201036701884', 'محمد', 'السلام عليكم'), { fetchImpl: stub.fetchImpl });
+  await whatsapp.handleInbound(db, whatsapp.simulatePayload('1443554542181183', '966501234567', 'محمد', 'السلام عليكم'), { fetchImpl: stub.fetchImpl });
   const before = db.prepare("SELECT * FROM chat_messages WHERE wa_message_id = 'wamid.TRACK1'").get();
   assert.equal(before.status, 'sent');
 
@@ -237,7 +237,7 @@ test('the conversation knows a reply never left, so the page cannot say it is do
   const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
   saveFromForm(db, biz);
   const session = bot.createSession(db, biz);
-  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('201036701884', session);
+  db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('966501234567', session);
   bot.addMessage(db, session, 'user', 'السلام عليكم');
   const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة', 'أم عبدالله');
   whatsapp.applyOutcome(db, reply.messageId, { ok: false, error: 'Re-engagement message', status: 400, code: 131047 });
@@ -256,7 +256,7 @@ test('a message Meta accepted marks the line as connected, not just saved', asyn
   assert.equal(channels.list(db, biz).find((row) => row.kind === 'whatsapp').connected, false);
 
   const stub = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl: stub.fetchImpl });
   assert.equal(out.ok, true);
 
   const view = channels.list(db, biz).find((row) => row.kind === 'whatsapp');
@@ -278,7 +278,7 @@ function receipt(messageId, status, code) {
             id: messageId,
             status,
             timestamp: '1',
-            recipient_id: '201036701884',
+            recipient_id: '966501234567',
           }, code ? { errors: [{ code, title: 'Message failed', message: 'Message failed to send' }] } : {})],
         },
       }],

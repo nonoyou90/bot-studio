@@ -61,7 +61,7 @@ function okStub() {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ messaging_product: 'whatsapp', contacts: [{ wa_id: '201036701884' }], messages: [{ id: 'wamid.KAPSO1' }] }),
+      json: async () => ({ messaging_product: 'whatsapp', contacts: [{ wa_id: '966501234567' }], messages: [{ id: 'wamid.KAPSO1' }] }),
     };
   };
   fetchImpl.calls = calls;
@@ -74,7 +74,7 @@ test('a Kapso channel posts to the Kapso base with X-API-Key and the same Meta b
   kapso(db, biz);
   const fetchImpl = okStub();
 
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'أهلًا، موعدك بكرة', { fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'أهلًا، موعدك بكرة', { fetchImpl });
   assert.equal(out.ok, true);
   assert.equal(out.messageId, 'wamid.KAPSO1');
   assert.equal(fetchImpl.calls.length, 1);
@@ -84,7 +84,7 @@ test('a Kapso channel posts to the Kapso base with X-API-Key and the same Meta b
   assert.equal(call.init.headers.Authorization, undefined, 'no Bearer on the Kapso path');
   const body = JSON.parse(call.init.body);
   assert.equal(body.messaging_product, 'whatsapp');
-  assert.equal(body.to, '201036701884');
+  assert.equal(body.to, '966501234567');
   assert.equal(body.type, 'text');
   assert.equal(body.text.body, 'أهلًا، موعدك بكرة');
 });
@@ -94,7 +94,7 @@ test('a Meta channel still posts to graph.facebook.com with Bearer', async () =>
   const biz = clinic(db);
   meta(db, biz);
   const fetchImpl = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl });
   assert.equal(out.ok, true);
   const call = fetchImpl.calls[0];
   assert.match(call.url, /^https:\/\/graph\.facebook\.com\/v21\.0\/1443554542181183\/messages$/);
@@ -107,7 +107,7 @@ test('a custom API base wins over the provider default', async () => {
   const biz = clinic(db);
   kapso(db, biz, { api_base: 'https://proxy.example.com/meta/v24.0/' });
   const fetchImpl = okStub();
-  await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl });
+  await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl });
   assert.equal(fetchImpl.calls[0].url, 'https://proxy.example.com/meta/v24.0/' + PID + '/messages');
 });
 
@@ -118,7 +118,7 @@ test('a Kapso channel needs no WABA id to send', async () => {
   assert.equal(row.waba_id, null);
   assert.equal(row.sendable, true);
   const fetchImpl = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl });
   assert.equal(out.ok, true);
   assert.equal(fetchImpl.calls.length, 1);
 });
@@ -132,7 +132,7 @@ test('Kapso\'s 402 answer surfaces its text code instead of a blank failure', as
     status: 402,
     json: async () => ({ error: 'Project cannot be charged for Meta messaging fees', code: 'insufficient_credits' }),
   });
-  const out = await whatsapp.sendToCustomer(db, biz, '201036701884', 'رد', { fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'رد', { fetchImpl });
   assert.equal(out.ok, false);
   assert.equal(out.status, 402);
   assert.equal(out.codeText, 'insufficient_credits');
@@ -219,7 +219,7 @@ test('with the signature check off, a Meta-shaped POST is accepted', async () =>
     const res = await fetch(base, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-webhook-signature': 'nonsense' },
-      body: JSON.stringify(payload(PID, '201036701884', 'سلام عليكم')),
+      body: JSON.stringify(payload(PID, '966501234567', 'سلام عليكم')),
     });
     assert.equal(res.status, 200);
     const out = await res.json();
@@ -232,7 +232,7 @@ test('with the signature check on, Kapso\'s header decides: bad 403, good 200', 
     const biz = clinic(db, 'BS-100001');
     channelRow(db, biz);
     kapso(db, biz, { verify_signature: '1' });
-    const body = JSON.stringify(payload(PID, '201036701884', 'سلام عليكم'));
+    const body = JSON.stringify(payload(PID, '966501234567', 'سلام عليكم'));
 
     const bad = await fetch(base, {
       method: 'POST',

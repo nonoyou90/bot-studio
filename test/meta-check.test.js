@@ -241,9 +241,9 @@ test('the inbound line reads the newest hit, and names a number no clinic owns',
   const { db, id } = fixture();
   assert.equal(diag.lastHit(db, id), null);
 
-  diag.recordHit(db, { businessId: id, phoneNumberId: PID, from: '201036701884', name: 'محمد', body: 'السلام عليكم', outcome: 'received' });
+  diag.recordHit(db, { businessId: id, phoneNumberId: PID, from: '966501234567', name: 'محمد', body: 'السلام عليكم', outcome: 'received' });
   const hit = diag.lastHit(db, id);
-  assert.equal(hit.from_handle, '201036701884');
+  assert.equal(hit.from_handle, '966501234567');
   assert.equal(hit.outcome, 'received');
 
   diag.recordHit(db, { businessId: null, phoneNumberId: '999', from: '201000000000', outcome: 'unknown_number' });
@@ -315,7 +315,7 @@ async function withServer(fn) {
 
 test('a POST for a known number answers 200 and shows up as the last inbound', async () => {
   await withServer(async ({ db, businessId, base }) => {
-    const body = JSON.stringify(webhookPayload(PID, '201036701884', 'السلام عليكم'));
+    const body = JSON.stringify(webhookPayload(PID, '966501234567', 'السلام عليكم'));
     const signature = 'sha256=' + nodeCrypto.createHmac('sha256', 'app-secret-for-tests').update(body).digest('hex');
     const res = await fetch(base, {
       method: 'POST',
@@ -329,7 +329,7 @@ test('a POST for a known number answers 200 and shows up as the last inbound', a
 
     const hit = diag.lastHit(db, businessId);
     assert.equal(hit.outcome, 'received');
-    assert.equal(hit.from_handle, '201036701884');
+    assert.equal(hit.from_handle, '966501234567');
     assert.equal(hit.phone_number_id, PID);
     assert.match(hit.body, /السلام عليكم/);
   });
@@ -354,7 +354,7 @@ test('a POST with a bad signature is recorded as rejected', async () => {
     const res = await fetch(base, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-hub-signature-256': 'sha256=deadbeef' },
-      body: JSON.stringify(webhookPayload(PID, '201036701884', 'السلام عليكم')),
+      body: JSON.stringify(webhookPayload(PID, '966501234567', 'السلام عليكم')),
     });
     assert.equal(res.status, 403);
     assert.equal(diag.lastHit(db, businessId).outcome, 'bad_signature');
