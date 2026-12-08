@@ -52,20 +52,20 @@ function parse(text) {
 
 const FIELDS = {
   patients: {
-    label: 'المرضى',
+    label: 'المرضى', en: 'patients',
     columns: [
-      { key: 'name', label: 'الاسم', required: true, aliases: ['name', 'patient', 'patient name', 'الاسم', 'اسم المريض', 'اسم'] },
-      { key: 'phone', label: 'الجوال', required: true, aliases: ['phone', 'mobile', 'phone number', 'الجوال', 'رقم الجوال', 'الهاتف', 'الموبايل', 'تليفون'] },
-      { key: 'birth_date', label: 'تاريخ الميلاد (اختياري)', aliases: ['birth_date', 'birthdate', 'dob', 'date of birth', 'تاريخ الميلاد', 'الميلاد'] },
-      { key: 'notes', label: 'ملاحظات (اختياري)', aliases: ['notes', 'note', 'comment', 'ملاحظات', 'ملاحظة', 'تعليق'] },
+      { key: 'name', label: 'الاسم', en: 'Name', required: true, aliases: ['name', 'patient', 'patient name', 'الاسم', 'اسم المريض', 'اسم'] },
+      { key: 'phone', label: 'الجوال', en: 'Mobile', required: true, aliases: ['phone', 'mobile', 'phone number', 'الجوال', 'رقم الجوال', 'الهاتف', 'الموبايل', 'تليفون'] },
+      { key: 'birth_date', label: 'تاريخ الميلاد (اختياري)', en: 'Birth date (optional)', aliases: ['birth_date', 'birthdate', 'dob', 'date of birth', 'تاريخ الميلاد', 'الميلاد'] },
+      { key: 'notes', label: 'ملاحظات (اختياري)', en: 'Notes (optional)', aliases: ['notes', 'note', 'comment', 'ملاحظات', 'ملاحظة', 'تعليق'] },
     ],
   },
   services: {
-    label: 'الخدمات',
+    label: 'الخدمات', en: 'services',
     columns: [
-      { key: 'name', label: 'الخدمة', required: true, aliases: ['service', 'service name', 'name', 'الخدمة', 'اسم الخدمة', 'اسم'] },
-      { key: 'price', label: 'السعر', required: true, aliases: ['price', 'amount', 'السعر', 'سعر', 'القيمة'] },
-      { key: 'duration_minutes', label: 'المدة بالدقايق (اختياري)', aliases: ['duration', 'duration_minutes', 'minutes', 'المدة', 'مدة', 'الدقايق'] },
+      { key: 'name', label: 'الخدمة', en: 'Service', required: true, aliases: ['service', 'service name', 'name', 'الخدمة', 'اسم الخدمة', 'اسم'] },
+      { key: 'price', label: 'السعر', en: 'Price', required: true, aliases: ['price', 'amount', 'السعر', 'سعر', 'القيمة'] },
+      { key: 'duration_minutes', label: 'المدة بالدقايق (اختياري)', en: 'Duration in minutes (optional)', aliases: ['duration', 'duration_minutes', 'minutes', 'المدة', 'مدة', 'الدقايق'] },
     ],
   },
 };
@@ -94,14 +94,14 @@ function mapColumns(kind, headerCells) {
 // converted with it before it is stored, so a reminder dials something that
 // works and the same patient cannot exist twice under two forms.
 const COUNTRIES = {
-  SA: { code: '966', label: 'السعودية' },
-  EG: { code: '20', label: 'مصر' },
-  AE: { code: '971', label: 'الإمارات' },
-  KW: { code: '965', label: 'الكويت' },
-  QA: { code: '974', label: 'قطر' },
-  BH: { code: '973', label: 'البحرين' },
-  OM: { code: '968', label: 'عمان' },
-  JO: { code: '962', label: 'الأردن' },
+  SA: { code: '966', label: 'السعودية', en: 'Saudi Arabia' },
+  EG: { code: '20', label: 'مصر', en: 'Egypt' },
+  AE: { code: '971', label: 'الإمارات', en: 'United Arab Emirates' },
+  KW: { code: '965', label: 'الكويت', en: 'Kuwait' },
+  QA: { code: '974', label: 'قطر', en: 'Qatar' },
+  BH: { code: '973', label: 'البحرين', en: 'Bahrain' },
+  OM: { code: '968', label: 'عمان', en: 'Oman' },
+  JO: { code: '962', label: 'الأردن', en: 'Jordan' },
 };
 
 // What a local number of a known country looks like: length and first digits.
