@@ -570,6 +570,11 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   color: inherit; text-decoration: none;
 }
 .day-row:first-child { border-top: 0; }
+/* the week strip sits in a 340px column: the two time fields share what is left
+   instead of pushing the second one outside the card */
+.sidecards .day-row { min-width: 0; }
+.sidecards .day-row .rng { min-width: 0; }
+.sidecards .day-row .rng .in.time { width: auto; flex: 1 1 0; min-width: 64px; }
 .day-row:hover { text-decoration: none; background: var(--surface-2); }
 .day-when { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .day-when b { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
