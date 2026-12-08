@@ -46,8 +46,15 @@ function bannerFor(state) {
     return `<div class="flash flash-err">الفاتورة متأخرة. الردود شغالة في فترة السماح لحد ${e(stamp(state.graceUntil))}، وبعدها تتوقف.</div>`;
   }
   if (state.over.length) {
-    const names = state.over.map((key) => plans.LIMIT_LABEL[key] || key).join('، ');
-    return `<div class="flash flash-err">تجاوزت الخطة في: ${e(names)}. لازم ترقية الخطة، والردود تتوقف إذا تجاوزت المحادثات.</div>`;
+    // Each over-limit says how far over it is. A banner that names a limit the
+    // cards do not show ("حسابات الفريق") reads as a bug, not a warning.
+    const names = state.over.map((key) => {
+      const label = plans.LIMIT_LABEL[key] || key;
+      const used = state.used[key];
+      const cap = state.limits[key];
+      return used == null || cap == null ? label : label + ' ' + used + ' من ' + cap;
+    }).join('، ');
+    return `<div class="flash flash-err">تجاوزت حدود الخطة: ${e(names)}. لازم ترقية الخطة، والردود تتوقف إذا تجاوزت المحادثات.</div>`;
   }
   if (state.status === 'trial') {
     return `<div class="flash flash-ok">تجربة مجانية — باقي ${e(String(state.trialDaysLeft))} يوم، بدون بطاقة. الحدود أثناء التجربة: ${e(String(state.limits.conversations))} محادثة و${e(String(state.limits.channels))} قناة.</div>`;
@@ -181,6 +188,7 @@ router.get('/', (req, res) => {
       { label: 'الحالة', value: state.label },
       { label: 'المحادثات', value: String(state.used.conversations) + ' من ' + String(state.limits.conversations) },
       { label: 'القنوات', value: String(state.used.channels) + ' من ' + String(state.limits.channels) },
+      { label: 'الفريق', value: String(state.used.staff) + ' من ' + String(state.limits.staff) },
     ])}
     ${cols(
       `${card({
@@ -372,7 +380,7 @@ router.get('/invoice/:id', (req, res) => {
   <table>
     <thead><tr><th>البيان</th><th>الفترة</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th></tr></thead>
     <tbody><tr>
-      <td>اشتراك ${e(plan.name)} — شهري</td>
+      <td>اشتراك الخطة ${e(plan.name)} — شهري</td>
       <td class="mono">${e(doc.period)}</td>
       <td class="mono">${e(sar(doc.split.net))}</td>
       <td class="mono">${e(sar(doc.split.vat))}</td>
