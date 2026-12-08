@@ -1,0 +1,30 @@
+# Public demo blueprint for Render.
+#
+# Free web service, no card. It spins down after 15 minutes without traffic and
+# takes about a minute to wake, and its filesystem is ephemeral — which is what
+# makes the demo self-healing: every boot re-seeds the same clinic.
+#
+# See docs/DEMO.md for the options and what is still needed.
+
+services:
+  - type: web
+    name: bot-studio-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci
+    startCommand: node seed.js --if-empty && node scripts/demo-logins.js && node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Public on purpose: this is the demo console password, on a seeded fake
+      # clinic. It is not any of the owner's own credentials.
+      - key: ADMIN_PASSWORD
+        value: DemoConsole2026
+      # The service's own https URL, so webhook URLs and links are absolute.
+      - key: PUBLIC_BASE
+        sync: false
