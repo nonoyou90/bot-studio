@@ -11,6 +11,7 @@ const reports = require('../lib/reports');
 const reporting = require('../lib/reporting');
 const { addDays } = require('../lib/time');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
 const automations = require('../lib/automations');
@@ -32,7 +33,7 @@ function rangeOf(req) {
   return from <= to ? { from, to } : { from: to, to: from };
 }
 
-function lineChart(days) {
+function lineChart(days, T = (x) => x) {
   const w = 760;
   const h = 210;
   const pad = 34;
@@ -48,7 +49,7 @@ function lineChart(days) {
     .map((p) => `<text x="${p.x.toFixed(1)}" y="${h - 12}" font-size="10" fill="#8a90a2" text-anchor="middle">${e(p.date.slice(5))}</text>`)
     .join('');
   const dots = points.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.6" fill="#0f766e"><title>${e(p.date)}: ${e(String(p.value))}</title></circle>`).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="المحادثات اليومية">
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="${e(T('المحادثات اليومية'))}">
     <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#e3e6ee"/>
     <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#e3e6ee"/>
     <text x="${pad - 6}" y="${pad + 4}" font-size="10" fill="#8a90a2" text-anchor="end">${e(String(max))}</text>
@@ -58,7 +59,7 @@ function lineChart(days) {
   </svg>`;
 }
 
-function hourChart(hours) {
+function hourChart(hours, T = (x) => x) {
   const w = 760;
   const h = 190;
   const gap = 28;
@@ -70,11 +71,11 @@ function hourChart(hours) {
     return `<rect x="${x.toFixed(1)}" y="${(h - gap - barH).toFixed(1)}" width="${(barW - 3).toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${count ? '#0f766e' : '#e9ecf3'}"><title>${pad(hour)}:00 — ${e(String(count))}</title></rect>
       ${hour % 3 === 0 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" font-size="9" fill="#8a90a2" text-anchor="middle">${pad(hour)}</text>` : ''}`;
   }).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="أكثر الساعات">${bars}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="${e(T('أكثر الساعات'))}">${bars}</svg>`;
 }
 
-function serviceChart(items) {
-  if (!items.length) return '<div class="empty">ما فيه حجوزات في هذي الفترة.</div>';
+function serviceChart(items, T = (x) => x) {
+  if (!items.length) return '<div class="empty">' + e(T('ما فيه حجوزات في هذي الفترة.')) + '</div>';
   const max = Math.max(1, ...items.map((i) => i.count));
   const rows = items.map((item) => `<div class="hbar-row">
     <span class="hbar-label">${e(item.name)}</span>
@@ -84,24 +85,24 @@ function serviceChart(items) {
   return `<div class="hbars">${rows}</div>`;
 }
 
-function reportTabs(scope, range, active) {
+function reportTabs(scope, range, active, T = (x) => x) {
   const url = (tab) => pages.link('/reports', scope, { from: range.from, to: range.to, tab });
   return [
-    { label: 'الأرقام', href: url(''), active: active === 'reports' },
-    { label: 'المحادثات', href: url('chats'), active: active === 'chats' },
-    { label: 'القرارات', href: url('decisions'), active: active === 'decisions' },
-    { label: 'المنقطعين', href: pages.link('/reports', scope, { tab: 'lapsed' }), active: active === 'lapsed' },
+    { label: T('الأرقام'), href: url(''), active: active === 'reports' },
+    { label: T('المحادثات'), href: url('chats'), active: active === 'chats' },
+    { label: T('القرارات'), href: url('decisions'), active: active === 'decisions' },
+    { label: T('المنقطعين'), href: pages.link('/reports', scope, { tab: 'lapsed' }), active: active === 'lapsed' },
   ];
 }
 
-function rangeForm(scope, range) {
+function rangeForm(scope, range, T = (x) => x) {
   return `<form class="inbox-filters" method="get" action="/reports">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field('من', dateAr('from', range.from))}
-    ${field('إلى', dateAr('to', range.to))}
+    ${field(T('من'), dateAr('from', range.from))}
+    ${field(T('إلى'), dateAr('to', range.to))}
     <div class="filter-actions">
-      <button class="btn btn-sm" type="submit">اعرض</button>
-      <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">تصدير CSV</a>
+      <button class="btn btn-sm" type="submit">${e(T('اعرض'))}</button>
+      <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">${e(T('تصدير CSV'))}</a>
     </div>
   </form>`;
 }
@@ -120,12 +121,12 @@ function numTile(label, value, note, extra) {
   </div>`;
 }
 
-function barsOf(items, opts) {
+function barsOf(items, opts, T = (x) => x) {
   const options = opts || {};
-  if (!items.length) return '<div class="empty">ما فيه حجوزات في هذي الفترة.</div>';
+  if (!items.length) return '<div class="empty">' + e(T('ما فيه حجوزات في هذي الفترة.')) + '</div>';
   const max = Math.max(1, ...items.map((item) => item.count));
   return `<div class="hbars">${items.map((item) => `<div class="hbar-row">
-    <span class="hbar-label">${e(item.label)}</span>
+    <span class="hbar-label">${e(T(item.label))}</span>
     <span class="hbar-track"><span class="hbar-fill" style="width:${Math.round((item.count / max) * 100)}%"></span></span>
     <span class="mono hbar-value" dir="ltr">${e(String(item.count))}</span>
   </div>`).join('')}</div>${options.caption ? `<p class="muted">${e(options.caption)}</p>` : ''}`;
@@ -140,17 +141,17 @@ function presetLink(scope, range, days) {
   return pages.link('/reports', scope, { from, to });
 }
 
-function numbersBoard(numbers, biz, scope, range) {
+function numbersBoard(numbers, biz, scope, range, T = (x) => x) {
   const currency = (biz && biz.currency) || 'SAR';
   const money = (value) => Number(value || 0).toLocaleString('en-US') + ' ' + currency;
   const notes = numbers.notes;
   const kpi = numbers.kpi;
 
   const tiles = [
-    numTile('حجوزات الفترة', kpi.bookings, notes.bookings),
-    numTile('عدم الحضور', kpi.noShow, notes.noShow, kpi.noShowRate + '%'),
-    numTile('الإلغاء', kpi.canceled, notes.canceled, kpi.cancelRate + '%'),
-    numTile('مرضى جدد', kpi.newPatients, notes.newPatients),
+    numTile(T('حجوزات الفترة'), kpi.bookings, T(notes.bookings)),
+    numTile(T('عدم الحضور'), kpi.noShow, T(notes.noShow), kpi.noShowRate + '%'),
+    numTile(T('الإلغاء'), kpi.canceled, T(notes.canceled), kpi.cancelRate + '%'),
+    numTile(T('مرضى جدد'), kpi.newPatients, T(notes.newPatients)),
   ].join('');
 
   const hours = numbers.hours
@@ -173,40 +174,40 @@ function numbersBoard(numbers, biz, scope, range) {
       <td class="mono" dir="ltr">${e(String(row.bookings))}</td>
       <td class="mono" dir="ltr">${e(String(row.noShows))}</td>
       <td class="mono" dir="ltr">${e(row.noShowRate + '%')}</td>
-      <td class="mono" dir="ltr">${e(row.avgLeadDays == null ? '—' : row.avgLeadDays + ' يوم')}</td>
+      <td class="mono" dir="ltr">${e(row.avgLeadDays == null ? '—' : T('{n} يوم').replace('{n}', String(row.avgLeadDays)))}</td>
     </tr>`).join('');
 
   return `<section class="card numbers-board" style="margin-bottom:var(--s4)">
     <div class="card-h">
-      <h3>أرقام الفترة</h3>
-      <span class="sub"><bdi dir="ltr">${e(range.from)}</bdi> إلى <bdi dir="ltr">${e(range.to)}</bdi> · بتوقيت العيادة</span>
+      <h3>${e(T('أرقام الفترة'))}</h3>
+      <span class="sub"><bdi dir="ltr">${e(range.from)}</bdi> ${e(T('إلى'))} <bdi dir="ltr">${e(range.to)}</bdi> · ${e(T('بتوقيت العيادة'))}</span>
       <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">
-        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'week'))}">هذا الأسبوع</a>
-        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'month'))}">هذا الشهر</a>
-        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'days30'))}">آخر ٣٠ يوم</a>
-        <button class="btn btn-sm" type="button" onclick="window.print()">طباعة / حفظ PDF</button>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'week'))}">${e(T('هذا الأسبوع'))}</a>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'month'))}">${e(T('هذا الشهر'))}</a>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'days30'))}">${e(T('آخر ٣٠ يوم'))}</a>
+        <button class="btn btn-sm" type="button" onclick="window.print()">${e(T('طباعة / حفظ PDF'))}</button>
       </span>
     </div>
     <div class="card-b">
       <div class="num-grid">${tiles}</div>
       <div class="num-cols">
         <div>
-          <h4 class="num-h">أكثر الساعات حجزاً</h4>
-          ${barsOf(hours)}
-          <p class="num-note">${e(notes.hours)}</p>
+          <h4 class="num-h">${e(T('أكثر الساعات حجزاً'))}</h4>
+          ${barsOf(hours, {}, T)}
+          <p class="num-note">${e(T(notes.hours))}</p>
         </div>
         <div>
-          <h4 class="num-h">أكثر الأيام حجزاً</h4>
-          ${barsOf(days)}
-          <p class="num-note">${e(notes.weekdays)}</p>
+          <h4 class="num-h">${e(T('أكثر الأيام حجزاً'))}</h4>
+          ${barsOf(days, {}, T)}
+          <p class="num-note">${e(T(notes.weekdays))}</p>
         </div>
       </div>
-      <h4 class="num-h">الخدمات</h4>
-      ${table(['الخدمة', 'حجوزات', 'الإيراد'], serviceRows ? [serviceRows] : [], 'ما فيه حجوزات في هذي الفترة.')}
-      <p class="num-note">${e(notes.services)}</p>
-      <h4 class="num-h">طبيب بطبيب</h4>
-      ${table(['الطبيب', 'حجوزات', 'لم يحضر', 'نسبة عدم الحضور', 'متوسط المدة قبل الموعد'], doctorRows ? [doctorRows] : [], 'ما فيه حجوزات في هذي الفترة.')}
-      <p class="num-note">${e(notes.doctors)}</p>
+      <h4 class="num-h">${e(T('الخدمات'))}</h4>
+      ${table([T('الخدمة'), T('حجوزات'), T('الإيراد')], serviceRows ? [serviceRows] : [], T('ما فيه حجوزات في هذي الفترة.'))}
+      <p class="num-note">${e(T(notes.services))}</p>
+      <h4 class="num-h">${e(T('طبيب بطبيب'))}</h4>
+      ${table([T('الطبيب'), T('حجوزات'), T('لم يحضر'), T('نسبة عدم الحضور'), T('متوسط المدة قبل الموعد')], doctorRows ? [doctorRows] : [], T('ما فيه حجوزات في هذي الفترة.'))}
+      <p class="num-note">${e(T(notes.doctors))}</p>
     </div>
   </section>`;
 }
@@ -506,6 +507,8 @@ router.get('/', (req, res) => {
   if (!scope) return res.redirect('/inbox/login');
   const range = rangeOf(req);
   const tab = String(req.query.tab || '');
+  const lang = i18n.langOf(req);
+  const T = (text) => i18n.t(lang, text);
 
   // Owner level: every clinic, busiest first.
   if (scope.isAdmin && !req.query.clinic) {
@@ -572,7 +575,7 @@ router.get('/', (req, res) => {
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
 
   const thinNote = report.thin
-    ? `<div class="flash flash-warn">البيانات قليلة في هذي الفترة (${e(String(report.conversations))} محادثة، ${e(String(report.bookings.confirmed))} حجز مؤكد). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.</div>`
+    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز مؤكد). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', String(report.conversations)).replace('{b}', String(report.bookings.confirmed)))}</div>`
     : '';
 
   const shown = metrics.display(report);
@@ -582,7 +585,7 @@ router.get('/', (req, res) => {
     const options = opts || {};
     return kpi({
       label,
-      unit: options.unit || metrics.UNITS[key],
+      unit: options.unit || T(metrics.UNITS[key]),
       value: shown[key],
       liveKey: key,
       delta: shown[key + '_delta'],
@@ -604,13 +607,13 @@ router.get('/', (req, res) => {
   };
 
   const oneLook = band([
-    ['chat_bookings', 'حجوزات من المحادثة'],
-    ['recovered_value', 'قيمة المواعيد اللي رجعت'],
-    ['conversion', 'استفسارات تحولت لحجز'],
-    ['conversations', 'المحادثات'],
+    ['chat_bookings', T('حجوزات من المحادثة')],
+    ['recovered_value', T('قيمة المواعيد اللي رجعت')],
+    ['conversion', T('استفسارات تحولت لحجز')],
+    ['conversations', T('المحادثات')],
   ].map((pair) => ({
     label: pair[1],
-    unit: metrics.UNITS[pair[0]],
+    unit: T(metrics.UNITS[pair[0]]),
     value: shown[pair[0]],
     liveKey: pair[0],
     delta: shown[pair[0] + '_delta'],
@@ -625,63 +628,64 @@ router.get('/', (req, res) => {
 
   const running = panel({
     key: 'ops',
-    title: 'التشغيل اليومي',
-    summary: 'محادثات ' + k.conversations + ' · أول رد ' + shown.first_reply + ' د',
+    title: T('التشغيل اليومي'),
+    summary: T('محادثات {n} · أول رد {m} د').replace('{n}', String(k.conversations)).replace('{m}', String(shown.first_reply)),
     body: `<div class="grid-3">
-      ${kpiCard('conversations', 'المحادثات', { hint: report.from + ' → ' + report.to })}
-      ${kpiCard('first_reply', 'متوسط أول رد', { hint: 'دقائق · على ' + String(k.conversations) + ' محادثة' })}
-      ${kpiCard('needed_human', 'احتاجت موظف', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.needed_human, k.conversations) })}
-      ${kpiCard('bot_closed', 'قفلها البوت', { hint: 'من ' + String(k.conversations) + ' محادثة · ' + pctOf(k.bot_closed, k.conversations) })}
-      ${kpiCard('confirmed', 'حجوزات مؤكدة', { hint: 'من ' + String(k.booked) + ' حجز · ' + pctOf(k.confirmed, k.booked) })}
-      ${kpiCard('canceled_total', 'ملغاة أو غياب', { hint: 'من ' + String(k.booked) + ' حجز · ' + pctOf(k.canceled_total, k.booked) })}
+      ${kpiCard('conversations', T('المحادثات'), { hint: report.from + ' → ' + report.to })}
+      ${kpiCard('first_reply', T('متوسط أول رد'), { hint: T('{n} دقائق · على {m} محادثة').replace('{n}', String(shown.first_reply)).replace('{m}', String(k.conversations)) })}
+      ${kpiCard('needed_human', T('احتاجت موظف'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.needed_human)).replace('{m}', String(k.conversations)).replace('{p}', pctOf(k.needed_human, k.conversations)) })}
+      ${kpiCard('bot_closed', T('قفلها البوت'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.bot_closed)).replace('{m}', String(k.conversations)).replace('{p}', pctOf(k.bot_closed, k.conversations)) })}
+      ${kpiCard('confirmed', T('حجوزات مؤكدة'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.confirmed)).replace('{m}', String(k.booked)).replace('{p}', pctOf(k.confirmed, k.booked)) })}
+      ${kpiCard('canceled_total', T('ملغاة أو غياب'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.canceled_total)).replace('{m}', String(k.booked)).replace('{p}', pctOf(k.canceled_total, k.booked)) })}
     </div>`,
   });
 
   const daysCard = card({
-    title: 'المحادثات يوم بيوم',
-    desc: 'عدد المحادثات الجديدة اللي بدأت في كل يوم.',
-    body: lineChart(report.days),
+    title: T('المحادثات يوم بيوم'),
+    desc: T('عدد المحادثات الجديدة اللي بدأت في كل يوم.'),
+    body: lineChart(report.days, T),
   });
 
   const services = (report.topServices || []).slice(0, 5);
   const servicesCard = card({
-    title: 'أكثر الخدمات',
-    desc: 'من الحجوزات المؤكدة في الفترة.',
+    title: T('أكثر الخدمات'),
+    desc: T('من الحجوزات المؤكدة في الفترة.'),
     actions: report.topServices.length > 5
-      ? `<span class="muted">أعلى ٥ من ${e(String(report.topServices.length))}</span>` : '',
-    body: serviceChart(services),
+      ? `<span class="muted">${e(T('أعلى ٥ من {n}').replace('{n}', String(report.topServices.length)))}</span>` : '',
+    body: serviceChart(services, T),
   });
 
   const hoursPanel = panel({
     key: 'hours',
-    title: 'أكثر الساعات',
-    summary: 'أعلى ساعة: ' + pad(topHour) + ':00',
-    body: `<p class="muted">الساعات اللي تجيك فيها رسائل العملاء (بتوقيت العيادة).</p>${hourChart(report.hours)}`,
+    title: T('أكثر الساعات'),
+    summary: T('أعلى ساعة: {t}').replace('{t}', pad(topHour) + ':00'),
+    body: `<p class="muted">${e(T('الساعات اللي تجيك فيها رسائل العملاء (بتوقيت العيادة).'))}</p>${hourChart(report.hours, T)}`,
   });
 
   const channelsPanel = panel({
     key: 'channels',
-    title: 'القنوات',
+    title: T('القنوات'),
     summary: topChannel
-      ? reports.CHANNEL_LABEL[topChannel.channel] + ' · ' + String(topChannel.count) + ' محادثة'
-      : 'ما فيه محادثات في الفترة',
-    body: table(['القناة', 'المحادثات'], report.channels.map((row) => `<tr>
-        <td>${e(reports.CHANNEL_LABEL[row.channel] || row.channel)}</td>
+      ? T(reports.CHANNEL_LABEL[topChannel.channel]) + ' · ' + T('{n} محادثة').replace('{n}', String(topChannel.count))
+      : T('ما فيه محادثات في الفترة'),
+    body: table([T('القناة'), T('المحادثات')], report.channels.map((row) => `<tr>
+        <td>${e(T(reports.CHANNEL_LABEL[row.channel] || row.channel))}</td>
         <td class="mono">${e(String(row.count))}</td>
-      </tr>`), 'ما فيه محادثات.'),
+      </tr>`), T('ما فيه محادثات.')),
   });
 
   res.send(shell({
-    title: 'التقارير',
+    title: T('التقارير'),
     subtitle: biz ? biz.name : '',
     active: 'reports',
+    lang,
     nav: pages.nav(scope, 'reports'),
-    tabs: reportTabs(scope, range, tab === 'chats' ? 'chats' : 'reports'),
+    tabs: reportTabs(scope, range, tab === 'chats' ? 'chats' : 'reports', T),
     userName: scope.name,
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
-    ${rangeForm(scope, range)}
+    ${rangeForm(scope, range, T)}
     ${thinNote}
     ${tab === 'chats'
       ? `${oneLook}
@@ -692,7 +696,7 @@ router.get('/', (req, res) => {
       `${servicesCard}
       ${running}`
     )}`
-      : numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range)}`
+      : numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range, T)}`
 ,
   }));
 });
