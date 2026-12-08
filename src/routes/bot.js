@@ -81,7 +81,7 @@ function overviewTab(db, scope, cfg, T, lang) {
   const knowsBody = `<ul class="bot-list">
     <li><strong>${e(T('الخدمات والأسعار:'))}</strong> ${services.length ? services.slice(0, 6).map((s) => e(s.name)).join(' · ') : e(T('ما فيه'))}</li>
     <li><strong>${e(T('الدكاترة:'))}</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : e(T('ما فيه'))}</li>
-    <li><strong>${e(T('الدوام:'))}</strong> ${hours.length ? hours.map((h) => e(h.day + ' ' + h.open + '-' + h.close)).join(' · ') : e(T('غير مسجّل'))}</li>
+    <li><strong>${e(T('الدوام:'))}</strong> ${hours.length ? hours.map((h) => e(T(h.day) + ' ' + (lang === 'en' ? i18n.timeEn(h.open) + ' - ' + i18n.timeEn(h.close) : h.open + '-' + h.close))).join(' · ') : e(T('غير مسجّل'))}</li>
     <li><strong>${e(T('قواعد المعرفة المربوطة:'))}</strong> ${kb.linkedBases ? e(T('{n} قاعدة ({m} معلومة)').replace('{n}', String(kb.linkedBases)).replace('{m}', String(kb.linkedEntries))) : e(T('ما فيه'))}</li>
     <li><strong>${e(T('ملاحظات العيادة:'))}</strong> ${cfg.notes ? e(cfg.notes.slice(0, 120)) + (cfg.notes.length > 120 ? '…' : '') : e(T('ما فيه'))}</li>
   </ul>
@@ -261,10 +261,10 @@ function styleTab(db, scope, cfg, T) {
   </form>`;
 }
 
-function settingsTab(db, scope, cfg, T) {
+function settingsTab(db, scope, cfg, T, lang) {
   const hours = tools.weeklyHours(db, scope.businessId);
   const hoursText = hours.length
-    ? '<div class="bot-hours">' + hours.map((h) => `<div class="panel-row"><b>${e(h.day)}</b><span class="v"><bdi>${e(formatTimeAr(h.open))}</bdi> - <bdi>${e(formatTimeAr(h.close))}</bdi></span></div>`).join('') + '</div>'
+    ? '<div class="bot-hours">' + hours.map((h) => `<div class="panel-row"><b>${e(T(h.day))}</b><span class="v"><bdi>${e(lang === 'en' ? i18n.timeEn(h.open) : formatTimeAr(h.open))}</bdi> - <bdi>${e(lang === 'en' ? i18n.timeEn(h.close) : formatTimeAr(h.close))}</bdi></span></div>`).join('') + '</div>'
     : '<div class="empty">' + e(T('ما فيه دوام مسجّل. أضفه من بوابة العميل.')) + '</div>';
 
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
@@ -293,13 +293,15 @@ function settingsTab(db, scope, cfg, T) {
   </form>`;
 }
 
-function historyTab(db, scope, T) {
+function historyTab(db, scope, T, lang) {
   const list = botconfig.versions(db, scope.businessId);
   const tz = (db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {}).timezone;
   const rows = list.map((v, index) => `<div class="act-row">
     <span class="act-ico">${ICON.bolt}</span>
-    <span class="act-main"><b>#${v.id} · ${e(v.summary || T('بدون ملخص'))}</b>
-      <small>${e(v.created_by || T('غير معروف'))} · ${e(whenAr(v.created_at, tz))}</small></span>
+    <span class="act-main"><b>#${v.id} · ${e(lang === 'en' ? i18n.html('en', v.summary || '') || T('بدون ملخص') : (v.summary || T('بدون ملخص')))}</b>
+      <small>${e(v.created_by || T('غير معروف'))} · ${e(lang === 'en'
+        ? i18n.dateEn(String(v.created_at || '').slice(0, 10), true) + ' · ' + i18n.timeEn(String(v.created_at || '').slice(11, 16))
+        : whenAr(v.created_at, tz))}</small></span>
     ${index === 0 ? badge(T('الحالية'), 'ok') : `<form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
       <button class="btn btn-sm btn-ghost" type="submit">${e(T('استرجاع'))}</button></form>`}
   </div>`).join('');
@@ -505,8 +507,8 @@ router.get('/', (req, res) => {
   else if (tab === 'channels') body = channelsTab(cfg, scope, T);
   else if (tab === 'style') body = styleTab(db, scope, cfg, T);
   else if (tab === 'model') body = modelTab(db, scope, cfg, T);
-  else if (tab === 'settings') body = settingsTab(db, scope, cfg, T);
-  else body = historyTab(db, scope, T);
+  else if (tab === 'settings') body = settingsTab(db, scope, cfg, T, lang);
+  else body = historyTab(db, scope, T, lang);
 
   res.send(shell({
     lang,
@@ -578,7 +580,7 @@ router.post('/model', (req, res) => {
   // form sends one mode and the radios settle it.
   if (Array.isArray(body.mode)) body.mode = body.mode[body.mode.length - 1];
   const result = model.save(db, scope.businessId, body);
-  const ok = result.ok ? result.summary : result.error;
+  const ok = result.ok ? say(req, result.summary) : say(req, result.error);
   res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
 });
 
