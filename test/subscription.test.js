@@ -181,3 +181,38 @@ test('عيادة في التجربة تشوف الباقي من التجربة �
   assert.ok(billing.body.includes('الرسائل هذا الشهر'), 'the clinic sees its own message count');
   assert.ok(billing.body.includes('الحد ما تحدد'), 'and is told the allowance is not set rather than shown a zero');
 });
+
+test('تغيير في إعدادات العيادة ينحفظ في السجل باسم اللي غيّره', async (t) => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  db.close();
+
+  const server = await listen();
+  const port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+
+  const login = await request(port, '/inbox/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength('serial=BS-955001&phone=0115555555') },
+    body: 'serial=BS-955001&phone=0115555555',
+  });
+  const cookie = (login.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');
+  const body = 'hold_release_hours=6&hold_warn_hours=2&hold_release_policy=auto';
+  const res = await request(port, '/clinic/hold-policy', {
+    method: 'POST',
+    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) },
+    body,
+  });
+  assert.ok(res.status === 302 || res.status === 200, 'the save went through');
+
+  const db2 = open(DB);
+  const audit = require('../src/lib/audit');
+  const rows = audit.recent(db2, biz, { area: 'settings' });
+  const hours = rows.find((row) => row.field === 'ساعات تحرير الحجز');
+  assert.ok(hours, 'the hold release hours change is recorded');
+  assert.equal(hours.new_value, '6');
+  assert.ok(hours.actor && hours.actor !== 'الفريق', 'and it carries the name of the person who saved it');
+  assert.equal(rows.filter((row) => row.field === 'سياسة تحرير الحجز').length, 0, 'nothing unchanged is recorded');
+  db2.close();
+});

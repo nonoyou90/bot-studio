@@ -804,7 +804,9 @@ router.get('/clinics/:id', (req, res) => {
 
 router.post('/clinics/:id/settings', (req, res) => {
   const db = getDb();
+  const audit = require('../lib/audit');
   const b = req.body;
+  const before = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
   db.prepare(
     `UPDATE businesses SET name = ?, city = ?, address = ?, phone = ?, whatsapp = ?, timezone = ?,
        currency = ?, bot_name = ?, greeting = ?, bot_enabled = ?, customization_open = ? WHERE id = ?`
@@ -813,6 +815,9 @@ router.post('/clinics/:id/settings', (req, res) => {
     b.timezone || 'Asia/Riyadh', b.currency || 'SAR', b.bot_name || 'سارة', b.greeting || null,
     b.bot_enabled ? 1 : 0, b.customization_open ? 1 : 0, req.params.id
   );
+  const after = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
+  audit.recordRowDiff(db, Number(req.params.id), 'settings', before, after, audit.SETTINGS_LABELS,
+    (req.session && req.session.adminUser) || 'مالك المنصة');
   res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تم الحفظ'));
 });
 

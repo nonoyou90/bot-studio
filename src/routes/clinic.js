@@ -770,12 +770,16 @@ router.post('/bookings/:id/confirm', async (req, res) => {
 // has been told. Zero hours means it never frees itself.
 router.post('/hold-policy', (req, res) => {
   const c = ctx(req, res); if (!c) return;
-  const { db, biz } = c;
+  const { db, biz, scope } = c;
+  const audit = require('../lib/audit');
+  const before = db.prepare('SELECT * FROM businesses WHERE id = ?').get(biz.id);
   const hours = Math.max(0, Math.min(72, Number(req.body.hold_release_hours) || 0));
   const warn = Math.max(0, Math.min(72, Number(req.body.hold_warn_hours) || 0));
   const policy = String(req.body.hold_release_policy) === 'manual' ? 'manual' : 'auto';
   db.prepare('UPDATE businesses SET hold_release_hours = ?, hold_warn_hours = ?, hold_release_policy = ? WHERE id = ?')
     .run(hours, hours ? Math.min(warn, hours) : warn, policy, biz.id);
+  const after = db.prepare('SELECT * FROM businesses WHERE id = ?').get(biz.id);
+  audit.recordRowDiff(db, biz.id, 'settings', before, after, audit.SETTINGS_LABELS, scope.name);
   res.redirect('/clinic/settings?ok=' + encodeURIComponent('انحفظت سياسة الحجز الليلي.'));
 });
 

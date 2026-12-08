@@ -40,6 +40,20 @@ function diff(before, after, labels) {
   return out;
 }
 
+// Read the row before the write, read it again after, and record the difference.
+function recordRowDiff(db, businessId, area, before, after, labels, actor, actorKind) {
+  return record(db, businessId, area, diff(before, after, labels), actor, actorKind);
+}
+
+const SETTINGS_LABELS = {
+  name: 'اسم العيادة', city: 'المدينة', address: 'العنوان', phone: 'الهاتف', whatsapp: 'واتساب',
+  timezone: 'المنطقة الزمنية', currency: 'العملة', bot_name: 'اسم البوت', greeting: 'رسالة الترحيب',
+  bot_enabled: 'تشغيل البوت', customization_open: 'فتح التخصيص',
+  hold_release_hours: 'ساعات تحرير الحجز', hold_warn_hours: 'تنبيه الاستقبال بعد',
+  hold_release_policy: 'سياسة تحرير الحجز', quiet_start: 'بداية ساعات الهدوء',
+  quiet_end: 'نهاية ساعات الهدوء', review_link: 'رابط التقييم',
+};
+
 function recent(db, businessId, options) {
   const opts = options || {};
   const limit = Math.min(200, Math.max(1, Number(opts.limit) || 50));
@@ -50,4 +64,4 @@ function recent(db, businessId, options) {
   return rows.map((row) => Object.assign({}, row, { areaLabel: AREAS[row.area] || row.area }));
 }
 
-module.exports = { record, diff, recent, AREAS };
+module.exports = { record, recordRowDiff, diff, recent, AREAS, SETTINGS_LABELS };
