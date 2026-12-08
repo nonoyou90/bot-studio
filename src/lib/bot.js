@@ -11,6 +11,7 @@ const insights = require('./insights');
 const knowledge = require('./knowledge');
 const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
+const manage = require('./manage');
 
 const MAX_SLOTS_SHOWN = 8;
 
@@ -434,7 +435,7 @@ function bringLine(biz) {
   return note ? `هات معك: ${note}` : '';
 }
 
-function bookingSummary(biz, bookingRow, service, doctor) {
+function bookingSummary(db, biz, bookingRow, service, doctor) {
   const facts = [
     `الخدمة: ${service.name}`,
     `الدكتور: ${doctor.name}`,
@@ -449,7 +450,10 @@ function bookingSummary(biz, bookingRow, service, doctor) {
       `باسم: ${bookingRow.patient_name}`,
       `رقم الحجز: ${bookingRow.id}`,
       'العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.',
-    ].join('\n');
+      // The patient's own page, when the deployment has a public address. A
+      // link nobody can open is worse than no link, so an empty line drops out.
+      manage.line(db, bookingRow),
+    ].filter(Boolean).join('\n');
   }
   const lines = [
     'تم الحجز بنجاح ✓',
@@ -457,7 +461,8 @@ function bookingSummary(biz, bookingRow, service, doctor) {
     `السعر: ${priceLabel(biz, service.price)}`,
     `باسم: ${bookingRow.patient_name}`,
     `رقم الحجز: ${bookingRow.id}`,
-  ];
+    manage.line(db, bookingRow),
+  ].filter(Boolean);
   const arrive = arriveLine(biz);
   if (arrive) lines.push(arrive);
   const bring = bringLine(biz);
@@ -1198,7 +1203,7 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       state.customer_phone = b.phone;
       state.step = 'idle';
       state.booking = {};
-      return [bookingSummary(biz, result.booking, result.service, result.doctor), 'تبغى شي ثاني؟'];
+      return [bookingSummary(db, biz, result.booking, result.service, result.doctor), 'تبغى شي ثاني؟'];
     }
     case 'cancel_phone': {
       const digits = String(rawText).replace(/[^\d+]/g, '');
@@ -1644,5 +1649,5 @@ function handleMessage(db, sessionId, rawText) {
 
 module.exports = {
   respond, handleMessage, createSession, getSession, messagesOf, addMessage, mergeSessions, foldIntoPhoneThread,
-  findService, findDoctor, listServicesText, money, hoursText,
+  findService, findDoctor, listServicesText, money, hoursText, bookingSummary,
 };

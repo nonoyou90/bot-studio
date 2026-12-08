@@ -61,9 +61,22 @@ function decrypt(blob) {
   return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
 }
 
+// A signature over a value the platform hands out, such as a patient's link.
+// Same key as the stored secrets, a different label, so a signature can never
+// be replayed as an encrypted secret or the other way round.
+function sign(text) {
+  return crypto.createHmac('sha256', masterKey()).update('sig:' + String(text)).digest('base64url');
+}
+
+function signedEqual(a, b) {
+  const x = Buffer.from(String(a == null ? '' : a));
+  const y = Buffer.from(String(b == null ? '' : b));
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+
 function last4(plain) {
   const text = String(plain == null ? '' : plain).trim();
   return text.length >= 4 ? text.slice(-4) : '';
 }
 
-module.exports = { encrypt, decrypt, last4, keyFile };
+module.exports = { encrypt, decrypt, last4, keyFile, sign, signedEqual };

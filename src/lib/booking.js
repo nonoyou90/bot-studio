@@ -4,6 +4,7 @@ const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
 const calendar = require('./calendar');
 const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr } = require('./time');
+const manage = require('./manage');
 
 function getBusiness(db, businessId) {
   return db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
@@ -290,10 +291,12 @@ function confirmMessage(db, booking) {
   const service = db.prepare('SELECT name FROM services WHERE id = ?').get(booking.service_id) || {};
   const doctor = db.prepare('SELECT name FROM doctors WHERE id = ?').get(booking.doctor_id) || {};
   const biz = getBusiness(db, booking.business_id) || {};
+  const link = manage.line(db, booking);
   return `تم تأكيد موعدك ✓\n` +
     `${service.name || 'موعدك'} — ${formatDateAr(booking.start_at.slice(0, 10))} ${formatTimeAr(booking.start_at.slice(11, 16))}` +
     (doctor.name ? ` مع ${doctor.name}` : '') + `\n` +
-    `ننتظرك في ${biz.name || 'العيادة'}.`;
+    `ننتظرك في ${biz.name || 'العيادة'}.` +
+    (link ? '\n' + link : '');
 }
 
 // One tap in the morning closes a hold. The booking is confirmed first and the

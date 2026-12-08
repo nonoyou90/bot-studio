@@ -1280,6 +1280,9 @@ router.get('/settings', (req, res) => {
         <div class="fld" style="margin-top:10px"><label>اللي يجهزه المريض</label>
           <input class="in" name="bring_note" value="${e(biz.bring_note || '')}" placeholder="مثال: بطاقتك وتقرير طبي سابق">
           <span class="hint">سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.</span></div>
+        <div class="fld" style="margin-top:10px"><label>آخر وقت يسمح للمريض يغيّر موعده من اللينك (دقيقة قبل الموعد)</label>
+          <input class="in" name="change_cutoff_minutes" dir="ltr" inputmode="numeric" value="${biz.change_cutoff_minutes ? e(String(biz.change_cutoff_minutes)) : ''}" placeholder="فاضي = لين حتى يبدأ الموعد">
+          <span class="hint">لو تركته فاضي، لينك المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.</span></div>
       </div>
       <div class="pager"><button class="btn btn-sm" type="submit">حفظ</button></div>
     </form>
@@ -1340,6 +1343,7 @@ router.post('/settings', (req, res) => {
     bot_notes: req.body.bot_notes,
     arrive_minutes: req.body.arrive_minutes,
     bring_note: req.body.bring_note,
+    change_cutoff_minutes: req.body.change_cutoff_minutes,
   }, scope.name);
   const message = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
   res.redirect('/clinic/settings?ok=' + encodeURIComponent(message));

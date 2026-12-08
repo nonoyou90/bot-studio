@@ -275,6 +275,8 @@ app.use('/waitlist', require('./src/routes/waitlist'));
 app.use('/notifications', require('./src/routes/notifications'));
 app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
+// The patient's own appointment page: no login, one signed link per booking.
+app.use('/a', require('./src/routes/manage'));
 app.use('/demo', require('./src/routes/demo'));
 
 app.use((req, res) => res.status(404).send('الصفحة غير موجودة'));

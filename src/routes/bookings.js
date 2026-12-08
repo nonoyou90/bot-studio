@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
 const booking = require('../lib/booking');
+const manage = require('../lib/manage');
 const timeline = require('../lib/timeline');
 const waitlist = require('../lib/waitlist');
 const { nowParts, addDays, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
@@ -522,7 +523,7 @@ router.get('/:id', (req, res) => {
           <button class="btn btn-sm btn-ghost" type="submit">لم يحضر</button>
         </form>`
       : ''}<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
-    body: timeline.page({ row, biz, events }),
+    body: timeline.page({ row, biz, events, manageLink: manage.link(db, row) }),
   }));
 });
 

@@ -128,6 +128,19 @@ function page(opts) {
       <b>${e(label)}</b><span class="v"${/^[0-9+]/.test(String(value)) ? ' dir="ltr"' : ''}>${e(value)}</span>
     </div>`).join('')}</div>`;
 
+  // The link the patient holds. Shown to the desk so a lost message can be
+  // re-sent, and so an unset public address is visible instead of silent.
+  const manageLink = String(o.manageLink || '');
+  const changeable = ['confirmed', 'pending'].includes(String(row.status || ''));
+  const linkCard = !changeable ? '' : `<section class="card" style="margin-top:var(--s5)">
+    <div class="card-h"><h3>لينك المريض</h3><span class="sub">يلغي أو يأجل بنفسه</span></div>
+    <div class="card-b">${manageLink
+      ? `<input class="in" dir="ltr" readonly value="${e(manageLink)}" onclick="this.select()">
+         <p class="muted tiny" style="margin:8px 0 0">هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.</p>`
+      : `<p class="muted tiny" style="margin:0">ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من <a href="/channels">صفحة القنوات</a>، وبعدها بيوصل اللينك مع كل تأكيد.</p>`}
+    </div>
+  </section>`;
+
   const list = events.length
     ? `<ul class="brec">${events.map((ev) => lineHtml(ev, tz)).join('')}</ul>`
     : `<div class="empty"><b>ما فيه تحديثات مسجّلة على هذا الحجز</b><p>أول تحديث ينكتب هنا لحظة ما يصير، باسم اللي سواه ووقته.</p></div>`;
@@ -142,7 +155,9 @@ function page(opts) {
     <div class="card-h"><h3>سجل الحجز</h3><span class="sub">${e(String(events.length))} تحديثاً · الأحدث أولاً</span></div>
     <div class="card-b">${list}</div>
     <div class="card-f">كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.</div>
-  </section>`;
+  </section>
+
+  ${linkCard}`;
 }
 
 module.exports = { KINDS, SOURCE_AR, STATUS_AR, labelOf, toneOf, knownKind, sourceAr, statusAr, lineHtml, page };

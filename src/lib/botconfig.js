@@ -139,6 +139,7 @@ function configFromRow(biz) {
     personaId: biz.persona_id || null,
     arriveMinutes: Number(biz.arrive_minutes || 0) || 0,
     bringNote: biz.bring_note || '',
+    changeCutoffMinutes: Number(biz.change_cutoff_minutes || 0) || 0,
     knowledge: [],
     knowledgeEntries: 0,
   };
@@ -171,6 +172,7 @@ function snapshotOf(cfg) {
     personaId: cfg.personaId,
     arriveMinutes: cfg.arriveMinutes,
     bringNote: cfg.bringNote,
+    changeCutoffMinutes: cfg.changeCutoffMinutes,
     botEnabled: cfg.botEnabled,
     knowledge: cfg.knowledge.map((k) => k.id),
   };
@@ -203,6 +205,7 @@ const BOT_LABELS = {
   afterHours: 'خارج الدوام', silenceMinutes: 'مدة الصمت', handoffAfter: 'التحويل بعد',
   personaId: 'الشخصية', botEnabled: 'تشغيل البوت',
   arriveMinutes: 'الحضور قبل الموعد', bringNote: 'اللي يجهزه المريض',
+  changeCutoffMinutes: 'آخر وقت لتغيير الموعد من لينك المريض',
 };
 
 // Every save goes through here, so every change to the bot's settings is
@@ -260,6 +263,15 @@ function saveConfigInner(db, businessId, body, createdBy) {
     const value = String(body.bring_note || '').trim().slice(0, 200);
     if (value !== before.bringNote) changes.push('اللي يجهزه المريض');
     sets.push('bring_note = ?'); values.push(value || null);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'change_cutoff_minutes')) {
+    // Empty means the link keeps working until the appointment starts, which is
+    // the default: the clinic only gets a cut-off if it asks for one.
+    const raw = String(body.change_cutoff_minutes == null ? '' : body.change_cutoff_minutes).trim();
+    const minutes = raw === '' ? 0 : Math.round(Number(raw));
+    const value = Number.isFinite(minutes) && minutes > 0 ? Math.min(10080, minutes) : 0;
+    if (value !== (before.changeCutoffMinutes || 0)) changes.push('آخر وقت لتغيير الموعد');
+    sets.push('change_cutoff_minutes = ?'); values.push(value);
   }
   if (Object.prototype.hasOwnProperty.call(body, 'tone') && TONES.includes(body.tone)) {
     if (body.tone !== before.tone) changes.push('النبرة');

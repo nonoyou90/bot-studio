@@ -850,6 +850,9 @@ function migrate(db) {
   // so the confirmation never states a policy nobody set.
   add('businesses', 'arrive_minutes', 'arrive_minutes INTEGER');
   add('businesses', 'bring_note', 'bring_note TEXT');
+  // Minutes before the appointment after which the patient's own link stops
+  // changing it. Empty or zero means the link keeps working until the start.
+  add('businesses', 'change_cutoff_minutes', 'change_cutoff_minutes INTEGER');
   // A hold nobody confirms must not block a slot forever. 0 means "leave it",
   // and the clinic chooses; nothing here releases a booking on its own until
   // the number is set.
