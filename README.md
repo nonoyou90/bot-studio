@@ -14,10 +14,21 @@ own prices and books real appointments, and the dashboard the clinic runs it fro
 
 ![The clinic dashboard: today's bookings, what came in overnight, and what needs a person](docs/screenshots/clinic-dashboard.png)
 
-> **The public demo is not live yet.** One deployment will serve all four surfaces on one host: the
-> public site, the platform console, the clinic dashboard and the bot. The blueprint is in
-> [`render.yaml`](render.yaml), the plan is in [`docs/DEMO.md`](docs/DEMO.md), and the links and the
-> demo logins go here as soon as it is up.
+> **Live demo: <https://web-production-783c0ba2.up.railway.app/>**
+>
+> One deployment serves all four surfaces on one host, on sample data for a fictional clinic that
+> re-seeds itself on every boot, so anything a visitor changes is wiped.
+>
+> | Surface | Open | Sign in with |
+> | --- | --- | --- |
+> | Public site | <https://web-production-783c0ba2.up.railway.app/> | nothing |
+> | Platform console | <https://web-production-783c0ba2.up.railway.app/admin/login> | `DemoConsole2026` |
+> | Clinic dashboard | <https://web-production-783c0ba2.up.railway.app/inbox/login> | serial `BS-100001`, then `DemoOwner2026` (or `DemoReception2026`, `DemoStaff2026`) |
+> | The bot | <https://web-production-783c0ba2.up.railway.app/demo> | nothing |
+>
+> The passwords are demo-only and public on purpose: they exist only on the seeded clinic, and they
+> are not the owner's credentials. On the free plan the service sleeps after a few minutes without
+> traffic, so the first click after a quiet spell takes a few seconds.
 
 ## Why it exists
 
