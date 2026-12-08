@@ -35,15 +35,16 @@ function link(path, scope, params) {
   return path + query(scope, params);
 }
 
-function switcher(scope, action) {
+function switcher(scope, action, lang) {
   if (!scope || !scope.isAdmin || !scope.clinics.length) return '';
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const options = scope.clinics
     .map((c) => `<option value="${c.id}"${scope.businessId === c.id ? ' selected' : ''}>${e(c.name)}</option>`)
     .join('');
   return `<form class="clinic-switch" method="get" action="${e(action)}">
-    <label class="field" style="min-width:210px"><span class="field-label">العيادة</span>
+    <label class="field" style="min-width:210px"><span class="field-label">${e(T('العيادة', 'Clinic'))}</span>
       <select class="input" name="clinic" onchange="this.form.submit()">${options}</select></label>
-    <noscript><button class="btn btn-sm" type="submit">تغيير</button></noscript>
+    <noscript><button class="btn btn-sm" type="submit">${e(T('تغيير', 'Change'))}</button></noscript>
   </form>`;
 }
 

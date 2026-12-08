@@ -44,6 +44,13 @@ const SKIP_LABEL = {
   daily_cap: ['وصلته رسالة اليوم', 'Already messaged today'],
 };
 
+// The reasons the product itself writes when it adds or removes someone. A
+// reason the clinic typed is theirs and is shown as typed.
+const OPT_OUT_REASON = {
+  'إضافة يدوية': 'Added by hand',
+  'طلب إلغاء من واتساب': 'Asked to opt out on WhatsApp',
+};
+
 function skipLabel(lang, code) {
   const pair = SKIP_LABEL[code];
   return pair ? T(lang, pair[0], pair[1]) : code;
@@ -170,7 +177,7 @@ router.get('/', (req, res) => {
 
   const outs = campaigns.optOuts(db, scope.businessId).map((row) => {
     const reason = String(row.reason || '');
-    const shown = lang === 'en' && reason === 'إضافة يدوية' ? 'Added by hand' : D(lang, reason);
+    const shown = lang === 'en' && OPT_OUT_REASON[reason] ? OPT_OUT_REASON[reason] : D(lang, reason);
     return `<tr>
     <td class="mono">${e(row.phone.length === 9 ? '0' + row.phone : row.phone)}</td>
     <td>${e(shown)}</td>
@@ -190,7 +197,7 @@ router.get('/', (req, res) => {
     userName: scope.name,
     railClinic: pages.railClinic(scope),
     body: `${flash(req)}
-    ${pages.switcher(scope, '/campaigns')}
+    ${pages.switcher(scope, '/campaigns', lang)}
     ${band([
       { label: T(lang, 'الحملات', 'Campaigns'), value: String(campaignList.length) },
       { label: T(lang, 'مسودات', 'Drafts'), value: String(campaignList.filter((c) => c.status !== 'sent' && c.status !== 'scheduled').length) },
@@ -289,7 +296,7 @@ router.get('/:id', (req, res) => {
     railClinic: pages.railClinic(scope),
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/campaigns', scope))}">${T(lang, 'كل الحملات', 'All campaigns')}</a>`,
     body: `${flash(req)}
-    ${pages.switcher(scope, '/campaigns')}
+    ${pages.switcher(scope, '/campaigns', lang)}
     <div class="stats">
       ${stat(T(lang, 'الشريحة', 'Segment'), String(seg.count), segmentText(c.filters, lang))}
       ${stat(T(lang, 'أُرسلت', 'Sent'), String(out.counts.sent))}

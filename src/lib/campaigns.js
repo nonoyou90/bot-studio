@@ -127,6 +127,11 @@ function results(db, businessId, id) {
   if (!campaign) return null;
   const sessions = db.prepare('SELECT id, customer_phone FROM chat_sessions WHERE business_id = ?').all(businessId);
   const rows = targets(db, campaign.id).map((row) => {
+    // Only a patient who was actually sent the message can have replied to it.
+    // A skipped patient kept writing to the clinic for their own reasons, and
+    // counting that as an answer to a message they never got reads as a reply
+    // next to «Skipped».
+    if (row.status !== 'sent') return Object.assign({}, row, { replied: false });
     const mine = sessions.filter((s) => phoneKey(s.customer_phone) === phoneKey(row.phone)).map((s) => s.id);
     let replied = 0;
     for (const sessionId of mine) {

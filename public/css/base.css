@@ -751,3 +751,31 @@ html[data-rail="collapsed"] .rail-nav { gap: 14px; }
   background: var(--warn); color: #fff;
 }
 .auth-main > .demo-strip { margin: 0 0 var(--s6); }
+
+/* ---------------------------------------------------------------------------
+   A row that names one thing and says one line about it: the last campaigns on
+   /campaigns, the latest conversations on the overview. It was markup with no
+   rules, so in English the name and the line ran together and the badge pushed
+   past the card. It wraps now instead.
+   --------------------------------------------------------------------------- */
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line-soft);
+  text-decoration: none;
+  color: inherit;
+}
+.mini-row:first-child { border-top: 0; }
+.mini-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 12ch;
+  min-inline-size: 0;
+}
+.mini-main strong { font-weight: 600; color: var(--ink); }
+.mini-main .muted { font-size: var(--fs-meta); }

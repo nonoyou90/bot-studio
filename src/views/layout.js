@@ -189,7 +189,13 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     nav = i18n.html(language, nav);
     title = i18n.html(language, title);
     subtitle = i18n.html(language, subtitle);
-    roleLabel = i18n.html(language, i18n.isolateArabic(roleLabel));
+    // The role is interface text, not something the clinic wrote: translate it
+    // first, then isolate whatever is still Arabic (a role someone typed).
+    roleLabel = i18n.isolateArabic(i18n.t(language, roleLabel));
+    // «مالك المنصة» is the name the product gives the console owner, so it is
+    // translated when the dictionary knows it; a person's own name is not in the
+    // dictionary and stays exactly as written.
+    userName = i18n.t(language, userName);
     tabs = (tabs || []).map((tab) => Object.assign({}, tab, { label: i18n.html(language, tab.label) }));
   }
   const key = railKey(active);

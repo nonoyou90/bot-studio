@@ -359,6 +359,38 @@ function seed(db) {
   [['هند السبيعي', '0555667788'], ['تركي العنزي', '0566655443'], ['لمى الحارثي', '0504455667']]
     .forEach((row, i) => waitlist.run(bizId, row[0], row[1], crm.phoneKey(row[1]), serviceIds[1], stamp(addDays(today, -i), 11 * 60)));
 
+  // One campaign that already went out, so the Campaigns screen is a module that
+  // works and has nothing new to send, not four zeros. Three patients in the
+  // segment: two got the message, one of them answered, and one had asked to be
+  // left alone. Every number on the screen is read from these rows.
+  const TAG = 'تذكير تنظيف';
+  const sentAt = stampAgo('Asia/Riyadh', 60 * 24 * 3 + 5);
+  const campaignId = db.prepare(
+    `INSERT INTO campaigns (business_id, name, message, segment, status, created_by, created_at, sent_at)
+     VALUES (?, ?, ?, ?, 'sent', 'أ. عبدالعزيز السالم', ?, ?)`
+  ).run(
+    bizId,
+    'تذكير بتنظيف الأسنان',
+    'هلا {{name}}، عندنا مواعيد فاضية هذا الأسبوع في {{clinic}}. تحب نحجز لك؟',
+    JSON.stringify({ tag: TAG, noVisitDays: null, serviceId: null, noShow: false }),
+    stampAgo('Asia/Riyadh', 60 * 24 * 3 + 4),
+    sentAt
+  ).lastInsertRowid;
+  db.prepare('UPDATE customers SET tags = ? WHERE business_id = ? AND phone IN (?, ?, ?)')
+    .run(TAG, bizId, '0551234567', '0501234567', '0567778888');
+  db.prepare("INSERT INTO opt_outs (business_id, phone, reason, created_at) VALUES (?, ?, 'طلب إلغاء من واتساب', ?)")
+    .run(bizId, '0567778888', stampAgo('Asia/Riyadh', 60 * 24 * 4));
+  const target = db.prepare(
+    `INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  // سعد wrote two days ago, after the campaign went out: he is the answered one.
+  target.run(campaignId, bizId, '0551234567', crm.phoneKey('0551234567'), 'سعد الحربي', 'sent', null, sentAt);
+  // ماجد last wrote five days ago, before it: he has not answered.
+  target.run(campaignId, bizId, '0501234567', crm.phoneKey('0501234567'), 'ماجد الغامدي', 'sent', null, sentAt);
+  // فهد asked to be left alone, so he was skipped, not failed.
+  target.run(campaignId, bizId, '0567778888', crm.phoneKey('0567778888'), 'فهد الدوسري', 'skipped', 'opted_out', sentAt);
+
   return {
     businessId: bizId,
     services: serviceIds.length,
