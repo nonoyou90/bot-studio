@@ -8,6 +8,8 @@ const { getDb } = require('../store');
 const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols, panel, topTable, ICON } = require('../views/layout');
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
+const reporting = require('../lib/reporting');
+const { addDays } = require('../lib/time');
 const pages = require('../lib/botpages');
 const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
@@ -98,6 +100,111 @@ function rangeForm(scope, range) {
       <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">تصدير CSV</a>
     </div>
   </form>`;
+}
+
+/* ---------------- the numbers board ---------------- */
+
+// Four numbers on top, each with the sentence that says what it counts. The
+// sentence is not decoration: a clinic owner reads it and can check the figure
+// against the bookings list himself.
+function numTile(label, value, note, extra) {
+  return `<div class="num-tile">
+    <div class="num-label">${e(label)}</div>
+    <div class="num-value mono" dir="ltr">${e(String(value))}</div>
+    ${extra ? `<div class="num-extra">${e(extra)}</div>` : ''}
+    <div class="num-note">${e(note)}</div>
+  </div>`;
+}
+
+function barsOf(items, opts) {
+  const options = opts || {};
+  if (!items.length) return '<div class="empty">ما فيه حجوزات في هذي الفترة.</div>';
+  const max = Math.max(1, ...items.map((item) => item.count));
+  return `<div class="hbars">${items.map((item) => `<div class="hbar-row">
+    <span class="hbar-label">${e(item.label)}</span>
+    <span class="hbar-track"><span class="hbar-fill" style="width:${Math.round((item.count / max) * 100)}%"></span></span>
+    <span class="mono hbar-value" dir="ltr">${e(String(item.count))}</span>
+  </div>`).join('')}</div>${options.caption ? `<p class="muted">${e(options.caption)}</p>` : ''}`;
+}
+
+function presetLink(scope, range, days) {
+  const to = reports.defaultRange(1).to;
+  const from = days === 'week'
+    ? addDays(to, -((new Date(to + 'T00:00:00Z').getUTCDay() + 7) % 7))
+    : days === 'month' ? to.slice(0, 8) + '01'
+      : addDays(to, -29);
+  return pages.link('/reports', scope, { from, to });
+}
+
+function numbersBoard(numbers, biz, scope, range) {
+  const currency = (biz && biz.currency) || 'SAR';
+  const money = (value) => Number(value || 0).toLocaleString('en-US') + ' ' + currency;
+  const notes = numbers.notes;
+  const kpi = numbers.kpi;
+
+  const tiles = [
+    numTile('حجوزات الفترة', kpi.bookings, notes.bookings),
+    numTile('عدم الحضور', kpi.noShow, notes.noShow, kpi.noShowRate + '%'),
+    numTile('الإلغاء', kpi.canceled, notes.canceled, kpi.cancelRate + '%'),
+    numTile('مرضى جدد', kpi.newPatients, notes.newPatients),
+  ].join('');
+
+  const hours = numbers.hours
+    .map((count, hour) => ({ label: pad(hour) + ':00', count }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+  const days = numbers.weekdays.slice()
+    .filter((day) => day.count > 0)
+    .sort((a, b) => b.count - a.count || a.key - b.key)
+    .map((day) => ({ label: day.label, count: day.count }));
+
+  const serviceRows = numbers.services.map((row) => `<tr>
+      <td>${e(row.name)}</td>
+      <td class="mono" dir="ltr">${e(String(row.count))}</td>
+      <td class="mono" dir="ltr">${e(money(row.revenue))}</td>
+    </tr>`).join('');
+  const doctorRows = numbers.doctors.map((row) => `<tr>
+      <td>${e(row.name)}</td>
+      <td class="mono" dir="ltr">${e(String(row.bookings))}</td>
+      <td class="mono" dir="ltr">${e(String(row.noShows))}</td>
+      <td class="mono" dir="ltr">${e(row.noShowRate + '%')}</td>
+      <td class="mono" dir="ltr">${e(row.avgLeadDays == null ? '—' : row.avgLeadDays + ' يوم')}</td>
+    </tr>`).join('');
+
+  return `<section class="card numbers-board" style="margin-bottom:var(--s4)">
+    <div class="card-h">
+      <h3>أرقام الفترة</h3>
+      <span class="sub"><bdi dir="ltr">${e(range.from)}</bdi> إلى <bdi dir="ltr">${e(range.to)}</bdi> · بتوقيت العيادة</span>
+      <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'week'))}">هذا الأسبوع</a>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'month'))}">هذا الشهر</a>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'days30'))}">آخر ٣٠ يوم</a>
+        <button class="btn btn-sm" type="button" onclick="window.print()">طباعة / حفظ PDF</button>
+      </span>
+    </div>
+    <div class="card-b">
+      <div class="num-grid">${tiles}</div>
+      <div class="num-cols">
+        <div>
+          <h4 class="num-h">أكثر الساعات حجزاً</h4>
+          ${barsOf(hours)}
+          <p class="num-note">${e(notes.hours)}</p>
+        </div>
+        <div>
+          <h4 class="num-h">أكثر الأيام حجزاً</h4>
+          ${barsOf(days)}
+          <p class="num-note">${e(notes.weekdays)}</p>
+        </div>
+      </div>
+      <h4 class="num-h">الخدمات</h4>
+      ${table(['الخدمة', 'حجوزات', 'الإيراد'], serviceRows ? [serviceRows] : [], 'ما فيه حجوزات في هذي الفترة.')}
+      <p class="num-note">${e(notes.services)}</p>
+      <h4 class="num-h">طبيب بطبيب</h4>
+      ${table(['الطبيب', 'حجوزات', 'لم يحضر', 'نسبة عدم الحضور', 'متوسط المدة قبل الموعد'], doctorRows ? [doctorRows] : [], 'ما فيه حجوزات في هذي الفترة.')}
+      <p class="num-note">${e(notes.doctors)}</p>
+    </div>
+  </section>`;
 }
 
 /* ---------------- the decisions tab ---------------- */
@@ -470,6 +577,7 @@ router.get('/', (req, res) => {
     ${pages.switcher(scope, '/reports')}
     ${rangeForm(scope, range)}
     ${thinNote}
+    ${numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range)}
     ${oneLook}
     ${cols(
       `${daysCard}

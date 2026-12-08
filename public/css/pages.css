@@ -1040,3 +1040,28 @@ body.chat-body .chips { flex: 0 0 auto; }
 .auto-history-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-sm); }
 .auto-history-list li { padding: 6px 0; border-top: 1px solid var(--line); }
 .auto-history-list li:first-child { border-top: 0; }
+
+/* The numbers board: four figures with the sentence that defines each one, then
+   the two busiest lists and the two tables. Read on a phone first. */
+.num-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+.num-tile { background: #f7f9fa; border: var(--hair) solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.num-label { font-size: var(--fs-sm); color: #5b6b73; }
+.num-value { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.num-extra { font-size: var(--fs-sm); color: #5b6b73; }
+.num-note { font-size: 11.5px; color: #5b6b73; margin: 4px 0 0; line-height: 1.6; }
+.num-h { font-size: var(--fs-sm); margin: var(--s4) 0 6px; }
+.num-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
+@media (max-width: 560px) {
+  .num-value { font-size: 22px; }
+  .num-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media print {
+  .side, .top, .tabs, .inbox-filters, .no-print, .btn, .flash { display: none !important; }
+  .card { border: 0; box-shadow: none; break-inside: avoid; }
+  body { background: #fff; }
+  .num-tile { break-inside: avoid; }
+}
+.numbers-board .card-h { flex-wrap: wrap; gap: 8px; }
+.numbers-board .card-h .sub { white-space: nowrap; }
+.numbers-board .no-print { flex-wrap: wrap; }
+@media (max-width: 560px) { .numbers-board .card-h .no-print { width: 100%; margin-inline-start: 0 !important; } }
