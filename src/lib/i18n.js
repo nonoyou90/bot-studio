@@ -79,6 +79,16 @@ const EN = {
   'كل الحالات': 'All statuses',
   'كل الأطباء': 'All doctors',
   'تطبيق': 'Apply',
+  'السجل': 'Open',
+  'إلغاء': 'Cancel',
+  'تأكيد': 'Confirm',
+  'مؤكد': 'Confirmed',
+  'معلّق': 'Pending',
+  'معلق': 'Pending',
+  'ملغى': 'Canceled',
+  'لم يحضر': 'No-show',
+  'مكتمل': 'Completed',
+  'انتهى الحجز المبدئي': 'Hold expired',
   'عرض': 'Showing',
 
   // login
