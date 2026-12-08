@@ -688,8 +688,11 @@ function stamp(value, timezone) {
 }
 
 function flash(req) {
-  const msg = req.query.ok ? String(req.query.ok) : '';
-  const err = req.query.err ? String(req.query.err) : '';
+  // A result message is written by the route before the page knows its
+  // language, so it is translated here, where the request does.
+  const lang = i18n.langOf(req);
+  const msg = req.query.ok ? i18n.htmlSafe(lang, String(req.query.ok)) : '';
+  const err = req.query.err ? i18n.htmlSafe(lang, String(req.query.err)) : '';
   if (!msg && !err) return '';
   return `<div class="toasts" aria-live="polite">
     ${err ? `<div class="toast toast-err">${e(err)}</div>` : ''}

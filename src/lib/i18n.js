@@ -1109,6 +1109,82 @@ const EN = {
   "التشغيل": "Operations",
   "البوت": "Bot",
   "الإعدادات": "Settings",
+  // the result messages a form shows after it posts
+  'تم': 'Done',
+  'تم حفظ ': 'Saved ',
+  'تم حفظ الإعدادات (التوكن مشفّر).': 'Settings saved (the token is encrypted).',
+  'تم حفظ ساعات الهدوء.': 'Quiet hours saved.',
+  'تم حفظ الشخصية: ': 'Persona saved: ',
+  'تم تطبيق الشخصية: ': 'Persona applied: ',
+  'تم تعديل الشخصية.': 'Persona updated.',
+  'تم حذف الشخصية.': 'Persona deleted.',
+  'ما قدرنا نحذف هذي الشخصية.': 'Could not delete this persona.',
+  'ما قدرنا نعدّل هذي الشخصية.': 'Could not update this persona.',
+  'ما نقدر نعدّل هذي الشخصية.': 'This persona cannot be edited.',
+  'الشخصية غير موجودة.': 'Persona not found.',
+  'اكتب اسم الشخصية.': 'Write the persona name.',
+  'تم إنشاء القاعدة.': 'Knowledge base created.',
+  'تم حذف القاعدة.': 'Knowledge base deleted.',
+  'ما لقينا القاعدة.': 'Knowledge base not found.',
+  'اكتب اسم القاعدة.': 'Write the knowledge base name.',
+  'تم ربط القاعدة بالبوت.': 'Knowledge base linked to the bot.',
+  'تم فك الربط.': 'Unlinked.',
+  'ما قدرنا نغيّر الربط.': 'Could not change the link.',
+  'تمت إضافة المعلومة.': 'Entry added.',
+  'تم حذف المعلومة.': 'Entry deleted.',
+  'ما لقينا المعلومة.': 'Entry not found.',
+  'المعلومة فاضية: اكتب نص أو سؤال وجواب.': 'The entry is empty: write text, or a question and answer.',
+  'انحفظت إعدادات الإشعارات.': 'Notification settings saved.',
+  'انحفظت أسماء القوالب.': 'Template names saved.',
+  'تم التأكيد. الرقم صار يستقبل إشعارات.': 'Confirmed. The number receives notifications now.',
+  'انلغى التأكيد، والرقم رجع غير مؤكد.': 'Confirmation removed, and the number is unconfirmed again.',
+  'ما لقينا الرقم.': 'Number not found.',
+  'قناة غير معروفة.': 'Unknown channel.',
+  'انحفظت الحملة. راجع العدد والنتائج، وبعدها أرسل.': 'Campaign saved. Check the count and the results, then send.',
+  'جهّزنا حملة مسودة لساعة ': 'Drafted a campaign for ',
+  '. راجع الرسالة والعدد قبل الإرسال.': '. Check the message and the count before sending.',
+  'أتمتة غير معروفة.': 'Unknown automation.',
+  'ما قدرنا نحفظ.': 'Could not save.',
+  'الاستيراد للمالك بس.': 'Only the owner can import.',
+  'التصدير للمالك بس.': 'Only the owner can export.',
+  'ما قدرنا نقرا الملف.': 'Could not read the file.',
+  'التسجيل من هنا للقنوات اللي مزوّدها Kapso بس.': 'Registering from here is only for channels provided by Kapso.',
+  'تم حذف بيانات واتساب.': 'WhatsApp data deleted.',
+  'سجلنا الرابط عند ميتا: ': 'Registered the link with Meta: ',
+  'ما انسجل الرابط. ': 'The link was not registered. ',
+  'ما انسجل: الرابط لازم يكون HTTPS عام.': 'Not registered: the link must be a public HTTPS URL.',
+  'الرابط ما تحقق. ': 'The link did not verify. ',
+  'الرابط يوصل للمنصة ويرجع hub.challenge صح: ': 'The link reaches the platform and returns hub.challenge: ',
+  'الرابط لازم يكون HTTPS عام (الحالي: ': 'The link must be a public HTTPS URL (current: ',
+  'فيسبوك ما رجعتش توكن: ': 'Facebook did not return a token: ',
+  'ما قدرنا نفحص حساب واتساب': 'Could not check the WhatsApp account',
+  'الاتصال شغال (HTTP ': 'The connection works (HTTP ',
+  'Meta قبلت الرسالة (HTTP ': 'Meta accepted the message (HTTP ',
+  '). المعرّف: ': '). ID: ',
+  ' — اضغط «حالة آخر رسالة» بعد شوي.': ' — press "Last message status" in a moment.',
+  'حالة الرسالة عند Meta: ': 'Message status at Meta: ',
+  'سجلنا الويب هوك عند Kapso': 'Registered the webhook with Kapso',
+  'ما انسجل عند Kapso. ': 'Not registered with Kapso. ',
+  ' — تقدر تسجله يدوي من لوحة Kapso بالخطوات في نفس البطاقة.': ' — you can register it by hand from the Kapso dashboard, steps on the same card.',
+  'ما رجع رد': 'no reply',
+  'بدون اسم': 'unnamed',
+  'بدون حالة': 'no status',
+  'بدون': 'none',
+  'ما فيه': 'none',
+  '(ما فيه)': '(none)',
+  'الرقم اتربط. ما جربناش رسالة — حط رقمك في الخانة واضغط «اربط الرقم» تاني لو تحب تشوفها.': 'The number is linked. No test message was sent — put your number in the field and press "Link the number" again if you want to see one.',
+  'الرقم اتربط، ورسالة التجربة خرجت من الرقم فعلاً.': 'The number is linked, and the test message really went out from it.',
+  'التطبيق كان مو مشترك — سجّلناه وصار في القائمة': 'The app was not subscribed — we registered it and it is on the list now',
+  'الحين ساعات هدوء، ما أرسلنا شي. جرّب بعد 07:00.': 'It is quiet hours now, nothing was sent. Try after 07:00.',
+  'انتهت فترة التجربة، وتم إيقاف الردود مؤقتًا. للتفعيل تواصل معنا.': 'The trial ended and replies are paused. Contact us to turn them back on.',
+  'تم إيقاف الردود مؤقتًا لهذي العيادة. للتفعيل تواصل معنا.': 'Replies are paused for this clinic. Contact us to turn them back on.',
+  'تعذر الوصول للبوابة: ': 'Could not reach the gateway: ',
+  'تعذر الوصول للرابط: ': 'Could not reach the link: ',
+  'تعذر الوصول للمزوّد: ': 'Could not reach the provider: ',
+  'تعذر الوصول لميتا: ': 'Could not reach Meta: ',
+  'تاب ما رجعتش رابط دفع.': 'The tab did not return a payment link.',
+  'ميتا ما رجعت توكن.': 'Meta did not return a token.',
+  'ما وصل كود من فيسبوك.': 'No code came back from Facebook.',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.
@@ -1235,6 +1311,17 @@ const BOUNDED = KEYS.map((key) => {
 // Text the clinic wrote is wrapped in isolates before this runs, and nothing
 // inside an isolate is swapped: «سياسات العيادة» is a name, not two words.
 const ISOLATED = /(\u2068[^\u2069]*\u2069)/;
+// A result message is interface text the route wrote before the page knew the
+// language. Swapping the words it covers leaves the rest in Arabic, and a
+// half-swapped sentence reads worse than an Arabic one, so a message that still
+// has Arabic outside the isolated clinic data is left as it was written.
+function htmlSafe(lang, markup) {
+  if (lang !== 'en' || !markup) return markup;
+  const out = html(lang, markup);
+  const leftovers = String(out).split(ISOLATED).filter((part, index) => index % 2 === 0 && /[\u0600-\u06FF]/.test(part));
+  return leftovers.length ? String(markup) : out;
+}
+
 function html(lang, markup) {
   if (lang !== 'en' || !markup) return markup;
   return String(markup).split(ISOLATED).map((part, index) => {
@@ -1254,4 +1341,4 @@ function isolateArabic(text) {
   return String(text).replace(/[\u0600-\u06FF][\u0600-\u06FF\s\u060C\u061B\u061F.\-()]*/g, (run) => FSI + run.replace(/\s+$/, '') + PDI + (/\s+$/.test(run) ? ' ' : ''));
 }
 
-module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, whenEn, moneyUnit, arNoun, counted, AR_FORMS };
+module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, htmlSafe, isolateArabic, dateEn, timeEn, whenEn, moneyUnit, arNoun, counted, AR_FORMS };

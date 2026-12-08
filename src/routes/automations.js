@@ -190,9 +190,12 @@ router.post('/run', async (req, res) => {
   const sent = results.filter((r) => r.status === 'sent').length;
   const failed = results.filter((r) => r.status === 'failed').length;
   const quiet = results.filter((r) => r.status === 'skipped_quiet').length;
+  const lang = i18n.langOf(req);
   const message = quiet && !sent && !failed
-    ? 'الحين ساعات هدوء، ما أرسلنا شي.'
-    : 'أُرسلت ' + sent + ' ' + i18n.arNoun(sent, 'message') + (failed ? '، وفشلت ' + failed + ' ' + i18n.arNoun(failed, 'message') : '') + (quiet ? '، وساعات هدوء متجاهلة' : '');
+    ? (lang === 'en' ? 'It is quiet hours now, nothing was sent.' : 'الحين ساعات هدوء، ما أرسلنا شي.')
+    : lang === 'en'
+      ? 'Sent ' + sent + (sent === 1 ? ' message' : ' messages') + (failed ? ', and ' + failed + ' failed' : '') + (quiet ? ', quiet hours skipped' : '')
+      : 'أُرسلت ' + sent + ' ' + i18n.arNoun(sent, 'message') + (failed ? '، وفشلت ' + failed + ' ' + i18n.arNoun(failed, 'message') : '') + (quiet ? '، وساعات هدوء متجاهلة' : '');
   res.redirect(pages.link('/automations', scope, sent || failed ? { ok: message } : { err: message }));
 });
 
