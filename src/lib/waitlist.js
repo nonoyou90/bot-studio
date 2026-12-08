@@ -10,6 +10,7 @@ const optout = require('./optout');
 const booking = require('./booking');
 const notifications = require('./notifications');
 const { formatDateAr, formatTimeAr, normalizeArabic, normalizeDigits, AR_WEEKDAYS, weekdayOf, toMinutes, weekdayFromText } = require('./time');
+const i18n = require('./i18n');
 
 const DEFAULT_OFFER_MINUTES = 15;
 const BATCH = 1; // one patient at a time: a slot is never offered to two people at once
@@ -63,6 +64,15 @@ function slotLabel(startAt) {
   const text = String(startAt || '');
   if (text.length < 16) return text;
   return formatDateAr(text.slice(0, 10)) + ' — ' + formatTimeAr(text.slice(11, 16));
+}
+
+// The offered slot on an English screen: the same slot, with the date and the
+// clock read the way an English line reads. The WhatsApp message keeps the
+// Arabic label above — the patient reads Arabic.
+function slotLabelEn(startAt) {
+  const text = String(startAt || '');
+  if (text.length < 16) return text;
+  return i18n.dateEn(text.slice(0, 10)) + ' — ' + i18n.timeEn(text.slice(11, 16));
 }
 
 function weekdayLabel(date) {
@@ -141,7 +151,7 @@ function listOffers(db, businessId, options) {
   const rows = db.prepare('SELECT * FROM waitlist_offers WHERE business_id = ? ORDER BY id DESC').all(businessId);
   const filtered = opts.state ? rows.filter((row) => row.state === opts.state) : rows;
   return filtered.map((row) => Object.assign({}, row, {
-    slot_label: slotLabel(row.slot_start_at),
+    slot_label: opts.lang === 'en' ? slotLabelEn(row.slot_start_at) : slotLabel(row.slot_start_at),
     state_label: OFFER_LABEL[row.state] || row.state,
     minutes_left: Math.max(0, Math.round((Date.parse(row.expires_at.replace(' ', 'T') + 'Z') - Date.now()) / 60000)),
   }));
