@@ -1027,3 +1027,12 @@ body.chat-body .chips { flex: 0 0 auto; }
 .brec-detail { margin-top: 3px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.8; }
 .brec-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; opacity: .55; margin-inline-start: 6px; }
 .brec-meta { margin-top: 4px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+
+/* The preview under a template: the words the patient gets, in a bubble like
+   the one they will see, so the clinic reads the message instead of the code. */
+.auto-preview { margin: 0 0 var(--s3); }
+.auto-preview .field-label { margin-bottom: 4px; }
+.auto-msg {
+  white-space: pre-line; background: #eaf7ef; border: 1px solid #cfe8d8;
+  border-radius: 12px; padding: 10px 12px; max-width: 420px; line-height: 1.7;
+}

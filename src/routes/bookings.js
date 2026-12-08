@@ -512,7 +512,12 @@ router.get('/:id', (req, res) => {
   res.send(shellFor(req, scope, {
     title: 'سجل الحجز',
     subtitle: `${row.patient_name || ''} · ${biz.name || ''}`,
-    actions: `<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
+    actions: `${row.status === 'confirmed'
+      ? `<form method="post" action="/bookings/${e(String(row.id))}/no-show" class="inline-form">
+          <input type="hidden" name="back" value="${e('/bookings/' + row.id + '?back=' + back)}">
+          <button class="btn btn-sm btn-ghost" type="submit">لم يحضر</button>
+        </form>`
+      : ''}<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
     body: timeline.page({ row, biz, events }),
   }));
 });
@@ -655,6 +660,32 @@ router.post('/:id/cancel', async (req, res) => {
   else if (out.recovery && out.recovery.ok) said += ' الموعد رجع للجدول، وما فيه أحد في قائمة الانتظار يناسبه.';
   else said += ' الموعد رجع للجدول.';
   return backTo('ok', said);
+});
+
+// A no-show is a fact the desk knows and the system cannot guess. Marking it
+// leaves a line on the timeline and hands the visit to the rebook automation,
+// which sends the offer once.
+router.post('/:id/no-show', (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+  const back = String(req.body.back || '/bookings/' + id);
+  const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
+  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', 'هذا الحجز ليس لعيادتك.');
+  if (row.status !== 'confirmed') return backTo('err', 'ما ينفع نعلّم «لم يحضر» إلا على حجز مؤكد.');
+  db.prepare("UPDATE bookings SET status = 'no_show' WHERE id = ?").run(id);
+  booking.logEvent(db, {
+    businessId: row.business_id,
+    bookingId: id,
+    kind: 'no_show',
+    actor: scope.name || 'الاستقبال',
+    actorKind: 'person',
+    detail: 'الموعد كان ' + row.start_at,
+  });
+  return backTo('ok', 'سجّلنا إن المريض ما حضر. لو أتمتة «لم يحضر» شغالة، تنرسل له رسالة إعادة حجز.');
 });
 
 module.exports = router;

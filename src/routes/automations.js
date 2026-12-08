@@ -10,6 +10,30 @@ const { e, shell, card, badge, field, input, textarea, table, flash, stamp, when
 const staff = require('../lib/staff');
 const automations = require('../lib/automations');
 const pages = require('../lib/botpages');
+const time = require('../lib/time');
+
+// Sample data for the preview: the same shapes the real message gets, so the
+// clinic sees the actual wording before saving instead of a template.
+function sampleVars(biz) {
+  const iso = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  return {
+    name: 'منى',
+    clinic: (biz && biz.name) || 'عيادتنا',
+    doctor: 'د. سارة',
+    service: 'تنظيف الأسنان',
+    date: time.formatDateAr(iso),
+    time: time.formatTimeAr('16:30'),
+    review_link: (biz && biz.review_link) || 'https://g.page/r/.../review',
+  };
+}
+
+function previewBox(text) {
+  return `<div class="auto-preview">
+      <div class="field-label">المعاينة ببيانات تجريبية</div>
+      <div class="auto-msg">${e(text)}</div>
+      <div class="field-hint">هذا اللي يوصل المريض بالضبط. الأرقام والأسماء تتغيّر مع كل حجز.</div>
+    </div>`;
+}
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -30,6 +54,7 @@ router.get('/', (req, res) => {
   const list = automations.list(db, scope.businessId);
   const logs = automations.logRows(db, scope.businessId, 20);
 
+  const sample = sampleVars(biz);
   const cards = list.map((row) => card({
     title: row.label,
     desc: row.desc,
@@ -39,11 +64,16 @@ router.get('/', (req, res) => {
     // thing on this card that needs the width.
     body: `<form method="post" action="${e(pages.link('/automations/' + row.kind, scope))}">
       <div class="auto-row">
+        <input type="hidden" name="kind" value="${e(row.kind)}">
         <label class="check auto-toggle"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1"${row.enabled ? ' checked' : ''}><span>شغّلها لهذي العيادة</span></label>
-        <label class="field auto-delay"><span class="field-label">المدة (${e(row.unit)})</span>${input('delay_minutes', row.delay_minutes, { type: 'number', min: row.min, max: row.max })}<span class="field-hint">من ${e(String(row.min))} إلى ${e(String(row.max))}</span></label>
+        ${row.leads
+    ? `<label class="field auto-delay"><span class="field-label">التذكيرات قبل الموعد (دقيقة)</span>${input('lead_minutes', automations.leadsOf(row).join(', '), { placeholder: '1440, 120' })}<span class="field-hint">اكتبها بالدقائق مفصولة بفاصلة، من ${e(String(row.min))} إلى ${e(String(row.max))}. كل واحد ينرسل مرة واحدة بس.</span></label>`
+    : `<label class="field auto-delay"><span class="field-label">المدة (${e(row.unit)})</span>${input('delay_minutes', row.delay_minutes, { type: 'number', min: row.min, max: row.max })}<span class="field-hint">من ${e(String(row.min))} إلى ${e(String(row.max))}</span></label>`}
         <button class="btn btn-sm auto-save" type="submit">حفظ</button>
       </div>
-      ${field('نص الرسالة', textarea('template', row.template, { rows: 3 }), 'المتغيرات: {{name}} {{clinic}} {{date}} {{time}} {{service}} {{review_link}}')}
+      ${field('نص الرسالة', textarea('template', row.template, { rows: 4 }), 'المتغيرات: {{name}} {{clinic}} {{doctor}} {{date}} {{time}} {{service}} {{review_link}}')}
+      ${previewBox(automations.render(row.template, sample))}
+      <button class="btn btn-sm btn-ghost" type="submit" formaction="${e(pages.link('/automations/preview', scope))}">معاينة قبل الحفظ</button>
     </form>`,
   })).join('');
 
@@ -105,6 +135,35 @@ router.post('/settings', (req, res) => {
   res.redirect(pages.link('/automations', scope, { ok: 'تم حفظ ساعات الهدوء.' }));
 });
 
+// Preview the words that are typed but not saved yet.
+router.post('/preview', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const kind = String(req.body.kind || '');
+  const meta = automations.KIND_MAP[kind];
+  if (!meta) return res.redirect(pages.link('/automations', scope, { err: 'أتمتة غير معروفة.' }));
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId) || {};
+  const text = String(req.body.template || '').trim().slice(0, 900) || meta.template;
+  const leads = meta.leads ? automations.leadsOf({ kind, lead_minutes: req.body.lead_minutes, delay_minutes: meta.delay }) : [];
+  res.send(shell({
+    title: 'معاينة: ' + meta.label,
+    subtitle: 'ما انحفظ شي بعد',
+    active: 'automations',
+    nav: pages.nav(scope, 'automations'),
+    tabs: pages.agentTabs(scope, 'automations'),
+    userName: scope.name,
+    body: card({
+      title: meta.label,
+      desc: leads.length
+        ? 'تنرسل قبل الموعد بـ' + leads.map((n) => (n % 60 === 0 ? n / 60 + ' ساعة' : n + ' دقيقة')).join(' و') + '، كل واحدة مرة واحدة.'
+        : 'المدة: ' + meta.delay + ' ' + meta.unit,
+      body: previewBox(automations.render(text, sampleVars(biz)))
+        + `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/automations', scope))}">رجوع للتعديل</a>`,
+    }),
+  }));
+});
+
 router.post('/run', async (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
@@ -127,7 +186,7 @@ router.post('/:kind', (req, res) => {
   if (!automations.KIND_MAP[kind]) return res.redirect(pages.link('/automations', scope, { err: 'أتمتة غير معروفة.' }));
   const enabled = String(req.body.enabled || '') === '1' ? '1' : '';
   const saved = automations.save(db, scope.businessId, kind, {
-    enabled, delay_minutes: req.body.delay_minutes, template: req.body.template,
+    enabled, delay_minutes: req.body.delay_minutes, lead_minutes: req.body.lead_minutes, template: req.body.template,
   });
   res.redirect(pages.link('/automations', scope, { ok: saved ? 'تم حفظ ' + automations.KIND_MAP[kind].label : 'ما قدرنا نحفظ.' }));
 });

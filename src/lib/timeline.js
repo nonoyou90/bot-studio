@@ -26,6 +26,12 @@ const KINDS = {
   hours_changed: { label: 'ساعات الطبيب تغيّرت', tone: 'warn' },
   leave_added: { label: 'يوم إجازة للطبيب', tone: 'warn' },
   doctor_inactive: { label: 'الطبيب صار موقوفاً', tone: 'warn' },
+  reminder_sent: { label: 'أُرسل تذكير الموعد', tone: 'ok' },
+  reminder_failed: { label: 'ما انرسل تذكير الموعد', tone: 'dgr' },
+  followup_sent: { label: 'أُرسلت متابعة بعد الزيارة', tone: 'ok' },
+  review_sent: { label: 'أُرسل طلب تقييم', tone: 'ok' },
+  no_show_message_sent: { label: 'أُرسلت رسالة إعادة الحجز', tone: 'ok' },
+  no_show: { label: 'لم يحضر الموعد', tone: 'dgr' },
 };
 
 const TONE_CHIP = { ok: 'ok', warn: 'warn', dgr: 'dgr', neu: 'neu' };

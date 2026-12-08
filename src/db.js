@@ -854,6 +854,9 @@ function migrate(db) {
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS ix_booking_events_booking ON booking_events(business_id, booking_id, id)');
   add('bookings', 'hold_notice_last_by', 'hold_notice_last_by TEXT');
+  // A reminder is not one message: a clinic wants a day before and again a
+  // couple of hours before, so the lead times live in their own column.
+  add('automations', 'lead_minutes', 'lead_minutes TEXT');
   db.exec(`CREATE TABLE IF NOT EXISTS overlap_acks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

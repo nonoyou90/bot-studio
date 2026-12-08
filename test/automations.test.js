@@ -244,7 +244,7 @@ test('عزل الأتمتة: أتمتة عيادة ما تشتغل على عمل
   const result = await automations.run(db, { businessId: a.id, fetchImpl: s.fetchImpl });
   assert.equal(result.filter((r) => r.status === 'sent').length, 0);
   assert.equal(s.calls.length, 0);
-  assert.equal(automations.list(db, b.id).length, 4);
+  assert.equal(automations.list(db, b.id).length, automations.KINDS.length);
   assert.equal(automations.list(db, b.id).every((row) => !row.enabled), true);
 });
 
@@ -268,7 +268,104 @@ test('خارج نافذة ٢٤ ساعة وما فيه قالب: ما ينرسل�
   assert.equal(log.error, 'no_template');
 
   // The message is still in the clinic's own thread, and the desk is told.
-  assert.ok(db.prepare("SELECT COUNT(*) c FROM chat_messages WHERE body LIKE '%تذكير%'").get().c >= 1);
+  // The words the clinic can see in the patient's thread, whichever template
+  // text is the current default.
+  assert.ok(db.prepare("SELECT COUNT(*) c FROM chat_messages WHERE body LIKE '%سعد%'").get().c >= 1);
   const note = db.prepare("SELECT * FROM notifications WHERE business_id = ? AND title = 'تذكير ما انرسل'").get(biz.id);
   assert.ok(note, 'the shift hears about it once');
+});
+
+/* --------------- phase three: two reminders, one per lead ---------------- */
+
+test('تذكيرين قبل الموعد: كل واحد ينرسل مرة وحدة، ولو الفحص اشتغل مرتين', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
+  connect(db, biz.id);
+  const s = stub();
+  const now = nowLocal();
+  const bookingId = book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, 20 * 60), '966500000555', 'سعد');
+  reminderTemplate(db, biz.id);
+  enable(db, biz.id, 'reminder', {
+    lead_minutes: '1440, 120',
+    template: 'تذكير: موعدك مع {{doctor}} يوم {{date}} الساعة {{time}}',
+  });
+
+  // 20 hours out: the day-before reminder is due, the two-hour one is not.
+  const first = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(first.filter((r) => r.status === 'sent').length, 1);
+  const twice = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(twice.filter((r) => r.status === 'sent').length, 0, 'a second sweep sends nothing');
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM automation_log WHERE business_id = ?').get(biz.id).c, 1);
+
+  // Now the visit is 90 minutes away: the two-hour reminder is due, once.
+  const soon = shift(now.date, now.time, 90);
+  db.prepare('UPDATE bookings SET start_at = ?, end_at = ? WHERE id = ?')
+    .run(soon.stamp, shift(soon.date, soon.time, 30).stamp, bookingId);
+  const second = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(second.filter((r) => r.status === 'sent').length, 1);
+  const again = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(again.filter((r) => r.status === 'sent').length, 0);
+
+  const rows = db.prepare('SELECT ref, status FROM automation_log WHERE business_id = ? ORDER BY id').all(biz.id);
+  assert.equal(rows.length, 2, 'two reminders, not four');
+  assert.deepEqual(rows.map((r) => r.status), ['sent', 'sent']);
+  assert.ok(rows[0].ref.endsWith(':1440') && rows[1].ref.endsWith(':120'), 'each lead has its own line');
+});
+
+test('الحجز الملغي ما يجيه تذكير أبداً', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
+  connect(db, biz.id);
+  const s = stub();
+  const now = nowLocal();
+  const id = book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, 20 * 60), '966500000666', 'هند');
+  db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(id);
+  reminderTemplate(db, biz.id);
+  enable(db, biz.id, 'reminder', { lead_minutes: '1440, 120' });
+
+  const result = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(result.filter((r) => r.status === 'sent').length, 0);
+  assert.equal(s.calls.length, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM automation_log WHERE business_id = ?').get(biz.id).c, 0);
+});
+
+test('طلب التقييم: مرة وحدة لكل زيارة، والزيارة الثانية لها رسالتها', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
+  connect(db, biz.id);
+  const s = stub();
+  const now = nowLocal();
+  book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, -3 * 60), '966500000777', 'منال');
+  reminderTemplate(db, biz.id);
+  enable(db, biz.id, 'review', { delay_minutes: 120, template: 'قيّم زيارتك: {{review_link}}' });
+
+  const first = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(first.filter((r) => r.status === 'sent').length, 1);
+  const second = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(second.filter((r) => r.status === 'sent').length, 0, 'the same visit is never asked twice');
+
+  book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, -4 * 60), '966500000777', 'منال');
+  const third = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(third.filter((r) => r.status === 'sent').length, 1, 'a new visit gets its own message');
+});
+
+test('لم يحضر: رسالة إعادة حجز وحدة، وبعدها ما تتكرر', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
+  connect(db, biz.id);
+  const s = stub();
+  const now = nowLocal();
+  const id = book(db, biz.id, biz.doctor, biz.service, shift(now.date, now.time, -3 * 60), '966500000888', 'فهد');
+  db.prepare("UPDATE bookings SET status = 'no_show' WHERE id = ?").run(id);
+  reminderTemplate(db, biz.id);
+  enable(db, biz.id, 'no_show', { delay_minutes: 60, template: 'فاتنا نلقاك {{name}}، تحب نحجزلك موعد ثاني مع {{doctor}}؟' });
+
+  const first = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(first.filter((r) => r.status === 'sent').length, 1);
+  const second = await automations.run(db, { businessId: biz.id, fetchImpl: s.fetchImpl });
+  assert.equal(second.filter((r) => r.status === 'sent').length, 0);
+
+  const line = db.prepare("SELECT * FROM booking_events WHERE booking_id = ? AND kind = 'no_show_message_sent'").get(id);
+  assert.ok(line, 'the booking timeline carries the rebook message');
+  assert.match(db.prepare('SELECT body FROM automation_log WHERE business_id = ?').get(biz.id).body, /فهد/);
 });

@@ -19,7 +19,7 @@ const KINDS = [
     max: 2880,
     unit: 'دقيقة بعد إغلاق المحادثة',
     desc: 'رسالة وحدة بعد ما تنقفل المحادثة، تسأل العميل لو باقي شي.',
-    template: 'هلا {{name}}، طمّنا عليك بعد زيارتك لعيادة {{clinic}}. لو باقي عندك أي سؤال أنا موجود.',
+    template: 'هلا {{name}}، طمّنا عليك بعد زيارتك لـ{{clinic}}. لو باقي عندك أي سؤال أنا موجود.',
   },
   {
     key: 'review',
@@ -38,8 +38,22 @@ const KINDS = [
     min: 30,
     max: 4320,
     unit: 'دقيقة قبل الموعد',
-    desc: 'تذكير قبل الموعد، فيه التاريخ والوقت والخدمة.',
-    template: 'تذكير بموعدك في {{clinic}} يوم {{date}} الساعة {{time}} لـ{{service}}. لو تحتاج تغيّره كلّمنا.',
+    // Two reminders by default, each one sent once: a day before, and again two
+    // hours before. The clinic edits the list.
+    leads: [1440, 120],
+    desc: 'تذكير قبل الموعد فيه اسم المريض والطبيب والتاريخ والوقت، والمريض يرد يأكد أو يطلب تغيير.',
+    template: 'هلا {{name}}، نذكّرك بموعدك مع {{doctor}} في {{clinic}} يوم {{date}} الساعة {{time}}.\n'
+      + 'رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره» ونعطيك أقرب وقت ثاني.',
+  },
+  {
+    key: 'no_show',
+    label: 'لم يحضر: عرض إعادة حجز',
+    delay: 60,
+    min: 15,
+    max: 2880,
+    unit: 'دقيقة بعد الموعد',
+    desc: 'لما الاستقبال يعلّم الحجز «لم يحضر»، تنرسل رسالة تعرض عليه يحجز من جديد.',
+    template: 'فاتنا نلقاك اليوم في {{clinic}} يا {{name}}. تحب نحجزلك موعد ثاني مع {{doctor}}؟ رد علينا ونعطيك أقرب الأوقات.',
   },
   {
     key: 'reactivate',
@@ -66,9 +80,11 @@ function isQuiet(timeHHMM, start, end) {
 
 function ensureDefaults(db, businessId) {
   const insert = db.prepare(
-    'INSERT OR IGNORE INTO automations (business_id, kind, enabled, delay_minutes, template) VALUES (?, ?, 0, ?, ?)'
+    'INSERT OR IGNORE INTO automations (business_id, kind, enabled, delay_minutes, template, lead_minutes) VALUES (?, ?, 0, ?, ?, ?)'
   );
-  for (const kind of KINDS) insert.run(businessId, kind.key, kind.delay, kind.template);
+  for (const kind of KINDS) {
+    insert.run(businessId, kind.key, kind.delay, kind.template, kind.leads ? kind.leads.join(',') : null);
+  }
 }
 
 function list(db, businessId) {
@@ -97,8 +113,21 @@ function save(db, businessId, kind, body) {
     ? Math.min(meta.max, Math.max(meta.min, Math.round(rawDelay)))
     : (before ? before.delay_minutes : meta.delay);
   const template = String(data.template || '').trim().slice(0, 900) || (before ? before.template : meta.template);
-  db.prepare('UPDATE automations SET enabled = ?, delay_minutes = ?, template = ?, updated_at = datetime(\'now\') WHERE id = ?')
-    .run(enabled, delay, template, before.id);
+  // A kind with lead times keeps them as a list; the single delay stays as the
+  // longest lead so an older screen or an older database reads something sane.
+  let leads = before ? before.lead_minutes : null;
+  if (data.lead_minutes != null && String(data.lead_minutes).trim() !== '') {
+    const wanted = String(data.lead_minutes).split(',').map((part) => Number(String(part).trim()))
+      .filter((n) => Number.isFinite(n) && n > 0)
+      .map((n) => Math.min(meta.max, Math.max(meta.min, Math.round(n))));
+    if (wanted.length) leads = [...new Set(wanted)].sort((a, b) => b - a).slice(0, 3).join(',');
+  }
+  // The single delay stays the longest lead, so anything that reads only that
+  // column still waits the right amount for the first reminder.
+  const longest = leads ? Math.max(...String(leads).split(',').map(Number).filter(Boolean)) : 0;
+  const delayOut = meta.leads && longest ? Math.min(meta.max, Math.max(meta.min, longest)) : delay;
+  db.prepare('UPDATE automations SET enabled = ?, delay_minutes = ?, template = ?, lead_minutes = ?, updated_at = datetime(\'now\') WHERE id = ?')
+    .run(enabled, delayOut, template, leads, before.id);
   return get(db, businessId, kind);
 }
 
@@ -107,6 +136,20 @@ function logRows(db, businessId, limit) {
     `SELECT l.*, a.kind FROM automation_log l LEFT JOIN automations a ON a.id = l.automation_id
       WHERE l.business_id = ? ORDER BY l.id DESC LIMIT ?`
   ).all(businessId, limit || 20);
+}
+
+// The lead times this clinic wants, in minutes before the visit. A single
+// number in the old column still works, so nothing already saved is lost.
+function leadsOf(automation) {
+  const meta = KIND_MAP[automation && automation.kind] || {};
+  const raw = String((automation && automation.lead_minutes) || '').trim();
+  const parsed = raw.split(',').map((part) => Number(String(part).trim()))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .map((n) => Math.min(meta.max || 4320, Math.max(meta.min || 5, Math.round(n))));
+  const fallback = Number(automation && automation.delay_minutes);
+  const list = parsed.length ? parsed
+    : (Number.isFinite(fallback) && fallback > 0 ? [fallback] : (meta.leads || [1440]));
+  return [...new Set(list)].sort((a, b) => a - b);
 }
 
 function render(template, vars) {
@@ -219,21 +262,64 @@ function candidatesFor(db, biz, automation, ctx) {
 
   if (automation.kind === 'reminder') {
     const rows = db.prepare(
-      `SELECT b.*, s.name AS service_name FROM bookings b LEFT JOIN services s ON s.id = b.service_id
+      `SELECT b.*, s.name AS service_name, d.name AS doctor_name
+         FROM bookings b LEFT JOIN services s ON s.id = b.service_id
+         LEFT JOIN doctors d ON d.id = b.doctor_id
         WHERE b.business_id = ? AND b.status = 'confirmed' ORDER BY b.start_at LIMIT 200`
     ).all(biz.id);
+    // Each lead has its own window: the 24-hour reminder is for visits that are
+    // between two hours and a day away, the 2-hour one for visits inside two
+    // hours. A lead whose window has passed is not sent late, and a cancelled
+    // booking is never in this list at all because only 'confirmed' rows are.
+    const leads = leadsOf(automation);
     for (const row of rows) {
       const startMs = bookingMs(row.start_at);
       if (startMs == null) continue;
       const diff = startMs - nowMs;
-      if (diff <= 0 || diff > delayMs) continue;
+      if (diff <= 0) continue;
+      leads.forEach((lead, index) => {
+        const lower = index === 0 ? 0 : leads[index - 1];
+        if (diff > lead * 60000 || diff <= lower * 60000) return;
+        out.push({
+          ref: 'booking:' + row.id + ':' + lead,
+          phone: row.patient_phone,
+          name: row.patient_name,
+          vars: {
+            name: row.patient_name || 'هلا بك',
+            clinic: biz.name,
+            doctor: row.doctor_name || 'الطبيب',
+            service: row.service_name || '',
+            date: formatDateAr(String(row.start_at).slice(0, 10)),
+            time: formatTimeAr(String(row.start_at).slice(11, 16)),
+          },
+        });
+      });
+    }
+    return out;
+  }
+
+  // A no-show message is for the visit the desk already marked, and it waits
+  // the clinic's delay after the appointment so it does not land while the
+  // patient is still in the car park.
+  if (automation.kind === 'no_show') {
+    const rows = db.prepare(
+      `SELECT b.*, s.name AS service_name, d.name AS doctor_name
+         FROM bookings b LEFT JOIN services s ON s.id = b.service_id
+         LEFT JOIN doctors d ON d.id = b.doctor_id
+        WHERE b.business_id = ? AND b.status = 'no_show' ORDER BY b.start_at DESC LIMIT 200`
+    ).all(biz.id);
+    for (const row of rows) {
+      const startMs = bookingMs(row.start_at);
+      if (startMs == null || nowMs - startMs < delayMs) continue;
+      if (nowMs - startMs > 30 * 86400000) continue; // a month-old no-show is not worth a nudge
       out.push({
-        ref: 'booking:' + row.id,
+        ref: 'booking:' + row.id + ':noshow',
         phone: row.patient_phone,
         name: row.patient_name,
         vars: {
           name: row.patient_name || 'هلا بك',
           clinic: biz.name,
+          doctor: row.doctor_name || 'الطبيب',
           service: row.service_name || '',
           date: formatDateAr(String(row.start_at).slice(0, 10)),
           time: formatTimeAr(String(row.start_at).slice(11, 16)),
@@ -352,6 +438,31 @@ async function run(db, options) {
         }
         db.prepare('UPDATE automation_log SET status = ?, error = ? WHERE id = ?')
           .run(sent.ok ? 'sent' : 'failed', sent.ok ? null : sent.error, inserted.lastInsertRowid);
+        // A reminder that went out is part of the booking's own story, so the
+        // receptionist reading the timeline sees it next to the visit it is for.
+        const ref = String(candidate.ref || '');
+        if (ref.startsWith('booking:')) {
+          const bookingId = Number(ref.split(':')[1]);
+          const LINE = {
+            reminder: ['reminder_sent', 'reminder_failed'],
+            followup: ['followup_sent', 'followup_sent'],
+            review: ['review_sent', 'review_sent'],
+            no_show: ['no_show_message_sent', 'no_show_message_sent'],
+          }[automation.kind];
+          if (bookingId && LINE) {
+            const lead = ref.split(':')[2];
+            booking.logEvent(db, {
+              businessId: biz.id,
+              bookingId,
+              kind: sent.ok ? LINE[0] : LINE[1],
+              actor: 'الأتمتة',
+              actorKind: 'system',
+              detail: sent.ok
+                ? (/^\d+$/.test(lead || '') ? 'قبل الموعد بـ ' + lead + ' دقيقة، على ' + candidate.phone : 'على ' + candidate.phone)
+                : 'السبب: ' + (sent.error === 'no_template' ? 'ما فيه قالب معتمد' : String(sent.error || 'غير معروف')),
+            });
+          }
+        }
         results.push({
           businessId: biz.id,
           kind: automation.kind,
@@ -369,6 +480,7 @@ async function run(db, options) {
 }
 
 module.exports = {
+  leadsOf,
   KINDS,
   KIND_MAP,
   isQuiet,

@@ -84,6 +84,28 @@ const TOOL_DEFS = [
     },
   },
   {
+    name: 'confirm_appointment',
+    description: 'Confirm the customer is coming to their next appointment, after a reminder. Call it when the customer replies that they will attend, or asks to confirm.',
+    parameters: {
+      type: 'object',
+      properties: { patient_phone: { type: 'string', description: 'The phone number the appointment is booked with' } },
+      required: ['patient_phone'],
+    },
+  },
+  {
+    name: 'reschedule_appointment',
+    description: 'Move the customer next appointment to another time they asked for. Call get_availability first and only pass a time that came back free.',
+    parameters: {
+      type: 'object',
+      properties: {
+        patient_phone: { type: 'string', description: 'The phone number the appointment is booked with' },
+        date: { type: 'string', description: 'New date as YYYY-MM-DD' },
+        time: { type: 'string', description: 'New start time as HH:MM, 24-hour' },
+      },
+      required: ['patient_phone', 'date', 'time'],
+    },
+  },
+  {
     name: 'join_waitlist',
     description: 'Put the customer on the waitlist when no available slot suits them. The clinic offers them the first freed slot that matches.',
     parameters: {
@@ -370,6 +392,86 @@ function runTool(db, biz, state, name, args) {
         time_label: formatTimeAr(one.start_at.slice(11, 16)),
         waitlist_offers: offers.length,
         message: 'تم الإلغاء. قل للعميل إن الموعد انلغى، وإنه يقدر يكتب "أبغى موعد" لأي وقت ثاني.',
+      };
+    }
+    case 'confirm_appointment': {
+      const phone = String(input.patient_phone || state.customer_phone || '').replace(/[^\d+]/g, '');
+      if (!phone) return { ok: false, error: 'no_phone', message: 'اطلب رقم الجوال المحجوز فيه الموعد.' };
+      const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+      if (!upcoming.length) {
+        return { ok: false, error: 'no_booking', message: 'ما فيه موعد بهذا الرقم. اعتذر له واعرض عليه يحجز موعد جديد.' };
+      }
+      const one = upcoming[0];
+      const when = formatDateAr(one.start_at.slice(0, 10)) + ' الساعة ' + formatTimeAr(one.start_at.slice(11, 16));
+      if (one.status !== 'confirmed') {
+        // A hold is not the clinic's promise yet, so the desk still has to pin it.
+        require('./notifications').emit(db, biz.id, {
+          kind: 'booking',
+          title: 'مريض أكّد موعد معلّق',
+          body: (one.patient_name || 'مريض') + ' أكّد الحضور لموعد ' + when + '. الموعد لسه معلّق ويحتاج تثبيت من الاستقبال.',
+          entityType: 'booking',
+          entityId: one.id,
+          href: '/bookings/' + one.id,
+          patientName: one.patient_name,
+        }, { dedupeKey: 'hold_confirm:' + one.id });
+        return {
+          ok: true,
+          held: true,
+          date_label: formatDateAr(one.start_at.slice(0, 10)),
+          time_label: formatTimeAr(one.start_at.slice(11, 16)),
+          message: 'الموعد محفوظ ومعلّق. قل له إن الاستقبال يثبته أول الدوام، ولا تقل إنه مؤكد.',
+        };
+      }
+      booking.logEvent(db, {
+        businessId: biz.id,
+        bookingId: one.id,
+        kind: 'confirmed',
+        actor: state.customer_name || 'المريض من المحادثة',
+        actorKind: 'person',
+        detail: 'أكّد الحضور من المحادثة',
+      });
+      state.step = 'idle';
+      return {
+        ok: true,
+        already_confirmed: true,
+        date_label: formatDateAr(one.start_at.slice(0, 10)),
+        time_label: formatTimeAr(one.start_at.slice(11, 16)),
+        service: one.service_name,
+        doctor: one.doctor_name,
+        message: 'الموعد مؤكد. قل له إننا بانتظاره، وذكّره بالوقت والطبيب.',
+      };
+    }
+    case 'reschedule_appointment': {
+      const phone = String(input.patient_phone || state.customer_phone || '').replace(/[^\d+]/g, '');
+      if (!phone) return { ok: false, error: 'no_phone', message: 'اطلب رقم الجوال المحجوز فيه الموعد.' };
+      const upcoming = booking.upcomingForPhone(db, biz.id, phone);
+      if (!upcoming.length) {
+        return { ok: false, error: 'no_booking', message: 'ما فيه موعد بهذا الرقم ينقل. اعرض عليه يحجز موعد جديد.' };
+      }
+      const one = upcoming[0];
+      const date = String(input.date || '').trim();
+      const time = String(input.time || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
+        return { ok: false, error: 'bad_time', message: 'تحقق من التاريخ والوقت قبل ما تنقل الموعد.' };
+      }
+      const moved = booking.rescheduleBooking(db, {
+        businessId: biz.id, bookingId: one.id, date, time, by: state.customer_name || 'المريض من المحادثة',
+      });
+      if (!moved.ok) {
+        const why = moved.error === 'slot_unavailable' || moved.error === 'slot_taken'
+          ? 'هذا الوقت ما صار متاح. اعرض عليه وقت ثاني من المتاح.'
+          : 'ما قدرنا ننقل الموعد. اعرض عليه التحويل للاستقبال.';
+        return { ok: false, error: moved.error, message: why };
+      }
+      state.step = 'idle';
+      state.booking = {};
+      return {
+        ok: true,
+        date_label: formatDateAr(date),
+        time_label: formatTimeAr(time),
+        service: moved.booking.service_name,
+        doctor: moved.booking.doctor_name,
+        message: 'اننقل الموعد. قل له التاريخ والوقت الجديد والطبيب، وإن الموعد القديم انلغى.',
       };
     }
     case 'join_waitlist': {
