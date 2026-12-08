@@ -89,11 +89,11 @@ function planCards(state, scope) {
     return `<tr${current ? ' class="row-ok"' : ''}>
       <td><strong>${e(plan.name)}</strong><div class="muted">${e(plan.tagline)}</div></td>
       <td class="mono">${plan.price == null || plan.price === ''
-        ? '<span class="muted">السعر ما تحدد</span>'
+        ? '<span class="muted">—</span>'
         : e(String(plan.price)) + ' <span class="muted">ريال / شهر</span>'}</td>
-      <td class="mono">${e(String(plan.limits.conversations))}</td>
-      <td class="mono">${e(String(plan.limits.channels))}</td>
-      <td class="mono">${e(String(plan.limits.staff))}</td>
+      <td class="mono">${e(String(plan.limits.conversations))} <span class="muted">محادثة</span></td>
+      <td class="mono">${e(String(plan.limits.channels))} <span class="muted">قناة</span></td>
+      <td class="mono">${e(String(plan.limits.staff))} <span class="muted">حساب</span></td>
       <td>${current
         ? badge('خطتك الحالية', 'ok')
         : `<form method="post" action="${e(pages.link('/billing/plan', scope))}">
