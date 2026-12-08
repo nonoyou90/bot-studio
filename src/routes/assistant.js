@@ -32,28 +32,34 @@ const ACTION_LABEL = {
 
 function page(req, scope, extra) {
   const db = getDb();
+  const lang = i18n.langOf(req);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
   const cfg = llm.getConfig();
   const changes = assistant.recent(db, scope.businessId, 12);
 
+  // The before and after are the clinic's own values, so they are isolated in
+  // English and the two words between them are written here, not swapped later.
+  const pair = (row) => (lang === 'en'
+    ? 'From ' + e(i18n.isolateArabic(row.before_text || '')) + ' to ' + e(i18n.isolateArabic(row.after_text || ''))
+    : 'من ' + e(row.before_text || '') + ' إلى ' + e(row.after_text || ''));
   const rows = changes.map((row) => `<tr>
     <td class="mono">${e(whenAr(row.created_at))}</td>
     <td>${e(row.request || '')}</td>
-    <td>${e(ACTION_LABEL[row.action] || row.action)}</td>
-    <td>من ${e(row.before_text || '')} إلى ${e(row.after_text || '')}</td>
-    <td>${row.undone_at ? badge('تراجعنا عنها', 'muted') : badge('مطبّقة', 'ok')}</td>
-    <td>${row.undone_at ? '' : `<form method="post" action="/assistant/undo/${row.id}"><button class="btn btn-sm btn-ghost" type="submit">تراجع</button></form>`}</td>
+    <td>${e(i18n.t(lang, ACTION_LABEL[row.action] || row.action))}</td>
+    <td>${pair(row)}</td>
+    <td>${row.undone_at ? badge(i18n.t(lang, 'تراجعنا عنها'), 'muted') : badge(i18n.t(lang, 'مطبّقة'), 'ok')}</td>
+    <td>${row.undone_at ? '' : `<form method="post" action="/assistant/undo/${row.id}"><button class="btn btn-sm btn-ghost" type="submit">${e(i18n.t(lang, 'تراجع'))}</button></form>`}</td>
   </tr>`);
 
   return shell({
-    lang: i18n.langOf(req),
-    title: 'المساعد',
+    lang,
+    title: i18n.t(lang, 'المساعد'),
     subtitle: biz ? biz.name : '',
     active: 'assistant',
     nav: pages.nav(scope, 'assistant'),
     userName: scope.name,
     railClinic: pages.railClinic(scope),
-    body: `${flash(req)}
+    body: i18n.html(lang, `${flash(req)}
     ${pages.switcher(scope, '/assistant')}
     ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني بيرد «مش فاهم الطلب».</div>`}
     ${card({
@@ -64,7 +70,7 @@ function page(req, scope, extra) {
         <div class="row-actions">
           <button class="btn btn-sm" type="submit">شوف التغيير</button>
         </div>
-        <p class="muted">أمثلة: ${EXAMPLES.map((x) => `<span class="chip">${e(x)}</span>`).join(' ')}</p>
+        <p class="muted">أمثلة: ${EXAMPLES.map((x) => `<span class="chip">${e(lang === 'en' ? i18n.isolateArabic(x) : x)}</span>`).join(' ')}</p>
       </form>`,
     })}
     ${extra || ''}
@@ -73,7 +79,7 @@ function page(req, scope, extra) {
       desc: 'كل تغيير ينحفظ كنسخة في سجل البوت باسم «المساعد الذكي»، وتقدر ترجع عنه من هنا أو من سجل النسخ.',
       actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/bot', scope, { tab: 'history' }))}">سجل النسخ</a>`,
       body: table(['الوقت', 'الطلب', 'النوع', 'قبل → بعد', 'الحالة', ''], rows, 'ما فيه تغييرات من المساعد بعد.'),
-    })}`,
+    })}`),
   });
 }
 
@@ -103,8 +109,8 @@ router.post('/preview', async (req, res) => {
     desc: 'راجعه قبل التطبيق. ما انطبق شي إلى الآن.',
     actions: badge(ACTION_LABEL[change.action] || change.action, 'muted'),
     body: `<div class="preview-grid">
-      <div class="preview-col"><div class="muted">قبل التغيير</div><div class="preview-value">${e(change.before)}</div></div>
-      <div class="preview-col"><div class="muted">بعد التغيير</div><div class="preview-value preview-after">${e(change.after)}</div></div>
+      <div class="preview-col"><div class="muted">قبل التغيير</div><div class="preview-value">${e(lang === 'en' ? i18n.isolateArabic(String(change.before == null ? '' : change.before)) : change.before)}</div></div>
+      <div class="preview-col"><div class="muted">بعد التغيير</div><div class="preview-value preview-after">${e(lang === 'en' ? i18n.isolateArabic(String(change.after == null ? '' : change.after)) : change.after)}</div></div>
     </div>
     <p class="muted">${e(change.summary || '')}</p>
     <form method="post" action="${e(pages.link('/assistant/apply', scope))}">
