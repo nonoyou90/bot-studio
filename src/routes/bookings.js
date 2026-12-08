@@ -234,6 +234,16 @@ function shortSpan(fromIso, toIso) {
   return fromMonth && fromMonth === toMonth ? `${from.split(' ')[0]} – ${to}` : `${from} – ${to}`;
 }
 
+// Zero conflicts read as a sentence, not as "0 conflicts need a decision of 0".
+function conflictCount(conflicts, T) {
+  const open = Number(conflicts.open) || 0;
+  const total = Number(conflicts.total) || 0;
+  if (!open) return total
+    ? T('ما فيه تعارض يحتاج قراراً', 'No conflicts need a decision')
+    : T('ما فيه تعارض في المواعيد', 'No booking conflicts');
+  return `${open} ${open === 1 ? T('تعارض يحتاج قراراً', 'conflict needs a decision') : T('تعارضات تحتاج قراراً', 'conflicts need a decision')} ${T('من', 'of')} ${total}`;
+}
+
 function shellFor(req, scope, opts) {
   const lang = i18n.langOf(req);
   const L = (text) => i18n.t(lang, text);
@@ -432,7 +442,7 @@ router.get('/conflicts', (req, res) => {
 
   res.send(shellFor(req, scope, {
     title: T('تعارض في المواعيد', 'Booking conflicts'),
-    subtitle: `${biz.name} · ${conflicts.open} ${conflicts.open === 1 ? T('تعارض يحتاج قراراً', 'conflict needs a decision') : T('تعارضات تحتاج قراراً', 'conflicts need a decision')} ${T('من', 'of')} ${conflicts.total}`,
+    subtitle: `${biz.name} · ${conflictCount(conflicts, T)}`,
     body,
   }));
 });
@@ -599,14 +609,14 @@ function seriesForm(db, scope, lang) {
   return `<section class="card">
     <div class="card-h"><h3>${T('سلسلة مواعيد', 'Series')}</h3><span class="sub">${T('نفس الوقت، كل عدد أيام', 'The same time, every N days')}</span></div>
     <div class="card-b"><form method="post" action="/bookings/series" class="form-grid">
-      <label>${T('الطبيب', 'Doctor')}<select name="doctor_id" required>${doctors.map((d) => `<option value="${d.id}">${e(d.name)}</option>`).join('')}</select></label>
-      <label>${T('الخدمة', 'Service')}<select name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · \u2066${Number(s.duration_minutes)} ${T('دقيقة', 'min')}\u2069</option>`).join('')}</select></label>
-      <label>${T('اسم المريض', 'Patient name')}<input class="in" name="patient_name" required maxlength="80"></label>
-      <label>${T('جوال المريض', 'Patient mobile')}<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required></label>
+      ${field(T('الطبيب', 'Doctor'), `<select class="in" name="doctor_id" required>${doctors.map((d) => `<option value="${d.id}">${e(d.name)}</option>`).join('')}</select>`)}
+      ${field(T('الخدمة', 'Service'), `<select class="in" name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · \u2066${Number(s.duration_minutes)} ${T('دقيقة', 'min')}\u2069</option>`).join('')}</select>`)}
+      ${field(T('اسم المريض', 'Patient name'), '<input class="in" name="patient_name" required maxlength="80">')}
+      ${field(T('جوال المريض', 'Patient mobile'), '<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required>')}
       <div class="fld"><label>${T('أول موعد', 'First appointment')}</label>${dateAr('date', today, lang)}</div>
       <div class="fld"><label>${T('الوقت', 'Time')}</label>${timeAr('time', '09:00', lang)}</div>
-      <label>${T('كل كم يوم', 'Every how many days')}<input class="in" type="number" name="every" min="1" max="120" value="14" required></label>
-      <label>${T('عدد الزيارات', 'Number of visits')}<input class="in" type="number" name="count" min="1" max="24" value="4" required></label>
+      ${field(T('كل كم يوم', 'Every how many days'), '<input class="in" type="number" name="every" min="1" max="120" value="14" required>')}
+      ${field(T('عدد الزيارات', 'Number of visits'), '<input class="in" type="number" name="count" min="1" max="24" value="4" required>')}
       <div class="btn-row"><button class="btn" type="submit">${T('احجز السلسلة', 'Book the series')}</button></div>
     </form></div>
     <div class="card-f">${T('لو يوم واحد مشغول، الزيارة دي بس ما بتتحجز، والباقي بيتحجز ويقولك أنهي يوم اللي ما مشي.', 'If one day is full, only that visit is skipped: the rest are booked, and the day that did not work is named.')}</div>
