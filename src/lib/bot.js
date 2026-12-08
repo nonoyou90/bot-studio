@@ -406,17 +406,18 @@ function startBooking(db, biz, state, ctx, service, doctor, when) {
     date: w.date || null,
     dayPart: w.dayPart || null,
   };
+  // Closed hours come first, then the booking carries on: the patient still
+  // books a future slot in the same breath, and the note is said once, not
+  // stapled to the end of every reply.
   const note = closedNote(db, biz);
+  const lead = note && !state.closedSaid ? [note] : [];
+  if (note) state.closedSaid = true;
   if (!service) {
     state.step = 'service';
-    const lead = doctor ? `تمام، مع ${doctor.name}. أي خدمة تبغى؟` : 'تمام، نبدأ الحجز. أي خدمة تبغى؟';
-    const lines = [lead + '\n' + listServicesText(biz, ctx.services)];
-    if (note) lines.push(note);
-    return lines;
+    const ask = doctor ? `تمام، مع ${doctor.name}. أي خدمة تبغى؟` : 'تمام، نبدأ الحجز. أي خدمة تبغى؟';
+    return lead.concat([ask + '\n' + listServicesText(biz, ctx.services)]);
   }
-  const chosen = afterServiceChosen(db, biz, state, ctx);
-  if (note) chosen.push(note);
-  return chosen;
+  return lead.concat(afterServiceChosen(db, biz, state, ctx));
 }
 
 function afterServiceChosen(db, biz, state, ctx) {
@@ -1274,7 +1275,16 @@ function buildContext(db, biz) {
   };
 }
 
+// The closed-hours line is said once per conversation, wherever it came from:
+// the greeting says it, and the booking that follows does not repeat it.
 function respond(db, biz, state, rawText) {
+  const replies = respondInner(db, biz, state, rawText);
+  const note = closedNote(db, biz);
+  if (note && Array.isArray(replies) && replies.includes(note)) state.closedSaid = true;
+  return replies;
+}
+
+function respondInner(db, biz, state, rawText) {
   const ctx = buildContext(db, biz);
   const text = normalizeArabic(rawText);
 
