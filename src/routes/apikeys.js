@@ -9,6 +9,7 @@ const { e, shell, card, flash } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const keys = require('../lib/apikeys');
+const webhooks = require('../lib/webhooks');
 const { nowParts } = require('../lib/time');
 
 const router = express.Router();
@@ -26,7 +27,9 @@ router.get('/', (req, res) => {
   if (v.redirect) return res.redirect(v.redirect);
   const { db, scope } = v;
   const rows = keys.list(db, scope.businessId);
+  const hooks = webhooks.list(db, scope.businessId);
   const fresh = String(req.query.key || '');
+  const freshSecret = String(req.query.hook || '');
   const biz = db.prepare('SELECT name, serial FROM businesses WHERE id = ?').get(scope.businessId);
 
   const table = rows.length ? `<table class="tbl"><thead><tr><th>الاسم</th><th>المفتاح</th><th>أُنشئ</th><th>آخر استخدام</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((k) => `<tr>
@@ -46,6 +49,32 @@ router.get('/', (req, res) => {
       </div>
       <div class="card-f">ما بنخزنه: بعد ما تقفل الصفحة دي، المفتاح ما ينفعش يظهر تاني.</div>
     </section>` : '';
+
+
+  const hookTable = hooks.length ? `<table class="tbl"><thead><tr><th>الرابط</th><th>الأحداث</th><th>آخر محاولة</th><th></th></tr></thead><tbody>${hooks.map((h) => `<tr>
+      <td><span class="code" dir="ltr">${e(h.url)}</span></td>
+      <td>${e(String(h.events || '').split(',').join(' · '))}</td>
+      <td>${h.last_at ? e(String(h.last_at).slice(0, 16)) + ' · ' + e(String(h.last_status || (h.active ? '—' : 'موقوف'))) : (h.active ? 'ما اتنفذش' : 'موقوف')}</td>
+      <td><form method="post" action="/api-keys/hooks/${h.id}/delete" onsubmit="return confirm('حذف الويب هوك؟')"><button class="btn btn-sm btn-ghost" type="submit">حذف</button></form></td>
+    </tr>`).join('')}</tbody></table>` : '<div class="empty"><b>ما فيه ويب هوكس</b><p>أضف رابطاً ليوصلك كل حجز جديد أو إلغاء فور حدوثه.</p></div>';
+
+  const hookSecret = freshSecret ? `<div class="keyline"><code dir="ltr">${e(freshSecret)}</code></div>
+      <p class="muted">ده السر اللي بيتحسب بيه التوقيع. انسخه دلوقتي، وما بيتعرضش تاني.</p>` : '';
+
+  const hooksCard = `<section class="card">
+    <div class="card-h"><h3>الويب هوكس</h3><span class="sub">${e(String(hooks.filter((h) => h.active).length))} شغّال</span></div>
+    <div class="fill-body">${hookTable}</div>
+    ${hookSecret ? `<div class="card-b">${hookSecret}</div>` : ''}
+    <div class="card-b">
+      <form method="post" action="/api-keys/hooks" class="form-grid">
+        <label>الرابط<input class="in" name="url" dir="ltr" required placeholder="https://example.com/hooks/bookings"></label>
+        <label class="check"><input type="checkbox" name="events" value="booking.created" checked><span>حجز جديد</span></label>
+        <label class="check"><input type="checkbox" name="events" value="booking.cancelled" checked><span>إلغاء</span></label>
+        <div class="btn-row"><button class="btn" type="submit">أضف ويب هوك</button></div>
+      </form>
+    </div>
+    <div class="card-f">كل طلب بيوصلك كـ POST فيه JSON، ومعه <span dir="ltr">X-BotStudio-Signature</span> و<span dir="ltr">X-BotStudio-Timestamp</span>. التوقيع = HMAC-SHA256 بالسر على <span dir="ltr">timestamp.body</span>، فتقدر تتأكد إن الطلب مننا وإنه مش مكرر.</div>
+  </section>`;
 
   const base = `${req.protocol}://${req.get('host')}`;
   const docs = `<section class="card">
@@ -85,6 +114,7 @@ curl -X POST -H "Authorization: Bearer bsk_..." -H "Content-Type: application/js
           </form>
         </div>
       </section>
+      ${hooksCard}
       ${docs}`,
   }));
 });
@@ -101,6 +131,22 @@ router.post('/:id/revoke', (req, res) => {
   if (v.redirect) return res.redirect(v.redirect);
   keys.revoke(v.db, v.scope.businessId, req.params.id);
   res.redirect('/api-keys?ok=' + encodeURIComponent('تم إلغاء المفتاح.'));
+});
+
+router.post('/hooks', (req, res) => {
+  const v = view(req);
+  if (v.redirect) return res.redirect(v.redirect);
+  const events = [].concat(req.body.events || []);
+  const out = webhooks.add(v.db, v.scope.businessId, { url: req.body.url, events });
+  if (!out.ok) return res.redirect('/api-keys?err=' + encodeURIComponent('الرابط لازم يبدأ بـ https:// أو http://'));
+  return res.redirect('/api-keys?hook=' + encodeURIComponent(out.secret));
+});
+
+router.post('/hooks/:id/delete', (req, res) => {
+  const v = view(req);
+  if (v.redirect) return res.redirect(v.redirect);
+  webhooks.remove(v.db, v.scope.businessId, req.params.id);
+  res.redirect('/api-keys?ok=' + encodeURIComponent('تم حذف الويب هوك.'));
 });
 
 module.exports = router;

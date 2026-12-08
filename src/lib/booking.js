@@ -3,6 +3,7 @@ const crm = require('./crm');
 const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
 const calendar = require('./calendar');
+const webhooks = require('./webhooks');
 const crypto = require('crypto');
 const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr, addDays } = require('./time');
 const manage = require('./manage');
@@ -230,6 +231,7 @@ function createBooking(db, opts) {
         warnings.push('after:' + err.message);
       }
     }
+    try { webhooks.announceBooking(db, businessId, booking, service, doctor, held); } catch (err) { /* a webhook never undoes a booking */ }
     return { ok: true, booking, service, doctor, customer, held, warnings };
   } catch (err) {
     const message = String(err.message || '');
@@ -1020,6 +1022,7 @@ function cancelBooking(db, bookingId, businessId, options) {
     pairBefore = findConflicts(db, businessId).find((c) => c.pair_key === String(opts.pairKey)) || null;
   }
   db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(bookingId);
+  try { webhooks.announceCancelled(db, row.business_id, row); } catch (err) { /* a webhook never undoes a cancellation */ }
   logEvent(db, {
     businessId, bookingId, kind: opts.pairKey ? 'conflict_resolved' : 'cancelled',
     actor: opts.by || 'الاستقبال',
