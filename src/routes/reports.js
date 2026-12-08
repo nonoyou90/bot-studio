@@ -586,7 +586,7 @@ router.get('/', (req, res) => {
     const options = opts || {};
     return kpi({
       label,
-      unit: options.unit || T(metrics.UNITS[key]),
+      unit: options.unit || (lang === 'en' ? '' : T(metrics.UNITS[key])),
       value: shown[key],
       liveKey: key,
       delta: shown[key + '_delta'],
@@ -615,7 +615,7 @@ router.get('/', (req, res) => {
     ['conversations', T('المحادثات')],
   ].map((pair) => ({
     label: pair[1],
-    unit: T(metrics.UNITS[pair[0]]),
+    unit: lang === 'en' ? '' : T(metrics.UNITS[pair[0]]),
     value: shown[pair[0]],
     liveKey: pair[0],
     delta: shown[pair[0] + '_delta'],
