@@ -91,9 +91,9 @@ function planCards(state, scope) {
       <td class="mono">${plan.price == null || plan.price === ''
         ? '<span class="muted">—</span>'
         : e(String(plan.price)) + ' <span class="muted">ريال / شهر</span>'}</td>
-      <td class="mono">${e(String(plan.limits.conversations))} <span class="muted">محادثة</span></td>
-      <td class="mono">${e(String(plan.limits.channels))} <span class="muted">قناة</span></td>
-      <td class="mono">${e(String(plan.limits.staff))} <span class="muted">حساب</span></td>
+      <td class="mono">${e(String(plan.limits.conversations))}</td>
+      <td class="mono">${e(String(plan.limits.channels))}</td>
+      <td class="mono">${e(String(plan.limits.staff))}</td>
       <td>${current
         ? badge('خطتك الحالية', 'ok')
         : `<form method="post" action="${e(pages.link('/billing/plan', scope))}">
@@ -102,7 +102,8 @@ function planCards(state, scope) {
           </form>`}</td>
     </tr>`;
   });
-  return table(['الخطة', 'السعر', 'محادثات', 'قنوات', 'فريق', ''], rows, 'ما فيه خطط.');
+  return table(['الخطة', 'السعر', 'محادثات', 'قنوات', 'فريق', ''], rows, 'ما فيه خطط.')
+    + '<p class="muted tiny">محادثات: عدد المحادثات في الشهر · قنوات: القنوات المربوطة · فريق: حسابات الفريق. السعر «—» يعني إنه ما اتحددش في لوحة المالك.</p>';
 }
 
 function invoiceRows(db, scope, state, opts) {
