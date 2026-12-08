@@ -33,7 +33,11 @@ function picker(kind, scope, meta) {
       <input type="hidden" name="kind" value="${e(kind)}">
       <div class="field">
         <span class="field-label">الملف</span>
-        <input class="input" type="file" accept=".csv,text/csv" data-import-file>
+        <label class="file-pick">
+          <input class="file-pick-input" type="file" accept=".csv,text/csv" data-import-file>
+          <span class="file-pick-btn">اختر ملف CSV</span>
+          <span class="file-pick-name" data-file-name>ما اخترت ملف بعد</span>
+        </label>
         <span class="field-hint">الأعمدة المطلوبة: ${e(meta.columns.filter((c) => c.required).map((c) => c.label).join('، '))}. الباقي اختياري.</span>
       </div>
       ${kind === 'patients'

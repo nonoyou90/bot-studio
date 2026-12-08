@@ -198,7 +198,11 @@ router.get('/:id', (req, res) => {
         </div>
         <div class="field">
           <span class="field-label">أو ارفع ملف نصي</span>
-          <input class="input" type="file" id="kb-file" accept=".txt,.md,text/plain,text/markdown">
+          <label class="file-pick">
+            <input class="file-pick-input" type="file" id="kb-file" accept=".txt,.md,text/plain,text/markdown">
+            <span class="file-pick-btn">اختر ملف نصي</span>
+            <span class="file-pick-name" data-file-name>ما اخترت ملف بعد</span>
+          </label>
           <input type="hidden" name="source" id="kb-source">
           <span class="field-hint">نقرأ الملف في المتصفح ونحطه في خانة النص. ما ينرفع أي شي على الإنترنت.</span>
         </div>

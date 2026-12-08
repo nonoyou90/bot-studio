@@ -86,3 +86,61 @@ document.addEventListener('change', function (ev) {
   if (!hidden) return;
   hidden.value = (d && m && y) ? y + '-' + pad(m) + '-' + pad(d) : '';
 });
+
+/* A table wider than a phone screen scrolls inside its card instead of pushing
+   the whole page sideways. Wrapping it here keeps ten route files from having
+   to remember, and costs nothing on a wide screen where it never overflows. */
+(function () {
+  function wrapTables() {
+    var tables = document.querySelectorAll('table');
+    for (var i = 0; i < tables.length; i += 1) {
+      var table = tables[i];
+      if (table.closest('.tbl-scroll')) continue;
+      var box = document.createElement('div');
+      box.className = 'tbl-scroll';
+      table.parentNode.insertBefore(box, table);
+      box.appendChild(table);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapTables);
+  else wrapTables();
+})();
+
+/* The file picker is ours, not the browser's: the chosen file's name goes into
+   the Arabic label beside the button instead of the browser's own wording. */
+(function () {
+  function wire() {
+    var picks = document.querySelectorAll('.file-pick');
+    for (var i = 0; i < picks.length; i += 1) {
+      (function (pick) {
+        var input = pick.querySelector('input[type=file]');
+        var name = pick.querySelector('[data-file-name]');
+        if (!input || !name) return;
+        input.addEventListener('change', function () {
+          var file = input.files && input.files[0];
+          name.textContent = file ? file.name : 'ما اخترت ملف بعد';
+          name.setAttribute('dir', file ? 'ltr' : 'rtl');
+        });
+      })(picks[i]);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+})();
+
+/* On a phone the rail is a bar along the bottom that scrolls sideways: open it
+   on the screen the person is actually looking at, not at its first item. */
+(function () {
+  function showActive() {
+    if (!window.matchMedia || !window.matchMedia('(max-width: 760px)').matches) return;
+    var bar = document.querySelector('.rail');
+    var active = document.querySelector('.rail-nav .rail-item.is-active');
+    if (!bar || !active) return;
+    // Measured against the bar's own box, so it lands the same in RTL and LTR.
+    var r = active.getBoundingClientRect();
+    var b = bar.getBoundingClientRect();
+    bar.scrollLeft += (r.left + r.width / 2) - (b.left + b.width / 2);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showActive);
+  else showActive();
+})();

@@ -1,0 +1,208 @@
+/* ---------------------------------------------------------------------------
+   phone.css — the 390px pass.
+
+   Loaded last, so it wins over the desktop rules without editing them. The
+   clinic owner opens this on his phone far more than on a laptop, and at 390px
+   the app used to keep a 60px column of icons on the reading side, hide the
+   labels, and let a wide table push the page sideways.
+
+   Three rules carry the pass:
+   1. The rail moves to the bottom, full width, with its labels back: a thumb
+      reaches the bottom of the screen and the reading column gets the width.
+   2. Every field is 16px, because iOS zooms the page on focus below that.
+   3. A table scrolls inside its card instead of the page scrolling sideways.
+   --------------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  /* --- the shell: rail along the bottom ---------------------------------- */
+  .app { display: block; }
+  .rail {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    height: auto;
+    flex: none;
+    flex-direction: row;
+    align-items: stretch;
+    border-inline-end: 0;
+    border-top: var(--hair) solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 60;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail-brand { display: none; }
+  .rail-nav {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    padding: 4px 4px;
+    flex: 1 1 auto;
+  }
+  .rail-item {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    width: auto;
+    min-width: 62px;
+    min-height: 54px;
+    padding: 6px 6px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .rail-label { display: block; }
+  .rail-ico svg { width: 20px; height: 20px; }
+  .rail-foot {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    align-items: center;
+    gap: 6px;
+  }
+  .rail-who { display: none; }
+  .main { padding-bottom: 78px; }
+
+  /* --- the page head stacks --------------------------------------------- */
+  .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .page-head-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .head-search .input { width: 100%; }
+  .content { padding: 12px; }
+
+  /* --- a thumb, not a pointer ------------------------------------------- */
+  .btn, .btn-sm, .btn-ghost { min-height: 42px; }
+  .btn-sm { padding-inline: 12px; }
+  label.check, .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+  }
+  .check input[type=checkbox] { width: 22px; height: 22px; }
+  .rail-exit, .bell { min-width: 44px; min-height: 44px; }
+
+  /* --- fields: never under 16px, or iOS zooms the page ------------------- */
+  input, select, textarea { font-size: 16px; }
+  .input, .input-sm { padding: 10px 12px; }
+  textarea.input { min-height: 88px; }
+
+  /* --- tables scroll inside their card ---------------------------------- */
+  .tbl-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .tbl-scroll > table { min-width: 100%; }
+
+  /* --- the file picker, in Arabic --------------------------------------- */
+  .file-pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+}
+
+/* Outside the media query on purpose: the picker is ours, not the browser's
+   chrome, so it reads Arabic at every width. */
+.file-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: relative;
+}
+.file-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: var(--hair) solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.file-pick-btn:hover { background: var(--surface-3); }
+.file-pick-name {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+  white-space: nowrap;
+}
+.file-pick-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.file-pick-input:focus-visible + .file-pick-btn,
+.file-pick-input:focus + .file-pick-btn {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- the second round: what the 390px measurements turned up ------------- */
+@media (max-width: 760px) {
+  /* A field under 16px makes iOS zoom the whole page on focus, and the class
+     selectors on some of these fields (the hours pickers, the small inputs)
+     outrank a bare element selector, so they are named here. */
+  body .content input,
+  body .content select,
+  body .content textarea,
+  body .content .input,
+  body .content .input-sm,
+  input.tin-h, select.tin-h, input.tin-s, select.tin-s, input.tin-m, select.tin-m {
+    font-size: 16px;
+  }
+  body .content input[type=number],
+  body .content select,
+  input.tin-h, select.tin-h, input.tin-s, select.tin-s, input.tin-m, select.tin-m {
+    min-height: 40px;
+  }
+
+  /* The theme switch and the tabs are buttons a thumb has to hit. */
+  .ts-opt { min-height: 40px; padding-block: 8px; }
+  .tab { display: inline-flex; align-items: center; min-height: 42px; }
+
+  /* The hold notice's row of actions was one long line. */
+  .held-acts { flex-wrap: wrap; }
+
+  /* A row of small controls on one line: let it break instead of overflowing. */
+  .auto-row, .cap-row, .form-grid.compact { flex-wrap: wrap; }
+}
+
+@media (max-width: 760px) {
+  /* The hours pickers are two classes deep, so they are named the same way. */
+  .tin .tin-s, .tin .tin-h, .tin .tin-m { font-size: 16px; min-height: 40px; }
+}
+
+@media (max-width: 760px) {
+  /* Two more rows a thumb has to hit: the arrow at the end of an attention
+     row, and the day strip on the dashboard. */
+  .attn-chev { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+  .day-row { min-height: 44px; }
+}
+
+@media (max-width: 760px) {
+  /* The tab strip on the bot editor cannot shrink: it made the whole page 90px
+     wider than the phone. It scrolls now, like the rail. */
+  .inbox-tabs { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .inbox-tabs::-webkit-scrollbar { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* The hours pickers sit in a flex row of unclassed inputs, so they kept the
+     browser default height. A thumb needs a real box to hit. */
+  .tin input, .tin select { min-height: 36px; font-size: 16px; }
+}
