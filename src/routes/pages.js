@@ -59,7 +59,7 @@ router.get('/', (req, res) => {
     ${group('التشغيل اليومي', 'اللي تشوفه كل صباح.', [
       { title: 'لوحة التحكم', desc: 'ملخص اليوم وخطتك', href: '/dashboard', icon: 'home' },
       { title: 'المحادثات', desc: 'صندوق الوارد وكل رسالة', href: '/inbox', icon: 'inbox', count: n.sessions },
-      { title: 'قائمة الانتظار', desc: 'المواعيد الملغاة ترجع حجز', href: '/waitlist', icon: 'bolt', count: n.waiting },
+      { title: 'قائمة الانتظار', desc: 'المواعيد الملغاة ترجع حجز', href: '/waitlist', icon: 'hourglass', count: n.waiting },
       { title: 'المرضى', desc: 'ملفات المرضى وسجل الزيارات', href: '/customers', icon: 'users', count: n.customers },
       { title: 'التقارير', desc: 'أرقام الفترة والتصدير', href: '/reports', icon: 'chart' },
     ])}
@@ -70,26 +70,26 @@ router.get('/', (req, res) => {
       { title: 'الأتمتة', desc: 'تذكيرات ومتابعات تلقائية', href: '/automations', icon: 'bolt', count: n.automations },
     ])}
     ${group('النمو والاشتراك', 'الحملات وحدود الخطة.', [
-      { title: 'الحملات', desc: 'رسائل جماعية للمرضى', href: '/campaigns', icon: 'mail', count: n.campaigns },
+      { title: 'الحملات', desc: 'رسائل جماعية للمرضى', href: '/campaigns', icon: 'megaphone', count: n.campaigns },
       { title: 'الاشتراك', desc: 'الخطة، الاستخدام، والفواتير', href: '/billing', icon: 'card' },
     ])}
     ${group('الإعداد', 'ما تحتاجه مرة واحدة.', [
       { title: 'القنوات', desc: 'واتساب والموقع', href: '/channels', icon: 'plug' },
-      { title: 'بيانات العيادة', desc: 'الخدمات، الأطباء، والدوام', href: '/portal', icon: 'panel', count: n.services },
+      { title: 'بيانات العيادة', desc: 'الخدمات، الأطباء، والدوام', href: '/portal', icon: 'building', count: n.services },
       { title: 'الإعداد الأولي', desc: 'سحب البيانات من موقعك', href: '/onboarding', icon: 'plus' },
       { title: 'إدارة المنصة', desc: 'العيادات والاشتراكات', href: '/admin', icon: 'grid' },
     ])}
     ${group('شاشات العيادة', 'الساعات والفريق والإيرادات، والإعداد اللي تمر عليه مرة.', [
-      { title: 'الساعات والخدمات', desc: 'الدوام، الإجازات، والأسعار', href: '/clinic/hours', icon: 'panel' },
-      { title: 'الأطباء والفريق', desc: 'من يستقبل ومن يعالج', href: '/clinic/team', icon: 'users' },
-      { title: 'الإيرادات والإحصاءات', desc: 'أرقام العيادة على المدى', href: '/clinic/revenue', icon: 'chart' },
+      { title: 'الساعات والخدمات', desc: 'الدوام، الإجازات، والأسعار', href: '/clinic/hours', icon: 'clock' },
+      { title: 'الأطباء والفريق', desc: 'من يستقبل ومن يعالج', href: '/clinic/team', icon: 'stethoscope' },
+      { title: 'الإيرادات والإحصاءات', desc: 'أرقام العيادة على المدى', href: '/clinic/revenue', icon: 'wallet' },
       { title: 'الدعم الفني', desc: 'تواصل مع فريق المنصة', href: '/clinic/support', icon: 'mail' },
-      { title: 'الإعدادات', desc: 'بيانات العيادة والتفضيلات', href: '/clinic/settings', icon: 'bolt' },
-      { title: 'سجل التغييرات', desc: 'مين عدّل وشي، ومتى', href: '/clinic/history', icon: 'book' },
-      { title: 'الربط والتكاملات', desc: 'واتساب والموقع', href: '/clinic/integrations', icon: 'plug' },
-      { title: 'الإشعارات', desc: 'وين يوصلك كل تنبيه', href: '/notifications', icon: 'bell' },
+      { title: 'الإعدادات', desc: 'بيانات العيادة والتفضيلات', href: '/clinic/settings', icon: 'gear' },
+      { title: 'سجل التغييرات', desc: 'مين عدّل وشي، ومتى', href: '/clinic/history', icon: 'history' },
+      { title: 'الربط والتكاملات', desc: 'واتساب والموقع', href: '/clinic/integrations', icon: 'link' },
+      { title: 'إعدادات الإشعارات', desc: 'وين يوصلك كل تنبيه', href: '/notifications', icon: 'sliders' },
       { title: 'مركز الإشعارات', desc: 'التنبيهات اللي وصلت', href: '/notifications/inbox', icon: 'bell' },
-      { title: 'استيراد وتصدير', desc: 'ملف المرضى والخدمات', href: '/import', icon: 'panel' },
+      { title: 'استيراد وتصدير', desc: 'ملف المرضى والخدمات', href: '/import', icon: 'swap' },
     ])}
     <section class="stack">
       <div class="section-head"><div><h2>الحساب</h2><p class="muted">الخروج من الجلسة على هذا الجهاز.</p></div></div>
@@ -97,7 +97,7 @@ router.get('/', (req, res) => {
     </section>`;
 
   res.send(shell({
-    title: 'كل الصفحات',
+    title: 'المزيد',
     subtitle: 'كل شاشة في النظام، مجمّعة مثل القائمة',
     active: 'pages',
     nav: pages.nav(scope, 'pages'),

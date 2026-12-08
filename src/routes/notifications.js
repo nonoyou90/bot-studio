@@ -274,7 +274,7 @@ router.get('/', (req, res) => {
   });
 
   res.send(shell({
-    title: 'الإشعارات',
+    title: 'إعدادات الإشعارات',
     subtitle: biz ? biz.name : '',
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
