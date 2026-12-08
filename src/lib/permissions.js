@@ -87,7 +87,19 @@ const RULES = [
   // Reading a page the level may not see is also a route question: the money and
   // the clinic's setup are owner-only, so their pages are shut for the others.
   ['GET', /^\/billing(\/|$)/, 'read', 'money'],
-  ['GET', /^\/(channels|automations|campaigns)(\/|$)/, 'read', 'settings'],
+  ['GET', /^\/(channels|automations|campaigns|api-keys)(\/|$)/, 'read', 'settings'],
+  // The patient record, the knowledge base and the bot's own screens are not
+  // for every level: reception may read them, staff may not.
+  ['GET', /^\/customers(\/|$)/, 'read', 'patients'],
+  // Import rewrites the patient list, so it sits with the clinic's setup.
+  ['GET', /^\/import(\/|$)/, 'read', 'settings'],
+  ['GET', /^\/(knowledge|personas|assistant|bot)(\/|$)/, 'read', 'bot'],
+  ['GET', /^\/waitlist(\/|$)/, 'read', 'waitlist'],
+  // The reports are the clinic's numbers, revenue included, so they sit with the
+  // money rather than with the bookings list.
+  ['GET', /^\/reports(\/|$)/, 'read', 'money'],
+  ['GET', /^\/clinic\/(hours|services|team|settings|integrations|history|support)(\/|$)/, 'read', 'settings'],
+  ['GET', /^\/clinic\/revenue(\/|$)/, 'read', 'money'],
   ['POST', /^\/bookings\/[^/]+\/cancel$/, 'cancel', 'bookings'],
   ['POST', /^\/bookings\//, 'edit', 'bookings'],
   ['POST', /^\/inbox\/c\/[^/]+\/bookings\/[^/]+\/cancel$/, 'cancel', 'bookings'],

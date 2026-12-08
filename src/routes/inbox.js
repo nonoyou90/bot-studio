@@ -8,6 +8,7 @@ const { getDb } = require('../store');
 const { e, shell, authShell, card, badge, field, input, select, table, flash, navLink, ICON, band, cols, panel, topTable, stamp } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
+const pages = require('../lib/botpages');
 const booking = require('../lib/booking');
 const waitlist = require('../lib/waitlist');
 const notifications = require('../lib/notifications');

@@ -7,6 +7,7 @@ const { getDb } = require('../store');
 const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable, dateAr } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
+const pages = require('../lib/botpages');
 const i18n = require('../lib/i18n');
 
 const router = express.Router();
@@ -55,7 +56,7 @@ router.get('/', (req, res) => {
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
     railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
-    roleLabel: T('فريق العيادة', 'Clinic team'),
+    roleLabel: pages.railRole(scope),
     body: `${flash(req)}
     ${band([
       { label: T('المرضى', 'Patients'), value: String(customers.length) },
@@ -98,7 +99,7 @@ router.get('/:id', (req, res) => {
       nav: staff.staffNav(scope, 'customers'),
       userName: scope.name,
     railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
-      roleLabel: T('فريق العيادة', 'Clinic team'),
+      roleLabel: pages.railRole(scope),
       body: `<div class="notice notice-warn"><strong>${T('ما نقدر نفتح هذا الملف.', 'We cannot open this record.')}</strong>
         <p>${T('كل عيادة تشوف مرضى عيادتها بس.', 'Each clinic only sees its own patients.')}</p></div>
         <p><a class="btn" href="/customers">${T('رجوع', 'Back')}</a></p>`,
@@ -118,7 +119,7 @@ router.get('/:id', (req, res) => {
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
     railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
-    roleLabel: T('فريق العيادة', 'Clinic team'),
+    roleLabel: pages.railRole(scope),
     actions: `<a class="btn btn-sm btn-ghost" href="/customers">${T('رجوع', 'Back')}</a>`,
     body: `${flash(req)}
     ${band([

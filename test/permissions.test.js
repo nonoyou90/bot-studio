@@ -208,3 +208,51 @@ test('the bookings screen hides the buttons the person cannot use', async (t) =>
   assert.match(ownerPage.body, /\/bookings\/\d+\/cancel/, 'the owner sees the cancel form');
   assert.doesNotMatch(staffPage.body, /\/bookings\/\d+\/cancel/, 'staff does not see a cancel form');
 });
+
+// The read side is a route question, not only a screen question. A staff login
+// holds the bookings and the conversations; the patient record, the bot, the
+// waitlist, the reports and the clinic's setup are closed to it, and the HTML of
+// a closed page never reaches the browser.
+test('a level cannot read a page it may not see, and the page carries no data', async (t) => {
+  seed();
+  const server = await listen();
+  const port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+
+  const staff = await login(port, STAFF_PHONE);
+  const reception = await login(port, RECEPTION_PHONE);
+  const owner = await login(port, OWNER_PHONE);
+
+  // closed to staff, open to reception
+  for (const page of ['/customers', '/knowledge', '/waitlist', '/bot', '/personas', '/assistant']) {
+    const res = await staff.get(page);
+    assert.equal(res.status, 403, 'staff is refused ' + page);
+    assert.doesNotMatch(res.body, /966500000001/, page + ' carries no patient number');
+    assert.notEqual((await reception.get(page)).status, 403, 'reception may read ' + page);
+  }
+
+  // the reports are the clinic's numbers: staff does not read them
+  assert.equal((await staff.get('/reports')).status, 403);
+  // import rewrites the patient list: neither staff nor reception
+  assert.equal((await staff.get('/import')).status, 403);
+  assert.equal((await reception.get('/import')).status, 403);
+  // the owner reads everything
+  for (const page of ['/customers', '/knowledge', '/reports', '/billing', '/waitlist']) {
+    assert.equal((await owner.get(page)).status, 200, 'the owner reads ' + page);
+  }
+});
+
+test('every GET page of the clinic is in the table or deliberately public', () => {
+  const { policyFor } = permissions;
+  const guarded = ['/customers', '/customers/1', '/knowledge', '/knowledge/2', '/personas', '/assistant',
+    '/bot', '/waitlist', '/reports', '/reports?tab=decisions', '/billing', '/channels', '/automations',
+    '/campaigns', '/api-keys', '/import', '/clinic/hours', '/clinic/team', '/clinic/revenue', '/clinic/settings'];
+  for (const page of guarded) {
+    assert.ok(policyFor('GET', page.split('?')[0]), page + ' has a read rule');
+  }
+  // the desk's own pages stay open to every level
+  for (const page of ['/inbox', '/bookings', '/dashboard', '/search', '/pages', '/notifications']) {
+    const policy = policyFor('GET', page);
+    if (policy) assert.ok(['chats', 'bookings'].includes(policy.area), page + ' stays inside the desk');
+  }
+});

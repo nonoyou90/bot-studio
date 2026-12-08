@@ -8,6 +8,7 @@ const { getDb } = require('../store');
 const { e, shell, card, flash } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
+const pages = require('../lib/botpages');
 const keys = require('../lib/apikeys');
 const webhooks = require('../lib/webhooks');
 const { nowParts } = require('../lib/time');
@@ -101,7 +102,7 @@ curl -X POST -H "Authorization: Bearer bsk_..." -H "Content-Type: application/js
     lang: require('../lib/i18n').langOf(req),
     nav: scope.isAdmin ? ownerNav('apikeys') : staff.staffNav(scope, 'apikeys'),
     userName: scope.isAdmin ? 'مالك المنصة' : (scope.name || ''),
-    roleLabel: scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',
+    roleLabel: pages.railRole(scope),
     owner: Boolean(scope.isAdmin),
     body: `${flash(req)}${freshCard}
       <section class="card">

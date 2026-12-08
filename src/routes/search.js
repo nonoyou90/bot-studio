@@ -8,6 +8,7 @@ const { e, shell, card, badge, input, flash, table } = require('../views/layout'
 const staff = require('../lib/staff');
 const { formatDateAr, formatTimeAr } = require('../lib/time');
 const pages = require('../lib/botpages');
+const permissions = require('../lib/permissions');
 const i18n = require('../lib/i18n');
 
 const router = express.Router();
@@ -159,12 +160,15 @@ router.get('/', (req, res) => {
   const q = String(req.query.q || '').trim();
   const term = like(q);
 
+  // Search answers from the areas the person may read: a staff login finds
+  // conversations, and the patient record stays closed to it.
+  const may = (area) => permissions.can(scope, 'read', area);
   let customers = [];
   let sessions = [];
   let services = [];
   let knowledge = [];
   if (q) {
-    customers = db.prepare(
+    if (may('patients')) customers = db.prepare(
       `SELECT id, name, phone, tags FROM customers
         WHERE business_id = ? AND (name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\')
         ORDER BY updated_at DESC LIMIT 12`
@@ -180,13 +184,13 @@ router.get('/', (req, res) => {
         ORDER BY s.updated_at DESC LIMIT 12`
     ).all(scope.businessId, term, term, term);
 
-    services = db.prepare(
+    if (may('settings')) services = db.prepare(
       `SELECT id, name, price, duration_minutes, active FROM services
         WHERE business_id = ? AND (name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')
         ORDER BY sort, id LIMIT 12`
     ).all(scope.businessId, term, term);
 
-    knowledge = db.prepare(
+    if (may('bot')) knowledge = db.prepare(
       `SELECT k.id, k.kind, k.title, k.question, b.name AS base_name
          FROM knowledge_entries k JOIN knowledge_bases b ON b.id = k.knowledge_base_id
         WHERE b.business_id = ? AND (
@@ -259,7 +263,7 @@ router.get('/', (req, res) => {
     </form>
     ${q
       ? (total
-        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(q)}».</div>${customerCard}${sessionCard}${serviceCard}${knowledgeCard}`
+        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(q)}».</div>${customers.length ? customerCard : ''}${sessionCard}${services.length ? serviceCard : ''}${knowledge.length ? knowledgeCard : ''}`
         : `<div class="empty"><h3>${T('ما لقينا شي عن', 'We found nothing for')} «${e(q)}»</h3><p>${T('جرّب رقم جوال بدون مسافات، أو كلمة أقصر.', 'Try a mobile number without spaces, or a shorter word.')}</p></div>`)
       : `<div class="empty"><h3>${T('ابحث في كل شي', 'Search everything')}</h3><p>${T('المرضى، المحادثات، الخدمات، وقاعدة المعرفة — كله من مكان واحد.', 'Patients, conversations, services and the knowledge base, all from one place.')}</p></div>`}`;
 

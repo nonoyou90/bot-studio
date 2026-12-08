@@ -222,7 +222,7 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     const pct = usage ? Math.max(2, Math.min(100, Math.round((usage.used / usage.limit) * 100))) : 0;
     return `<div class="rail-clinic">
       <span class="rail-clinic-mark">${e(initials(name).slice(0, 1))}</span>
-      <span class="rail-clinic-text"><strong>${e(i18n.isolateArabic(name))}</strong><small>${e(i18n.html(language, info.meta || roleLabel || ''))}</small></span>
+      <span class="rail-clinic-text"><strong>${e(i18n.isolateArabic(name))}</strong><small>${e(i18n.html(language, info.meta || ''))}</small></span>
     </div>${usage ? `<div class="rail-usage">
       <div class="rail-usage-line"><span>${e(i18n.t(language, 'رسائل الشهر'))}</span><b>${e(String(usage.used))} / ${e(String(usage.limit))}</b></div>
       <div class="rail-usage-bar"><i style="inline-size:${pct}%"></i></div>
@@ -261,7 +261,7 @@ ${THEME_SCRIPT}
       ${clinicCard}
       <div class="rail-user">
         <span class="rail-avatar" title="${e(userName || '')}">${e(initials(userName).slice(0, 1))}<i class="rail-avatar-dot"></i></span>
-        <span class="rail-who"><strong>${e(userName || i18n.t(language, 'المستخدم'))}</strong><small>${e(roleLabel || '')}</small></span>
+        <span class="rail-who"><strong>${e(userName || i18n.t(language, 'المستخدم'))}</strong><small>${e(i18n.t(language, roleLabel || ''))}</small></span>
         <form method="post" action="/inbox/logout"><button class="rail-exit" type="submit" title="${e(i18n.t(language, 'خروج'))}" aria-label="${e(i18n.t(language, 'خروج'))}">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
         </button></form>

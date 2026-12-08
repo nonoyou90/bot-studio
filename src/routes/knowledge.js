@@ -80,7 +80,7 @@ router.get('/', (req, res) => {
     tabs: pages.agentTabs(scope, 'knowledge'),
     userName: scope.name,
     railClinic: pages.railClinic(scope),
-    roleLabel: T('فريق العيادة', 'Clinic team'),
+    roleLabel: pages.railRole(scope),
     actions: `<button class="btn btn-sm" type="button" data-modal-open="kb-new">${T('قاعدة جديدة', 'New base')}</button>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/knowledge')}
@@ -143,7 +143,7 @@ router.get('/:id', (req, res) => {
     tabs: pages.agentTabs(scope, 'knowledge'),
       userName: scope.name,
     railClinic: pages.railClinic(scope),
-      roleLabel: T('فريق العيادة', 'Clinic team'),
+      roleLabel: pages.railRole(scope),
       body: `<div class="notice notice-warn"><strong>${T('ما نقدر نفتح هذي القاعدة.', 'We cannot open this base.')}</strong>
         <p>${T('إما إنها محذوفة، أو إنها لعيادة ثانية — كل عيادة تشوف قواعدها بس.', 'Either it was deleted or it belongs to another clinic: each clinic only sees its own bases.')}</p></div>
         <p><a class="btn" href="${e(pages.link('/knowledge', scope))}">${T('رجوع للقواعد', 'Back to the bases')}</a></p>`,
@@ -173,7 +173,7 @@ router.get('/:id', (req, res) => {
     tabs: pages.agentTabs(scope, 'knowledge'),
     userName: scope.name,
     railClinic: pages.railClinic(scope),
-    roleLabel: T('فريق العيادة', 'Clinic team'),
+    roleLabel: pages.railRole(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/knowledge/' + base.id)}
     <div class="btn-row" style="margin-bottom:14px">

@@ -83,7 +83,13 @@
       if (!items.length) return;
       html += '<div class="notif-group">' + pair[1] + '</div>' + items.map(row).join('');
     });
-    body.innerHTML = html || '<div class="notif-empty">' + T('ما فيه إشعارات بعد.', 'No notifications yet.') + '</div>';
+    var empty = !html;
+    body.innerHTML = html || '<div class="notif-empty">' + T('لا إشعارات', 'No notifications') + '</div>';
+    // With nothing in the panel there is nothing to mark, and a headline about
+    // read state would be arguing with the empty line under it.
+    if (headline) headline.textContent = empty ? '' : headline.textContent;
+    if (readAll) readAll.hidden = empty;
+    if (sheet) sheet.classList.toggle('is-empty', empty);
   }
 
   function loadFeed() {

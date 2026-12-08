@@ -309,6 +309,10 @@ const EN = {
   'الربط': 'Connections',
   'نظرة': 'Overview',
   'مدير العيادة': 'Clinic manager',
+  'مالك العيادة': 'Clinic owner',
+  'فريق الاستقبال': 'Reception',
+  'لا إشعارات': 'No notifications',
+
   'فريق الاستقبال': 'Reception team',
   'منشأة': 'Clinic',
   'التأمين': 'Insurance',

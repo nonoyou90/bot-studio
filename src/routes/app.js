@@ -123,7 +123,7 @@ router.get('/app', (req, res) => {
     nav: scope.isAdmin ? ownerNav('app') : staff.staffNav(scope, 'app'),
     userName: scope.isAdmin ? 'مالك المنصة' : (scope.name || ''),
     railClinic: scope.isAdmin ? null : require('../lib/botpages').railClinic(scope),
-    roleLabel: scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',
+    roleLabel: require('../lib/botpages').railRole(scope),
     owner: Boolean(scope.isAdmin),
     body,
   }));

@@ -256,7 +256,7 @@ function shellFor(req, scope, opts) {
     nav: scope && scope.isAdmin ? ownerNav('bookings') : staff.staffNav(scope, 'bookings'),
     userName: scope && scope.isAdmin ? L('مالك المنصة') : (scope && scope.name) || '',
     railClinic: scope && !scope.isAdmin ? pages.railClinic(scope) : null,
-    roleLabel: scope && scope.isAdmin ? L('مدير المنصة') : L('فريق العيادة'),
+    roleLabel: pages.railRole(scope),
     owner: Boolean(scope && scope.isAdmin),
     actions: (opts.actions || '') + `<a class="btn btn-sm" href="/bookings/new">+ ${e(L('حجز جديد'))}</a>`,
     body: flash(req) + opts.body,

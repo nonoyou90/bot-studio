@@ -75,7 +75,27 @@ function agentTabs(scope, active) {
 function railClinic(scope) {
   const biz = scope && scope.business;
   if (!biz || !biz.name) return null;
-  return { name: biz.name };
+  // The line under the clinic's name is its plan, because that is what the card
+  // is about. The person's own role belongs on their row, not here.
+  let meta = '';
+  try {
+    const { getDb } = require('../store');
+    const plans = require('./plans');
+    const row = getDb().prepare('SELECT plan_key FROM subscriptions WHERE business_id = ?').get(biz.id);
+    if (row && row.plan_key) meta = plans.planOf(row.plan_key).name;
+  } catch (err) {
+    meta = '';
+  }
+  return { name: biz.name, meta };
 }
 
-module.exports = { resolveScope, query, link, switcher, tabs, nav, agentTabs, railClinic };
+// Who is signed in, in the words the clinic uses for that level.
+function railRole(scope) {
+  if (!scope) return '';
+  if (scope.isAdmin) return 'مدير المنصة';
+  if (scope.isOwner || scope.role === 'owner') return 'مالك العيادة';
+  if (scope.role === 'admin' || scope.role === 'manager') return 'مدير العيادة';
+  return 'فريق الاستقبال';
+}
+
+module.exports = { resolveScope, query, link, switcher, tabs, nav, agentTabs, railClinic, railRole };

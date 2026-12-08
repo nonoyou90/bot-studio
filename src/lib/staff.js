@@ -143,7 +143,7 @@ function staffNav(scope, active) {
     { href: '/automations' + cq, label: 'الأتمتة', key: 'automations', icon: ICON.bolt, area: 'settings' },
     { href: '/campaigns' + cq, label: 'الحملات', key: 'campaigns', icon: ICON.mail, area: 'settings' },
     { href: '/billing' + cq, label: 'الاشتراك', key: 'billing', icon: ICON.card, area: 'money' },
-    { href: '/reports' + cq, label: 'التقارير', key: 'reports', icon: ICON.chart, area: 'bookings' },
+    { href: '/reports' + cq, label: 'التقارير', key: 'reports', icon: ICON.chart, area: 'money' },
     { href: '/assistant' + cq, label: 'المساعد', key: 'assistant', icon: ICON.spark, area: 'bot' },
     { href: '/app', label: 'التطبيق', key: 'app', icon: ICON.app, area: 'settings' },
     { href: '/api-keys', label: 'المفتاح البرمجي', key: 'apikeys', icon: ICON.plug, area: 'settings' },

@@ -431,7 +431,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'dashboard'),
     userName: scope.name,
     live: { from: today, to: today },
-    roleLabel: T('فريق العيادة', 'Clinic team'),
+    roleLabel: pages.railRole(scope),
     // The foot of the rail is the clinic itself: its name, its plan, and how
     // much of the month's allowance it has spent.
     railClinic: {
