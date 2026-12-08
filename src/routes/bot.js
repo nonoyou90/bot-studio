@@ -139,52 +139,52 @@ function overviewTab(db, scope, cfg, T, lang) {
   )}`;
 }
 
-function knowsTab(db, scope, cfg) {
+function knowsTab(db, scope, cfg, T) {
   const bases = knowledge.listBases(db, scope.businessId);
   const linkedIds = bases.filter((b) => b.linked).map((b) => b.id);
   const rows = bases.map((b) => `<label class="check bot-link-row">
       <input type="checkbox" name="knowledge_ids" value="${b.id}"${b.linked ? ' checked' : ''}>
-      <span><strong>${e(b.name)}</strong> <span class="muted">${b.entries} معلومة</span></span>
+      <span><strong>${e(b.name)}</strong> <span class="muted">${e(T('{n} معلومة').replace('{n}', String(b.entries)))}</span></span>
     </label>`).join('');
 
   const bizRow = db.prepare('SELECT insurance_info FROM businesses WHERE id = ?').get(scope.businessId) || {};
   const notesPair = `<div class="row2" style="align-items:start">
     ${card({
-      title: 'التأمين المقبول',
-      desc: 'البوت يجاوب سؤال التأمين من هنا بالحرف. لو تركته فاضي، يقول إنه ما عنده علم ويحوّل المريض للاستقبال.',
-      body: `${field('شركات التأمين', textarea('insurance_info', bizRow.insurance_info || '', { rows: 5, placeholder: 'مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.' }), 'يكتب هنا نفس الجواب اللي يبي المريض يسمعه.')}
-        <button class="btn" type="submit">حفظ التأمين</button>`,
+      title: T('التأمين المقبول'),
+      desc: T('البوت يجاوب سؤال التأمين من هنا بالحرف. لو تركته فاضي، يقول إنه ما عنده علم ويحوّل المريض للاستقبال.'),
+      body: `${field(T('شركات التأمين'), textarea('insurance_info', bizRow.insurance_info || '', { rows: 5, placeholder: T('مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.') }), T('يكتب هنا نفس الجواب اللي يبي المريض يسمعه.'))}
+        <button class="btn" type="submit">${e(T('حفظ التأمين'))}</button>`,
     })}
     ${card({
-      title: 'ملاحظات العيادة',
-      desc: 'أي شي لازم البوت يعرفه عن العيادة: مواقف، تعليمات، أشياء ممنوعة',
-      body: `${field('الملاحظات', textarea('bot_notes', cfg.notes, { rows: 5, placeholder: 'مثال: ما نحجز لأطفال أقل من 6 سنوات. التأمين الطبي ما نتعامل معه. المواعيد المتأخرة تتأجل ربع ساعة كحد أقصى.' }), 'تكتب هنا بلغتك، والبوت يستخدمها في الردود.')}
-        <button class="btn" type="submit">حفظ الملاحظات</button>`,
+      title: T('ملاحظات العيادة'),
+      desc: T('أي شي لازم البوت يعرفه عن العيادة: مواقف، تعليمات، أشياء ممنوعة'),
+      body: `${field(T('الملاحظات'), textarea('bot_notes', cfg.notes, { rows: 5, placeholder: T('مثال: ما نحجز لأطفال أقل من 6 سنوات. التأمين الطبي ما نتعامل معه. المواعيد المتأخرة تتأجل ربع ساعة كحد أقصى.') }), T('تكتب هنا بلغتك، والبوت يستخدمها في الردود.'))}
+        <button class="btn" type="submit">${e(T('حفظ الملاحظات'))}</button>`,
     })}
   </div>`;
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
     <input type="hidden" name="tab" value="knows">
     ${notesPair}
     ${card({
-      title: 'قواعد المعرفة المربوطة',
-      desc: 'البوت يجاوب من هذي القواعد. أي قاعدة ما عليها علامة، البوت ما يقرأها.',
-      actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">إدارة القواعد</a>`,
-      body: `${rows || '<div class="empty">ما فيه قواعد معرفة بعد. أنشئ واحدة من صفحة قواعد المعرفة.</div>'}
-        <p class="muted">مربوط الآن: ${linkedIds.length} من ${bases.length} قاعدة.</p>
-        <button class="btn" type="submit">حفظ الربط</button>`,
+      title: T('قواعد المعرفة المربوطة'),
+      desc: T('البوت يجاوب من هذي القواعد. أي قاعدة ما عليها علامة، البوت ما يقرأها.'),
+      actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">${e(T('إدارة القواعد'))}</a>`,
+      body: `${rows || '<div class="empty">' + e(T('ما فيه قواعد معرفة بعد. أنشئ واحدة من صفحة قواعد المعرفة.')) + '</div>'}
+        <p class="muted">${e(T('مربوط الآن: {a} من {b} قاعدة.').replace('{a}', String(linkedIds.length)).replace('{b}', String(bases.length)))}</p>
+        <button class="btn" type="submit">${e(T('حفظ الربط'))}</button>`,
     })}
   </form>`;
 }
 
-function abilitiesTab(cfg, scope) {
+function abilitiesTab(cfg, scope, T) {
   const rows = botconfig.ABILITIES.map((ability) => {
     const on = cfg.abilities[ability.key];
     return `<div class="bot-ability">
       <div class="bot-ability-head">
         <label class="check"><input type="checkbox" name="ability_${ability.key}" value="1"${on ? ' checked' : ''}>
-          <span><strong>${e(ability.label)}</strong></span></label>
+          <span><strong>${e(T(ability.label))}</strong></span></label>
       </div>
-      <p class="muted">${e(ability.desc)}</p>
+      <p class="muted">${e(T(ability.desc))}</p>
     </div>`;
   }).join('');
 
@@ -192,122 +192,123 @@ function abilitiesTab(cfg, scope) {
     <input type="hidden" name="tab" value="abilities">
     <input type="hidden" name="abilities" value="1">
     ${card({
-      title: 'اللي يقدر يعمله',
-      desc: 'كل مفتاح تقفله يغيّر سلوك البوت فعليًا، والأداة تنشال من البوت نفسه مو بس من الكلام.',
+      title: T('اللي يقدر يعمله'),
+      desc: T('كل مفتاح تقفله يغيّر سلوك البوت فعليًا، والأداة تنشال من البوت نفسه مو بس من الكلام.'),
       body: `${rows}
-        <p class="muted">إيقاف أي صلاحية يوقف الأدوات المرتبطة فيها في نفس اللحظة، والبوت يقول للعميل إن الاستقبال يساعده.</p>
-        <button class="btn" type="submit">حفظ الصلاحيات</button>`,
+        <p class="muted">${e(T('إيقاف أي صلاحية يوقف الأدوات المرتبطة فيها في نفس اللحظة، والبوت يقول للعميل إن الاستقبال يساعده.'))}</p>
+        <button class="btn" type="submit">${e(T('حفظ الصلاحيات'))}</button>`,
     })}
   </form>`;
 }
 
-function channelsTab(cfg, scope) {
+function channelsTab(cfg, scope, T) {
   const web = `<div class="bot-channel">
     <span class="act-ico">${ICON.chat}</span>
-    <div><strong>محادثة الموقع</strong><div class="muted">الصفحة اللي تجرب منها البوت الآن. النشر على موقع العيادة لسه ما هو جاهز.</div></div>
-    <div class="btn-row">${badge('مربوط', 'ok')}<a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">افتح</a></div>
+    <div><strong>${e(T('محادثة الموقع'))}</strong><div class="muted">${e(T('الصفحة اللي تجرب منها البوت الآن. النشر على موقع العيادة لسه ما هو جاهز.'))}</div></div>
+    <div class="btn-row">${badge(T('مربوط'), 'ok')}<a class="btn btn-sm btn-ghost" href="/chat?b=${encodeURIComponent(cfg.slug)}">${e(T('افتح'))}</a></div>
   </div>`;
   const wa = `<div class="bot-channel">
     <span class="act-ico">${ICON.plug}</span>
-    <div><strong>واتساب</strong><div class="muted">يحتاج رقم واتساب أعمال (WhatsApp Business API) وربطه من لوحة المالك. لسه ما هو مربوط في هذي النسخة، فالبوت ما يرد على واتساب بعد.</div></div>
-    <div class="btn-row">${badge('غير مربوط', 'muted')}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/channels', scope))}">اربط</a></div>
+    <div><strong>${e(T('واتساب'))}</strong><div class="muted">${e(T('يحتاج رقم واتساب أعمال (WhatsApp Business API) وربطه من لوحة المالك. لسه ما هو مربوط في هذي النسخة، فالبوت ما يرد على واتساب بعد.'))}</div></div>
+    <div class="btn-row">${badge(T('غير مربوط'), 'muted')}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/channels', scope))}">${e(T('اربط'))}</a></div>
   </div>`;
   const other = ['إنستقرام', 'سناب شات', 'الموقع (شات مخصص)'].map((name) => `<div class="bot-channel">
     <span class="act-ico">${ICON.plug}</span>
-    <div><strong>${e(name)}</strong><div class="muted">ما هو مربوط. نفس البوت يشتغل عليه لما نضيف القناة.</div></div>
-    <div class="btn-row">${badge('قريبًا', 'muted')}</div>
+    <div><strong>${e(T(name))}</strong><div class="muted">${e(T('ما هو مربوط. نفس البوت يشتغل عليه لما نضيف القناة.'))}</div></div>
+    <div class="btn-row">${badge(T('قريبًا'), 'muted')}</div>
   </div>`).join('');
 
   return card({
-    title: 'فين بيشتغل',
-    desc: 'القنوات اللي يرد عليها البوت الآن، واللي لسه',
+    title: T('فين بيشتغل'),
+    desc: T('القنوات اللي يرد عليها البوت الآن، واللي لسه'),
     body: web + wa + other,
   });
 }
 
-function styleTab(db, scope, cfg) {
+function styleTab(db, scope, cfg, T) {
   const personas = require('../lib/personas').list(db, scope.businessId);
-  const personaOptions = personas.map((p) => ({ value: p.id, label: p.name + (p.mine ? '' : ' (مشتركة)') }));
+  const personaOptions = personas.map((p) => ({ value: p.id, label: p.name + (p.mine ? '' : T(' (مشتركة)')) }));
+  const opts = (list) => list.map((item) => (typeof item === 'string' ? { value: item, label: T(item) } : { value: item.value, label: T(item.label) }));
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
     <input type="hidden" name="tab" value="style">
     ${card({
-      title: 'الأسلوب',
-      desc: 'شكل كلام البوت مع العميل',
+      title: T('الأسلوب'),
+      desc: T('شكل كلام البوت مع العميل'),
       body: `<div class="form-grid">
-        ${field('اسم البوت', input('bot_name', cfg.botName, { placeholder: 'سارة', required: true }))}
-        ${field('اللهجة', select('dialect', botconfig.DIALECTS, cfg.dialect))}
-        ${field('النبرة', select('tone', botconfig.TONES, cfg.tone))}
-        ${field('طول الرد', select('reply_length', botconfig.LENGTHS, cfg.replyLength))}
+        ${field(T('اسم البوت'), input('bot_name', cfg.botName, { placeholder: T('سارة'), required: true }))}
+        ${field(T('اللهجة'), select('dialect', opts(botconfig.DIALECTS), cfg.dialect))}
+        ${field(T('النبرة'), select('tone', opts(botconfig.TONES), cfg.tone))}
+        ${field(T('طول الرد'), select('reply_length', opts(botconfig.LENGTHS), cfg.replyLength))}
       </div>
-      ${field('رسالة الترحيب', textarea('greeting', cfg.greeting, { rows: 2, placeholder: 'وعليكم السلام ورحمة الله، حياك الله في العيادة. أنا سارة، كيف أقدر أساعدك؟' }))}
+      ${field(T('رسالة الترحيب'), textarea('greeting', cfg.greeting, { rows: 2, placeholder: T('وعليكم السلام ورحمة الله، حياك الله في العيادة. أنا سارة، كيف أقدر أساعدك؟') }))}
       <div class="field">
-        <span class="field-label">الإيموجي</span>
+        <span class="field-label">${e(T('الإيموجي'))}</span>
         <input type="hidden" name="use_emoji" value="0">
-        <label class="togwrap" style="gap:9px"><input type="checkbox" name="use_emoji" value="1"${cfg.useEmoji ? ' checked' : ''}><span class="tog${cfg.useEmoji ? ' on' : ''}"></span><span class="tog-tx">يستخدم إيموجي خفيف في الردود</span></label>
+        <label class="togwrap" style="gap:9px"><input type="checkbox" name="use_emoji" value="1"${cfg.useEmoji ? ' checked' : ''}><span class="tog${cfg.useEmoji ? ' on' : ''}"></span><span class="tog-tx">${e(T('يستخدم إيموجي خفيف في الردود'))}</span></label>
       </div>
-      <button class="btn" type="submit">حفظ الأسلوب</button>`,
+      <button class="btn" type="submit">${e(T('حفظ الأسلوب'))}</button>`,
     })}
   </form>
   <form method="post" action="${e(pages.link('/bot/persona', scope))}">
     ${card({
-      title: 'تطبيق شخصية محفوظة',
-      desc: 'بدل ما تعدّل كل حقل، اختر شخصية جاهزة وبتنطبق على البوت بضغطة',
+      title: T('تطبيق شخصية محفوظة'),
+      desc: T('بدل ما تعدّل كل حقل، اختر شخصية جاهزة وبتنطبق على البوت بضغطة'),
       body: `${personaOptions.length
-        ? `<div class="btn-row">${select('persona_id', personaOptions, cfg.personaId)}<button class="btn" type="submit">تطبيق</button></div>
-           <p class="muted">الشخصية تغيّر الاسم والنبرة واللهجة والترحيب وطول الرد، وتسجّل نسخة في السجل.</p>`
-        : `<p class="muted">ما فيه شخصيات محفوظة. أنشئ واحدة من صفحة <a href="${e(pages.link('/personas', scope))}">الشخصيات</a>.</p>`}`,
+        ? `<div class="btn-row">${select('persona_id', personaOptions, cfg.personaId)}<button class="btn" type="submit">${e(T('تطبيق'))}</button></div>
+           <p class="muted">${e(T('الشخصية تغيّر الاسم والنبرة واللهجة والترحيب وطول الرد، وتسجّل نسخة في السجل.'))}</p>`
+        : `<p class="muted">${e(T('ما فيه شخصيات محفوظة. أنشئ واحدة من صفحة '))}<a href="${e(pages.link('/personas', scope))}">${e(T('الشخصيات'))}</a>.</p>`}`,
     })}
   </form>`;
 }
 
-function settingsTab(db, scope, cfg) {
+function settingsTab(db, scope, cfg, T) {
   const hours = tools.weeklyHours(db, scope.businessId);
   const hoursText = hours.length
     ? '<div class="bot-hours">' + hours.map((h) => `<div class="panel-row"><b>${e(h.day)}</b><span class="v"><bdi>${e(formatTimeAr(h.open))}</bdi> - <bdi>${e(formatTimeAr(h.close))}</bdi></span></div>`).join('') + '</div>'
-    : '<div class="empty">ما فيه دوام مسجّل. أضفه من بوابة العميل.</div>';
+    : '<div class="empty">' + e(T('ما فيه دوام مسجّل. أضفه من بوابة العميل.')) + '</div>';
 
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
     <input type="hidden" name="tab" value="settings">
     ${card({
-      title: 'أوقات الدوام',
-      desc: 'البوت يقرأها من دوام الدكاترة، والتعديل من بوابة العميل',
-      actions: `<a class="btn btn-sm btn-ghost" href="/portal">تعديل الدوام</a>`,
+      title: T('أوقات الدوام'),
+      desc: T('البوت يقرأها من دوام الدكاترة، والتعديل من بوابة العميل'),
+      actions: `<a class="btn btn-sm btn-ghost" href="/portal">${e(T('تعديل الدوام'))}</a>`,
       body: hoursText,
     })}
     ${card({
-      title: 'بعد الدوام',
-      desc: 'شو يسوي البوت لما العيادة تكون مقفلة',
-      body: `${field('السلوك بعد الدوام', select('after_hours', botconfig.AFTER_HOURS, cfg.afterHours))}
-        <p class="muted">الحالة الآن: ${cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف'}.</p>`,
+      title: T('بعد الدوام'),
+      desc: T('شو يسوي البوت لما العيادة تكون مقفلة'),
+      body: `${field(T('السلوك بعد الدوام'), select('after_hours', botconfig.AFTER_HOURS.map((a) => ({ value: a.value, label: T(a.label) })), cfg.afterHours))}
+        <p class="muted">${e(T('الحالة الآن: '))}${e(T(cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف'))}.</p>`,
     })}
     ${card({
-      title: 'الصمت والتحويل',
-      desc: 'متى يتابع البوت العميل، ومتى يحوّل لفريق الاستقبال',
+      title: T('الصمت والتحويل'),
+      desc: T('متى يتابع البوت العميل، ومتى يحوّل لفريق الاستقبال'),
       body: `<div class="form-grid">
-        ${field('متابعة بعد صمت (دقائق)', input('silence_minutes', cfg.silenceMinutes, { type: 'number', min: 0, max: 1440 }), '0 = ما يتابع. أي رقم = رسالة متابعة وحدة بعد هذي المدة من غير رد.')}
-        ${field('التحويل بعد كم محاولة', input('handoff_after', cfg.handoffAfter, { type: 'number', min: 1, max: 5 }), 'كم مرة يقول البوت «ما عندي علم» قبل ما يحوّل لموظف.')}
+        ${field(T('متابعة بعد صمت (دقائق)'), input('silence_minutes', cfg.silenceMinutes, { type: 'number', min: 0, max: 1440 }), T('0 = ما يتابع. أي رقم = رسالة متابعة وحدة بعد هذي المدة من غير رد.'))}
+        ${field(T('التحويل بعد كم محاولة'), input('handoff_after', cfg.handoffAfter, { type: 'number', min: 1, max: 5 }), T('كم مرة يقول البوت «ما عندي علم» قبل ما يحوّل لموظف.'))}
       </div>
-      <button class="btn" type="submit">حفظ الإعدادات</button>`,
+      <button class="btn" type="submit">${e(T('حفظ الإعدادات'))}</button>`,
     })}
   </form>`;
 }
 
-function historyTab(db, scope) {
+function historyTab(db, scope, T) {
   const list = botconfig.versions(db, scope.businessId);
   const tz = (db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {}).timezone;
   const rows = list.map((v, index) => `<div class="act-row">
     <span class="act-ico">${ICON.bolt}</span>
-    <span class="act-main"><b>#${v.id} · ${e(v.summary || 'بدون ملخص')}</b>
-      <small>${e(v.created_by || 'غير معروف')} · ${e(whenAr(v.created_at, tz))}</small></span>
-    ${index === 0 ? badge('الحالية', 'ok') : `<form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
-      <button class="btn btn-sm btn-ghost" type="submit">استرجاع</button></form>`}
+    <span class="act-main"><b>#${v.id} · ${e(v.summary || T('بدون ملخص'))}</b>
+      <small>${e(v.created_by || T('غير معروف'))} · ${e(whenAr(v.created_at, tz))}</small></span>
+    ${index === 0 ? badge(T('الحالية'), 'ok') : `<form method="post" action="${e(pages.link('/bot/restore/' + v.id, scope))}">
+      <button class="btn btn-sm btn-ghost" type="submit">${e(T('استرجاع'))}</button></form>`}
   </div>`).join('');
 
   return card({
-    title: 'السجل',
-    desc: 'كل حفظ يسجّل نسخة باسم اللي تغيّر. الاسترجاع يرجع كل الإعدادات لحالتها في تلك النسخة.',
-    body: `${rows ? `<div class="act-list">${rows}</div>` : '<div class="empty"><b>ما فيه نسخ محفوظة بعد</b><p>أي حفظ من تبويبات البوت يسجّل نسخة هنا.</p></div>'}
-      <p class="muted">نحفظ آخر 50 نسخة لكل عيادة، والأقدم ينحذف تلقائيًا.</p>`,
+    title: T('السجل'),
+    desc: T('كل حفظ يسجّل نسخة باسم اللي تغيّر. الاسترجاع يرجع كل الإعدادات لحالتها في تلك النسخة.'),
+    body: `${rows ? `<div class="act-list">${rows}</div>` : '<div class="empty"><b>' + e(T('ما فيه نسخ محفوظة بعد')) + '</b><p>' + e(T('أي حفظ من تبويبات البوت يسجّل نسخة هنا.')) + '</p></div>'}
+      <p class="muted">${e(T('نحفظ آخر 50 نسخة لكل عيادة، والأقدم ينحذف تلقائيًا.'))}</p>`,
   });
 }
 
@@ -325,7 +326,7 @@ function noteLabel(note) {
   return '';
 }
 
-function modelTab(db, scope, cfg) {
+function modelTab(db, scope, cfg, T) {
   const st = model.state(db, scope.businessId);
   const planState = plans.state(db, scope.businessId);
   const biz = db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {};
@@ -340,36 +341,36 @@ function modelTab(db, scope, cfg) {
   let banner = '';
   if (ownDown) {
     banner = `<div class="notice notice-warn">
-      <strong>مفتاح العيادة متوقف${st.checkAt ? ' من ' + e(at(st.checkAt)) : ''} — البوت يرد الآن بالقواعد فقط.</strong>
-      <p>آخر فحص للمفتاح ما نجح${noteLabel(st.checkNote) ? ' (' + e(noteLabel(st.checkNote)) + ')' : ''}. المرضى ما انقطعوا: الأسعار والمواعيد والحجز شغالة. حدّث المفتاح، أو ارجع لموديل المنصة.</p>
+      <strong>${e(T('مفتاح العيادة متوقف'))}${st.checkAt ? ' ' + e(T('من')) + ' ' + e(at(st.checkAt)) : ''}${e(T(' — البوت يرد الآن بالقواعد فقط.'))}</strong>
+      <p>${e(T('آخر فحص للمفتاح ما نجح'))}${noteLabel(st.checkNote) ? ' (' + e(T(noteLabel(st.checkNote))) + ')' : ''}${e(T('. المرضى ما انقطعوا: الأسعار والمواعيد والحجز شغالة. حدّث المفتاح، أو ارجع لموديل المنصة.'))}</p>
     </div>`;
   } else if (platformDown) {
     banner = `<div class="notice notice-warn">
-      <strong>موديل المنصة غير مهيّأ على هذه النسخة — البوت يرد بالقواعد فقط.</strong>
-      <p>الأسعار والمواعيد والحجز شغالة، وأي سؤال مفتوح يتحوّل لموظف. تقدر تحط مفتاح عيادتك من هنا.</p>
+      <strong>${e(T('موديل المنصة غير مهيّأ على هذه النسخة — البوت يرد بالقواعد فقط.'))}</strong>
+      <p>${e(T('الأسعار والمواعيد والحجز شغالة، وأي سؤال مفتوح يتحوّل لموظف. تقدر تحط مفتاح عيادتك من هنا.'))}</p>
     </div>`;
   } else if (fellBackToday && st.mode !== 'rules') {
     banner = `<div class="notice notice-warn">
-      <strong>البوت رد بالقواعد من ${e(at(st.fallbackAt))}.</strong>
-      <p>محاولة الموديل ما نجحت في آخر رسالة، والرد طلع من القواعد. المرضى ما انقطعوا.</p>
+      <strong>${e(T('البوت رد بالقواعد من {t}.').replace('{t}', at(st.fallbackAt)))}</strong>
+      <p>${e(T('محاولة الموديل ما نجحت في آخر رسالة، والرد طلع من القواعد. المرضى ما انقطعوا.'))}</p>
     </div>`;
   }
 
   const modeCard = (o) => `<label class="mode-card${o.on ? ' is-on' : ''}${o.down ? ' is-down' : ''}">
     <input class="mode-input" type="radio" name="mode" value="${e(o.value)}"${o.on ? ' checked' : ''}>
-    <span class="mode-top"><span class="mode-radio" aria-hidden="true"></span><span class="mode-title">${e(o.title)}</span>${badge(o.chip, o.chipKind)}</span>
-    <span class="mode-line">${e(o.line)}</span>
-    <span class="mode-list">${o.points.map((point) => `<span>${e(point)}</span>`).join('')}</span>
+    <span class="mode-top"><span class="mode-radio" aria-hidden="true"></span><span class="mode-title">${e(T(o.title))}</span>${badge(T(o.chip), o.chipKind)}</span>
+    <span class="mode-line">${e(T(o.line))}</span>
+    <span class="mode-list">${o.points.map((point) => `<span>${e(T(point))}</span>`).join('')}</span>
   </label>`;
 
-  const ownChip = !st.hasKey ? 'يحتاج مفتاح'
-    : st.checkStatus === 'bad' ? 'متوقف'
-      : st.checkStatus === 'ok' ? 'مربوط'
-        : 'بانتظار الفحص';
+  const ownChip = !st.hasKey ? T('يحتاج مفتاح')
+    : st.checkStatus === 'bad' ? T('متوقف')
+      : st.checkStatus === 'ok' ? T('مربوط')
+        : T('بانتظار الفحص');
 
   const modesCard = card({
-    title: 'مين يرد على المرضى',
-    desc: 'اختيار واحد لكل عيادة. الافتراضي: موديل المنصة.',
+    title: T('مين يرد على المرضى'),
+    desc: T('اختيار واحد لكل عيادة. الافتراضي: موديل المنصة.'),
     body: `<form method="post" action="${e(pages.link('/bot/model', scope))}">
       <input type="hidden" name="tab" value="model">
       <div class="mode-grid">
@@ -414,59 +415,59 @@ function modelTab(db, scope, cfg) {
           ],
         })}
       </div>
-      <button class="btn" type="submit">حفظ الاختيار</button>
+      <button class="btn" type="submit">${e(T('حفظ الاختيار'))}</button>
     </form>`,
   });
 
-  const keyStatus = !st.hasKey ? '<span class="muted">ما فيه مفتاح محفوظ</span>'
-    : `${badge(st.checkStatus === 'ok' ? 'شغّال' : st.checkStatus === 'bad' ? 'متوقف' : 'بانتظار الفحص', st.checkStatus === 'ok' ? 'ok' : st.checkStatus === 'bad' ? 'danger' : 'muted')} <span class="muted">· ${e(st.checkAt ? 'آخر فحص ' + at(st.checkAt) : 'ما انفحص بعد')}</span>`;
+  const keyStatus = !st.hasKey ? '<span class="muted">' + e(T('ما فيه مفتاح محفوظ')) + '</span>'
+    : `${badge(T(st.checkStatus === 'ok' ? 'شغّال' : st.checkStatus === 'bad' ? 'متوقف' : 'بانتظار الفحص'), st.checkStatus === 'ok' ? 'ok' : st.checkStatus === 'bad' ? 'danger' : 'muted')} <span class="muted">· ${e(st.checkAt ? T('آخر فحص ') + at(st.checkAt) : T('ما انفحص بعد'))}</span>`;
 
   const keyCard = card({
-    title: 'مفتاح العيادة',
-    desc: 'يُحفظ مشفّرًا، ويظهر منه آخر أربعة أحرف فقط.',
+    title: T('مفتاح العيادة'),
+    desc: T('يُحفظ مشفّرًا، ويظهر منه آخر أربعة أحرف فقط.'),
     body: `<form method="post" action="${e(pages.link('/bot/model', scope))}">
       <input type="hidden" name="tab" value="model">
       <input type="hidden" name="mode" value="${e(st.mode)}">
       <div class="row2">
-        ${field('المزوّد', select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
-        ${field('الموديل', select('model', st.models, st.model))}
+        ${field(T('المزوّد'), select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
+        ${field(T('الموديل'), select('model', st.models, st.model))}
       </div>
-      ${field('المفتاح', input('api_key', '', { type: 'password', placeholder: st.hasKey ? 'المحفوظ ينتهي بـ ' + st.last4 : 'ألصق المفتاح هنا' }), st.hasKey ? 'اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.' : 'ينحفظ مشفّرًا على السيرفر.')}
-      <button class="btn" type="submit">حفظ المفتاح</button>
+      ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('ألصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا على السيرفر.'))}
+      <button class="btn" type="submit">${e(T('حفظ المفتاح'))}</button>
     </form>
     <form method="post" action="${e(pages.link('/bot/model/check', scope))}" class="btn-row" style="margin-top:10px">
-      <button class="btn btn-ghost" type="submit">افحص المفتاح</button>
-      <span class="muted">الفحص يرسل رسالة وحدة للمزوّد ويتأكد إن المفتاح يشتغل.</span>
+      <button class="btn btn-ghost" type="submit">${e(T('افحص المفتاح'))}</button>
+      <span class="muted">${e(T('الفحص يرسل رسالة وحدة للمزوّد ويتأكد إن المفتاح يشتغل.'))}</span>
     </form>
-    <div class="panel-row"><b>الحالة</b><span class="v">${keyStatus}</span></div>`,
+    <div class="panel-row"><b>${e(T('الحالة'))}</b><span class="v">${keyStatus}</span></div>`,
   });
 
   const usedPct = Math.min(100, Math.round((planState.used.conversations / Math.max(1, planState.limits.conversations)) * 100));
   const usageCard = card({
-    title: 'الاستخدام هذا الشهر',
-    desc: 'سقف الخطة والتنبيه.',
+    title: T('الاستخدام هذا الشهر'),
+    desc: T('سقف الخطة والتنبيه.'),
     body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
-      <div class="panel-row"><b>محادثات</b><span class="v"><bdi>${e(String(planState.used.conversations))} من ${e(String(planState.limits.conversations))}</bdi></span></div>
-      <div class="panel-row"><b>تنبيه عند</b><span class="v">٨٠٪ · يوصلك في الإشعارات</span></div>
-      <p class="muted">التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.</p>`,
+      <div class="panel-row"><b>${e(T('محادثات'))}</b><span class="v"><bdi>${e(T('{a} من {b}').replace('{a}', String(planState.used.conversations)).replace('{b}', String(planState.limits.conversations)))}</bdi></span></div>
+      <div class="panel-row"><b>${e(T('تنبيه عند'))}</b><span class="v">${e(T('٨٠٪ · يوصلك في الإشعارات'))}</span></div>
+      <p class="muted">${e(T('التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.'))}</p>`,
   });
 
   const fallbackCard = card({
-    title: 'لو توقف الموديل',
-    desc: 'ما يصير مريض بدون رد.',
+    title: T('لو توقف الموديل'),
+    desc: T('ما يصير مريض بدون رد.'),
     body: `<div class="panel-list">
-      <div class="panel-row"><b>ما يوقف المحادثة</b><span class="v">ولا يخلي المريض ينتظر</span></div>
-      <div class="panel-row"><b>يرد بالقواعد فورًا</b><span class="v">الأسعار والمواعيد والحجز</span></div>
-      <div class="panel-row"><b>يكتب تنبيه هنا</b><span class="v">ومن الإشعارات</span></div>
-      <div class="panel-row"><b>آخر تحويل للقواعد</b><span class="v">${e(st.fallbackAt ? at(st.fallbackAt) : 'ما صار')}</span></div>
+      <div class="panel-row"><b>${e(T('ما يوقف المحادثة'))}</b><span class="v">${e(T('ولا يخلي المريض ينتظر'))}</span></div>
+      <div class="panel-row"><b>${e(T('يرد بالقواعد فورًا'))}</b><span class="v">${e(T('الأسعار والمواعيد والحجز'))}</span></div>
+      <div class="panel-row"><b>${e(T('يكتب تنبيه هنا'))}</b><span class="v">${e(T('ومن الإشعارات'))}</span></div>
+      <div class="panel-row"><b>${e(T('آخر تحويل للقواعد'))}</b><span class="v">${e(st.fallbackAt ? at(st.fallbackAt) : T('ما صار'))}</span></div>
     </div>`,
   });
 
   const voiceCard = card({
-    title: 'الرسائل الصوتية',
-    desc: 'ما هي جاهزة بعد.',
-    actions: badge('قيد التجهيز', 'warn'),
-    body: `<p class="muted">ما فيه حقل مفتاح هنا، لأن مفتاح ما يقرأه النظام ما ينفع العيادة. الرسائل الصوتية تنفتح لما يصير الإرسال نفسه شغّال.</p>`,
+    title: T('الرسائل الصوتية'),
+    desc: T('ما هي جاهزة بعد.'),
+    actions: badge(T('قيد التجهيز'), 'warn'),
+    body: `<p class="muted">${e(T('ما فيه حقل مفتاح هنا، لأن مفتاح ما يقرأه النظام ما ينفع العيادة. الرسائل الصوتية تنفتح لما يصير الإرسال نفسه شغّال.'))}</p>`,
   });
 
   return `${banner}${modesCard}${keyCard}${cols(usageCard, fallbackCard)}${voiceCard}`;
@@ -499,13 +500,13 @@ router.get('/', (req, res) => {
   const tab = TABS.some((t) => t.key === req.query.tab) ? req.query.tab : 'overview';
   let body = '';
   if (tab === 'overview') body = overviewTab(db, scope, cfg, T, lang);
-  else if (tab === 'knows') body = knowsTab(db, scope, cfg);
-  else if (tab === 'abilities') body = abilitiesTab(cfg, scope);
-  else if (tab === 'channels') body = channelsTab(cfg, scope);
-  else if (tab === 'style') body = styleTab(db, scope, cfg);
-  else if (tab === 'model') body = modelTab(db, scope, cfg);
-  else if (tab === 'settings') body = settingsTab(db, scope, cfg);
-  else body = historyTab(db, scope);
+  else if (tab === 'knows') body = knowsTab(db, scope, cfg, T);
+  else if (tab === 'abilities') body = abilitiesTab(cfg, scope, T);
+  else if (tab === 'channels') body = channelsTab(cfg, scope, T);
+  else if (tab === 'style') body = styleTab(db, scope, cfg, T);
+  else if (tab === 'model') body = modelTab(db, scope, cfg, T);
+  else if (tab === 'settings') body = settingsTab(db, scope, cfg, T);
+  else body = historyTab(db, scope, T);
 
   res.send(shell({
     lang,
