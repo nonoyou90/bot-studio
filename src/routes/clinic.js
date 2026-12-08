@@ -60,6 +60,7 @@ const CLINIC_RAIL = [
   { key: 'revenue', href: '/clinic/revenue', label: 'الإيرادات والإحصاءات', icon: 'chart' },
   { key: 'support', href: '/clinic/support', label: 'الدعم الفني', icon: 'mail' },
   { key: 'settings', href: '/clinic/settings', label: 'الإعدادات', icon: 'bolt' },
+  { key: 'history', href: '/clinic/history', label: 'سجل التغييرات', icon: 'book' },
   { key: 'integrations', href: '/clinic/integrations', label: 'الربط والتكاملات', icon: 'panel' },
 ];
 
@@ -773,6 +774,19 @@ router.post('/bookings/:id/confirm', async (req, res) => {
 // What changed, by whom, with the old value next to the new one, and one way
 // back: a bot version shown field by field before anything is restored.
 
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+// 2026-12-08 11:49 reads as August in an Arabic line; «8 ديسمبر 2026، 11:49»
+// cannot be misread.
+function stampAr(value) {
+  const raw = String(value || '').trim();
+  const hit = /^(\d{4})-(\d{2})-(\d{2})[ T]?(\d{2}:\d{2})?/.exec(raw);
+  if (!hit) return raw;
+  const day = Number(hit[3]);
+  const month = AR_MONTHS[Number(hit[2]) - 1] || '';
+  return day + ' ' + month + ' ' + hit[1] + (hit[4] ? '، ' + hit[4] : '');
+}
+
 const HISTORY_LABELS = {
   botName: 'اسم البوت', greeting: 'رسالة الترحيب', notes: 'ملاحظات البوت', abilities: 'القدرات',
   tone: 'الأسلوب', dialect: 'اللهجة', replyLength: 'طول الرد', useEmoji: 'الإيموجي',
@@ -792,7 +806,7 @@ router.get('/history', (req, res) => {
 
   const body = rows.length
     ? rows.map((row) => `<tr>
-        <td class="mono" dir="ltr">${e(String(row.created_at).slice(0, 16))}</td>
+        <td>${e(stampAr(row.created_at))}</td>
         <td>${e(row.actor || '')}</td>
         <td>${e(row.areaLabel)}</td>
         <td>${e(row.field)}</td>
@@ -802,7 +816,7 @@ router.get('/history', (req, res) => {
     : '<tr><td colspan="6" class="muted">ما فيه تغييرات مسجّلة بعد.</td></tr>';
 
   const versions = botconfig.versions(db, biz.id).map((v) => `<tr>
-      <td class="mono" dir="ltr">${e(String(v.created_at).slice(0, 16))}</td>
+      <td>${e(stampAr(v.created_at))}</td>
       <td>${e(v.created_by || '')}</td>
       <td>${e(v.summary || '')}</td>
       <td><a class="btn btn-sm btn-ghost" href="/clinic/history/restore/${e(String(v.id))}">شوف النسخة</a></td>
@@ -850,7 +864,7 @@ router.get('/history/restore/:id', (req, res) => {
     subtitle: 'شوف الفرق قبل ما ترجع',
     active: 'settings',
     body: `${flash(req)}
-    <section class="card"><div class="card-h"><h3>النسخة ${e(String(version.created_at).slice(0, 16))}</h3></div>
+    <section class="card"><div class="card-h"><h3>النسخة ${e(stampAr(version.created_at))}</h3></div>
       <div class="card-b">
         <p class="muted">${e(version.summary || '')} — كتبها ${e(version.created_by || '')}.</p>
         <div class="table-scroll"><table class="table">
@@ -882,7 +896,7 @@ router.post('/history/restore/:id', (req, res) => {
     Object.keys(HISTORY_LABELS).reduce((o, key) => Object.assign(o, { [key]: after[key] }), {}),
     HISTORY_LABELS
   ), scope.name);
-  res.redirect('/clinic/history?ok=' + encodeURIComponent(out ? 'رجعنا الإعدادات لنسخة ' + String(version.created_at).slice(0, 16) + '.' : 'ما قدرنا نرجع النسخة.'));
+  res.redirect('/clinic/history?ok=' + encodeURIComponent(out ? 'رجعنا الإعدادات لنسخة ' + stampAr(version.created_at) + '.' : 'ما قدرنا نرجع النسخة.'));
 });
 
 router.post('/hold-policy', (req, res) => {
