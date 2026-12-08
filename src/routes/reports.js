@@ -95,11 +95,11 @@ function reportTabs(scope, range, active, T = (x) => x) {
   ];
 }
 
-function rangeForm(scope, range, T = (x) => x) {
+function rangeForm(scope, range, T = (x) => x, lang) {
   return `<form class="inbox-filters" method="get" action="/reports">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field(T('من'), dateAr('from', range.from))}
-    ${field(T('إلى'), dateAr('to', range.to))}
+    ${field(T('من'), dateAr('from', range.from, lang))}
+    ${field(T('إلى'), dateAr('to', range.to, lang))}
     <div class="filter-actions">
       <button class="btn btn-sm" type="submit">${e(T('اعرض'))}</button>
       <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">${e(T('تصدير CSV'))}</a>
@@ -685,7 +685,7 @@ router.get('/', (req, res) => {
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
-    ${rangeForm(scope, range, T)}
+    ${rangeForm(scope, range, T, lang)}
     ${thinNote}
     ${tab === 'chats'
       ? `${oneLook}

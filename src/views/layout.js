@@ -181,7 +181,7 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     href: brandHref || '/dashboard',
     mark: brandMark || 'BS',
     name: brandName || 'Bot Studio',
-    sub: brandSub || 'منصة بوت الواتساب',
+    sub: brandSub || (language === 'en' ? 'The WhatsApp bot platform' : 'منصة بوت الواتساب'),
   };
   const rail = railItems.map((item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}">
       <span class="rail-ico">${ICON[item.icon] || ICON.grid}</span>
@@ -521,7 +521,10 @@ function timeAr(name, value) {
 // A date a person picks in Arabic: day, month by its Arabic name, year. The
 // route still reads the same ISO "YYYY-MM-DD" string from a hidden field.
 const AR_MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-function dateAr(name, value) {
+const EN_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function dateAr(name, value, lang) {
+  const en = lang === 'en';
+  const months = en ? EN_MONTH_NAMES : AR_MONTH_NAMES;
   const raw = String(value == null ? '' : value).trim();
   const hit = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
   const blank = !hit;
@@ -536,9 +539,9 @@ function dateAr(name, value) {
   const pad = (n) => (n < 10 ? '0' + n : String(n));
   return `<span class="din" data-din>
       <input type="hidden" name="${e(name)}" value="${blank ? '' : y + '-' + pad(m) + '-' + pad(d)}">
-      <select class="tin-s din-d" aria-label="اليوم">${blank ? '<option value="">—</option>' : ''}${Array.from({ length: 31 }, (_, i) => i + 1).map((day) => `<option value="${day}"${!blank && day === d ? ' selected' : ''}>${day}</option>`).join('')}</select>
-      <select class="tin-s din-m" aria-label="الشهر">${blank ? '<option value="">—</option>' : ''}${AR_MONTH_NAMES.map((label, i) => `<option value="${i + 1}"${!blank && i + 1 === m ? ' selected' : ''}>${label}</option>`).join('')}</select>
-      <select class="tin-s din-y" aria-label="السنة">${blank ? '<option value="">—</option>' : ''}${years.map((yy) => `<option value="${yy}"${!blank && yy === y ? ' selected' : ''}>${yy}</option>`).join('')}</select>
+      <select class="tin-s din-d" aria-label="${en ? 'Day' : 'اليوم'}">${blank ? '<option value="">—</option>' : ''}${Array.from({ length: 31 }, (_, i) => i + 1).map((day) => `<option value="${day}"${!blank && day === d ? ' selected' : ''}>${day}</option>`).join('')}</select>
+      <select class="tin-s din-m" aria-label="${en ? 'Month' : 'الشهر'}">${blank ? '<option value="">—</option>' : ''}${months.map((label, i) => `<option value="${i + 1}"${!blank && i + 1 === m ? ' selected' : ''}>${label}</option>`).join('')}</select>
+      <select class="tin-s din-y" aria-label="${en ? 'Year' : 'السنة'}">${blank ? '<option value="">—</option>' : ''}${years.map((yy) => `<option value="${yy}"${!blank && yy === y ? ' selected' : ''}>${yy}</option>`).join('')}</select>
     </span>`;
 }
 
