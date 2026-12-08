@@ -15,6 +15,7 @@ const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, AR_
 const platform = require('../lib/platform');
 const plans = require('../lib/plans');
 const { saveHours } = require('../lib/hours');
+const branches = require('../lib/branches');
 
 const router = express.Router();
 
@@ -145,6 +146,27 @@ router.get('/:id', (req, res) => {
   const status = sub ? (sub.status === 'active' ? 'active' : sub.status === 'trial' ? 'trial' : 'stopped') : 'trial';
   const reviews = db.prepare("SELECT * FROM review_requests WHERE business_id = ? AND status = 'pending' ORDER BY id DESC").all(id);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(id);
+  const branchRows = branches.list(db, id);
+
+  const branchCard = `<section class="card">
+    <div class="card-h"><h3>الفروع</h3><span class="sub">${e(String(branchRows.length))} ${branchRows.length === 1 ? 'فرع' : 'فروع'} · نفس الحساب</span></div>
+    <div class="card-b tight">${branchRows.map((b) => `<div class="att-row">
+        <span class="ava">${e(String(b.name || '؟').trim().charAt(0))}</span>
+        <div class="att-tx"><b>${e(b.name)}${b.parent_id ? '' : ' <span class="chip"><span class="d"></span>الرئيسي</span>'}</b>
+          <span>${e([b.city, b.address].filter(Boolean).join(' · ') || 'بلا عنوان')} · ${e(String(b.doctors))} طبيب · ${e(String(b.bookings))} حجز</span></div>
+        <a class="btn btn-sm btn-ghost" style="margin-inline-start:auto" href="/businesses/${b.id}">فتح</a>
+      </div>`).join('')}</div>
+    <div class="card-b">
+      <form method="post" action="/businesses/${id}/branches" class="form-grid">
+        <label>اسم الفرع<input class="in" name="name" required maxlength="80" placeholder="فرع العليا"></label>
+        <label>المدينة<input class="in" name="city" maxlength="60" value="${e(biz.city || '')}"></label>
+        <label>العنوان<input class="in" name="address" maxlength="160"></label>
+        <label>جوال الفرع<input class="in" name="phone" dir="ltr" inputmode="tel"></label>
+        <div class="btn-row"><button class="btn" type="submit">أضف فرع</button></div>
+      </form>
+    </div>
+    <div class="card-f">الفرع الجديد بياخد نفس الخدمات والأطباء وساعات العمل، وبعدها تعدّل كل فرع لوحده. حجوزات كل فرع منفصلة عن التاني.</div>
+  </section>`;
 
   const serviceRows = services.map((svc) => `<tr>
     <td>${e(svc.name)}</td>
@@ -211,6 +233,7 @@ router.get('/:id', (req, res) => {
       </section>
     </div>
     <div class="sidecards">
+      ${branchCard}
       <section class="card">
         <div class="card-h"><h3>ساعات العمل</h3><span class="sub">${e(biz.timezone || 'Asia/Riyadh')}</span></div>
         <div class="card-b">${hoursForm}</div>
@@ -243,6 +266,25 @@ router.get('/:id', (req, res) => {
     owner: true,
     body,
   }));
+});
+
+/* -------------------------------- branches ------------------------------ */
+
+// A branch is the same clinic in another place. It starts as a copy of the
+// services, doctors and hours here, then lives its own life.
+router.post('/:id/branches', (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const biz = platform.getBusiness(db, id);
+  if (!biz) return res.redirect('/businesses?err=' + encodeURIComponent('ما فيه منشأة بهذا الرقم.'));
+  const out = branches.create(db, id, {
+    name: req.body.name, city: req.body.city, address: req.body.address, phone: req.body.phone,
+  });
+  if (!out.ok) {
+    const why = out.error === 'no_name' ? 'اكتب اسم الفرع أول.' : 'ما قدرنا ننشئ الفرع.';
+    return res.redirect(`/businesses/${id}?err=` + encodeURIComponent(why));
+  }
+  return res.redirect(`/businesses/${out.id}?ok=` + encodeURIComponent('تم إنشاء الفرع، ومنسوخ له الخدمات والأطباء وساعات العمل.'));
 });
 
 /* ------------------------------- mutations ------------------------------ */

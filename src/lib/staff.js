@@ -6,6 +6,7 @@
 const { navLink, ICON } = require('../views/layout');
 const { digits } = require('./crm');
 const permissions = require('./permissions');
+const branchesLib = require('./branches');
 
 function sessionScope(req) {
   const session = (req && req.session) || {};
@@ -92,7 +93,9 @@ function effectiveScope(db, req) {
   const scope = sessionScope(req);
   if (!scope) return null;
   const requested = req.query && req.query.clinic ? Number(req.query.clinic) : null;
-  const businessId = scope.isAdmin && requested ? requested : scope.businessId;
+  const branches = scope.businessId ? branchesLib.list(db, scope.businessId) : [];
+  const ownBranch = requested && branches.some((b) => b.id === requested) ? requested : null;
+  const businessId = scope.isAdmin && requested ? requested : (ownBranch || scope.businessId);
   const business = businessId
     ? db.prepare('SELECT id, name, slug, serial FROM businesses WHERE id = ?').get(businessId) || null
     : null;
@@ -102,6 +105,7 @@ function effectiveScope(db, req) {
     businessId,
     business,
     clinics: scope.isAdmin ? db.prepare('SELECT id, name, slug FROM businesses ORDER BY id').all() : [],
+    branches,
   });
 }
 

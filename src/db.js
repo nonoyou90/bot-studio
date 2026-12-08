@@ -829,6 +829,9 @@ function migrate(db) {
   const add = (table, column, ddl) => {
     if (!columns(table).includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
   };
+  // A branch is the same account in another place: its own address, phone,
+  // doctors, hours and bookings. The row the others hang from carries NULL.
+  add('businesses', 'parent_id', 'parent_id INTEGER');
   add('chat_sessions', 'status', "status TEXT NOT NULL DEFAULT 'open'");
   add('chat_sessions', 'handled_at', 'handled_at TEXT');
   add('chat_sessions', 'channel', "channel TEXT NOT NULL DEFAULT 'chat'");
