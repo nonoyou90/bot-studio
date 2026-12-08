@@ -9,6 +9,7 @@ const { getDb } = require('../store');
 const { e, shell, badge, table, flash } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -61,6 +62,7 @@ router.get('/', (req, res) => {
   );
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'طلبات الموقع',
     subtitle: `${total} طلب · ${counts.new || 0} جديد`,
     active: 'leads',

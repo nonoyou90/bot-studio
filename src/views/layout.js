@@ -268,7 +268,7 @@ ${THEME_SCRIPT}
       </div>
     </div>
   </aside>`}
-  ${plain ? '' : `<nav class="phone-nav" aria-label="التنقل">${i18n.html(language, PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
+  ${plain ? '' : `<nav class="phone-nav" aria-label="${e(i18n.t(language, 'التنقل'))}">${i18n.html(language, PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
     <span class="phone-ico">${ICON[item.icon] || ICON.grid}</span>
     <span class="phone-label">${e(item.label)}</span>
   </a>`).join(''))}</nav>`}
@@ -299,17 +299,17 @@ ${THEME_SCRIPT}
 </div>
 <div class="sheet" id="notif-sheet" hidden>
   <div class="sheet-veil" data-notif-close></div>
-  <aside class="sheet-panel" role="dialog" aria-modal="true" aria-label="الإشعارات">
+  <aside class="sheet-panel" role="dialog" aria-modal="true" aria-label="${e(i18n.t(language, 'الإشعارات'))}">
     <header class="sheet-head">
-      <div class="sheet-title"><strong>الإشعارات</strong><span class="muted" data-notif-headline></span></div>
-      <button class="sheet-x" type="button" data-notif-close aria-label="إغلاق">×</button>
+      <div class="sheet-title"><strong>${e(i18n.t(language, 'الإشعارات'))}</strong><span class="muted" data-notif-headline></span></div>
+      <button class="sheet-x" type="button" data-notif-close aria-label="${e(i18n.t(language, 'إغلاق'))}">×</button>
     </header>
     <div class="sheet-tools">
-      <button class="btn btn-sm btn-ghost" type="button" data-notif-readall>تحديد الكل كمقروء</button>
-      <a class="btn btn-sm btn-ghost" href="/notifications/inbox">كل الإشعارات</a>
-      <a class="btn btn-sm btn-ghost" href="/notifications">الإعدادات</a>
+      <button class="btn btn-sm btn-ghost" type="button" data-notif-readall>${e(i18n.t(language, 'تحديد الكل كمقروء'))}</button>
+      <a class="btn btn-sm btn-ghost" href="/notifications/inbox">${e(i18n.t(language, 'كل الإشعارات'))}</a>
+      <a class="btn btn-sm btn-ghost" href="/notifications">${e(i18n.t(language, 'الإعدادات'))}</a>
     </div>
-    <div class="sheet-body" data-notif-body><p class="muted">افتح الإشعارات لعرضها.</p></div>
+    <div class="sheet-body" data-notif-body><p class="muted">${e(i18n.t(language, 'افتح الإشعارات لعرضها.'))}</p></div>
   </aside>
 </div>
 ${plain ? '' : `<div class="palette" id="palette" hidden>

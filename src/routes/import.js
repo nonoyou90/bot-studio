@@ -10,6 +10,7 @@ const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const importer = require('../lib/importer');
 const exporter = require('../lib/exporter');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -64,7 +65,7 @@ function picker(kind, scope, meta) {
   });
 }
 
-function planPage(scope, kind, planned, text, country) {
+function planPage(scope, kind, planned, text, country, lang) {
   const meta = importer.FIELDS[kind];
   const counts = planned.counts;
   const rows = planned.rows.map((row) => {
@@ -82,6 +83,7 @@ function planPage(scope, kind, planned, text, country) {
     ? ['السطر', 'الاسم', 'الجوال', 'تاريخ الميلاد', 'ملاحظات', 'النتيجة']
     : ['السطر', 'الخدمة', 'السعر', 'المدة (دقيقة)', 'النتيجة'];
   return shell({
+    lang,
     title: 'معاينة استيراد ' + meta.label,
     subtitle: 'ما انكتب شي بعد',
     active: 'patients',
@@ -118,6 +120,7 @@ router.get('/', (req, res) => {
   if (!scope.businessId) return res.redirect('/admin');
   if (!ownerOnly(scope)) {
     return res.status(403).send(shell({
+    lang: i18n.langOf(req),
       title: 'ما عندك صلاحية',
       active: 'patients',
       nav: pages.nav(scope, 'patients'),
@@ -127,6 +130,7 @@ router.get('/', (req, res) => {
     }));
   }
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'استيراد',
     subtitle: scope.business ? scope.business.name : '',
     active: 'patients',
@@ -173,7 +177,7 @@ router.post('/preview', (req, res) => {
       : planned.error === 'empty' ? 'الملف فاضي.' : 'ما قدرنا نقرا الملف.';
     return res.redirect(pages.link('/import', scope, { err: why }));
   }
-  res.send(planPage(scope, kind, planned, String(req.body.text || ''), req.body.country));
+  res.send(planPage(scope, kind, planned, String(req.body.text || ''), req.body.country, i18n.langOf(req)));
 });
 
 router.post('/apply', (req, res) => {

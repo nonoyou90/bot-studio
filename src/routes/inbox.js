@@ -405,6 +405,7 @@ router.get('/c/:id', (req, res) => {
   }
   if (!data) {
     return res.status(404).send(shell({
+    lang: i18n.langOf(req),
       title: 'المحادثة غير موجودة',
       subtitle: 'أو إنها لعيادة ثانية',
       active: 'inbox',

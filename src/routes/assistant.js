@@ -9,6 +9,7 @@ const staff = require('../lib/staff');
 const assistant = require('../lib/assistant');
 const llm = require('../lib/llm');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -45,6 +46,7 @@ function page(req, scope, extra) {
   </tr>`);
 
   return shell({
+    lang: i18n.langOf(req),
     title: 'المساعد',
     subtitle: biz ? biz.name : '',
     active: 'assistant',

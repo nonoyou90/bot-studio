@@ -391,6 +391,7 @@ function sendOwnerDecisions(req, res, db, scope, range) {
     : `<div class="empty"><b>ما فيه قرار يحتاج تدخلك في هذي الفترة</b><p>كل العيادات داخلة في المدى. جرّب فترة أطول من الأعلى.</p></div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'القرارات — كل العيادات',
     subtitle: range.from + ' إلى ' + range.to,
     active: 'reports',
@@ -538,6 +539,7 @@ router.get('/', (req, res) => {
     const busiest = rows.slice().sort((a, b) => Number(b.bookings || 0) - Number(a.bookings || 0)).slice(0, 6);
     const busiestMax = Math.max(1, ...busiest.map((row) => Number(row.bookings || 0)));
     res.send(shell({
+    lang: i18n.langOf(req),
       title: 'التقارير — كل العيادات',
       subtitle: range.from + ' إلى ' + range.to,
       active: 'reports',

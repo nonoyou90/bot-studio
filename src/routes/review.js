@@ -14,6 +14,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -209,6 +210,7 @@ router.get('/', (req, res) => {
   </div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'طلبات المراجعة',
     subtitle: `${model.counts.pending || 0} طلب بانتظار قرارك · تُطبَّق على المنشأة فور الموافقة`,
     active: 'review',

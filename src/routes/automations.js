@@ -108,6 +108,7 @@ router.get('/', (req, res) => {
   }).join('');
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'الأتمتة',
     subtitle: scope.business ? scope.business.name : '',
     active: 'automations',
@@ -166,6 +167,7 @@ router.post('/preview', (req, res) => {
   const text = String(req.body.template || '').trim().slice(0, 900) || meta.template;
   const leads = meta.leads ? automations.leadsOf({ kind, lead_minutes: req.body.lead_minutes, delay_minutes: meta.delay }) : [];
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'معاينة: ' + meta.label,
     subtitle: 'ما انحفظ شي بعد',
     active: 'automations',

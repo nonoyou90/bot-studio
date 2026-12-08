@@ -11,6 +11,7 @@ const { getDb } = require('../store');
 const { e, shell, card, flash, badge, readings, whenAr, dateAr, timeAr, field } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
+const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
 const booking = require('../lib/booking');
 const manage = require('../lib/manage');
@@ -254,6 +255,7 @@ function shellFor(req, scope, opts) {
     active: 'bookings',
     nav: scope && scope.isAdmin ? ownerNav('bookings') : staff.staffNav(scope, 'bookings'),
     userName: scope && scope.isAdmin ? L('مالك المنصة') : (scope && scope.name) || '',
+    railClinic: scope && !scope.isAdmin ? pages.railClinic(scope) : null,
     roleLabel: scope && scope.isAdmin ? L('مدير المنصة') : L('فريق العيادة'),
     owner: Boolean(scope && scope.isAdmin),
     actions: (opts.actions || '') + `<a class="btn btn-sm" href="/bookings/new">+ ${e(L('حجز جديد'))}</a>`,
@@ -327,7 +329,7 @@ router.get('/', (req, res) => {
     <div class="tsearch"><span class="muted">⌕</span><input name="q" value="${e(q)}" placeholder="${e(L('ابحث باسم المريض أو الجوال…'))}"></div>
     <div class="sel"><select name="status" onchange="this.form.submit()" aria-label="${e(L('كل الحالات'))}">
       <option value="all">${e(L('كل الحالات'))}</option>
-      ${Object.keys(STATUS).map((key) => `<option value="${key}"${status === key ? ' selected' : ''}>${e(STATUS[key].label)}</option>`).join('')}
+      ${Object.keys(STATUS).map((key) => `<option value="${key}"${status === key ? ' selected' : ''}>${e(i18n.t(lang, STATUS[key].label))}</option>`).join('')}
     </select></div>
     <div class="sel"><select name="doctor" onchange="this.form.submit()">
       <option value="">${e(L('كل الأطباء'))}</option>

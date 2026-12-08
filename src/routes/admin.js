@@ -438,6 +438,7 @@ router.get('/', (req, res) => {
   </tr>`).join('');
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'لوحة التحكم',
     subtitle: 'كل العيادات المسجلة في المنصة',
     active: 'admin',
@@ -518,6 +519,7 @@ router.get('/plans', (req, res) => {
     </tr>`).join('');
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'الخطط والاشتراكات',
     subtitle: 'الأسعار والحدود بيدك، والحالة تتغير يدوي لحد ما تحدد طريقة الدفع',
     active: 'plans',
@@ -588,6 +590,7 @@ router.post('/clinics/:id/subscription', (req, res) => {
 
 router.get('/clinics/new', (req, res) => {
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'إضافة عيادة',
     subtitle: 'أنشئ عيادة جديدة وابدأ إعداد البوت',
     active: 'new',
@@ -767,6 +770,7 @@ router.get('/clinics/:id', (req, res) => {
     </details>`).join('') : '<div class="empty">ما فيه طلبات تحويل.</div>';
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: biz.name,
     subtitle: `الرقم التسلسلي ${biz.serial} · ${biz.city || ''}`,
     active: 'admin',
@@ -990,6 +994,7 @@ router.get('/backup', (req, res) => {
     <td>${e(r.trigger_by || '')}</td>
   </tr>`;
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'النسخ الاحتياطي',
     subtitle: 'نسخة من قاعدة البيانات كلها، مفحوصة، وممكن ترجّعها',
     active: 'backup',

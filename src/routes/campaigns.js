@@ -136,6 +136,7 @@ router.get('/', (req, res) => {
   </tr>`);
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'الحملات',
     subtitle: biz ? biz.name : '',
     active: 'campaigns',
@@ -214,6 +215,7 @@ router.get('/:id', (req, res) => {
   </tr>`);
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: c.name,
     subtitle: biz ? biz.name : '',
     active: 'campaigns',

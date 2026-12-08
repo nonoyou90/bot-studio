@@ -16,6 +16,7 @@ const platform = require('../lib/platform');
 const plans = require('../lib/plans');
 const { saveHours } = require('../lib/hours');
 const branches = require('../lib/branches');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 
@@ -117,6 +118,7 @@ router.get('/', (req, res) => {
   </section>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'المنشآت',
     subtitle: `${model.counts.all} منشأة مسجّلة · ${model.counts.active} نشطة · ${model.counts.attention} تحتاج انتباه`,
     active: 'businesses',
@@ -279,6 +281,7 @@ router.get('/:id', (req, res) => {
   </div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: biz.name,
     subtitle: `${VERTICAL_LABEL[biz.vertical] || biz.vertical || ''} · ${biz.city || 'بلا مدينة'} · ${biz.serial}${biz.parent_id ? ' · فرع من ' + ((db.prepare('SELECT name FROM businesses WHERE id = ?').get(biz.parent_id) || {}).name || '') : ''}`,
     active: 'businesses',
@@ -359,6 +362,7 @@ router.get('/:id/services/new', (req, res) => {
   const biz = platform.getBusiness(db, id);
   if (!biz) return res.redirect('/businesses');
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'خدمة جديدة',
     subtitle: biz.name,
     active: 'businesses',

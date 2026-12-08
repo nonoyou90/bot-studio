@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
 const signup = require('../lib/signup');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 
@@ -102,6 +103,7 @@ router.get('/', (req, res) => {
   </div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'السيريالات',
     subtitle: `${counts.unused || 0} جاهزة للتسليم · ${counts.redeemed || 0} مفعّلة`,
     active: 'serials',

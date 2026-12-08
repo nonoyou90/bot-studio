@@ -14,6 +14,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
 const { nowParts, addDays, formatDateAr, AR_WEEKDAYS } = require('../lib/time');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -237,6 +238,7 @@ router.get('/', (req, res) => {
   </div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'التحليلات',
     subtitle: `${clinicName || 'كل المنشآت'} · ${RANGES[days]} · ${formatDateAr(from)} إلى ${formatDateAr(today)}`,
     active: 'analytics',

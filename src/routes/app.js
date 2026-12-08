@@ -122,6 +122,7 @@ router.get('/app', (req, res) => {
     lang: i18n.langOf(req),
     nav: scope.isAdmin ? ownerNav('app') : staff.staffNav(scope, 'app'),
     userName: scope.isAdmin ? 'مالك المنصة' : (scope.name || ''),
+    railClinic: scope.isAdmin ? null : require('../lib/botpages').railClinic(scope),
     roleLabel: scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',
     owner: Boolean(scope.isAdmin),
     body,

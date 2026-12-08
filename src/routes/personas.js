@@ -10,6 +10,7 @@ const staff = require('../lib/staff');
 const botconfig = require('../lib/botconfig');
 const personas = require('../lib/personas');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -68,6 +69,7 @@ router.get('/', (req, res) => {
   }).join('');
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'الشخصيات',
     subtitle: scope.business ? scope.business.name : '',
     active: 'personas',
@@ -102,6 +104,7 @@ router.get('/:id/edit', (req, res) => {
     return res.redirect(pages.link('/personas', scope, { err: 'ما نقدر نعدّل هذي الشخصية.' }));
   }
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'تعديل شخصية',
     subtitle: persona.name,
     active: 'personas',

@@ -8,6 +8,7 @@ const { e, shell, card, stat, badge, field, input, textarea, select, table, flas
 const pages = require('../lib/botpages');
 const waitlist = require('../lib/waitlist');
 const staff = require('../lib/staff');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -99,6 +100,7 @@ router.get('/', (req, res) => {
   </form>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'قائمة الانتظار',
     subtitle: biz.name,
     active: 'waitlist',

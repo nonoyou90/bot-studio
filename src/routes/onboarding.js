@@ -102,6 +102,7 @@ router.get('/', requireAdmin, (req, res) => {
     })}
   </div>`;
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'تهيئة من موقع العيادة',
     subtitle: 'نقرأ موقعك بدل ما تكتب كل شي بيدك',
     active: 'onboarding',
@@ -132,11 +133,12 @@ router.post('/scan', requireAdmin, async (req, res) => {
     return res.status(200).send(scanErrorPage(req, req.body.url, errorMessage(err)));
   }
 
-  res.send(reviewPage(draft, site));
+  res.send(reviewPage(draft, site, i18n.langOf(req)));
 });
 
 function scanErrorPage(req, url, message) {
   return shell({
+    lang: i18n.langOf(req),
     title: 'ما قدرنا نقرأ الموقع',
     subtitle: url ? String(url).slice(0, 120) : '',
     active: 'onboarding',
@@ -208,7 +210,7 @@ function hoursGrid(hours) {
   </div>`;
 }
 
-function reviewPage(draft, site) {
+function reviewPage(draft, site, lang) {
   const priceCount = draft.services.filter((s) => s.price != null).length;
   const summary = [
     `${draft.services.length} خدمة`,
@@ -276,6 +278,7 @@ function reviewPage(draft, site) {
     </div>
   </form>`;
   return shell({
+    lang,
     title: 'مراجعة بيانات الموقع',
     subtitle: 'عدّل أي شي قبل الحفظ',
     active: 'onboarding',

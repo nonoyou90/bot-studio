@@ -7,6 +7,7 @@ const { getDb } = require('../store');
 const { e, shell, flash, ICON } = require('../views/layout');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -97,6 +98,7 @@ router.get('/', (req, res) => {
     </section>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'المزيد',
     subtitle: 'كل شاشة في النظام، مجمّعة مثل القائمة',
     active: 'pages',

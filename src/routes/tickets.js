@@ -140,6 +140,7 @@ router.get('/', (req, res) => {
   </div>`;
 
   res.send(shell({
+    lang: i18n.langOf(req),
     title: 'تذاكر الدعم',
     subtitle: `${total} تذكرة · ${counts.open || 0} مفتوحة · ${counts.review || 0} قيد المراجعة`,
     active: 'tickets',
