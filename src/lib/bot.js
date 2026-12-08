@@ -639,6 +639,48 @@ function reviewSummary(ctx, b) {
   ];
 }
 
+// The number the WhatsApp thread came from, when this is that thread. The
+// website chat has none, so it keeps asking: there is nothing to offer there.
+function offeredPhone(db, state) {
+  if (!state.sessionId) return null;
+  const row = db.prepare('SELECT channel, customer_phone FROM chat_sessions WHERE id = ?').get(state.sessionId);
+  if (!row || row.channel !== 'whatsapp') return null;
+  const digits = String(row.customer_phone || '').replace(/[^\d+]/g, '');
+  return digits.replace(/\D/g, '').length >= 8 ? digits : null;
+}
+
+// Asking for the number the patient is already writing from makes them type
+// what WhatsApp shows on the screen. On WhatsApp the bot offers that number in
+// one line and takes a tap; everywhere else the question stays as it was.
+function askForPhone(db, state, b) {
+  if (offeredPhone(db, state)) {
+    state.booking = b;
+    state.step = 'phone_confirm';
+    return ['هحجز على الرقم ده، تمام؟ (نعم / لا)'];
+  }
+  state.step = 'phone';
+  return ['و رقم جوالك للتأكيد؟'];
+}
+
+// The rest of the booking once a number is settled, whichever way it arrived.
+function afterPhone(db, biz, state, ctx, b) {
+  if (!b.time) {
+    // they gave the number before picking a time: go back to the times
+    state.step = 'slot';
+    return ['تمام، سجلت جوالك.', retryText(db, biz, state, ctx)];
+  }
+  // One short question, once, and only when it can lead somewhere. Any
+  // answer that is not an address moves straight on to the review.
+  if (!b.emailAsked && emailEnabled(db, biz)) {
+    b.emailAsked = true;
+    state.booking = b;
+    state.step = 'email';
+    return ['تحب يوصلك التأكيد والتذكير على بريدك؟ اكتب البريد، أو «تخطى».'];
+  }
+  state.step = 'confirm';
+  return reviewSummary(ctx, b);
+}
+
 // A patient often types their name or number before being asked. Keep it
 // instead of counting it as a miss.
 function captureIdentity(rawText) {
@@ -1029,8 +1071,7 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         return reviewSummary(ctx, b);
       }
       if (b.name) {
-        state.step = 'phone';
-        return [`تمام ${b.name}. و رقم جوالك للتأكيد؟`];
+        return [`تمام ${b.name}.`].concat(askForPhone(db, state, b));
       }
       state.step = 'name';
       return ['تمام. باسم مين الحجز؟'];
@@ -1045,29 +1086,36 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       if (looksLikeQuestion || name.length < 2) return null;
       b.name = name;
       state.booking = b;
-      state.step = 'phone';
-      return ['و رقم جوالك للتأكيد؟'];
+      return askForPhone(db, state, b);
+    }
+    case 'phone_confirm': {
+      // One tap: the number is the one this thread is writing from.
+      const offered = offeredPhone(db, state);
+      if (!offered) {
+        state.step = 'phone';
+        return ['تمام، اكتب رقم جوالك للتأكيد.'];
+      }
+      const digits = String(rawText).replace(/[^\d+]/g, '');
+      if (digits.replace(/\D/g, '').length >= 8) {
+        b.phone = digits;
+        state.booking = b;
+        return afterPhone(db, biz, state, ctx, b);
+      }
+      if (RE_NO.test(text)) {
+        state.step = 'phone';
+        return ['تمام، اكتب رقم جوالك للتأكيد.'];
+      }
+      if (!RE_YES.test(text)) return null;
+      b.phone = offered;
+      state.booking = b;
+      return afterPhone(db, biz, state, ctx, b);
     }
     case 'phone': {
       const digits = String(rawText).replace(/[^\d+]/g, '');
       if (digits.replace(/\D/g, '').length < 8) return null;
       b.phone = digits;
       state.booking = b;
-      if (!b.time) {
-        // they gave the number before picking a time: go back to the times
-        state.step = 'slot';
-        return ['تمام، سجلت جوالك.', retryText(db, biz, state, ctx)];
-      }
-      // One short question, once, and only when it can lead somewhere. Any
-      // answer that is not an address moves straight on to the review.
-      if (!b.emailAsked && emailEnabled(db, biz)) {
-        b.emailAsked = true;
-        state.booking = b;
-        state.step = 'email';
-        return ['تحب يوصلك التأكيد والتذكير على بريدك؟ اكتب البريد، أو «تخطى».'];
-      }
-      state.step = 'confirm';
-      return reviewSummary(ctx, b);
+      return afterPhone(db, biz, state, ctx, b);
     }
     case 'email': {
       const typed = String(rawText).trim();
