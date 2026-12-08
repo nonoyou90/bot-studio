@@ -84,20 +84,40 @@ router.get('/', (req, res) => {
   const showAll = String(req.query.all) === '1';
   const heads = [T(lang, 'المريض', 'Patient'), T(lang, 'الخدمة', 'Service'), T(lang, 'الأيام والأوقات', 'Days and times'), T(lang, 'الحالة', 'State'), T(lang, 'انضم', 'Joined'), ''];
 
-  const offerList = offers.map((row) => `<tr>
-    <td><strong>${e(row.patient_name || '')}</strong><div class="muted"><span class="mono">${e(row.patient_phone)}</span></div></td>
-    <td>${e(row.slot_label)}</td>
-    <td>${offerBadge(row.state, lang)}${row.state === 'sent' ? `<div class="muted">${T(lang, 'باقي ' + e(String(row.minutes_left)) + ' دقيقة', e(String(row.minutes_left)) + ' min left')}</div>` : ''}</td>
-    <td class="muted">${e(staff.agoLabel(row.created_at, lang))}</td>
-    <td>
+  // Each offer is a stacked row, not a table row: this panel is a side column
+  // and five columns cannot live in it in any language. Name and phone on one
+  // line, the slot and the badge on the next, then the two actions full width.
+  const offerList = offers.map((row) => `<div class="offer-card">
+      <div class="offer-top">
+        <b>${e(row.patient_name || '')}</b>
+        <span class="mono muted">${e(row.patient_phone)}</span>
+      </div>
+      <div class="offer-mid">
+        <span>${e(row.slot_label)}</span>
+        ${offerBadge(row.state, lang)}
+      </div>
+      <div class="offer-meta muted">
+        ${row.state === 'sent' ? T(lang, 'باقي ' + e(String(row.minutes_left)) + ' دقيقة', e(String(row.minutes_left)) + ' min left') + ' · ' : ''}${e(staff.agoLabel(row.created_at, lang))}
+      </div>
       ${row.state === 'sent'
-        ? `<div class="btn-row">
+        ? `<div class="offer-acts">
             <form method="post" action="/waitlist/offers/${row.id}/confirm"><button class="btn btn-sm" type="submit">${T(lang, 'أكد الحجز', 'Confirm')}</button></form>
             <form method="post" action="/waitlist/offers/${row.id}/decline"><button class="btn btn-sm btn-ghost" type="submit">${T(lang, 'رفض', 'Decline')}</button></form>
           </div>`
-        : `<span class="muted">${row.booking_id ? T(lang, 'حجز #', 'Booking #') + e(String(row.booking_id)) : '—'}</span>`}
-    </td>
-  </tr>`).join('');
+        : `<div class="offer-meta muted">${row.booking_id ? T(lang, 'حجز #', 'Booking #') + e(String(row.booking_id)) : '—'}</div>`}
+    </div>`).join('');
+
+  const offerCss = `<style>
+    .offer-stack{display:flex;flex-direction:column;gap:10px}
+    .offer-card{border:1px solid #e3e6ee;border-radius:12px;padding:10px 12px}
+    .offer-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+    .offer-top b{font-size:13px}
+    .offer-mid{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:13px}
+    .offer-meta{font-size:12px;margin-top:4px}
+    .offer-acts{display:flex;gap:8px;margin-top:8px}
+    .offer-acts form{flex:1;display:flex}
+    .offer-acts .btn{width:100%}
+  </style>`;
 
   const addForm = `<form method="post" action="/waitlist/add" class="form-grid">
     ${field(T(lang, 'اسم المريض', 'Patient name'), input('name', '', { required: true, placeholder: T(lang, 'نورة العتيبي', 'Noura Al-Otaibi') }))}
@@ -149,7 +169,9 @@ router.get('/', (req, res) => {
             ? offers.length + (offers.length === 1 ? ' offer' : ' offers') + ' · first to confirm takes the slot'
             : offers.length + ' عرض · أول واحد يأكد ياخذ الموعد')
           : T(lang, 'ما فيه عروض بعد', 'No offers yet'),
-        body: table([T(lang, 'المريض', 'Patient'), T(lang, 'الموعد المعروض', 'Offered slot'), T(lang, 'الحالة', 'State'), T(lang, 'أُرسل', 'Sent')], offerList, T(lang, 'ما فيه عروض بعد.', 'No offers yet.')),
+        body: offers.length
+          ? `${offerCss}<div class="offer-stack">${offerList}</div>`
+          : `<div class="empty">${T(lang, 'ما فيه عروض بعد.', 'No offers yet.')}</div>`,
       })}
       ${panel({
         key: 'add',
