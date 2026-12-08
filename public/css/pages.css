@@ -1121,9 +1121,25 @@ body.chat-body .chips { flex: 0 0 auto; }
 .setup-step .btn { margin-inline-start: auto; }
 
 /* ---- a code sample stays code -------------------------------------------- */
-/* The API page prints three curl lines and a JSON body. A sample keeps its own
-   line breaks and its own direction, and a narrow card scrolls it sideways
-   rather than cutting a line in half; the key itself gets the same treatment,
-   because a key is one long word. */
-.codeblock { overflow-x: auto; max-inline-size: 100%; }
+/* The API page prints three curl lines and a JSON body. A sample is copied, not
+   read aloud, so it never wraps: one line stays one line at every width, the
+   block scrolls sideways to the end of the longest line, and a soft fade at the
+   right edge says there is more. The key gets the same scroll, because a key is
+   one long word. */
+.codeblock-wrap { position: relative; min-inline-size: 0; }
+.codeblock {
+  overflow-x: auto; max-inline-size: 100%; white-space: pre;
+  /* A soft fade says there is more to the right, and it is drawn only while
+     there is: the two opaque covers travel with the text and hide the shadow at
+     each end, so the last character of the longest line is never under it. */
+  background:
+    linear-gradient(to right, var(--surface), var(--surface)) local,
+    linear-gradient(to left, var(--surface), var(--surface)) local,
+    linear-gradient(to left, rgba(15, 42, 46, 0.14), transparent) scroll,
+    linear-gradient(to right, rgba(15, 42, 46, 0.14), transparent) scroll;
+  background-repeat: no-repeat;
+  background-size: 32px 100%, 32px 100%, 22px 100%, 22px 100%;
+  background-position: left, right, right, left;
+  background-attachment: local, local, scroll, scroll;
+}
 .keyline { overflow-x: auto; max-inline-size: 100%; }

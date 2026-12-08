@@ -98,11 +98,11 @@ router.get('/', (req, res) => {
     <div class="card-b">
       <p>${L('كل طلب بيتبعت بـ<code>Authorization: Bearer &lt;المفتاح&gt;</code>، والبيانات اللي بترجع هي بيانات العيادة دي بس.',
         'Every request carries <code>Authorization: Bearer &lt;key&gt;</code>, and the data that comes back belongs to this clinic only.')}</p>
-      <pre class="codeblock" dir="ltr">curl -H "Authorization: Bearer bsk_..." ${e(base)}/api/v1/ping
+      <div class="codeblock-wrap"><pre class="codeblock" dir="ltr">curl -H "Authorization: Bearer bsk_..." ${e(base)}/api/v1/ping
 curl -H "Authorization: Bearer bsk_..." "${e(base)}/api/v1/bookings?from=${e(nowParts(biz.timezone || 'Asia/Riyadh').date)}"
 curl -X POST -H "Authorization: Bearer bsk_..." -H "Content-Type: application/json" \\
   -d '{"doctor_id":1,"service_id":1,"date":"2026-12-20","time":"10:00","patient_name":"محمد","patient_phone":"0551234567"}' \\
-  ${e(base)}/api/v1/bookings</pre>
+  ${e(base)}/api/v1/bookings</pre></div>
       <div class="kvl"><span>GET /api/v1/ping</span><b>${e(L('العيادة والتاريخ والوقت والعملة', 'The clinic, the date, the time and the currency'))}</b></div>
       <div class="kvl"><span>GET /api/v1/services</span><b>${e(L('الخدمات وأسعارها ومدتها', 'Services with their prices and lengths'))}</b></div>
       <div class="kvl"><span>GET /api/v1/doctors</span><b>${e(L('الأطباء', 'Doctors'))}</b></div>
