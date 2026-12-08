@@ -16,6 +16,7 @@ const app = require('../server');
 const bot = require('../src/lib/bot');
 const automations = require('../src/lib/automations');
 const plans = require('../src/lib/plans');
+const notifications = require('../src/lib/notifications');
 
 function listen() {
   return new Promise((resolve) => {
@@ -124,13 +125,19 @@ test('أول يوم لعيادة جديدة: من إنشائها على لوحة
 
   // 8. One visit completed, one a no-show.
   db.prepare("UPDATE bookings SET status = 'completed' WHERE id = ?").run(booked.id);
+  // The sweep answers to the clock: it holds messages during the clinic's quiet
+  // hours. A test that reads the real clock therefore passes in the afternoon
+  // and fails at night, which teaches nothing. The no-show and the sweep that
+  // follows it both run on one fixed morning instead.
+  const frozen = new Date('2026-12-08T08:00:00Z'); // 11:00 in Riyadh
+  const missedAt = new Date(frozen.getTime() - 2 * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   db.prepare(
     `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status)
-     VALUES (?, ?, ?, 'هند', '966501110002', datetime('now', '-2 day'), datetime('now', '-2 day'), 'no_show')`
-  ).run(clinicId, doctors[0].id, services[0].id);
+     VALUES (?, ?, ?, 'هند', '966501110002', ?, ?, 'no_show')`
+  ).run(clinicId, doctors[0].id, services[0].id, missedAt, missedAt);
   const turned = await form(port, '/automations/no_show', { enabled: '1', delay_minutes: '60' }, owner);
   assert.ok([302, 200].includes(turned.status), 'the desk turns the no-show offer on');
-  await automations.run(db, { businessId: clinicId });
+  await automations.run(db, { businessId: clinicId, now: frozen });
   const offer = db.prepare("SELECT body FROM automation_log WHERE business_id = ? AND kind = 'no_show'").all(clinicId);
   assert.ok(offer.length >= 1, 'the no-show offer went out to ' + 'هند');
 

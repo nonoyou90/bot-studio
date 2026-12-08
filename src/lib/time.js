@@ -14,19 +14,22 @@ function normalizeDigits(input) {
 function pad(n) { return String(n).padStart(2, '0'); }
 
 // Current wall-clock date/time inside a clinic timezone.
-function nowParts(timezone) {
+function nowParts(timezone, at) {
   const tz = timezone || 'Asia/Riyadh';
+  // A sweep that was handed a clock must read that clock here too, or its
+  // quiet hours come from the wall while its candidates come from the argument.
+  const moment = at == null ? new Date() : new Date(at);
   let parts;
   try {
     parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hour12: false,
-    }).formatToParts(new Date());
+    }).formatToParts(moment);
   } catch (e) {
     parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hour12: false,
-    }).formatToParts(new Date());
+    }).formatToParts(moment);
   }
   const p = {};
   for (const item of parts) p[item.type] = item.value;

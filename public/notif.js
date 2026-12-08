@@ -13,6 +13,10 @@
   var lastCount = -1;
   var lastSeenId = 0;
   var pushActive = false;
+  // The bell speaks the language the page is drawn in, not the language the
+  // alert was stored in.
+  var EN = String(document.documentElement.lang || 'ar').toLowerCase().indexOf('en') === 0;
+  function T(ar, en) { return EN ? en : ar; }
 
   var ICONS = {
     handoff: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/></svg>',
@@ -23,12 +27,12 @@
     limit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><path d="M4 17h16"/></svg>',
   };
   var ACTION = {
-    handoff: 'ردّ الآن',
-    booking: 'افتح الحجز',
-    cancellation: 'راجع القائمة',
-    waitlist: 'راجع العرض',
-    unanswered: 'أضف الجواب',
-    limit: 'راجع الخطة',
+    handoff: T('ردّ الآن', 'Reply now'),
+    booking: T('افتح الحجز', 'Open the booking'),
+    cancellation: T('راجع القائمة', 'Review the list'),
+    waitlist: T('راجع العرض', 'Review the offer'),
+    unanswered: T('أضف الجواب', 'Add the answer'),
+    limit: T('راجع الخطة', 'Review the plan'),
   };
 
   function esc(text) {
@@ -45,15 +49,15 @@
     }
     if (bell) bell.classList.toggle('has-unread', n > 0);
     document.title = n > 0 ? '(' + n + ') ' + baseTitle : baseTitle;
-    if (headline) headline.textContent = n > 0 ? n + ' غير مقروء' : 'كل شي مقروء';
+    if (headline) headline.textContent = n > 0 ? n + T(' غير مقروء', ' unread') : T('كل شي مقروء', 'Everything is read');
   }
 
   function row(item) {
     var href = item.href || '/notifications';
     var meta = [item.at, item.patient, item.service].filter(Boolean).join(' · ');
     var flags = '';
-    if (item.muted) flags += '<span class="notif-flag">مكتوم</span>';
-    if (item.escalated) flags += '<span class="notif-flag is-alert">صُعّد إلى ' + esc(item.escalatedTo || 'المالك') + '</span>';
+    if (item.muted) flags += '<span class="notif-flag">' + T('مكتوم', 'Muted') + '</span>';
+    if (item.escalated) flags += '<span class="notif-flag is-alert">' + T('صُعّد إلى ', 'Escalated to ') + esc(item.escalatedTo || T('المالك', 'the owner')) + '</span>';
     if (item.assignee) flags += '<span class="notif-flag is-soft">' + esc(item.assignee) + '</span>';
     var kind = esc(item.kind);
     return '<div class="notif-item' + (item.muted ? ' is-muted' : '') + '" data-session="' + (item.sessionId || '') + '">' +
@@ -62,36 +66,36 @@
       '<span class="notif-main"><strong>' + esc(item.title) + '</strong>' +
       (item.body ? '<span class="muted">' + esc(item.body) + '</span>' : '') +
       '<span class="notif-meta">' + esc(meta) + flags + '</span></span>' +
-      '<span class="notif-go">' + esc(ACTION[item.kind] || 'افتح') + '</span></a>' +
-      (item.sessionId ? '<details class="mute-menu"><summary aria-label="كتم المحادثة">⋯</summary><div class="mute-opts">' +
-        '<button type="button" data-mute="hour">كتم ساعة</button>' +
-        '<button type="button" data-mute="tomorrow">كتم لبكرة</button>' +
-        '<button type="button" data-mute="off">إلغاء الكتم</button></div></details>' : '') +
+      '<span class="notif-go">' + esc(ACTION[item.kind] || T('افتح', 'Open')) + '</span></a>' +
+      (item.sessionId ? '<details class="mute-menu"><summary aria-label="' + T('كتم المحادثة', 'Mute the conversation') + '">⋯</summary><div class="mute-opts">' +
+        '<button type="button" data-mute="hour">' + T('كتم ساعة', 'Mute for an hour') + '</button>' +
+        '<button type="button" data-mute="tomorrow">' + T('كتم لبكرة', 'Mute until tomorrow') + '</button>' +
+        '<button type="button" data-mute="off">' + T('إلغاء الكتم', 'Unmute') + '</button></div></details>' : '') +
       '</div>';
   }
 
   function paintFeed(payload) {
     var groups = payload.groups || {};
-    var order = [['today', 'اليوم'], ['yesterday', 'أمس'], ['older', 'أقدم']];
+    var order = [['today', T('اليوم', 'Today')], ['yesterday', T('أمس', 'Yesterday')], ['older', T('أقدم', 'Older')]];
     var html = '';
     order.forEach(function (pair) {
       var items = groups[pair[0]] || [];
       if (!items.length) return;
       html += '<div class="notif-group">' + pair[1] + '</div>' + items.map(row).join('');
     });
-    body.innerHTML = html || '<div class="notif-empty">ما فيه إشعارات بعد.</div>';
+    body.innerHTML = html || '<div class="notif-empty">' + T('ما فيه إشعارات بعد.', 'No notifications yet.') + '</div>';
   }
 
   function loadFeed() {
-    body.innerHTML = '<p class="muted" style="padding:12px">جاري التحميل…</p>';
+    body.innerHTML = '<p class="muted" style="padding:12px">' + T('جاري التحميل…', 'Loading…') + '</p>';
     fetch('/api/notifications', { headers: { Accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (payload) {
-        if (!payload) { body.innerHTML = '<div class="notif-empty">ما قدرنا نجيب الإشعارات.</div>'; return; }
+        if (!payload) { body.innerHTML = '<div class="notif-empty">' + T('ما قدرنا نجيب الإشعارات.', 'We could not load the notifications.') + '</div>'; return; }
         paint(payload.count || 0);
         paintFeed(payload);
       })
-      .catch(function () { body.innerHTML = '<div class="notif-empty">ما قدرنا نجيب الإشعارات.</div>'; });
+      .catch(function () { body.innerHTML = '<div class="notif-empty">' + T('ما قدرنا نجيب الإشعارات.', 'We could not load the notifications.') + '</div>'; });
   }
 
   // The fallback: when push is not granted, the tab itself speaks up as soon as
@@ -102,7 +106,7 @@
     if (pushActive) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     try {
-      var note = new Notification(latest.title || 'منصة العيادة', { body: latest.body || '', dir: 'rtl', lang: 'ar', tag: 'notif-' + latest.id });
+      var note = new Notification(latest.title || T('منصة العيادة', 'The clinic platform'), { body: latest.body || '', dir: EN ? 'ltr' : 'rtl', lang: EN ? 'en' : 'ar', tag: 'notif-' + latest.id });
       note.onclick = function () {
         window.focus();
         if (latest.href) window.location.href = latest.href;
@@ -242,12 +246,12 @@
   function reportDevice() {
     if (!pushBox) return;
     var supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    if (!supported) { say('هذا المتصفح ما يدعم إشعارات الموبايل. بنستخدم تنبيه داخل التاب.', 'warn'); return; }
+    if (!supported) { say(T('هذا المتصفح ما يدعم إشعارات الموبايل. بنستخدم تنبيه داخل التاب.', 'This browser does not support mobile notifications, so an alert inside the tab is used instead.'), 'warn'); return; }
     currentSubscription().then(function (sub) {
       pushActive = Boolean(sub);
-      if (sub) say('الإشعارات مفعّلة على هذا الجهاز.', 'ok');
-      else if (Notification.permission === 'denied') say('الإذن مرفوض من المتصفح. فعّله من إعدادات الموقع.', 'warn');
-      else say('الإشعارات مو مفعّلة على هذا الجهاز بعد.');
+      if (sub) say(T('الإشعارات مفعّلة على هذا الجهاز.', 'Notifications are on for this device.'), 'ok');
+      else if (Notification.permission === 'denied') say(T('الإذن مرفوض من المتصفح. فعّله من إعدادات الموقع.', 'The browser has refused the permission. Turn it on in the site settings.'), 'warn');
+      else say(T('الإشعارات مو مفعّلة على هذا الجهاز بعد.', 'Notifications are not on for this device yet.'));
     });
   }
 
@@ -259,12 +263,12 @@
 
     if (enable) {
       enable.addEventListener('click', function () {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) { say('هذا المتصفح ما يدعم إشعارات الموبايل.', 'warn'); return; }
-        say('نطلب الإذن من المتصفح…');
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) { say(T('هذا المتصفح ما يدعم إشعارات الموبايل.', 'This browser does not support mobile notifications.'), 'warn'); return; }
+        say(T('نطلب الإذن من المتصفح…', 'Asking the browser for permission…'));
         Notification.requestPermission().then(function (permission) {
-          if (permission !== 'granted') { say('ما انعطى الإذن. تقدر تسمح من إعدادات الموقع.', 'warn'); return null; }
+          if (permission !== 'granted') { say(T('ما انعطى الإذن. تقدر تسمح من إعدادات الموقع.', 'The permission was not given. You can allow it in the site settings.'), 'warn'); return null; }
           return registerWorker().then(function (reg) {
-            if (!reg) { say('ما قدرنا نسجل خدمة الإشعارات.', 'warn'); return null; }
+            if (!reg) { say(T('ما قدرنا نسجل خدمة الإشعارات.', 'We could not register the notification service.'), 'warn'); return null; }
             return fetch('/api/push/key', { headers: { Accept: 'application/json' } })
               .then(function (r) { return r.json(); })
               .then(function (out) {
@@ -283,29 +287,29 @@
               })
               .then(function (r) { return r.ok ? r.json() : null; })
               .then(function (out) {
-                if (!out || !out.ok) { say('المتصفح رفض الاشتراك. جرّب متصفح ثاني.', 'warn'); return; }
+                if (!out || !out.ok) { say(T('المتصفح رفض الاشتراك. جرّب متصفح ثاني.', 'The browser refused the subscription. Try another browser.'), 'warn'); return; }
                 pushActive = true;
-                say('تم. الإشعارات مفعّلة على هذا الجهاز (' + out.devices + ' جهاز مسجل).', 'ok');
+                say(T('تم. الإشعارات مفعّلة على هذا الجهاز (', 'Done. Notifications are on for this device (') + out.devices + T(' جهاز مسجل).', ' devices registered).'), 'ok');
               });
           });
-        }).catch(function () { say('صار خطأ في تفعيل الإشعارات.', 'warn'); });
+        }).catch(function () { say(T('صار خطأ في تفعيل الإشعارات.', 'Something went wrong turning the notifications on.'), 'warn'); });
       });
     }
 
     if (test) {
       test.addEventListener('click', function () {
-        say('جاري إرسال إشعار تجريبي…');
+        say(T('جاري إرسال إشعار تجريبي…', 'Sending a test notification…'));
         fetch('/notifications/push-test', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(function (r) { return r.json(); })
-          .then(function (out) { say(out.note || 'تم.', out.ok ? 'ok' : 'warn'); })
-          .catch(function () { say('ما قدرنا نرسل الإشعار التجريبي.', 'warn'); });
+          .then(function (out) { say(out.note || T('تم.', 'Done.'), out.ok ? 'ok' : 'warn'); })
+          .catch(function () { say(T('ما قدرنا نرسل الإشعار التجريبي.', 'We could not send the test notification.'), 'warn'); });
       });
     }
 
     if (off) {
       off.addEventListener('click', function () {
         currentSubscription().then(function (sub) {
-          if (!sub) { say('ما فيه اشتراك على هذا الجهاز أصلًا.'); return; }
+          if (!sub) { say(T('ما فيه اشتراك على هذا الجهاز أصلًا.', 'There is no subscription on this device.')); return; }
           var endpoint = sub.endpoint;
           sub.unsubscribe().then(function () {
             return fetch('/api/push/unsubscribe', {
@@ -316,9 +320,9 @@
             });
           }).then(function () {
             pushActive = false;
-            say('تم إيقاف الإشعارات على هذا الجهاز.');
+            say(T('تم إيقاف الإشعارات على هذا الجهاز.', 'Notifications are off for this device.'));
           });
-        }).catch(function () { say('ما قدرنا نوقف الاشتراك.', 'warn'); });
+        }).catch(function () { say(T('ما قدرنا نوقف الاشتراك.', 'We could not stop the subscription.'), 'warn'); });
       });
     }
   }

@@ -924,7 +924,7 @@ const EN = {
   "مريض من قائمة الانتظار أكد الموعد": "A patient from the waitlist confirmed the appointment",
   "سؤال ما عرف يجاوبه البوت": "A question the bot could not answer",
   "سؤال يستاهل يضاف لقاعدة المعرفة": "A question worth adding to the knowledge base",
-  "قربت من حد الخطة": "You are near the plan limit",
+  "قربت من حد الخطة": "You are near the conversation limit",
   "المحادثات وصلت ٨٠٪ أو الحد كامل": "Conversations reached 80% or the whole limit",
   "تذكير ما انرسل": "A reminder was not sent",
   "واتساب ما يقبل نص حر بعد ٢٤ ساعة، وما فيه قالب تذكيرات معتمد": "WhatsApp does not accept free text after 24 hours, and no approved reminder template is set",
@@ -1061,6 +1061,40 @@ const EN = {
   "إشعار على جهاز الموظف يفتح المحادثة نفسها. الإذن ينطلب من هنا بس.": "A notification on the staff device that opens the conversation itself. The permission is only asked from here.",
   "ما انقرأ خلال ": "not read within ",
   " دقائق": " minutes",
+  "تأكيد حجز": "Booking confirmed",
+  "حجوزات صارت خارج أوقات الطبيب": "Bookings that fell outside the doctor hours",
+  "تحرير حجز معلّق": "A held booking was released",
+  "حجز معلّق قرب انتهاء مهلته": "A held booking is near its deadline",
+  "تأجيل موعد": "Appointment moved",
+  "الملخص الصباحي ما انرسل": "The morning summary was not sent",
+  "وصلت حد المحادثات في خطتك": "You reached the conversation limit on your plan",
+  "قربت من حد المحادثات": "You are near the conversation limit",
+  "مريض أكّد موعد معلّق": "A patient confirmed a held booking",
+  "رسالة صوتية تحتاج موظف": "A voice message needs a person",
+  "رسالة ما وصلت": "A message did not arrive",
+  "ما أخذنا نسخة احتياطية اليوم": "No backup was taken today",
+  "الكل": "All",
+  "الحجوزات": "Bookings",
+  "المحادثات": "Conversations",
+  "الإرسال": "Sending",
+  "النظام": "System",
+  "النسخ الاحتياطي": "Backups",
+  "مكتوم": "Muted",
+  "افتح": "Open",
+  "تم": "Done",
+  "ما فيه إشعارات في هذا التبويب.": "No notifications in this tab.",
+  "تحديد الكل كمقروء": "Mark all as read",
+  "إشعار": "Notification",
+  "انحفظت إعدادات الإشعارات.": "The notification settings are saved.",
+  "انحفظت أسماء القوالب.": "The template names are saved.",
+  "بيانات SMTP غير مضبوطة (MAIL_HOST)": "SMTP details are not set (MAIL_HOST)",
+  "مفتاح مزوّد الرسائل (SMS_API_URL، SMS_API_KEY)": "The SMS provider key (SMS_API_URL, SMS_API_KEY)",
+  "ربط واتساب من صفحة القنوات (Meta)": "Linking WhatsApp from the channels screen (Meta)",
+  "جهاز مفعّل واحد على الأقل": "At least one device turned on",
+  "ما فيه جهاز مفعّل": "No device is turned on",
+  "يحتاج إعداد SMTP": "Needs SMTP setup",
+  "يحتاج مزوّد رسائل": "Needs a message provider",
+  "يحتاج ربط واتساب": "Needs WhatsApp linking",
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.
@@ -1099,6 +1133,33 @@ function timeEn(hhmm) {
 }
 
 function moneyUnit(lang) { return lang === 'en' ? 'SAR' : 'ر.س'; }
+
+// The same reading a person gets in Arabic (today, yesterday, six days ago),
+// written the way an English line reads.
+function whenEn(value, timezone) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  const iso = text.includes('T') ? text : text.replace(' ', 'T') + 'Z';
+  const ms = Date.parse(iso);
+  if (!ms) return text;
+  const tz = timezone || 'Asia/Riyadh';
+  const dayOf = (at) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(at);
+  const day = dayOf(new Date(ms));
+  const today = dayOf(new Date());
+  const diff = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(day + 'T00:00:00Z')) / 86400000);
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(ms));
+  const at = timeEn(clock);
+  if (diff === 0) return 'Today ' + at;
+  if (diff === 1) return 'Yesterday ' + at;
+  if (diff > 1 && diff <= 6) return diff + ' days ago';
+  const [year, month, date] = day.split('-').map(Number);
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  return date + ' ' + EN_MONTHS[month - 1] + (sameYear ? '' : ' ' + year) + ', ' + at;
+}
 
 function langOf(req) {
   const raw = cookieValue(req, COOKIE) || (req && req.cookies && req.cookies[COOKIE]) || '';
@@ -1145,4 +1206,4 @@ function isolateArabic(text) {
   return String(text).replace(/[\u0600-\u06FF][\u0600-\u06FF\s\u060C\u061B\u061F.\-()]*/g, (run) => FSI + run.replace(/\s+$/, '') + PDI + (/\s+$/.test(run) ? ' ' : ''));
 }
 
-module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, moneyUnit };
+module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, whenEn, moneyUnit };

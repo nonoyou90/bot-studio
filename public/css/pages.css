@@ -307,7 +307,11 @@ html[lang="en"] .hours-row .tin-s { padding-inline: 2px; }
 .row-ok { background: var(--ok-soft); }
 .row-warn { background: var(--warn-soft); }
 .row-link { color: var(--brand-strong); }
-.push-box { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); border: var(--hair) solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; }
+/* The push box stacks: the state, the two actions, then the note under them.
+   Side by side, the note was squeezed to a sliver at the card edge. */
+.push-box { display: flex; flex-direction: column; align-items: stretch; gap: 8px; border: var(--hair) solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; }
+.push-box p { margin: 0; }
+.push-actions { flex-wrap: wrap; }
 .push-actions { display: flex; gap: 6px; }
 .push-state { font-size: var(--fs-xs); color: var(--muted); }
 .push-off { opacity: 0.6; }

@@ -426,7 +426,7 @@ async function run(db, options) {
       results.push({ businessId: biz.id, kind: null, status: 'skipped_' + sub.status });
       continue;
     }
-    const nowParts2 = nowParts(biz.timezone || 'Asia/Riyadh');
+    const nowParts2 = nowParts(biz.timezone || 'Asia/Riyadh', now);
     const ctx = {
       nowMs: now.getTime(),
       nowLocal: nowParts2,

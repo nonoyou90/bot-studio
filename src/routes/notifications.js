@@ -5,6 +5,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { e, shell, card, badge, field, input, table, flash, band, cols, panel, stamp, whenAr, timeAr } = require('../views/layout');
+const i18n = require('../lib/i18n');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const notifications = require('../lib/notifications');
@@ -52,6 +53,8 @@ function prefRows(prefs, truth) {
 }
 
 router.get('/', (req, res) => {
+  const lang = i18n.langOf(req);
+  const when = (iso, tz) => (lang === 'en' ? i18n.whenEn(iso, tz) : whenAr(iso, tz));
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
@@ -82,8 +85,8 @@ router.get('/', (req, res) => {
     body: `<form method="post" action="${e(pages.link('/notifications/save', scope))}">
       <div class="notif-prefs">${table(['الحدث', 'داخل المنصة', 'الموبايل', 'واتساب', 'إيميل'], prefRows(prefs, truth), 'ما فيه أحداث.')}</div>
       <div class="form-grid" style="margin-top:14px">
-        ${field('ساعات الهدوء من', timeAr('quiet_from', st.quiet_from || ''), 'ما ينرسل خلالها شي')}
-        ${field('إلى', timeAr('quiet_to', st.quiet_to || ''))}
+        ${field('ساعات الهدوء من', timeAr('quiet_from', st.quiet_from || '', lang), 'ما ينرسل خلالها شي')}
+        ${field('إلى', timeAr('quiet_to', st.quiet_to || '', lang))}
         ${field('ملخص يومي الساعة', `<select class="input" name="digest_hour">
           <option value="">بدون ملخص يومي</option>
           ${Array.from({ length: 24 }).map((_, h) => {
@@ -230,7 +233,7 @@ router.get('/', (req, res) => {
         ? `<div class="bubble bubble-bot night-bubble">${e(nightly.templateText(biz, digFigs))}</div>
            <p class="muted tiny">${digFigs.from === 'last' ? 'هذا اللي وصل في آخر ملخص.' : 'هذا شكل الرسالة بأرقام آخر ليلة.'}</p>`
         : '<p class="muted tiny">ما صار شي الليلة، فما ينرسل شي.</p>'}
-      ${digLast ? `<div class="muted tiny">آخر محاولة: ${e(whenAr(dig.last.created_at))} · ${e(digLast[0])}${dig.last.error ? ' · ' + e(dig.last.error) : ''}</div>` : ''}
+      ${digLast ? `<div class="muted tiny">آخر محاولة: ${e(when(dig.last.created_at))} · ${e(digLast[0])}${dig.last.error ? ' · ' + e(dig.last.error) : ''}</div>` : ''}
     </div>`,
   });
   const pushCard = card({
@@ -251,7 +254,7 @@ router.get('/', (req, res) => {
   // and who did it reach".
   const escalationTable = escalations.length ? `<h3 class="panel-sub">التصعيدات</h3>
     ${table(['الوقت', 'إلى', 'السبب', 'الحالة'], escalations.map((row) => `<tr>
-      <td class="mono">${e(whenAr(row.at))}</td>
+      <td class="mono">${e(when(row.at))}</td>
       <td>${e(row.to_name || '')}</td>
       <td class="muted">${e(row.reason === 'no_ack_' + (st.escalate_minutes || 5) + 'm' ? 'ما انقرأ خلال ' + (st.escalate_minutes || 5) + ' دقائق' : (row.reason || ''))}</td>
       <td>${badge(row.status === 'sent' ? 'وصل' : (row.status === 'sending' ? 'قيد الإرسال' : 'محجوب'), row.status === 'sent' ? 'ok' : 'muted')}</td>
@@ -264,7 +267,7 @@ router.get('/', (req, res) => {
     body: `${escalationTable}<h3 class="panel-sub">آخر الإرسال</h3>${table(['الوقت', 'القناة', 'الحالة', 'السبب', 'إلى'], logRows.map((row) => {
       const status = STATUS_LABEL[row.status] || [row.status, 'muted'];
       return `<tr>
-        <td class="mono">${e(whenAr(row.created_at))}</td>
+        <td class="mono">${e(when(row.created_at))}</td>
         <td>${e(row.channel === 'digest' ? 'ملخص' : (CHANNEL_LABEL[row.channel] || row.channel))}</td>
         <td>${badge(status[0], status[1])}</td>
         <td class="muted">${e(REASON_LABEL[row.reason] || row.reason || '')}</td>
@@ -274,14 +277,15 @@ router.get('/', (req, res) => {
   });
 
   res.send(shell({
-    title: 'إعدادات الإشعارات',
+    title: lang === 'en' ? 'Notification settings' : 'إعدادات الإشعارات',
     subtitle: biz ? biz.name : '',
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
     userName: scope.name,
-    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications/inbox', scope))}">مركز الإشعارات</a>
-      <form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إشعار تجريبي</button></form>`,
-    body: `${flash(req)}
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications/inbox', scope))}">${lang === 'en' ? 'The notification centre' : 'مركز الإشعارات'}</a>
+      <form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">${lang === 'en' ? 'A test notification' : 'إشعار تجريبي'}</button></form>`,
+    lang,
+    body: i18n.html(lang, `${flash(req)}
     ${pages.switcher(scope, '/notifications')}
     <div class="head-facts">
       ${unread ? `<span>غير مقروء <b>${e(String(unread))}</b></span>` : ''}
@@ -298,7 +302,7 @@ router.get('/', (req, res) => {
       ${digestCard}
       ${pushCard}
       ${logPanel}`
-    )}`,
+    )}`),
   }));
 });
 
@@ -313,6 +317,8 @@ const KIND_ICON = {
 };
 
 router.get('/inbox', (req, res) => {
+  const lang = i18n.langOf(req);
+  const when = (iso, tz) => (lang === 'en' ? i18n.whenEn(iso, tz) : whenAr(iso, tz));
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
@@ -327,16 +333,24 @@ router.get('/inbox', (req, res) => {
 
   const tabs = notifications.TABS.map((tab) => {
     const count = out.counts[tab.key] || { c: 0, u: 0 };
-    return `<a class="inbox-tab${tab.key === out.tab ? ' is-active' : ''}" href="${e(pages.link('/notifications/inbox', scope, { tab: tab.key }))}">${e(tab.label)}${count.u ? ` <span class="count">${e(String(count.u))}</span>` : ''}</a>`;
+    return `<a class="inbox-tab${tab.key === out.tab ? ' is-active' : ''}" href="${e(pages.link('/notifications/inbox', scope, { tab: tab.key }))}">${e(i18n.html(lang, tab.label))}${count.c ? ` <span class="count">${e(String(count.c))}</span>` : ''}</a>`;
   }).join('');
 
+  // The chip names the category. When the alert's own title already says the
+  // same words, a second copy is noise, so it is dropped.
+  const chipOf = (row) => {
+    const title = i18n.html(lang, row.title || '');
+    const label = i18n.html(lang, labels.get(row.kind) || 'إشعار');
+    if (!label || label === title) return '';
+    return `<span class="chip neu">${e(label)}</span>`;
+  };
   const rowHtml = (row) => `<div class="notif-row">
       <span class="notif-ico">${e(KIND_ICON[row.kind] || '\u2022')}</span>
       <div class="notif-main">
-        <div><b>${e(row.title || '')}</b>${row.read_at ? '' : ' <span class="notif-flag" aria-label="غير مقروء"></span>'}
-          <span class="chip neu">${e(labels.get(row.kind) || 'إشعار')}</span></div>
-        ${row.body ? `<div class="muted">${e(row.body)}</div>` : ''}
-        <div class="notif-meta">${e(whenAr(row.created_at, tz))}${row.assignee_name ? ' · ' + e(row.assignee_name) : ''}${row.muted ? ' · مكتوم' : ''}</div>
+        <div><b>${e(i18n.isolateArabic(i18n.html(lang, row.title || '')))}</b>${row.read_at ? '' : ' <span class="notif-flag" aria-label="غير مقروء"></span>'}
+          ${chipOf(row)}</div>
+        ${row.body ? `<div class="muted">${e(i18n.isolateArabic(row.body))}</div>` : ''}
+        <div class="notif-meta">${e(when(row.created_at, tz))}${row.assignee_name ? ' · ' + e(row.assignee_name) : ''}${row.muted ? ' · مكتوم' : ''}</div>
       </div>
       <div class="row-acts">
         ${row.href ? `<a class="btn btn-sm btn-ghost" href="${e(row.href)}">افتح</a>` : ''}
@@ -350,7 +364,7 @@ router.get('/inbox', (req, res) => {
   const total = out.counts[out.tab] || { c: 0, u: 0 };
   const body = `<section class="card">
     <div class="card-h"><h3>${e((notifications.TABS.find((t) => t.key === out.tab) || {}).label || 'الكل')}</h3>
-      <span class="sub">${e(String(out.rows.length))} من ${e(String(total.c))}${total.u ? ' · ' + e(String(total.u)) + ' غير مقروء' : ''}</span></div>
+      <span class="sub">${e(String(out.rows.length))}${lang === 'en' ? ' of ' : ' من '}${e(String(total.c))}${total.u ? ' · ' + e(String(total.u)) + (lang === 'en' ? ' unread' : ' غير مقروء') : ''}</span></div>
     <div class="card-b">
       ${out.rows.length ? out.rows.map(rowHtml).join('')
         : `<div class="notif-empty">ما فيه إشعارات في هذا التبويب.</div>`}
@@ -361,15 +375,16 @@ router.get('/inbox', (req, res) => {
   </section>`;
 
   res.send(shell({
-    title: 'مركز الإشعارات',
+    title: lang === 'en' ? 'The notification centre' : 'مركز الإشعارات',
     subtitle: biz ? biz.name : '',
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
     userName: scope.name,
-    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications', scope))}">إعدادات الإشعارات</a>`,
-    body: `${flash(req)}${pages.switcher(scope, '/notifications')}
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications', scope))}">${lang === 'en' ? 'Notification settings' : 'إعدادات الإشعارات'}</a>`,
+    lang,
+    body: i18n.html(lang, `${flash(req)}${pages.switcher(scope, '/notifications')}
       <div class="inbox-tabs" style="width:max-content;max-width:100%">${tabs}</div>
-      ${body}`,
+      ${body}`),
   }));
 });
 
