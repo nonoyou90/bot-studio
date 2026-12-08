@@ -374,3 +374,11 @@
   .day-row .rng > i { display: none; }
   .day-row .rng > .cl { flex-basis: 100%; }
 }
+
+/* report filters: the date and the two selects share the width, the buttons get their own line */
+@media (max-width: 760px) {
+  .inbox-filters { gap: 8px; }
+  .inbox-filters > .field { flex: 1 1 100%; }
+  .filter-actions { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .filter-actions .btn { flex: 0 0 auto; }
+}

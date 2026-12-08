@@ -6,6 +6,7 @@
 /* ---------------- inbox: list, filters, thread ---------------- */
 
 .inbox-filters { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.filter-actions { display: flex; align-items: flex-end; gap: 8px; }
 .inbox-tabs { display: flex; gap: 4px; padding: 3px; background: var(--surface-2); border: var(--hair) solid var(--line); border-radius: var(--radius-pill); }
 .inbox-tab {
   padding: 6px 13px; border-radius: var(--radius-pill); font-size: var(--fs-xs);

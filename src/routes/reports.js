@@ -99,7 +99,7 @@ function rangeForm(scope, range) {
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
     ${field('من', dateAr('from', range.from))}
     ${field('إلى', dateAr('to', range.to))}
-    <div style="display:flex;align-items:end;gap:8px">
+    <div class="filter-actions">
       <button class="btn btn-sm" type="submit">اعرض</button>
       <a class="btn btn-sm btn-ghost" href="${e('/reports/export.csv?from=' + range.from + '&to=' + range.to + (scope.isAdmin && scope.businessId ? '&clinic=' + scope.businessId : ''))}">تصدير CSV</a>
     </div>
@@ -427,10 +427,10 @@ function lapsedPage(db, scope, query) {
   const filters = `<form class="inbox-filters" method="get" action="/reports">
     <input type="hidden" name="tab" value="lapsed">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field('ما زاروا من تاريخ', input('since', opts.since, { type: 'date' }))}
+    ${field('ما زاروا من تاريخ', dateAr('since', opts.since))}
     ${field('الطبيب', `<select class="input" name="doctor"><option value="">كل الأطباء</option>${doctors.map((d) => `<option value="${e(String(d.id))}"${opts.doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}</select>`)}
     ${field('الخدمة', `<select class="input" name="service"><option value="">كل الخدمات</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
-    <div style="display:flex;align-items:end;gap:8px">
+    <div class="filter-actions">
       <button class="btn btn-sm" type="submit">اعرض</button>
       <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">٦ أشهر</a>
       <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(12) }))}">سنة</a>
@@ -454,11 +454,11 @@ function lapsedPage(db, scope, query) {
   // A date inside an Arabic sentence reads backwards if it stays numeric, so it
   // is written the way the clinic says it out loud.
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  const dateAr = (iso) => {
+  const dateArText = (iso) => {
     const [y, m, d] = String(iso).split('-').map(Number);
     return y && m && d ? d + ' ' + MONTHS[m - 1] + ' ' + y : iso;
   };
-  const hint = e(lapsed.sentence(result).replace(result.since, dateAr(result.since)));
+  const hint = e(lapsed.sentence(result).replace(result.since, dateArText(result.since)));
 
   const body = `${filters}
     <div class="stat kpi">
@@ -467,7 +467,7 @@ function lapsedPage(db, scope, query) {
       <div class="stat-hint">${hint}</div>
     </div>
     ${card({
-      title: 'اللي ما زاروا من ' + dateAr(result.since),
+      title: 'اللي ما زاروا من ' + dateArText(result.since),
       desc: 'الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.',
       actions: `<a class="btn btn-sm" href="${e(exportUrl)}">نزّل القائمة</a>`,
       body: `${table(['الاسم', 'آخر زيارة', 'غايب من', 'الزيارات', 'الطبيب المعتاد', 'الخدمة المعتادة', 'الجوال'], rows, 'ما فيه أحد منقطع بالفلتر ده.')}
