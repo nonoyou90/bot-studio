@@ -141,8 +141,11 @@ async function runDue(db, options) {
         require('./notifications').emit(db, biz.id, {
           kind: 'system',
           title: 'الملخص الصباحي ما انرسل',
+          titleEn: 'The morning summary was not sent',
           body: 'ملخص ' + parts.date + ' ما وصل · السبب: ' + String(why).slice(0, 120)
             + ' · الأرقام محفوظة وتنعرض داخل المنصة.',
+          bodyEn: 'The summary for ' + parts.date + ' did not go out · Reason: ' + String(why).slice(0, 120)
+            + ' · The numbers are saved and shown inside the platform.',
           href: '/notifications/inbox?tab=system',
         }, { dedupeKey: 'nightly-failed:' + biz.id + ':' + parts.date });
       } catch (err) {

@@ -468,7 +468,9 @@ function confirmOffer(db, businessId, offerId, options) {
     notifications.emit(db, businessId, {
       kind: 'waitlist',
       title: 'عرض انتظار انحجز',
+      titleEn: 'A waitlist offer was taken',
       body: `${(entry && entry.patient_name) || offer.patient_name || 'مريض'} — ${date} ${time}`,
+      bodyEn: `${(entry && entry.patient_name) || offer.patient_name || 'A patient'} — ${date} ${time}`,
       entityType: 'offer',
       entityId: offer.id,
       href: '/waitlist',

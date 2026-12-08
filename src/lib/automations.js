@@ -471,7 +471,9 @@ async function run(db, options) {
           notifications.emit(db, biz.id, {
             kind: 'automation',
             title: 'تذكير ما انرسل',
+            titleEn: 'A reminder was not sent',
             body: 'مر ٢٤ ساعة على آخر رسالة من المريض، وواتساب ما يقبل نص حر بعدها. أضف قالب تذكيرات معتمد من شاشة الإشعارات.',
+            bodyEn: '24 hours have passed since the patient last wrote, and WhatsApp does not accept free text after that. Add an approved reminder template from the notifications screen.',
             entityType: 'automation',
             entityId: automation.id,
             href: '/notifications',

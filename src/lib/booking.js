@@ -211,7 +211,9 @@ function createBooking(db, opts) {
       notifications.emit(db, businessId, {
         kind: 'booking',
         title: held ? 'حجز بحاجة تأكيد' : 'حجز جديد مؤكد',
+        titleEn: held ? 'A booking needs confirming' : 'A new confirmed booking',
         body: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
+        bodyEn: `${patientName} — ${service.name} — ${startAt.slice(0, 10)} ${startAt.slice(11, 16)}`,
         entityType: 'booking',
         entityId: booking.id,
         href: held ? '/bookings?status=pending' : (customer && customer.id ? '/customers/' + customer.id : '/waitlist'),
@@ -404,7 +406,9 @@ async function confirmBooking(db, opts) {
   notifications.emit(db, booking.business_id, {
     kind: 'booking',
     title: 'تأكيد حجز',
+    titleEn: 'A booking was confirmed',
     body: `${booking.patient_name} — ${booking.start_at.slice(0, 10)} ${booking.start_at.slice(11, 16)}`,
+    bodyEn: `${booking.patient_name} — ${booking.start_at.slice(0, 10)} ${booking.start_at.slice(11, 16)}`,
     entityType: 'booking',
     entityId: booking.id,
     href: '/bookings',
@@ -485,6 +489,11 @@ const REASON_AR = {
   day_off: 'يوم إجازة',
   outside_hours: 'خارج ساعات العمل',
 };
+const REASON_EN = {
+  doctor_inactive: 'the doctor is paused',
+  day_off: 'a day off',
+  outside_hours: 'outside working hours',
+};
 
 const SLOT_WHY_AR = {
   doctor_inactive: 'صار عند طبيب موقوف',
@@ -517,7 +526,9 @@ function warnAffectedBookings(db, businessId, doctorId, reason, opts) {
   notifications.emit(db, businessId, {
     kind: 'booking',
     title: 'حجوزات صارت خارج أوقات الطبيب',
+    titleEn: "Bookings that now fall outside the doctor's hours",
     body: `${doctor.name || 'الطبيب'}: ${hit.length} ${hit.length === 1 ? 'حجز يحتاج' : 'حجوزات تحتاج'} مراجعة — ${names}${hit.length > 3 ? ' …' : ''} · السبب: ${REASON_AR[reason] || reason}. ما تغيّر شيء فيها، راجعها وقرّر.`,
+    bodyEn: `${doctor.name || 'The doctor'}: ${hit.length} ${hit.length === 1 ? 'booking needs' : 'bookings need'} a look — ${names}${hit.length > 3 ? ' …' : ''} · Reason: ${REASON_EN[reason] || reason}. Nothing in them changed; review and decide.`,
     entityType: 'booking',
     entityId: first.id,
     href: '/bookings?status=affected',
@@ -579,7 +590,9 @@ async function releaseHold(db, opts) {
   notifications.emit(db, row.business_id, {
     kind: 'booking',
     title: 'تحرير حجز معلّق',
+    titleEn: 'A held booking was released',
     body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · السبب: ${reason} · بواسطة: ${by}`,
+    bodyEn: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · Reason: ${reason} · By: ${by}`,
     entityType: 'booking',
     entityId: row.id,
     href: '/bookings?status=released',
@@ -684,9 +697,13 @@ async function sendHoldNotice(db, opts) {
   notifications.emit(db, row.business_id, {
     kind: 'booking',
     title: gaveUp ? 'ما قدرنا نبلّغ المريض — يحتاج تدخّل' : 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
+    titleEn: gaveUp ? 'We could not reach the patient — needs a person' : 'We could not tell the patient about their held booking',
     body: gaveUp
       ? `${row.patient_name} — ${slot} · تعذّر الإبلاغ ${attempts} مرات (آخر سبب: ${sendErrAr(why)}) · الحجز باقٍ وما ينفك، ويلزم اتصال من الاستقبال`
       : `${row.patient_name} — ${slot} · السبب: ${sendErrAr(why)} · بنحاول مرة ثانية بعد ${delay} دقيقة، والحجز باقٍ لين يوصل للمريض خبر`,
+    bodyEn: gaveUp
+      ? `${row.patient_name} — ${slot} · Could not get through ${attempts} times (last reason: ${sendErrEn(why)}) · The booking stays held; the front desk needs to call`
+      : `${row.patient_name} — ${slot} · Reason: ${sendErrEn(why)} · We try again in ${delay} minutes, and the booking stays until the patient hears`,
     entityType: 'booking',
     entityId: row.id,
     href: '/bookings?status=pending',
@@ -711,6 +728,13 @@ function sendErrAr(why) {
   if (SEND_ERR_AR[key]) return SEND_ERR_AR[key];
   if (/network|ECONN|timeout|fetch/i.test(key)) return 'الاتصال بخدمة واتساب ما استجاب';
   return 'تعذّر الإرسال';
+}
+
+// The same failure, for the English line of the same notification.
+function sendErrEn(why) {
+  const key = String(why || '');
+  if (/network|ECONN|timeout|fetch/i.test(key)) return 'the WhatsApp service did not answer';
+  return 'the message could not be sent';
 }
 
 // A time the way the desk says it out loud, not the way the database stores it.
@@ -830,7 +854,9 @@ async function holdSweep(db, businessId, opts) {
       notifications.emit(db, businessId, {
         kind: 'booking',
         title: 'حجز معلّق قرب انتهاء مهلته',
+        titleEn: 'A held booking is near its deadline',
         body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · باقي ${Math.max(0, Math.round(policy.hours - age))} ساعة ويصل للمهلة · ${policy.auto ? 'بعدها ينفك الحجز تلقائيًا' : 'وما ينفك إلا بقرارك'}`,
+        bodyEn: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)} · ${Math.max(0, Math.round(policy.hours - age))} hours left before the deadline · ${policy.auto ? 'after that the booking releases by itself' : 'and it only releases on your word'}`,
         entityType: 'booking',
         entityId: row.id,
         href: '/bookings?status=pending',
@@ -937,7 +963,9 @@ function rescheduleBooking(db, opts) {
   notifications.emit(db, businessId, {
     kind: 'booking',
     title: 'تأجيل موعد',
+    titleEn: 'An appointment was moved',
     body: `${moved.patient_name} — ${moved.service_name} — من ${row.start_at.slice(0, 16)} إلى ${startAt.slice(0, 16)}`,
+    bodyEn: `${moved.patient_name} — ${moved.service_name} — from ${row.start_at.slice(0, 16)} to ${startAt.slice(0, 16)}`,
     entityType: 'booking',
     entityId: moved.id,
     href: '/bookings',
@@ -1033,7 +1061,9 @@ function cancelBooking(db, bookingId, businessId, options) {
   notifications.emit(db, row.business_id, {
     kind: 'cancellation',
     title: 'إلغاء موعد',
+    titleEn: 'An appointment was cancelled',
     body: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`,
+    bodyEn: `${row.patient_name} — ${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`,
     entityType: 'booking',
     entityId: bookingId,
     href: '/waitlist',

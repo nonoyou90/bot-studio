@@ -435,11 +435,13 @@ function emit(db, businessId, event, options) {
   }
 
   const info = db.prepare(
-    `INSERT INTO notifications (business_id, kind, title, body, entity_type, entity_id, href, patient_name, service_name,
+    `INSERT INTO notifications (business_id, kind, title, body, title_en, body_en, entity_type, entity_id, href, patient_name, service_name,
         inapp, dedupe_key, day, at_local, session_id, assignee_staff_id, assignee_name, muted, mute_until, actor_staff_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     businessId, kind, String(event.title || '').slice(0, 160), event.body ? String(event.body).slice(0, 400) : null,
+    event.titleEn ? String(event.titleEn).slice(0, 160) : null,
+    event.bodyEn ? String(event.bodyEn).slice(0, 400) : null,
     event.entityType || null, event.entityId == null ? null : String(event.entityId), event.href || null,
     event.patientName || null, event.serviceName || null, pref.inapp ? 1 : 0, dedupe, at.day, at.time,
     sessionId, recipient ? recipient.id : null, recipient ? recipient.name : null,

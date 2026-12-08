@@ -212,7 +212,9 @@ function recordHandoff(db, biz, state, args) {
   notifications.emit(db, biz.id, {
     kind: 'handoff',
     title: 'مريض يحتاج تدخل',
+    titleEn: 'A patient needs a person',
     body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + String(args.question || args.reason || 'طلب موظف').slice(0, 120),
+    bodyEn: (state.customer_name || state.customer_phone || 'A visitor') + ' — ' + String(args.question || args.reason || 'asked for a person').slice(0, 120),
     entityType: 'session',
     entityId: state.sessionId,
     href: '/inbox/c/' + state.sessionId,
@@ -408,7 +410,9 @@ function runTool(db, biz, state, name, args) {
         require('./notifications').emit(db, biz.id, {
           kind: 'booking',
           title: 'مريض أكّد موعد معلّق',
+          titleEn: 'A patient confirmed a held booking',
           body: (one.patient_name || 'مريض') + ' أكّد الحضور لموعد ' + when + '. الموعد لسه معلّق ويحتاج تثبيت من الاستقبال.',
+          bodyEn: (one.patient_name || 'The patient') + ' says they are coming to ' + when + '. The booking is still held and the front desk needs to fix it.',
           entityType: 'booking',
           entityId: one.id,
           href: '/bookings/' + one.id,
@@ -504,7 +508,9 @@ function runTool(db, biz, state, name, args) {
       notifications.emit(db, biz.id, {
         kind: 'unanswered',
         title: 'سؤال ما عرف يجاوبه البوت',
+        titleEn: 'A question the bot could not answer',
         body: String((lastUser && lastUser.body) || input.reason || '').slice(0, 140),
+        bodyEn: String((lastUser && lastUser.body) || input.reason || '').slice(0, 140),
         entityType: 'session',
         entityId: state.sessionId,
         href: '/inbox/c/' + state.sessionId,

@@ -501,7 +501,9 @@ function handoff(db, biz, state, text, ctx, reason) {
   notifications.emit(db, biz.id, {
     kind: 'handoff',
     title: 'مريض يحتاج تدخل',
+    titleEn: 'A patient needs a person',
     body: (state.customer_name || state.customer_phone || 'زائر') + ' — ' + why.slice(0, 120),
+    bodyEn: (state.customer_name || state.customer_phone || 'A visitor') + ' — ' + why.slice(0, 120),
     entityType: 'session',
     entityId: state.sessionId,
     href: '/inbox/c/' + state.sessionId,

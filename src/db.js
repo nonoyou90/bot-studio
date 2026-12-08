@@ -907,6 +907,12 @@ function migrate(db) {
   // bookings should be able to say who promised the patient what.
   add('bookings', 'confirmed_by', 'confirmed_by TEXT');
   add('bookings', 'confirmed_at', 'confirmed_at TEXT');
+  // A notification is written once, in Arabic, and read by whoever is on the
+  // desk. The English twin sits beside it so an English screen shows a
+  // sentence instead of an Arabic one; a row written before these columns
+  // existed has none and reads in Arabic.
+  add('notifications', 'title_en', 'title_en TEXT');
+  add('notifications', 'body_en', 'body_en TEXT');
   // What the patient needs on the day: how early to come, and what to bring.
   // Both are the clinic's own words and stay empty until the owner writes them,
   // so the confirmation never states a policy nobody set.

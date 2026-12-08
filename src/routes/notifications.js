@@ -27,6 +27,17 @@ const REASON_LABEL = {
   no_recipient: 'ما فيه وجهة',
 };
 
+// The clinic's own words: a staff member's name, the line a booking wrote, the
+// digest text. They are never translated, and in English they are isolated so
+// the sentence around them does not reorder them. A stored notification is the
+// record of what happened, so it goes through here and not the dictionary: the
+// dictionary has «د» for the minute unit, and «د. ريم العتيبي» came out as
+// "m. ريم العتيبي" on the English screen.
+function D(lang, text) {
+  const value = String(text == null ? '' : text);
+  return lang === 'en' ? i18n.isolateArabic(value) : value;
+}
+
 function box(name, checked, label, disabled, reason) {
   if (disabled) {
     // A channel with no provider cannot be switched on: the box is dead and the
@@ -159,7 +170,7 @@ router.get('/', (req, res) => {
     const stateBadge = state === 'verified' ? badge('مؤكد', 'ok')
       : (state === 'pending' ? badge('بانتظار الكود', 'warn') : badge('غير مؤكد', 'muted'));
     return `<tr>
-      ${index === 0 ? `<td rowspan="${teamChannels.length}" class="nowrap"><strong>${e(person.name)}</strong><div class="muted tiny">${e(ROLE_LABEL[person.role] || 'استقبال')}</div></td>` : ''}
+      ${index === 0 ? `<td rowspan="${teamChannels.length}" class="nowrap"><strong>${e(D(lang, person.name))}</strong><div class="muted tiny">${e(ROLE_LABEL[person.role] || 'استقبال')}</div></td>` : ''}
       <td><div class="muted tiny">${e(verify.CHANNEL_LABEL[channel] || channel)}</div>${addrForm(person.id, channel, row)}</td>
       <td>${stateBadge}${row && row.verified_at ? `<div class="muted tiny">${e(stamp(row.verified_at).slice(0, 10))}</div>` : ''}</td>
       <td>${actionCell(row)}</td>
@@ -230,7 +241,7 @@ router.get('/', (req, res) => {
         ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالباً ما راسل البوت خلال ٢٤ ساعة.'
         : (dig.phone ? 'أضف قالب ملخص الافتتاح في القوالب فوق عشان ينرسل.' : 'أضف جوال الإشعارات فوق عشان ينرسل. الحين ما ينرسل شي.')}</p>
       ${digFigs
-        ? `<div class="bubble bubble-bot night-bubble">${e(nightly.templateText(biz, digFigs))}</div>
+        ? `<div class="bubble bubble-bot night-bubble">${e(D(lang, nightly.templateText(biz, digFigs)))}</div>
            <p class="muted tiny">${digFigs.from === 'last' ? 'هذا اللي وصل في آخر ملخص.' : 'هذا شكل الرسالة بأرقام آخر ليلة.'}</p>`
         : '<p class="muted tiny">ما صار شي الليلة، فما ينرسل شي.</p>'}
       ${digLast ? `<div class="muted tiny">آخر محاولة: ${e(when(dig.last.created_at))} · ${e(digLast[0])}${dig.last.error ? ' · ' + e(dig.last.error) : ''}</div>` : ''}
@@ -255,7 +266,7 @@ router.get('/', (req, res) => {
   const escalationTable = escalations.length ? `<h3 class="panel-sub">التصعيدات</h3>
     ${table(['الوقت', 'إلى', 'السبب', 'الحالة'], escalations.map((row) => `<tr>
       <td class="mono">${e(when(row.at))}</td>
-      <td>${e(row.to_name || '')}</td>
+      <td>${e(D(lang, row.to_name || ''))}</td>
       <td class="muted">${e(row.reason === 'no_ack_' + (st.escalate_minutes || 5) + 'm' ? 'ما انقرأ خلال ' + (st.escalate_minutes || 5) + ' دقائق' : (row.reason || ''))}</td>
       <td>${badge(row.status === 'sent' ? 'وصل' : (row.status === 'sending' ? 'قيد الإرسال' : 'محجوب'), row.status === 'sent' ? 'ok' : 'muted')}</td>
     </tr>`), 'ما فيه تصعيد بعد.')}` : '';
@@ -338,20 +349,32 @@ router.get('/inbox', (req, res) => {
   }).join('');
 
   // The chip names the category. When the alert's own title already says the
-  // same words, a second copy is noise, so it is dropped.
+  // same words, a second copy is noise, so it is dropped: "A new confirmed
+  // booking" does not need "A confirmed booking" beside it, and the Arabic
+  // pair is the same rule read the other way.
+  const titleOf = (row) => String((lang === 'en' && row.title_en) || row.title || '');
+  const bodyOf = (row) => String((lang === 'en' && row.body_en) || row.body || '');
+  const words = (text) => new Set(String(text || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/)
+    .filter((word) => word && !['a', 'an', 'the', 'of', 'in', 'on', 'to', 'من', 'في', 'على'].includes(word)));
+  const covered = (label, title) => {
+    const said = words(title);
+    const needed = [...words(label)];
+    return needed.length > 0 && needed.every((word) => said.has(word));
+  };
   const chipOf = (row) => {
-    const title = i18n.html(lang, row.title || '');
-    const label = i18n.html(lang, labels.get(row.kind) || 'إشعار');
-    if (!label || label === title) return '';
-    return `<span class="chip neu">${e(label)}</span>`;
+    const title = titleOf(row);
+    const label = labels.get(row.kind) || 'إشعار';
+    const shown = i18n.t(lang, label);
+    if (!label || covered(shown, title)) return '';
+    return `<span class="chip neu">${e(shown)}</span>`;
   };
   const rowHtml = (row) => `<div class="notif-row">
       <span class="notif-ico">${e(KIND_ICON[row.kind] || '\u2022')}</span>
       <div class="notif-main">
-        <div><b>${e(i18n.isolateArabic(i18n.html(lang, row.title || '')))}</b>${row.read_at ? '' : ' <span class="notif-flag" aria-label="غير مقروء"></span>'}
+        <div><b>${e(D(lang, titleOf(row)))}</b>${row.read_at ? '' : ' <span class="notif-flag" aria-label="غير مقروء"></span>'}
           ${chipOf(row)}</div>
-        ${row.body ? `<div class="muted">${e(i18n.isolateArabic(row.body))}</div>` : ''}
-        <div class="notif-meta">${e(when(row.created_at, tz))}${row.assignee_name ? ' · ' + e(row.assignee_name) : ''}${row.muted ? ' · مكتوم' : ''}</div>
+        ${row.body ? `<div class="muted">${e(D(lang, bodyOf(row)))}</div>` : ''}
+        <div class="notif-meta">${e(when(row.created_at, tz))}${row.assignee_name ? ' · ' + e(D(lang, row.assignee_name)) : ''}${row.muted ? ' · مكتوم' : ''}</div>
       </div>
       <div class="row-acts">
         ${row.href ? `<a class="btn btn-sm btn-ghost" href="${e(row.href)}">افتح</a>` : ''}
@@ -499,7 +522,9 @@ router.post('/test', (req, res) => {
   const out = notifications.emit(db, scope.businessId, {
     kind: 'handoff',
     title: 'إشعار تجريبي',
+    titleEn: 'A test notification',
     body: 'هذا إشعار تجريبي عشان تتأكد إن القنوات شغالة.',
+    bodyEn: 'This is a test notification, to check that the channels are working.',
     href: '/notifications',
   }, { dedupeKey: 'test:' + Date.now() });
   const sent = (out.sent || []).filter((row) => row && row.status === 'sent').length;

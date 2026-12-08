@@ -509,7 +509,9 @@ async function hearVoiceNote(db, row, message, thread, options) {
     notifications.emit(db, row.business_id, {
       kind: 'handoff',
       title: 'رسالة صوتية تحتاج موظف',
+      titleEn: 'A voice note needs a person',
       body: `${message.name || 'مريض'} ${message.from} بعت رسالة صوتية، والبوت ما قدر يسمعها.`,
+      bodyEn: `${message.name || 'A patient'} ${message.from} sent a voice note and the bot could not hear it.`,
       entityType: 'session',
       entityId: thread.id,
       href: '/inbox',
