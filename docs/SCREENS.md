@@ -2,7 +2,7 @@
 
 64 screenshots taken from the running app on 8 December 2026 at 1440x900 (one at 390px, to show the phone), signed in with the seeded demo clinic. Each line says what the screen is for.
 
-The visual shell is still being reviewed with the product owner, so these will be re-shot after the next design pass. The URLs, roles and flows will not change.
+The five screens on the README front page (public site, platform console, clinic dashboard, clinic inbox, bot preview) come from the live demo build at the address in the README. The rest were taken from the build just before the console header fix, so their console headers are one revision behind; they will be re-shot after the next design pass. The URLs, roles and flows will not change.
 
 To open the same screens yourself, see [Run it locally](../README.md#run-it-locally) in the README.
 
