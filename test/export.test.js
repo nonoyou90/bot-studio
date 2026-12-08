@@ -53,3 +53,44 @@ test('التصدير: الأعداد بتطابق اللي جوّه الملف �
   assert.ok(lines[start + 2].includes('مريض xa'), 'one patient row, matching the count');
   assert.equal(lines[start + 3], '', 'the section ends with a blank line');
 });
+
+test('التصدير: الحالة والمصدر بالعربي، وكل قيمة النظام بيطلعها ليها كلمة', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const timeline = require('../src/lib/timeline');
+  // Every status and source the code can write on a booking, read out of the
+  // source itself: a new one without an Arabic word fails this test.
+  const walk = (dir, out = []) => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) walk(full, out);
+      else if (full.endsWith('.js')) out.push(full);
+    }
+    return out;
+  };
+  const files = walk(path.join(process.cwd(), 'src')).map((f) => fs.readFileSync(f, 'utf8'));
+  const statuses = new Set(['confirmed', 'pending']);
+  const sources = new Set(['chat']);
+  for (const src of files) {
+    // Only writes that land on a booking row: another table's status column is
+    // not what this file shows.
+    for (const m of src.matchAll(/UPDATE\s+bookings\s+SET\s+status\s*=\s*'([a-z_]+)'/gi)) statuses.add(m[1]);
+    if (!/INSERT INTO bookings|createBooking\(/.test(src)) continue;
+    for (const m of src.matchAll(/source\s*[:=]\s*'([a-z_-]+)'/g)) sources.add(m[1]);
+  }
+  for (const status of statuses) {
+    assert.notEqual(timeline.statusAr(status).label, status, 'no Arabic word for booking status: ' + status);
+  }
+  for (const source of sources) {
+    assert.notEqual(timeline.sourceAr(source), 'غير معروف', 'no Arabic word for booking source: ' + source);
+  }
+  const { db, a } = clinics();
+  const doctor = db.prepare('SELECT id FROM doctors WHERE business_id = ?').get(a).id;
+  const service = db.prepare('SELECT id FROM services WHERE business_id = ?').get(a).id;
+  db.prepare(`INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
+              VALUES (?, ?, ?, 'منى', '966501110001', '2026-12-09 10:00', '2026-12-09 10:30', 'no_show', 'whatsapp')`).run(a, doctor, service);
+  const file = exporter.all(db, a, { clinic: 'عيادة أ', date: '2026-12-08' });
+  assert.ok(file.includes('لم يحضر'), 'the no-show status is written in Arabic');
+  assert.ok(file.includes('محادثة واتساب'), 'the source is written in Arabic');
+  assert.ok(!/no_show|whatsapp/.test(file), 'no raw code anywhere in the file');
+});

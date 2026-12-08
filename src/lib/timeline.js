@@ -43,6 +43,10 @@ const SOURCE_AR = {
   desk: 'الاستقبال',
   portal: 'بوابة العيادة',
   demo: 'بيانات تجريبية',
+  kapso: 'محادثة واتساب',
+  waitlist: 'قائمة الانتظار',
+  staff: 'الاستقبال',
+  'chat-ai': 'محادثة واتساب',
 };
 
 const STATUS_AR = {
@@ -141,4 +145,4 @@ function page(opts) {
   </section>`;
 }
 
-module.exports = { KINDS, labelOf, toneOf, knownKind, sourceAr, statusAr, lineHtml, page };
+module.exports = { KINDS, SOURCE_AR, STATUS_AR, labelOf, toneOf, knownKind, sourceAr, statusAr, lineHtml, page };

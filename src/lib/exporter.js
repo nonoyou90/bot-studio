@@ -1,4 +1,5 @@
 'use strict';
+const timeline = require('./timeline');
 // Everything the clinic owns, in one file Excel opens: one section at a time,
 // each with its own header row, and a plain Arabic line at the top saying what
 // the file is and when it was taken.
@@ -20,7 +21,11 @@ const SECTIONS = [
       FROM bookings b
       LEFT JOIN services s ON s.id = b.service_id AND s.business_id = b.business_id
       LEFT JOIN doctors d ON d.id = b.doctor_id AND d.business_id = b.business_id
-      WHERE b.business_id = ? ORDER BY b.start_at`).all(b).map((r) => [r.start_at, r.patient_name, r.patient_phone, r.service, r.doctor, r.status, r.source, r.notes, r.created_at]),
+      WHERE b.business_id = ? ORDER BY b.start_at`).all(b).map((r) => [
+      r.start_at, r.patient_name, r.patient_phone, r.service, r.doctor,
+      // The file is read by the clinic's owner, not by the program: no codes.
+      timeline.statusAr(r.status).label, timeline.sourceAr(r.source), r.notes, r.created_at,
+    ]),
   },
   {
     key: 'services',

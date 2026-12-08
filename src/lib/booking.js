@@ -626,14 +626,9 @@ function stampAr(stamp) {
   return formatDateAr(text.slice(0, 10)) + ' ' + formatTimeAr(text.slice(11, 16));
 }
 
-const SOURCE_AR = {
-  chat: 'محادثة واتساب',
-  whatsapp: 'محادثة واتساب',
-  manual: 'إدخال يدوي من العيادة',
-  desk: 'الاستقبال',
-  portal: 'بوابة العيادة',
-  demo: 'بيانات تجريبية',
-};
+// One map for the whole product: the words a clinic reads are the same in the
+// booking's record and in the export.
+const SOURCE_AR = require('./timeline').SOURCE_AR;
 
 // One place that writes "who did what, when" for a booking. The card, the
 // conflict page and the phase-two timeline all read this instead of guessing
