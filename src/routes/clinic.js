@@ -54,14 +54,14 @@ const VERTICAL = {
 };
 
 const CLINIC_RAIL = [
-  { key: 'overview', href: '/clinic', label: 'نظرة عامة', icon: 'grid' },
-  { key: 'bookings', href: '/clinic/bookings', label: 'الحجوزات', icon: 'book' },
-  { key: 'hours', href: '/clinic/hours', label: 'الساعات والخدمات', icon: 'panel' },
-  { key: 'revenue', href: '/clinic/revenue', label: 'الإيرادات والإحصاءات', icon: 'chart' },
-  { key: 'support', href: '/clinic/support', label: 'الدعم الفني', icon: 'mail' },
-  { key: 'settings', href: '/clinic/settings', label: 'الإعدادات', icon: 'bolt' },
-  { key: 'history', href: '/clinic/history', label: 'سجل التغييرات', icon: 'book' },
-  { key: 'integrations', href: '/clinic/integrations', label: 'الربط والتكاملات', icon: 'panel' },
+  { key: 'overview', href: '/clinic', label: 'نظرة عامة', short: 'نظرة', icon: 'grid' },
+  { key: 'bookings', href: '/clinic/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: 'book' },
+  { key: 'hours', href: '/clinic/hours', label: 'الساعات والخدمات', short: 'الساعات', icon: 'panel' },
+  { key: 'revenue', href: '/clinic/revenue', label: 'الإيرادات والإحصاءات', short: 'الإيرادات', icon: 'chart' },
+  { key: 'support', href: '/clinic/support', label: 'الدعم الفني', short: 'الدعم', icon: 'mail' },
+  { key: 'settings', href: '/clinic/settings', label: 'الإعدادات', short: 'الإعدادات', icon: 'bolt' },
+  { key: 'history', href: '/clinic/history', label: 'سجل التغييرات', short: 'السجل', icon: 'book' },
+  { key: 'integrations', href: '/clinic/integrations', label: 'الربط والتكاملات', short: 'الربط', icon: 'panel' },
 ];
 
 function ctx(req, res) {

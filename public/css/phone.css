@@ -206,3 +206,56 @@
      browser default height. A thumb needs a real box to hit. */
   .tin input, .tin select { min-height: 36px; font-size: 16px; }
 }
+
+/* --- third round: what the owner saw that still did not hold -------------- */
+@media (max-width: 760px) {
+  /* The held-booking card. Its five actions sat in one row beside the text and
+     squeezed the text into a 100px column, one word per line. The card now
+     reads top to bottom: name, then status and time on one line, then the
+     facts on a line, then the actions at the bottom. */
+  .held-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .held-main { width: 100%; min-width: 0; }
+  .held-top { flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .held-top b { flex: 1 1 100%; font-size: 15px; }
+  .held-top small { margin-inline-start: 0; }
+  .held-facts { flex-wrap: wrap; gap: 2px 8px; line-height: 1.7; }
+  .held-facts .sep { display: none; }
+  .held-acts { width: 100%; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+  .held-acts > *, .held-acts form { flex: 0 0 auto; }
+
+  /* Tab strips: one line each, and a fade on the edge that has more behind it. */
+  .tabs, .inbox-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 26px), transparent 100%);
+  }
+  .tabs::-webkit-scrollbar, .inbox-tabs::-webkit-scrollbar { display: none; }
+  .tab, .inbox-tab { flex: 0 0 auto; white-space: nowrap; }
+  .inbox-tab span { white-space: nowrap; }
+
+  /* The bottom bar holds six items and does not scroll: a bar that scrolls is
+     a bar nobody discovers. Labels have a short form for the phone. */
+  .rail { overflow: hidden; }
+  .rail-nav { flex: 1 1 auto; min-width: 0; overflow: visible; }
+  .rail-item { flex: 1 1 0; min-width: 0; padding: 6px 2px; }
+  .rail-label { display: none; }
+  .rail-label-sm {
+    display: block;
+    max-width: 100%;
+    font-size: 10px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rail-ico svg { width: 20px; height: 20px; }
+}
+
+/* Above the phone the long label is the only one shown. */
+@media (min-width: 761px) {
+  .rail-label-sm { display: none; }
+}

@@ -61,25 +61,25 @@ function navLink(href, label, active, icon) {
 }
 
 const RAIL = [
-  { key: 'dashboard', href: '/dashboard', label: 'لوحة التحكم', icon: 'home' },
-  { key: 'inbox', href: '/inbox', label: 'المحادثات', icon: 'inbox' },
-  { key: 'agents', href: '/bot', label: 'البوتات', icon: 'bot' },
-  { key: 'customers', href: '/customers', label: 'المرضى', icon: 'users' },
-  { key: 'connections', href: '/channels', label: 'القنوات', icon: 'plug' },
-  { key: 'search', href: '/search', label: 'بحث', icon: 'search' },
-  { key: 'assistant', href: '/assistant', label: 'المساعد', icon: 'spark', accent: true },
-  { key: 'pages', href: '/pages', label: 'كل الصفحات', icon: 'list' },
+  { key: 'dashboard', href: '/dashboard', label: 'لوحة التحكم', short: 'الرئيسية', icon: 'home' },
+  { key: 'inbox', href: '/inbox', label: 'المحادثات', short: 'المحادثات', icon: 'inbox' },
+  { key: 'agents', href: '/bot', label: 'البوتات', short: 'البوت', icon: 'bot' },
+  { key: 'customers', href: '/customers', label: 'المرضى', short: 'المرضى', icon: 'users' },
+  { key: 'connections', href: '/channels', label: 'القنوات', short: 'القنوات', icon: 'plug' },
+  { key: 'search', href: '/search', label: 'بحث', short: 'بحث', icon: 'search' },
+  { key: 'assistant', href: '/assistant', label: 'المساعد', short: 'المساعد', icon: 'spark', accent: true },
+  { key: 'pages', href: '/pages', label: 'كل الصفحات', short: 'المزيد', icon: 'list' },
 ];
 
 // The owner's rail carries the platform screens: every clinic, every clinic's
 // appointments, the queue of changes waiting on a decision, support, and the
 // numbers across all of them. A clinic's staff never see these.
 const OWNER_RAIL = [
-  { key: 'businesses', href: '/businesses', label: 'المنشآت', icon: 'home' },
-  { key: 'bookings', href: '/bookings', label: 'الحجوزات', icon: 'book' },
-  { key: 'review', href: '/review', label: 'طلبات المراجعة', icon: 'panel' },
-  { key: 'tickets', href: '/tickets', label: 'تذاكر الدعم', icon: 'mail' },
-  { key: 'analytics', href: '/analytics', label: 'التحليلات', icon: 'chart' },
+  { key: 'businesses', href: '/businesses', label: 'المنشآت', short: 'المنشآت', icon: 'home' },
+  { key: 'bookings', href: '/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: 'book' },
+  { key: 'review', href: '/review', label: 'طلبات المراجعة', short: 'المراجعة', icon: 'panel' },
+  { key: 'tickets', href: '/tickets', label: 'تذاكر الدعم', short: 'الدعم', icon: 'mail' },
+  { key: 'analytics', href: '/analytics', label: 'التحليلات', short: 'التحليلات', icon: 'chart' },
 ];
 
 const ACTIVE_TO_RAIL = {
@@ -136,6 +136,7 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
   const rail = railItems.map((item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}">
       <span class="rail-ico">${ICON[item.icon] || ICON.grid}</span>
       <span class="rail-label">${e(item.label)}</span>
+      <span class="rail-label-sm">${e(item.short || item.label)}</span>
     </a>`).join('');
 
   return `<!doctype html>
