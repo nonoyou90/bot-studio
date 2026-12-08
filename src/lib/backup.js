@@ -144,6 +144,13 @@ function run(db, opts) {
 // told it worked.
 function restoreTo(dbPath, file, opts) {
   const o = opts || {};
+  // The file name comes from a form, so it is checked against the folder this
+  // app writes copies into: nothing outside it can be copied over the database.
+  const dir = dirFor(dbPath);
+  const rel = path.relative(dir, path.resolve(String(file || '')));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return { ok: false, error: 'outside_backups' };
+  }
   const check = verify(file);
   if (!check.ok) return { ok: false, error: 'the copy is not usable: ' + check.error };
   const safetyDir = o.safetyDir || dirFor(dbPath);

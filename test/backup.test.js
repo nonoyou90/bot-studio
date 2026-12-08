@@ -95,3 +95,13 @@ test('only the last few copies are kept', () => {
   assert.ok(left.length <= 2, 'kept ' + left.length);
   db.close();
 });
+
+test('a restore is refused for any file outside the backups folder', () => {
+  const db = open(path.join('/tmp', 'bot-studio-bk-guard-' + process.pid + '.db'));
+  const outside = backup.restoreTo('/tmp/x/botstudio.db', '/etc/passwd');
+  assert.equal(outside.ok, false);
+  assert.equal(outside.error, 'outside_backups', 'a path from the form cannot reach the live file');
+  const traversed = backup.restoreTo('/tmp/x/botstudio.db', '/tmp/x/backups/../../etc/passwd');
+  assert.equal(traversed.ok, false, 'and neither can one that climbs out with ..');
+  db.close();
+});
