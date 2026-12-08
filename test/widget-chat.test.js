@@ -64,6 +64,8 @@ test('صفحة الشات بتفتح بالـslug وبتعرض اسم العيا
     assert.match(html, /عيادة الموقع/);
     assert.match(html, /اكتب سؤالك/);
     assert.match(html, /noindex/, 'صفحة المحادثة ما تتأرشف');
+    // الصفحة بتبعت على مسارها الكامل، مش 'say' نسبي بيتحل على /w/say.
+    assert.match(html, /\/w\/site-clinic\/say/, 'الصفحة بتكلم المسار الصح');
   });
 });
 

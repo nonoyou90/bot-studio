@@ -48,6 +48,9 @@ function visitorSession(db, req, res, biz) {
 
 function page(db, biz) {
   const name = biz.name || 'العيادة';
+  // Absolute, not relative: the page lives at /w/<slug> with no trailing slash,
+  // so a bare 'say' would resolve to /w/say and 404.
+  const sayPath = '/w/' + biz.slug + '/say';
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -97,7 +100,7 @@ function page(db, biz) {
     busy = true;
     add(text, true);
     input.value = '';
-    fetch('say', {
+    fetch(${JSON.stringify(sayPath)}, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: text })
