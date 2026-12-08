@@ -395,6 +395,8 @@ function deliveryNote(message, lang) {
 router.get('/c/:id', (req, res) => {
   const threadLang = i18n.langOf(req);
   const T = (text) => i18n.t(threadLang, text);
+  // The clinic's own words — a service, a doctor, a patient — read as typed.
+  const D = (text) => (threadLang === 'en' ? i18n.isolateArabic(String(text == null ? '' : text)) : String(text == null ? '' : text));
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   const data = crm.getConversation(db, req.params.id, scope.businessId);
@@ -428,16 +430,16 @@ router.get('/c/:id', (req, res) => {
         ${openHandoff ? badge('مفتوح', 'warn') : badge('مقفول', 'muted')}
         <span class="muted">${e(staff.agoLabel(latestHandoff.created_at))}${latestHandoff.handled_by ? ' · آخره ' + e(latestHandoff.handled_by) : ''}</span>
       </div>
-      ${latestHandoff.reason ? `<p class="handoff-reason"><strong>سبب التحويل:</strong> ${e(latestHandoff.reason)}</p>` : ''}
+      ${latestHandoff.reason ? `<p class="handoff-reason"><strong>${e(T('سبب التحويل:'))}</strong> ${e(D(latestHandoff.reason))}</p>` : ''}
       <form method="post" action="/inbox/c/${e(data.session.id)}/handoff" class="form-grid handoff-form">
-        ${field('الخدمة المطلوبة', input('service_name', latestHandoff.service_name || '', { placeholder: 'تنظيف الأسنان' }))}
-        ${field('الأوقات اللي اقترحها البوت', input('suggested_times', latestHandoff.suggested_times || '', { placeholder: '9:00 ص · 10:30 ص' }))}
-        ${field('اللي اختاره المريض', input('patient_choice', latestHandoff.patient_choice || '', { placeholder: 'الأحد — 10:30 ص' }))}
-        ${field('اللي باقي نتابعه', input('followup', latestHandoff.followup || '', { placeholder: 'يبي تأكيد على الواتساب قبل الموعد' }))}
-        <div class="btn-row"><button class="btn btn-sm" type="submit">حفظ الملخص</button></div>
+        ${field(T('الخدمة المطلوبة'), input('service_name', latestHandoff.service_name || '', { placeholder: T('تنظيف الأسنان') }))}
+        ${field(T('الأوقات اللي اقترحها البوت'), input('suggested_times', latestHandoff.suggested_times || '', { placeholder: T('9:00 ص · 10:30 ص') }))}
+        ${field(T('اللي اختاره المريض'), input('patient_choice', latestHandoff.patient_choice || '', { placeholder: T('الأحد — 10:30 ص') }))}
+        ${field(T('اللي باقي نتابعه'), input('followup', latestHandoff.followup || '', { placeholder: T('يبي تأكيد على الواتساب قبل الموعد') }))}
+        <div class="btn-row"><button class="btn btn-sm" type="submit">${e(T('حفظ الملخص'))}</button></div>
       </form>
       ${latestHandoff.question ? `<p class="handoff-quote">«${e(latestHandoff.question)}»</p>` : ''}
-      ${data.contacts.length ? `<p class="muted">${data.contacts.map((c) => `${e(c.name)}: <a href="https://wa.me/${crm.digits(c.phone)}" target="_blank" rel="noopener">واتساب</a> · <a href="tel:${crm.digits(c.phone)}">اتصال</a>`).join(' · ')}</p>` : ''}
+      ${data.contacts.length ? `<p class="muted">${data.contacts.map((c) => `${e(D(c.name))}: <a href="https://wa.me/${crm.digits(c.phone)}" target="_blank" rel="noopener">${e(T('واتساب'))}</a> · <a href="tel:${crm.digits(c.phone)}">${e(T('اتصال'))}</a>`).join(' · ')}</p>` : ''}
     </section>` : '';
 
   // Who is behind each bubble. A patient is keyed by phone, a staff member by
@@ -462,20 +464,20 @@ router.get('/c/:id', (req, res) => {
   // "1 message" and "2 messages", so the English subtitle never reads like a machine.
   const msgWord = threadLang === 'en' ? (data.messages.length === 1 ? 'message' : 'messages') : i18n.arNoun(data.messages.length, 'message');
   const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i], threadLang)).join('')
-    || '<p class="muted">ما فيه رسائل.</p>';
+    || `<p class="muted">${e(T('ما فيه رسائل.'))}</p>`;
 
   const patientPhone = data.session.customer_phone || '';
   const upcoming = patientPhone ? booking.upcomingForPhone(db, data.session.business_id, patientPhone) : [];
   const bookingsCard = upcoming.length ? card({
-    title: 'مواعيد المريض القادمة',
-    desc: 'لو ألغيت موعد، الموعد يروح تلقائيًا لقائمة الانتظار قبل ما يضيع.',
-    body: table(['الخدمة', 'الدكتور', 'الموعد', 'المزامنة', ''], upcoming.slice(0, 5).map((row) => `<tr>
-      <td>${e(row.service_name)}</td>
-      <td>${e(row.doctor_name)}</td>
+    title: T('مواعيد المريض القادمة'),
+    desc: T('لو ألغيت موعد، الموعد يروح تلقائيًا لقائمة الانتظار قبل ما يضيع.'),
+    body: table([T('الخدمة'), T('الدكتور'), T('الموعد'), T('المزامنة'), ''], upcoming.slice(0, 5).map((row) => `<tr>
+      <td>${e(D(row.service_name))}</td>
+      <td>${e(D(row.doctor_name))}</td>
       <td class="mono">${e(row.start_at)}</td>
-      <td>${row.calendar_state === 'synced' ? '<span class="chip ok" title="التقويم محدّث">تقويم</span>' : row.calendar_state === 'failed' ? `<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">تقويم</span>` : row.calendar_state === 'pending' ? '<span class="chip warn">تقويم …</span>' : ''}
-        ${row.email_state === 'sent' ? '<span class="chip ok" title="وصلت رسالة البريد">بريد</span>' : row.email_state === 'failed' ? `<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">بريد</span>` : ''}</td>
-      <td><form method="post" action="/inbox/c/${e(data.session.id)}/bookings/${row.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">إلغاء</button></form></td>
+      <td>${row.calendar_state === 'synced' ? `<span class="chip ok" title="${e(T('التقويم محدّث'))}">${e(T('تقويم'))}</span>` : row.calendar_state === 'failed' ? `<span class="chip err" title="${e(String(row.calendar_error || '').slice(0, 160))}">${e(T('تقويم'))}</span>` : row.calendar_state === 'pending' ? `<span class="chip warn">${e(T('تقويم'))} …</span>` : ''}
+        ${row.email_state === 'sent' ? `<span class="chip ok" title="${e(T('وصلت رسالة البريد'))}">${e(T('بريد'))}</span>` : row.email_state === 'failed' ? `<span class="chip err" title="${e(String(row.email_error || '').slice(0, 160))}">${e(T('بريد'))}</span>` : ''}</td>
+      <td><form method="post" action="/inbox/c/${e(data.session.id)}/bookings/${row.id}/cancel"><button class="btn btn-sm btn-danger" type="submit">${e(T('إلغاء'))}</button></form></td>
     </tr>`)),
   }) : '';
 

@@ -130,8 +130,8 @@ function ownerSearch(db, req, res, scope) {
     </form>
     ${q
       ? (total
-        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(q)}» ${T('في كل العيادات.', 'across every clinic.')}</div>${clinicCard}${sessionCard}${bookingCard}${issueCard}`
-        : `<div class="empty"><h3>${T('ما لقينا شي عن', 'We found nothing for')} «${e(q)}»</h3><p>${T('جرّب الرقم التسلسلي للعيادة، أو رقم جوال بدون مسافات.', "Try the clinic's serial, or a mobile number without spaces.")}</p></div>`)
+        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(lang === 'en' ? i18n.isolateArabic(q) : q)}» ${T('في كل العيادات.', 'across every clinic.')}</div>${clinicCard}${sessionCard}${bookingCard}${issueCard}`
+        : `<div class="empty"><h3>${T('ما لقينا شي عن', 'We found nothing for')} «${e(lang === 'en' ? i18n.isolateArabic(q) : q)}»</h3><p>${T('جرّب الرقم التسلسلي للعيادة، أو رقم جوال بدون مسافات.', "Try the clinic's serial, or a mobile number without spaces.")}</p></div>`)
       : `<div class="empty"><h3>${T('ابحث في كل المنصة', 'Search the whole platform')}</h3><p>${T('العيادات، المحادثات، المواعيد، وأحداث القنوات — من مربع واحد، بدون ما تختار عيادة أول.', 'Clinics, conversations, appointments and channel events, from one box, without picking a clinic first.')}</p></div>`}`;
 
   res.send(shell({
@@ -263,8 +263,8 @@ router.get('/', (req, res) => {
     </form>
     ${q
       ? (total
-        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(q)}».</div>${customers.length ? customerCard : ''}${sessionCard}${services.length ? serviceCard : ''}${knowledge.length ? knowledgeCard : ''}`
-        : `<div class="empty"><h3>${T('ما لقينا شي عن', 'We found nothing for')} «${e(q)}»</h3><p>${T('جرّب رقم جوال بدون مسافات، أو كلمة أقصر.', 'Try a mobile number without spaces, or a shorter word.')}</p></div>`)
+        ? `<div class="flash flash-info">${e(String(total))} ${T('نتيجة عن', total === 1 ? 'result for' : 'results for')} «${e(lang === 'en' ? i18n.isolateArabic(q) : q)}».</div>${customers.length ? customerCard : ''}${sessionCard}${services.length ? serviceCard : ''}${knowledge.length ? knowledgeCard : ''}`
+        : `<div class="empty"><h3>${T('ما لقينا شي عن', 'We found nothing for')} «${e(lang === 'en' ? i18n.isolateArabic(q) : q)}»</h3><p>${T('جرّب رقم جوال بدون مسافات، أو كلمة أقصر.', 'Try a mobile number without spaces, or a shorter word.')}</p></div>`)
       : `<div class="empty"><h3>${T('ابحث في كل شي', 'Search everything')}</h3><p>${T('المرضى، المحادثات، الخدمات، وقاعدة المعرفة — كله من مكان واحد.', 'Patients, conversations, services and the knowledge base, all from one place.')}</p></div>`}`;
 
   res.send(shell({
