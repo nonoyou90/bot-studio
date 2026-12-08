@@ -8,6 +8,17 @@ const llm = require('./llm');
 
 const AUTHOR = 'المساعد الذكي';
 
+// The examples the screen shows. They are the five commands the deterministic
+// reader below understands with no model key, which is why the demo can offer
+// them: every one of them ends in a real before and after.
+const EXAMPLES = [
+  'خلّ البوت يرد بالإماراتي',
+  'اقفل ذكر الأسعار',
+  'خلّ الردود قصيرة',
+  'أضف خدمة تنظيف الأسنان بـ250 ريال ومدتها 30 دقيقة',
+  'خلّ الترحيب: هلا بك في عيادة الابتسامة، كيف نقدر نخدمك؟',
+];
+
 function norm(text) {
   return String(text || '')
     .replace(/[\u064B-\u0652\u0640]/g, '')
@@ -329,4 +340,5 @@ function undoChange(db, businessId, changeId, actor) {
   return { ok: true };
 }
 
-module.exports = { AUTHOR, preview, apply, recent, undoChange, readLocally, norm };
+module.exports = {
+  EXAMPLES, AUTHOR, preview, apply, recent, undoChange, readLocally, norm };

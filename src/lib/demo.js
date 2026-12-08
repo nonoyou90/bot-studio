@@ -188,8 +188,8 @@ function seed(db) {
 
   const bizId = db.prepare(
     `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial,
-        bot_name, greeting, bot_notes, insurance_info, vertical, is_demo, bot_enabled)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+        bot_name, greeting, bot_notes, insurance_info, vertical, is_demo, bot_enabled, reply_length)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'متوسط')`
   ).run(
     'عيادة الابتسامة التخصصية — ' + MARK, SLUG, 'الرياض', 'حي الياسمين، طريق الملك عبدالعزيز',
     '0112223333', '966500000001', 'Asia/Riyadh', 'SAR', 'DEMO-0001', 'سارة',

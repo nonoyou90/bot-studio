@@ -14,14 +14,6 @@ const i18n = require('../lib/i18n');
 const router = express.Router();
 router.use(staff.requireStaff);
 
-const EXAMPLES = [
-  'خلّ البوت يرد بالإماراتي',
-  'اقفل ذكر الأسعار',
-  'خلّ الردود قصيرة',
-  'أضف خدمة تنظيف الأسنان بـ250 ريال ومدتها 30 دقيقة',
-  'خلّ الترحيب: هلا بك في عيادة الابتسامة، كيف نقدر نخدمك؟',
-];
-
 const ACTION_LABEL = {
   set_dialect: 'لهجة البوت',
   set_ability: 'صلاحية',
@@ -29,6 +21,8 @@ const ACTION_LABEL = {
   set_greeting: 'رسالة الترحيب',
   add_service: 'خدمة جديدة',
 };
+
+const EXAMPLES = assistant.EXAMPLES;
 
 function page(req, scope, extra) {
   const db = getDb();
