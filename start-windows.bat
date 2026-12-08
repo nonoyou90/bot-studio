@@ -23,7 +23,7 @@ if not exist "node_modules" (
 )
 
 echo   Preparing the demo data...
-node seed.js --if-empty
+node seed-demo.js --if-empty
 if errorlevel 1 goto seedfail
 echo.
 

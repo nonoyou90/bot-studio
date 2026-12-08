@@ -5,10 +5,11 @@
 
 const { navLink, ICON } = require('../views/layout');
 const { digits } = require('./crm');
+const permissions = require('./permissions');
 
 function sessionScope(req) {
   const session = (req && req.session) || {};
-  if (session.admin) return { isAdmin: true, businessId: null, name: 'مالك المنصة', staffName: null, staffId: null, isOwner: true };
+  if (session.admin) return { isAdmin: true, businessId: null, name: 'مالك المنصة', staffName: null, staffId: null, isOwner: true, role: 'owner' };
   if (session.staffBusinessId) {
     return {
       isAdmin: false,
@@ -19,6 +20,11 @@ function sessionScope(req) {
       // to the clinic, so the session has to know which staff row it is.
       staffId: session.staffId == null ? null : Number(session.staffId),
       isOwner: Boolean(session.staffOwner),
+      // The real level: owner, reception, or staff. A session from before this
+      // existed falls back to what it knew: the owner, or a staff member.
+      role: permissions.ROLES.includes(String(session.staffRole || ''))
+        ? String(session.staffRole)
+        : (session.staffOwner ? 'owner' : 'staff'),
     };
   }
   return null;
@@ -45,6 +51,8 @@ function effectiveScope(db, req) {
     ? db.prepare('SELECT id, name, slug, serial FROM businesses WHERE id = ?').get(businessId) || null
     : null;
   return Object.assign({}, scope, {
+    role: permissions.roleOf(scope),
+    can: (action, area) => permissions.can(scope, action, area),
     businessId,
     business,
     clinics: scope.isAdmin ? db.prepare('SELECT id, name, slug FROM businesses ORDER BY id').all() : [],
@@ -55,23 +63,28 @@ function staffNav(scope, active) {
   // The owner can be looking at one clinic; keep that clinic across pages.
   const cq = scope && scope.isAdmin && scope.businessId ? '?clinic=' + scope.businessId : '';
   const items = [
-    navLink('/inbox', 'المحادثات', active === 'inbox', ICON.chat),
-    navLink('/notifications' + cq, 'الإشعارات', active === 'notifications', ICON.bell),
-    navLink('/waitlist' + cq, 'قائمة الانتظار', active === 'waitlist', ICON.bolt),
-    navLink('/customers', 'المرضى', active === 'customers', ICON.grid),
-    navLink('/bot' + cq, 'محرر البوت', active === 'bot', ICON.bot),
-    navLink('/knowledge' + cq, 'قواعد المعرفة', active === 'knowledge', ICON.book),
-    navLink('/personas' + cq, 'الشخصيات', active === 'personas', ICON.spark),
-    navLink('/channels' + cq, 'القنوات', active === 'channels', ICON.plug),
-    navLink('/automations' + cq, 'الأتمتة', active === 'automations', ICON.bolt),
-    navLink('/campaigns' + cq, 'الحملات', active === 'campaigns', ICON.mail),
-    navLink('/billing' + cq, 'الاشتراك', active === 'billing', ICON.card),
-    navLink('/reports' + cq, 'التقارير', active === 'reports', ICON.chart),
-    navLink('/assistant' + cq, 'المساعد', active === 'assistant', ICON.spark),
+    { href: '/inbox', label: 'المحادثات', key: 'inbox', icon: ICON.chat, area: 'chats' },
+    { href: '/notifications' + cq, label: 'الإشعارات', key: 'notifications', icon: ICON.bell, area: 'chats' },
+    { href: '/waitlist' + cq, label: 'قائمة الانتظار', key: 'waitlist', icon: ICON.bolt, area: 'waitlist' },
+    { href: '/customers', label: 'المرضى', key: 'customers', icon: ICON.grid, area: 'patients' },
+    { href: '/bot' + cq, label: 'محرر البوت', key: 'bot', icon: ICON.bot, area: 'bot' },
+    { href: '/knowledge' + cq, label: 'قواعد المعرفة', key: 'knowledge', icon: ICON.book, area: 'bot' },
+    { href: '/personas' + cq, label: 'الشخصيات', key: 'personas', icon: ICON.spark, area: 'bot' },
+    { href: '/channels' + cq, label: 'القنوات', key: 'channels', icon: ICON.plug, area: 'settings' },
+    { href: '/automations' + cq, label: 'الأتمتة', key: 'automations', icon: ICON.bolt, area: 'settings' },
+    { href: '/campaigns' + cq, label: 'الحملات', key: 'campaigns', icon: ICON.mail, area: 'settings' },
+    { href: '/billing' + cq, label: 'الاشتراك', key: 'billing', icon: ICON.card, area: 'money' },
+    { href: '/reports' + cq, label: 'التقارير', key: 'reports', icon: ICON.chart, area: 'bookings' },
+    { href: '/assistant' + cq, label: 'المساعد', key: 'assistant', icon: ICON.spark, area: 'bot' },
   ];
-  if (scope && scope.isAdmin) items.push(navLink('/admin', 'لوحة المالك', false, ICON.panel));
-  if (scope && scope.business) items.push(navLink('/chat?b=' + encodeURIComponent(scope.business.slug), 'تجربة البوت', false, ICON.chat));
-  return items.join('');
+  // A level only sees the doors it may walk through, so nobody opens a page to
+  // be told no.
+  const may = (area) => (scope && typeof scope.can === 'function' ? scope.can('read', area) : true);
+  const links = items.filter((item) => may(item.area))
+    .map((item) => navLink(item.href, item.label, active === item.key, item.icon));
+  if (scope && scope.isAdmin) links.push(navLink('/admin', 'لوحة المالك', false, ICON.panel));
+  if (scope && scope.business) links.push(navLink('/chat?b=' + encodeURIComponent(scope.business.slug), 'تجربة البوت', false, ICON.chat));
+  return links.join('');
 }
 
 function loginStaff(db, serial, phone) {
@@ -96,13 +109,24 @@ function loginStaff(db, serial, phone) {
     const have = digits(row.phone);
     return have && (have === wanted || have.slice(-9) === wanted.slice(-9));
   });
-  const owner = contact ? String(contact.role || '') === 'owner' || digits(contact.phone) === digits(biz.whatsapp) || digits(contact.phone) === digits(biz.phone) : false;
+  // The clinic's own number is the clinic's login, so whoever signs in with it is
+  // the owner even when no staff row carries that number.
+  const clinicNumber = [biz.phone, biz.whatsapp].some((value) => {
+    const have = digits(value);
+    return have && (have === wanted || have.slice(-9) === wanted.slice(-9));
+  });
+  const owner = clinicNumber || (contact ? String(contact.role || '') === 'owner' : false);
+  // The clinic's own number, and any contact marked owner, is the owner. A
+  // contact with a real level keeps it; anything else is the lowest level, staff.
+  const declared = contact ? String(contact.role || '').trim() : '';
+  const role = owner ? 'owner' : (permissions.ROLES.includes(declared) ? declared : 'staff');
   return {
     ok: true,
     business: biz,
     staffName: contact ? contact.name : 'فريق ' + biz.name,
     staffId: contact ? contact.id : null,
     isOwner: Boolean(owner),
+    role,
   };
 }
 

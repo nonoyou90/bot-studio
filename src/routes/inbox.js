@@ -55,6 +55,7 @@ router.post('/login', loginLimit, (req, res) => {
   req.session.staffName = result.staffName;
   req.session.staffId = result.staffId == null ? null : result.staffId;
   req.session.staffOwner = Boolean(result.isOwner);
+  req.session.staffRole = result.role;
   res.redirect('/inbox');
 });
 
@@ -63,6 +64,7 @@ router.post('/logout', (req, res) => {
   delete req.session.staffName;
   delete req.session.staffId;
   delete req.session.staffOwner;
+  delete req.session.staffRole;
   res.redirect('/inbox/login');
 });
 

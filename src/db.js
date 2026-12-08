@@ -408,6 +408,22 @@ CREATE TABLE IF NOT EXISTS insight_decisions (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (business_id, key)
 );
+
+-- Every copy of the database, taken or attempted: what it produced, how big it
+-- was, whether it passed SQLite's own check, and why it failed when it did.
+CREATE TABLE IF NOT EXISTS backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  status TEXT NOT NULL,
+  path TEXT,
+  bytes INTEGER,
+  businesses INTEGER,
+  bookings INTEGER,
+  error TEXT,
+  trigger_by TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_backups_status ON backups(status, id);
 `;
 
 // Small migrations for databases created by an earlier version.
@@ -945,6 +961,17 @@ function migrate(db) {
   add('chat_sessions', 'assigned_staff_id', 'assigned_staff_id INTEGER');
   add('chat_sessions', 'assigned_at', 'assigned_at TEXT');
   add('staff_contacts', 'role', "role TEXT DEFAULT 'staff'");
+  // Phase two: three real levels (owner / reception / staff). A role this build
+  // does not recognise becomes the lowest one, and the rows are printed once so
+  // no account changes level without somebody seeing it.
+  const unknownRoles = db.prepare(
+    "SELECT id, business_id, role FROM staff_contacts WHERE role IS NULL OR role NOT IN ('owner','reception','staff')"
+  ).all();
+  if (unknownRoles.length) {
+    db.prepare("UPDATE staff_contacts SET role = 'staff' WHERE role IS NULL OR role NOT IN ('owner','reception','staff')").run();
+    console.log('  staff roles set to the lowest level (staff): ' +
+      unknownRoles.map((r) => 'staff#' + r.id + ' in business#' + r.business_id + ' (was ' + JSON.stringify(r.role) + ')').join(', '));
+  }
   add('notifications', 'session_id', 'session_id TEXT');
   add('notifications', 'assignee_staff_id', 'assignee_staff_id INTEGER');
   add('notifications', 'assignee_name', 'assignee_name TEXT');

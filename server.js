@@ -73,6 +73,10 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 // Everything a clinic reads before it ever sees the panel. The pages live in
 // src/routes/site.js and share the marketing shell in src/views/site.js.
+// One guard in front of every writing route: the policy table lives in
+// src/lib/permissions.js, not in each route.
+require('./src/lib/permissions').install(app);
+
 app.use('/', require('./src/routes/site'));
 
 /* ---------------- chat page: the owner's preview ---------------- */
@@ -354,6 +358,14 @@ if (require.main === module) {
       const digests = await nightly.runDue(getDb());
       for (const digest of digests) {
         if (digest.status === 'sent') console.log('[nightly] summary sent for clinic ' + digest.businessId);
+      }
+      // A copy of the whole database, once a night, checked and kept. A failure
+      // is recorded where the platform owner sees it, never swallowed.
+      const backup = require('./src/lib/backup');
+      if (backup.due(getDb())) {
+        const out = backup.run(getDb(), { trigger: 'nightly' });
+        if (out.ok) console.log('[backup] wrote ' + out.file + ' (' + out.bytes + ' bytes)');
+        else console.error('[backup] FAILED: ' + out.error);
       }
       const sent = await automations.run(getDb());
       const ok = sent.filter((row) => row.status === 'sent');

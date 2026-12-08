@@ -68,6 +68,7 @@ function noticeErrorAr(err) {
 // One held booking, as the morning shift needs it: who, what, when, and the
 // three things they will actually do with it.
 function heldRow(db, b, biz, opts) {
+  const perms = (opts && opts.perms) || { edit: true, cancel: true };
   const digits = waNumber(b.patient_phone, biz);
   const session = booking.findSession(db, b.business_id, b.patient_phone);
   const made = opts && opts.at ? opts.at(b.created_at) : '';
@@ -83,10 +84,10 @@ function heldRow(db, b, biz, opts) {
           : notice.waiting
             ? `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · المحاولة القادمة ${e(noticeWhen)} (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`
             : `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · بنحاول مرة ثانية في الدورة القادمة (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}${b.hold_notice_last_by ? ` · آخر إعادة إرسال: ${e(b.hold_notice_last_by)}` : ''}</span>
-        <form method="post" action="/bookings/${b.id}/notice">
+        ${perms.edit ? `<form method="post" action="/bookings/${b.id}/notice">
           <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
           <button class="btn btn-sm btn-ghost" type="submit">أرسل التنبيه مرة ثانية</button>
-        </form>
+        </form>` : ''}
       </div>`;
   return `<article class="held-row">
     <div class="held-main">
@@ -103,14 +104,14 @@ function heldRow(db, b, biz, opts) {
       ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">المحادثة</a>` : ''}
       ${digits ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${e(digits)}" target="_blank" rel="noopener">تواصل</a>` : ''}
       ${digits ? `<a class="btn btn-sm btn-ghost" href="tel:${e(digits)}">اتصال</a>` : ''}
-      <form method="post" action="/bookings/${b.id}/confirm">
+      ${perms.edit ? `<form method="post" action="/bookings/${b.id}/confirm">
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
         <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
-      </form>
-      <form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+      </form>` : ''}
+      ${perms.cancel ? `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
         <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
-      </form>
+      </form>` : ''}
       ${opts && opts.overdue ? `<form method="post" action="/bookings/${b.id}/release" style="display:flex;gap:6px;align-items:center" onsubmit="return confirm('تحرير الحجز؟ يرجع الموعد للجدول ويوصل المريض خبر أن حجزه ما تأكد.')">
         <input type="hidden" name="back" value="${e(opts.back || '/bookings')}">
         <select name="reason" class="in" style="max-width:160px" aria-label="سبب التحرير">
@@ -127,18 +128,20 @@ function heldRow(db, b, biz, opts) {
 // What a receptionist can do with this row, in the row. A held booking can be
 // confirmed or dropped; a confirmed one can be dropped, and the slot goes
 // straight to the waitlist either way.
-function actsFor(b, back) {
-  const cancel = `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+function actsFor(b, back, perms) {
+  const may = perms || { edit: true, cancel: true };
+  const cancel = may.cancel ? `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
     <input type="hidden" name="back" value="${e(back || '/bookings')}">
     <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
-  </form>`;
+  </form>` : '';
   if (b.status === 'pending') {
-    return `<div class="row-acts"><form method="post" action="/bookings/${b.id}/confirm">
+    const confirm = may.edit ? `<form method="post" action="/bookings/${b.id}/confirm">
       <input type="hidden" name="back" value="${e(back || '/bookings')}">
       <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
-    </form>${cancel}</div>`;
+    </form>` : '';
+    return confirm || cancel ? `<div class="row-acts">${confirm}${cancel}</div>` : '';
   }
-  if (b.status === 'confirmed') return `<div class="row-acts">${cancel}</div>`;
+  if (b.status === 'confirmed') return cancel ? `<div class="row-acts">${cancel}</div>` : '';
   return '';
 }
 
@@ -152,6 +155,12 @@ function chipOf(status) {
 }
 
 // Who is looking, and which clinic's diary we are in.
+// What this person may do with a booking, read from the one permission table.
+function permsOf(scope) {
+  const ask = (action) => (scope && typeof scope.can === 'function' ? scope.can(action, 'bookings') : true);
+  return { edit: ask('edit'), cancel: ask('cancel') };
+}
+
 function viewScope(db, req) {
   const scope = staff.effectiveScope(db, req);
   if (!scope) return null;
@@ -199,6 +208,7 @@ router.get('/', (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const perms = permsOf(scope);
 
   const biz = platform.getBusiness(db, scope.businessId);
   const today = nowParts(biz.timezone || 'Asia/Riyadh').date;
@@ -239,7 +249,7 @@ router.get('/', (req, res) => {
     <td>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))}</td>
     <td class="svc-price">${e(String(b.price || 0))}</td>
     ${showStatus ? `<td>${chipOf(b.status)}</td>` : ''}
-    <td>${actsFor(b, backTo)}</td>
+    <td>${actsFor(b, backTo, perms)}</td>
   </tr>`).join('');
 
   const seg = `<div class="seg"><b class="on">قائمة</b><a href="/bookings/day?clinic=${e(String(scope.businessId))}&date=${e(today)}">يوم</a></div>`;
@@ -276,7 +286,7 @@ router.get('/', (req, res) => {
   const overdue = held.filter(overdueOf);
   const heldBlock = held.length ? `<section class="card held-card">
     <div class="card-h"><h3>بحاجة تأكيد</h3><span class="sub">${e(String(held.length))} حجز وصل والبوت ما أكّده${overdue.length ? ' · ' + e(String(overdue.length)) + ' قرب انتهاء مهلته' : ''}</span></div>
-    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', overdue: overdueOf(b), at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
+    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', perms, overdue: overdueOf(b), at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
   </section>` : '';
 
   const conflicts = booking.conflictSummary(db, scope.businessId);

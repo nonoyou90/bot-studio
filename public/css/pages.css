@@ -342,6 +342,9 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   .content { padding-inline: var(--s4); }
   .page-head { padding-inline: var(--s4); }
 }
+@media (max-width: 560px) {
+  .mk-head-cta .btn-ghost { display: none; }
+}
 @media (max-width: 760px) {
   .rail { width: 60px; flex-basis: 60px; }
   .rail-item { width: 44px; }
@@ -701,6 +704,14 @@ body.chat-body .chips { flex: 0 0 auto; }
 .mk-navlink.is-active { color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
 
 .mk-head-cta { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
+/* the way in for a clinic's own team: quiet, always visible, never competing
+   with the two calls to action next to it */
+.mk-login {
+  font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none;
+  padding: 7px 10px; border-radius: var(--r-btn); white-space: nowrap;
+  border: var(--hair) solid transparent;
+}
+.mk-login:hover { color: var(--ink); background: var(--surface); border-color: var(--line); text-decoration: none; }
 
 /* hero */
 .mk-hero { padding: 56px 28px 34px; }
@@ -870,6 +881,11 @@ body.chat-body .chips { flex: 0 0 auto; }
   .mk-hero-copy h1 { font-size: 30px; }
   .mk-nav { display: none; }
   .mk-head-in { padding: 10px 18px; }
+  /* three items in the header do not fit a phone: keep the way in and the one
+     call to action; the hero and the closing band carry the demo link */
+  .mk-head-cta { gap: 6px; }
+  .mk-head-cta .btn { padding: 8px 12px; font-size: 12.5px; white-space: nowrap; }
+  .mk-login { font-size: 13px; padding: 7px 8px; }
   .mk-section, .mk-hero { padding-inline: 18px; }
 }
 

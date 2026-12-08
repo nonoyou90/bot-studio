@@ -24,6 +24,7 @@ const ADMIN_NAV = (active) => [
   navLink('/campaigns', 'الحملات', active === 'campaigns', ICON.mail),
   navLink('/billing', 'الاشتراك', active === 'billing', ICON.card),
   navLink('/reports', 'التقارير', active === 'reports', ICON.chart),
+  navLink('/admin/backup', 'النسخ الاحتياطي', active === 'backup', ICON.panel),
   navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
   navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
   navLink('/portal', 'بوابة العميل', false, ICON.panel),
@@ -402,6 +403,26 @@ router.get('/', (req, res) => {
     <div class="card-b">${bars(topClinics, { note: true })}</div>
   </section>`;
 
+  // The database is the whole business, so its last copy belongs on the front
+  // page of the platform owner, with its failure in red when there is one.
+  const backupLib = require('../lib/backup');
+  const lastBackup = backupLib.lastOk(db);
+  const lastFailure = backupLib.lastFailed(db);
+  const backupLine = lastBackup
+    ? `آخر نسخة سليمة: ${e(whenAr(lastBackup.finished_at || lastBackup.started_at))} · ${Math.round((lastBackup.bytes || 0) / 1024)} كيلوبايت · ${e(String(lastBackup.businesses == null ? '—' : lastBackup.businesses))} عيادة · ${e(String(lastBackup.bookings == null ? '—' : lastBackup.bookings))} حجز`
+    : 'ما فيه نسخة احتياطية بعد.';
+  const backupCard = `<section class="card">
+    <div class="card-h"><h3>النسخ الاحتياطي</h3><span class="sub">${lastBackup ? 'آخر نسخة سليمة' : 'ما بدأ بعد'}</span></div>
+    <div class="card-b">
+      <p>${backupLine}</p>
+      ${lastFailure ? `<p class="chip danger" style="display:inline-block">فشلت آخر محاولة: ${e(lastFailure.error || 'بدون سبب مسجل')}</p>` : ''}
+      <div class="btn-row">
+        <form method="post" action="/admin/backup"><button class="btn btn-sm" type="submit">خذ نسخة الآن</button></form>
+        <a class="btn btn-sm btn-ghost" href="/admin/backup">النسخ والاستعادة</a>
+      </div>
+    </div>
+  </section>`;
+
   const rows = clinics.map((c) => `<tr>
     <td><strong>${e(c.name)}</strong><div class="muted">${e(c.city || '')}</div></td>
     <td><span class="mono">${e(c.serial)}</span></td>
@@ -430,6 +451,7 @@ router.get('/', (req, res) => {
       <a class="btn" href="/admin/clinics/new">＋ إضافة عيادة</a>`,
     body: `${flash(req)}
     ${cards}
+    ${backupCard}
     ${cols(
       `${chartCard}${activityCard}`,
       `${attentionCard}${topCard}`
@@ -798,6 +820,104 @@ router.post('/bookings/:id/cancel', async (req, res) => {
   if (offers.length) await waitlist.deliver(db, offers);
   const note = offers.length ? 'تم إلغاء الحجز وعرضه على قائمة الانتظار' : 'تم إلغاء الحجز';
   res.redirect(`/admin/clinics/${row ? row.business_id : ''}?ok=` + encodeURIComponent(note));
+});
+
+/* ---------------- backup and restore ---------------- */
+
+function backupFiles(db) {
+  const fs = require('fs');
+  const dir = require('../lib/backup').dirFor(require('../lib/backup').dbPathOf(db));
+  try {
+    return fs.readdirSync(dir).filter((name) => /^botstudio-.*\.db$/.test(name)).sort().reverse()
+      .map((name) => ({ name, path: dir + '/' + name, bytes: fs.statSync(dir + '/' + name).size }));
+  } catch (err) {
+    return [];
+  }
+}
+
+router.get('/backup', (req, res) => {
+  const db = getDb();
+  const backup = require('../lib/backup');
+  const runs = backup.recent(db, 12);
+  const files = backupFiles(db);
+  const lastOk = backup.lastOk(db);
+  const lastFail = backup.lastFailed(db);
+  const row = (r) => `<tr>
+    <td>${e(whenAr(r.finished_at || r.started_at))}</td>
+    <td>${r.status === 'ok' ? badge('سليمة', 'ok') : badge('فاشلة', 'danger')}</td>
+    <td class="mono" dir="ltr">${e(r.path ? r.path.split('/').pop() : '—')}</td>
+    <td>${r.bytes == null ? '—' : Math.round(r.bytes / 1024) + ' ك.ب'}</td>
+    <td>${r.businesses == null ? '—' : e(String(r.businesses))}</td>
+    <td>${r.bookings == null ? '—' : e(String(r.bookings))}</td>
+    <td>${e(r.error || '—')}</td>
+    <td>${e(r.trigger_by || '')}</td>
+  </tr>`;
+  const options = files.map((f) => `<option value="${e(f.path)}">${e(f.name)} · ${Math.round(f.bytes / 1024)} ك.ب</option>`).join('');
+  res.send(shell({
+    title: 'النسخ الاحتياطي',
+    subtitle: 'نسخة من قاعدة البيانات كلها، مفحوصة، وممكن ترجّعها',
+    active: 'backup',
+    nav: ADMIN_NAV('backup'),
+    userName: 'مالك المنصة',
+    roleLabel: 'مدير المنصة',
+    body: `${flash(req)}
+    ${card({
+      title: 'الحالة',
+      desc: lastOk ? 'آخر نسخة سليمة: ' + whenAr(lastOk.finished_at || lastOk.started_at) : 'ما فيه نسخة سليمة بعد',
+      actions: `<form method="post" action="/admin/backup"><button class="btn btn-sm" type="submit">خذ نسخة الآن</button></form>`,
+      body: `${lastFail ? `<p class="chip danger" style="display:inline-block">آخر محاولة فاشلة: ${e(lastFail.error || 'بدون سبب مسجل')}</p>` : '<p>ما فيه فشل مسجل.</p>'}
+        <p class="muted">النسخ تُحفظ داخل مجلد <span class="mono">backups</span> بجانب قاعدة البيانات، ويُحتفظ بآخر ${e(String(require('../lib/backup').KEEP))} نسخة.</p>`,
+    })}
+    ${card({
+      title: 'استعادة',
+      desc: 'الاستعادة تستبدل قاعدة البيانات الحالية. تُحفظ نسخة من الحالة الحالية قبلها، وتُفحص النسخة بعدها.',
+      body: files.length ? `<form method="post" action="/admin/backup/restore" class="form">
+        <label class="field"><span class="field-label">النسخة</span>
+          <select class="input" name="file">${options}</select></label>
+        <label class="field"><span class="field-label">كلمة مرور مالك المنصة</span>
+          <input class="input" type="password" name="password" required></label>
+        <button class="btn" type="submit">استعادة هذه النسخة</button>
+      </form>` : '<p>ما فيه نسخ محفوظة بعد.</p>',
+    })}
+    ${card({
+      title: 'كل المحاولات',
+      desc: 'كل نسخة أُخذت أو فشلت، مع سبب الفشل',
+      body: table(['الوقت', 'الحالة', 'الملف', 'الحجم', 'عيادات', 'حجوزات', 'السبب', 'كيف'], [runs.map(row)], 'ما فيه محاولات بعد.'),
+    })}`,
+  }));
+});
+
+router.post('/backup', (req, res) => {
+  const out = require('../lib/backup').run(getDb(), { trigger: 'manual' });
+  const note = out.ok
+    ? 'تم أخذ نسخة سليمة: ' + out.file.split('/').pop()
+    : 'فشلت النسخة: ' + out.error;
+  res.redirect('/admin/backup?' + (out.ok ? 'ok=' : 'err=') + encodeURIComponent(note));
+});
+
+router.post('/backup/restore', (req, res) => {
+  const db = getDb();
+  const backup = require('../lib/backup');
+  const ownerPassword = require('../lib/ownerPassword');
+  const store = require('../store');
+  const file = String(req.body.file || '');
+  const known = backupFiles(db).map((f) => f.path);
+  if (!known.includes(file)) {
+    return res.redirect('/admin/backup?err=' + encodeURIComponent('الملف المطلوب غير موجود.'));
+  }
+  if (!ownerPassword.verify(db, req.body.password || '')) {
+    return res.redirect('/admin/backup?err=' + encodeURIComponent('كلمة المرور غير صحيحة.'));
+  }
+  const target = backup.dbPathOf(db);
+  store.close();
+  const out = backup.restoreTo(target, file);
+  store.reopen();
+  if (!out.ok) {
+    return res.redirect('/admin/backup?err=' + encodeURIComponent('فشلت الاستعادة: ' + out.error));
+  }
+  const counts = out.counts || {};
+  const note = 'تمت الاستعادة: ' + (counts.businesses || 0) + ' عيادة و' + (counts.bookings || 0) + ' حجز، والنسخة الاحتياطية للحالة السابقة محفوظة.';
+  res.redirect('/admin/backup?ok=' + encodeURIComponent(note));
 });
 
 module.exports = router;

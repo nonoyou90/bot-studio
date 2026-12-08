@@ -1,0 +1,165 @@
+'use strict';
+// A copy of the database, taken every night, checked, kept, and restorable.
+//
+// The database is the clinic's whole business: bookings, patients, prices, the
+// conversation history. A copy nobody has ever restored is a hope, not a
+// backup, so this file does both jobs and proves both: it writes a snapshot with
+// SQLite's own VACUUM INTO, opens the result and runs SQLite's integrity check on
+// it, and it can put one back and show the rows that came back.
+//
+// A failure is never silent: it lands as a row the platform owner sees, with the
+// reason, and nothing half-written is left on disk.
+
+const fs = require('fs');
+const path = require('path');
+const Database = require('better-sqlite3');
+
+const KEEP = 14;
+const TABLES = ['businesses', 'bookings', 'chat_sessions', 'customers'];
+
+function stamp(date) {
+  const d = date instanceof Date ? date : new Date();
+  return d.toISOString().slice(0, 19).replace(/[:T]/g, '-');
+}
+
+function dirFor(dbPath) {
+  return path.join(path.dirname(dbPath), 'backups');
+}
+
+function dbPathOf(db) {
+  const name = db && db.name;
+  if (name && name !== ':memory:') return name;
+  return process.env.DB_PATH || path.join(__dirname, '..', '..', 'data', 'botstudio.db');
+}
+
+// Open the file and ask SQLite itself whether it is intact, then count the rows
+// that would be missed if it were not.
+function verify(file) {
+  if (!file || !fs.existsSync(file)) return { ok: false, error: 'missing' };
+  let copy = null;
+  try {
+    copy = new Database(file, { readonly: true, fileMustExist: true });
+    const check = copy.pragma('integrity_check', { simple: true });
+    if (String(check) !== 'ok') return { ok: false, error: 'integrity: ' + check };
+    const counts = {};
+    for (const table of TABLES) {
+      try { counts[table] = copy.prepare('SELECT COUNT(*) c FROM ' + table).get().c; } catch (err) { counts[table] = null; }
+    }
+    return { ok: true, counts, bytes: fs.statSync(file).size };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    if (copy) copy.close();
+  }
+}
+
+function record(db, row) {
+  try {
+    db.prepare(
+      `INSERT INTO backups (started_at, finished_at, status, path, bytes, businesses, bookings, error, trigger_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      row.started, new Date().toISOString(), row.status, row.path || null, row.bytes || null,
+      row.counts ? row.counts.businesses : null, row.counts ? row.counts.bookings : null,
+      row.error || null, row.trigger || 'manual'
+    );
+  } catch (err) {
+    console.error('[backup] could not record the run: ' + err.message);
+  }
+}
+
+function prune(dir, keep) {
+  const limit = Number(keep || KEEP);
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((name) => /^botstudio-.*\.db$/.test(name)).sort();
+  } catch (err) {
+    return [];
+  }
+  const extra = files.slice(0, Math.max(0, files.length - limit));
+  for (const name of extra) {
+    try { fs.rmSync(path.join(dir, name)); } catch (err) { /* keep going */ }
+  }
+  return extra;
+}
+
+function run(db, opts) {
+  const o = opts || {};
+  const target = o.dbPath || dbPathOf(db);
+  const dir = o.dir || dirFor(target);
+  const started = new Date().toISOString();
+  // Two copies in the same second must not fight over one name.
+  let file = path.join(dir, 'botstudio-' + stamp() + '.db');
+  for (let n = 2; fs.existsSync(file); n += 1) file = path.join(dir, 'botstudio-' + stamp() + '-' + n + '.db');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    db.prepare('VACUUM INTO ?').run(file);
+    const check = verify(file);
+    record(db, { started, status: check.ok ? 'ok' : 'failed', path: check.ok ? file : null, bytes: check.bytes, counts: check.counts, error: check.ok ? null : check.error, trigger: o.trigger });
+    if (!check.ok) {
+      try { fs.rmSync(file); } catch (err) { /* nothing to clean */ }
+      console.error('[backup] failed the check: ' + check.error);
+      return { ok: false, error: check.error, file: null };
+    }
+    prune(dir, o.keep);
+    return { ok: true, file, bytes: check.bytes, counts: check.counts, error: null };
+  } catch (err) {
+    try { if (fs.existsSync(file)) fs.rmSync(file); } catch (e) { /* nothing to clean */ }
+    record(db, { started, status: 'failed', path: null, error: err.message, trigger: o.trigger });
+    console.error('[backup] failed: ' + err.message);
+    return { ok: false, error: err.message, file: null };
+  }
+}
+
+// Put a copy back. The live file is copied aside first, so a restore that goes
+// wrong can itself be undone, and the restored file is checked before anybody is
+// told it worked.
+function restoreTo(dbPath, file, opts) {
+  const o = opts || {};
+  const check = verify(file);
+  if (!check.ok) return { ok: false, error: 'the copy is not usable: ' + check.error };
+  const safetyDir = o.safetyDir || dirFor(dbPath);
+  let safety = null;
+  try {
+    fs.mkdirSync(safetyDir, { recursive: true });
+    if (fs.existsSync(dbPath)) {
+      safety = path.join(safetyDir, 'before-restore-' + stamp() + '.db');
+      fs.copyFileSync(dbPath, safety);
+    }
+    for (const suffix of ['-wal', '-shm']) {
+      const side = dbPath + suffix;
+      if (fs.existsSync(side)) fs.rmSync(side);
+    }
+    fs.copyFileSync(file, dbPath);
+    const after = verify(dbPath);
+    if (!after.ok) return { ok: false, error: 'the restored file failed the check: ' + after.error, safety };
+    return { ok: true, safety, counts: after.counts, bytes: after.bytes };
+  } catch (err) {
+    return { ok: false, error: err.message, safety };
+  }
+}
+
+function recent(db, limit) {
+  return db.prepare('SELECT * FROM backups ORDER BY id DESC LIMIT ?').all(Number(limit || 10));
+}
+
+function lastOk(db) {
+  return db.prepare("SELECT * FROM backups WHERE status = 'ok' ORDER BY id DESC LIMIT 1").get() || null;
+}
+
+function lastFailed(db) {
+  return db.prepare("SELECT * FROM backups WHERE status = 'failed' ORDER BY id DESC LIMIT 1").get() || null;
+}
+
+// The nightly run: once in every stretch of `hours`, and only while the platform
+// is awake to do it.
+function due(db, opts) {
+  const hours = Number((opts && opts.hours) || 20);
+  const last = lastOk(db);
+  if (!last) return true;
+  const at = Date.parse(last.finished_at || last.started_at || '');
+  if (!at) return true;
+  return Date.now() - at > hours * 3600 * 1000;
+}
+
+module.exports = { run, verify, restoreTo, recent, lastOk, lastFailed, due, prune, dirFor, dbPathOf, KEEP, TABLES };

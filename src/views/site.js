@@ -76,6 +76,7 @@ function siteShell(opts) {
     </a>
     <nav class="mk-nav">${nav}</nav>
     <div class="mk-head-cta">
+      <a class="mk-login" href="/inbox/login">دخول</a>
       <a class="btn btn-sm btn-ghost" href="/demo">جرّب المحادثة</a>
       <a class="btn btn-sm" href="/start">أبغى بوت لعيادتي</a>
     </div>
@@ -96,6 +97,7 @@ ${o.body || ''}
       <a href="/faq">الأسئلة</a>
       <a href="/privacy">الخصوصية</a>
       <a href="/terms">الشروط</a>
+      <a href="/inbox/login">دخول فريق العيادة</a>
     </nav>
     <div class="mk-foot-side">
       <a class="btn btn-sm" href="/start">أبغى بوت لعيادتي</a>
