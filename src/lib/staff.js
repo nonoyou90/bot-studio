@@ -82,7 +82,17 @@ function stoppedPage(state, req) {
 }
 
 function requireStaff(req, res, next) {
-  if (!sessionScope(req)) return res.redirect('/inbox/login');
+  const scope = sessionScope(req);
+  if (!scope) return res.redirect('/inbox/login');
+  // A clinic told to move off the serial-and-phone door gets nothing until it
+  // sets a password. The screen that sets it sits before this gate.
+  if (scope.businessId) {
+    const db = require('../store').getDb();
+    const row = db.prepare('SELECT password_required FROM businesses WHERE id = ?').get(scope.businessId);
+    if (row && row.password_required && !clinicHasPassword(db, scope.businessId)) {
+      return res.redirect('/inbox/set-password?serial=' + encodeURIComponent((db.prepare('SELECT serial FROM businesses WHERE id = ?').get(scope.businessId) || {}).serial || ''));
+    }
+  }
   const stop = subscriptionStop(req);
   if (stop) return res.send(stoppedPage(stop, req));
   next();

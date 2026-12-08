@@ -146,6 +146,8 @@ router.get('/:id', (req, res) => {
   const status = sub ? (sub.status === 'active' ? 'active' : sub.status === 'trial' ? 'trial' : 'stopped') : 'trial';
   const reviews = db.prepare("SELECT * FROM review_requests WHERE business_id = ? AND status = 'pending' ORDER BY id DESC").all(id);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(id);
+  const withPass = db.prepare('SELECT COUNT(*) c FROM staff_contacts WHERE business_id = ? AND LENGTH(password_hash) > 0').get(id).c;
+  const lastPasswordSet = (db.prepare('SELECT MAX(password_set_at) t FROM staff_contacts WHERE business_id = ?').get(id) || {}).t || '';
   const branchRows = branches.list(db, id);
   const branchMode = branches.modeOf(db, id);
 
@@ -257,6 +259,18 @@ router.get('/:id', (req, res) => {
           <div class="kvl"><span>تحويلات معلّقة</span><b>${e(String(pending.length))}</b></div>
         </div>
       </section>
+      <section class="card">
+        <div class="card-h"><h3>الدخول</h3><span class="sub">${withPass}/${team.length || 0} بكلمة سر</span></div>
+        <div class="card-b tight">
+          <div class="kvl"><span>طريقة الدخول</span><b>${biz.password_required ? 'رقم العيادة + كلمة سر' : 'رقم العيادة + رقم الجوال'}</b></div>
+          <div class="kvl"><span>آخر تحديث لكلمة سر</span><b>${e(lastPasswordSet || 'ما فيه')}</b></div>
+        </div>
+        <div class="card-b">
+          ${biz.password_required ? '' : `<form method="post" action="/businesses/${id}/access/require"><button class="btn btn-sm" type="submit">اطلب كلمة سر من العيادة</button></form>`}
+          ${withPass ? `<form method="post" action="/businesses/${id}/access/reset" style="margin-top:8px"><button class="btn btn-sm btn-ghost" type="submit">صفّر كلمة السر</button></form>` : ''}
+        </div>
+        <div class="card-f">رقم العيادة ورقم الجوال معروفين لأي حد شاف إعلان العيادة، فما ينفعوش يكونوا مفتاح لوحدهم. لما تطلب كلمة سر، العيادة تحددها مرة واحدة من صفحة الدخول، وما تدخلش غير بيها بعد كده.</div>
+      </section>
       ${reviews.length ? `<section class="card">
         <div class="card-h"><h3>بانتظار قرارك</h3><span class="chip warn">${e(String(reviews.length))}</span></div>
         <div class="card-b tight">${reviews.slice(0, 3).map((r) => `<div class="att-row"><div class="att-tx"><b>${e(r.title)}</b><span>${e(r.summary || '')}</span></div><a class="btn btn-sm" href="/review?open=${r.id}">مراجعة</a></div>`).join('')}</div>
@@ -274,6 +288,26 @@ router.get('/:id', (req, res) => {
     owner: true,
     body,
   }));
+});
+
+// Moving a clinic off the serial-and-phone door, and resetting a forgotten
+// password. A reset clears the hashes and asks for a new one; it never invents
+// a password for someone else to know.
+router.post('/:id/access/require', (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  db.prepare('UPDATE businesses SET password_required = 1 WHERE id = ?').run(id);
+  db.prepare('INSERT INTO channel_events (business_id, kind, detail) VALUES (?, ?, ?)').run(id, 'password_required', 'the platform owner asked the clinic to set a password');
+  res.redirect(`/businesses/${id}?ok=` + encodeURIComponent('تم: العيادة هتحدد كلمة سر قبل أي شغل تاني.'));
+});
+
+router.post('/:id/access/reset', (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  db.prepare('UPDATE staff_contacts SET password_hash = NULL, password_set_at = NULL WHERE business_id = ?').run(id);
+  db.prepare('UPDATE businesses SET password_required = 1 WHERE id = ?').run(id);
+  db.prepare('INSERT INTO channel_events (business_id, kind, detail) VALUES (?, ?, ?)').run(id, 'password_reset', 'the platform owner reset the clinic password');
+  res.redirect(`/businesses/${id}?ok=` + encodeURIComponent('تم: كلمة السر اتفصلت. العيادة تحدد واحدة جديدة بالرقم التسلسلي ورقم الجوال.'));
 });
 
 router.post('/:id/branches/mode', (req, res) => {
