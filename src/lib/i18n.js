@@ -931,11 +931,17 @@ const BOUNDED = KEYS.map((key) => {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return [new RegExp('(?<!' + AR_LETTER + ')' + escaped + '(?!' + AR_LETTER + ')', 'g'), EN[key]];
 });
+// Text the clinic wrote is wrapped in isolates before this runs, and nothing
+// inside an isolate is swapped: «سياسات العيادة» is a name, not two words.
+const ISOLATED = /(\u2068[^\u2069]*\u2069)/;
 function html(lang, markup) {
   if (lang !== 'en' || !markup) return markup;
-  let out = String(markup);
-  for (const [re, value] of BOUNDED) out = out.replace(re, () => value);
-  return out;
+  return String(markup).split(ISOLATED).map((part, index) => {
+    if (index % 2) return part;
+    let out = part;
+    for (const [re, value] of BOUNDED) out = out.replace(re, () => value);
+    return out;
+  }).join('');
 }
 
 // Data stays as the clinic wrote it, but a run of Arabic inside an English

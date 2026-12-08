@@ -107,23 +107,6 @@ router.get('/', (req, res) => {
   const left = setupSteps.filter((step) => !step.done);
 
   const doneCount = setupSteps.filter((s) => s.done).length;
-  const hero = `<div class="hero-main">
-      <div class="hero-ring" style="--pct:${doneCount * 25}">
-        <span>${e(String(doneCount * 25))}%</span>
-        <small>${T('جاهز', 'ready')}</small>
-      </div>
-      <div class="hero-text">
-        <div class="eyebrow">${left.length ? T('باقي خطوة وتكتمل', 'One step to go') : T('كل شي جاهز', 'Everything is ready')}</div>
-        <h2>${left.length ? T('باقي ', '') + e(String(left.length)) + T(' خطوة', left.length === 1 ? ' step left' : ' steps left') : T('البوت شغال بالكامل', 'The bot is fully running')}</h2>
-        <p>${left.length ? T('أكمل: ', 'Finish: ') + e(left.map((s) => s.label).join(T('، ', ', '))) + '.' : T('يرد ويحجز ويحوّل لك اللي يحتاج تدخل.', 'It replies, books, and hands you whatever needs a person.')}</p>
-      </div>
-    </div>
-    <div class="btn-row" style="margin-top:10px">
-      ${connected ? '' : `<a class="btn btn-sm btn-primary" href="${e(pages.link('/channels', scope))}">${T('اربط واتساب', 'Connect WhatsApp')}</a>`}
-      ${state.status === 'active' ? '' : `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">${T('اختر خطة', 'Choose a plan')}</a>`}
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/inbox', scope))}">${T('افتح المحادثات', 'Open the conversations')}</a>
-    </div>`;
-
   // The two decisions worth the most right now, straight on the home screen.
   const decisionModel = decisions.build(db, scope.businessId, { lang });
   const topCards = decisionModel.cards.slice(0, 2);
@@ -330,7 +313,7 @@ router.get('/', (req, res) => {
         : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + T(' رسالة هذا الشهر', ' messages this month')}</div>
     </div>
     <div class="usage-line">
-      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? T(' — الحد ما تحدد', ' — no monthly limit on your plan') : T(' من ', ' of ') + e(String(convLimit))}</div>
+      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? '' : T(' من ', ' of ') + e(String(convLimit))}</div>
     </div>
     <p class="muted">${state.status === 'trial'
       ? T('باقي ', '') + e(String(state.trialDaysLeft)) + T(' يوم في التجربة، بدون بطاقة.', state.trialDaysLeft === 1 ? ' day left in the trial, no card needed.' : ' days left in the trial, no card needed.')
@@ -350,7 +333,7 @@ router.get('/', (req, res) => {
   const setupPanel = card({
     title: T('خطوات التشغيل', 'Setup steps'),
     desc: `${doneCount} ${T('من', 'of')} ${setupSteps.length} ${T('جاهزة', 'done')}`,
-    body: `${hero}<ul class="setup-list">${setupList}</ul>`,
+    body: `<ul class="setup-list">${setupList}</ul>`,
   });
 
   // The seven days ahead, from the clinic's own calendar: what is booked, and

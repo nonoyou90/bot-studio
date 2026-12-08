@@ -168,16 +168,16 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     // The frame speaks English: the doors, the page heading and the person's
     // role. What the clinic wrote itself - names, services, patients - stays as
     // it was written.
+    // The clinic's own names are isolated first, so the swap below leaves them
+    // alone and the browser keeps their words in the right order.
+    title = i18n.isolateArabic(title);
+    subtitle = i18n.isolateArabic(subtitle);
+    userName = i18n.isolateArabic(userName);
     nav = i18n.html(language, nav);
     title = i18n.html(language, title);
     subtitle = i18n.html(language, subtitle);
-    roleLabel = i18n.html(language, roleLabel);
-    // The clinic's own names sit inside English sentences, so each Arabic run
-    // is isolated: without it the browser reorders the words and it reads wrong.
-    title = i18n.isolateArabic(title);
-    subtitle = i18n.isolateArabic(subtitle);
-    roleLabel = i18n.isolateArabic(roleLabel);
-    userName = i18n.isolateArabic(userName);
+    roleLabel = i18n.html(language, i18n.isolateArabic(roleLabel));
+    tabs = (tabs || []).map((tab) => Object.assign({}, tab, { label: i18n.html(language, tab.label) }));
   }
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
