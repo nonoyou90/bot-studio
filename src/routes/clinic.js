@@ -768,6 +768,123 @@ router.post('/bookings/:id/confirm', async (req, res) => {
 // The clinic's own policy for a hold nobody confirmed: how long it waits, when
 // the desk hears about it, and whether the slot frees itself after the patient
 // has been told. Zero hours means it never frees itself.
+
+/* --------------------------- history and restore -------------------------- */
+// What changed, by whom, with the old value next to the new one, and one way
+// back: a bot version shown field by field before anything is restored.
+
+const HISTORY_LABELS = {
+  botName: 'اسم البوت', greeting: 'رسالة الترحيب', notes: 'ملاحظات البوت', abilities: 'القدرات',
+  tone: 'الأسلوب', dialect: 'اللهجة', replyLength: 'طول الرد', useEmoji: 'الإيموجي',
+  afterHours: 'خارج الدوام', silenceMinutes: 'مدة الصمت', handoffAfter: 'التحويل بعد',
+  personaId: 'الشخصية', botEnabled: 'تشغيل البوت',
+};
+
+router.get('/history', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  const audit = require('../lib/audit');
+  const botconfig = require('../lib/botconfig');
+  const area = String(req.query.area || '');
+  const rows = audit.recent(db, biz.id, { area: area || undefined, limit: 100 });
+  const areas = Object.keys(audit.AREAS).map((key) =>
+    `<option value="${e(key)}"${key === area ? ' selected' : ''}>${e(audit.AREAS[key])}</option>`).join('');
+
+  const body = rows.length
+    ? rows.map((row) => `<tr>
+        <td class="mono" dir="ltr">${e(String(row.created_at).slice(0, 16))}</td>
+        <td>${e(row.actor || '')}</td>
+        <td>${e(row.areaLabel)}</td>
+        <td>${e(row.field)}</td>
+        <td>${row.old_value ? e(row.old_value) : '<span class="muted">—</span>'}</td>
+        <td>${row.new_value ? e(row.new_value) : '<span class="muted">—</span>'}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="muted">ما فيه تغييرات مسجّلة بعد.</td></tr>';
+
+  const versions = botconfig.versions(db, biz.id).map((v) => `<tr>
+      <td class="mono" dir="ltr">${e(String(v.created_at).slice(0, 16))}</td>
+      <td>${e(v.created_by || '')}</td>
+      <td>${e(v.summary || '')}</td>
+      <td><a class="btn btn-sm btn-ghost" href="/clinic/history/restore/${e(String(v.id))}">شوف النسخة</a></td>
+    </tr>`).join('');
+
+  res.send(page(c, {
+    title: 'سجل التغييرات',
+    subtitle: 'مين غيّر إيه، والقيمة القديمة جنب الجديدة',
+    active: 'settings',
+    body: `${flash(req)}
+    <section class="card"><div class="card-h"><h3>التغييرات</h3>
+      <form method="get" action="/clinic/history" class="btn-row">
+        <select class="input" name="area" onchange="this.form.submit()"><option value="">كل الأنواع</option>${areas}</select>
+      </form></div>
+      <div class="card-b"><div class="table-scroll"><table class="table">
+        <thead><tr><th>الوقت</th><th>مين</th><th>النوع</th><th>الحقل</th><th>قبل</th><th>بعد</th></tr></thead>
+        <tbody>${body}</tbody></table></div></div></section>
+    <section class="card"><div class="card-h"><h3>نسخ إعدادات البوت</h3></div>
+      <div class="card-b">${versions ? `<div class="table-scroll"><table class="table">
+        <thead><tr><th>الوقت</th><th>مين</th><th>الملخص</th><th></th></tr></thead>
+        <tbody>${versions}</tbody></table></div>` : '<div class="empty">ما فيه نسخ محفوظة بعد.</div>'}</div></section>`,
+  }));
+});
+
+// Step one of the restore: show what going back would change, field by field.
+router.get('/history/restore/:id', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const botconfig = require('../lib/botconfig');
+  const audit = require('../lib/audit');
+  const version = botconfig.getVersion(db, Number(req.params.id));
+  if (!version || version.business_id !== biz.id) return res.redirect('/clinic/history?err=' + encodeURIComponent('ما لقينا النسخة.'));
+  const snapshot = JSON.parse(version.snapshot || '{}');
+  const current = botconfig.getConfig(db, biz.id);
+  const entries = audit.diff(
+    Object.keys(HISTORY_LABELS).reduce((out, key) => Object.assign(out, { [key]: current[key] }), {}),
+    snapshot,
+    HISTORY_LABELS
+  );
+  const rows = entries.length
+    ? entries.map((entry) => `<tr><td>${e(entry.field)}</td><td>${e(String(entry.old))}</td><td>${e(String(entry.new))}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted">الإعدادات الحالية هي نفسها في هذي النسخة، فالرجوع ما راح يغيّر شي.</td></tr>';
+  res.send(page(c, {
+    title: 'الرجوع لنسخة',
+    subtitle: 'شوف الفرق قبل ما ترجع',
+    active: 'settings',
+    body: `${flash(req)}
+    <section class="card"><div class="card-h"><h3>النسخة ${e(String(version.created_at).slice(0, 16))}</h3></div>
+      <div class="card-b">
+        <p class="muted">${e(version.summary || '')} — كتبها ${e(version.created_by || '')}.</p>
+        <div class="table-scroll"><table class="table">
+          <thead><tr><th>الحقل</th><th>الحالي</th><th>اللي راح يصير</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>
+        <div class="btn-row" style="margin-top:12px">
+          <form method="post" action="/clinic/history/restore/${e(String(version.id))}">
+            <button class="btn" type="submit"${entries.length ? '' : ' disabled'}>رجّع هذي النسخة</button>
+          </form>
+          <a class="btn btn-ghost" href="/clinic/history">إلغاء</a>
+        </div>
+      </div></section>`,
+  }));
+});
+
+// Step two: the restore itself. Nothing happens until this is posted.
+router.post('/history/restore/:id', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  const botconfig = require('../lib/botconfig');
+  const audit = require('../lib/audit');
+  const version = botconfig.getVersion(db, Number(req.params.id));
+  if (!version || version.business_id !== biz.id) return res.redirect('/clinic/history?err=' + encodeURIComponent('ما لقينا النسخة.'));
+  const before = botconfig.getConfig(db, biz.id);
+  const out = botconfig.restoreVersion(db, version.id, biz.id, scope.name);
+  const after = botconfig.getConfig(db, biz.id);
+  audit.record(db, biz.id, 'bot', audit.diff(
+    Object.keys(HISTORY_LABELS).reduce((o, key) => Object.assign(o, { [key]: before[key] }), {}),
+    Object.keys(HISTORY_LABELS).reduce((o, key) => Object.assign(o, { [key]: after[key] }), {}),
+    HISTORY_LABELS
+  ), scope.name);
+  res.redirect('/clinic/history?ok=' + encodeURIComponent(out ? 'رجعنا الإعدادات لنسخة ' + String(version.created_at).slice(0, 16) + '.' : 'ما قدرنا نرجع النسخة.'));
+});
+
 router.post('/hold-policy', (req, res) => {
   const c = ctx(req, res); if (!c) return;
   const { db, biz, scope } = c;
