@@ -137,6 +137,8 @@ function configFromRow(biz) {
     silenceMinutes: Number(biz.silence_minutes || 0),
     handoffAfter: Math.min(5, Math.max(1, Number(biz.handoff_after || 2))),
     personaId: biz.persona_id || null,
+    arriveMinutes: Number(biz.arrive_minutes || 0) || 0,
+    bringNote: biz.bring_note || '',
     knowledge: [],
     knowledgeEntries: 0,
   };
@@ -167,6 +169,8 @@ function snapshotOf(cfg) {
     silenceMinutes: cfg.silenceMinutes,
     handoffAfter: cfg.handoffAfter,
     personaId: cfg.personaId,
+    arriveMinutes: cfg.arriveMinutes,
+    bringNote: cfg.bringNote,
     botEnabled: cfg.botEnabled,
     knowledge: cfg.knowledge.map((k) => k.id),
   };
@@ -198,6 +202,7 @@ const BOT_LABELS = {
   tone: 'الأسلوب', dialect: 'اللهجة', replyLength: 'طول الرد', useEmoji: 'الإيموجي',
   afterHours: 'خارج الدوام', silenceMinutes: 'مدة الصمت', handoffAfter: 'التحويل بعد',
   personaId: 'الشخصية', botEnabled: 'تشغيل البوت',
+  arriveMinutes: 'الحضور قبل الموعد', bringNote: 'اللي يجهزه المريض',
 };
 
 // Every save goes through here, so every change to the bot's settings is
@@ -241,6 +246,20 @@ function saveConfigInner(db, businessId, body, createdBy) {
     const current = String(biz.insurance_info || '');
     if (value !== current) changes.push('التأمين');
     sets.push('insurance_info = ?'); values.push(value || null);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'arrive_minutes')) {
+    // Empty means "no policy", and no policy means the confirmation says
+    // nothing about arriving early. There is no default number.
+    const raw = String(body.arrive_minutes == null ? '' : body.arrive_minutes).trim();
+    const minutes = raw === '' ? null : Math.round(Number(raw));
+    const value = minutes == null || !Number.isFinite(minutes) || minutes < 0 ? null : Math.min(180, minutes);
+    if (value !== (before.arriveMinutes || null)) changes.push('الحضور قبل الموعد');
+    sets.push('arrive_minutes = ?'); values.push(value);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'bring_note')) {
+    const value = String(body.bring_note || '').trim().slice(0, 200);
+    if (value !== before.bringNote) changes.push('اللي يجهزه المريض');
+    sets.push('bring_note = ?'); values.push(value || null);
   }
   if (Object.prototype.hasOwnProperty.call(body, 'tone') && TONES.includes(body.tone)) {
     if (body.tone !== before.tone) changes.push('النبرة');

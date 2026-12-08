@@ -387,24 +387,50 @@ function greetingReply(db, biz) {
   return lines;
 }
 
+// The two day-of lines the clinic owns. Written by the owner, said by the bot,
+// and silent when the owner has not written them: a made-up "come ten minutes
+// early" is the clinic promising something it never agreed to.
+function arriveLine(biz) {
+  const minutes = Number(biz && biz.arrive_minutes);
+  if (!Number.isFinite(minutes) || minutes <= 0) return '';
+  return `تعال قبل الموعد بـ ${minutes} دقيقة.`;
+}
+
+function bringLine(biz) {
+  const note = String((biz && biz.bring_note) || '').trim();
+  return note ? `هات معك: ${note}` : '';
+}
+
 function bookingSummary(biz, bookingRow, service, doctor) {
+  const facts = [
+    `الخدمة: ${service.name}`,
+    `الدكتور: ${doctor.name}`,
+    `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}`,
+  ];
   // A hold is not a confirmed appointment, and the patient must not read it as
-  // one. One line, and the same line whoever took the booking.
+  // one. It still carries its booking number, so a morning call can find it.
   if (bookingRow.status === 'pending') {
-    return `تم حفظ طلبك ✓\n` +
-      `الخدمة: ${service.name}\n` +
-      `الدكتور: ${doctor.name}\n` +
-      `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}\n` +
-      `باسم: ${bookingRow.patient_name}\n\n` +
-      `العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.`;
+    return [
+      'تم حفظ طلبك ✓',
+      ...facts,
+      `باسم: ${bookingRow.patient_name}`,
+      `رقم الحجز: ${bookingRow.id}`,
+      'العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.',
+    ].join('\n');
   }
-  return `تم الحجز بنجاح ✓\n` +
-    `الخدمة: ${service.name}\n` +
-    `الدكتور: ${doctor.name}\n` +
-    `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}\n` +
-    `السعر: ${priceLabel(biz, service.price)}\n` +
-    `باسم: ${bookingRow.patient_name}\n\n` +
-    `رقم الحجز: ${bookingRow.id}\nننتظرك في ${biz.name} - ${biz.city || ''}`.trim();
+  const lines = [
+    'تم الحجز بنجاح ✓',
+    ...facts,
+    `السعر: ${priceLabel(biz, service.price)}`,
+    `باسم: ${bookingRow.patient_name}`,
+    `رقم الحجز: ${bookingRow.id}`,
+  ];
+  const arrive = arriveLine(biz);
+  if (arrive) lines.push(arrive);
+  const bring = bringLine(biz);
+  if (bring) lines.push(bring);
+  lines.push(`ننتظرك في ${biz.name} - ${biz.city || ''}`.trim());
+  return lines.join('\n');
 }
 
 function handoff(db, biz, state, text, ctx, reason) {

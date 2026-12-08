@@ -1267,13 +1267,19 @@ router.get('/settings', (req, res) => {
       <div class="card-f"><a href="/portal">فتح بوابة العيادة القديمة</a></div>
     </section>
     <form class="card" method="post" action="/clinic/settings">
-      <div class="card-h"><h3>التأمين وملاحظات البوت</h3><span class="sub">البوت يجاوب منها حرفيًا</span></div>
+      <div class="card-h"><h3>التأمين والملاحظات ورسالة التأكيد</h3><span class="sub">البوت يجاوب منها حرفيًا</span></div>
       <div class="card-b">
         <div class="fld"><label>شركات التأمين المقبولة</label>
           <textarea class="in" name="insurance_info" rows="3" placeholder="مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.">${e(biz.insurance_info || '')}</textarea>
           <span class="hint">لو تركته فاضي، البوت يقول إنه ما عنده علم ويحوّل المريض للاستقبال بدل ما يخمّن.</span></div>
         <div class="fld" style="margin-top:10px"><label>ملاحظات العيادة</label>
           <textarea class="in" name="bot_notes" rows="3" placeholder="مثال: ما نحجز لأطفال أقل من 6 سنوات بدون موافقة ولي الأمر.">${e(biz.bot_notes || '')}</textarea></div>
+        <div class="fld" style="margin-top:10px"><label>الحضور قبل الموعد (دقيقة)</label>
+          <input class="in" name="arrive_minutes" dir="ltr" inputmode="numeric" value="${biz.arrive_minutes ? e(String(biz.arrive_minutes)) : ''}" placeholder="مثال: 10">
+          <span class="hint">يظهر في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر وقت الحضور.</span></div>
+        <div class="fld" style="margin-top:10px"><label>اللي يجهزه المريض</label>
+          <input class="in" name="bring_note" value="${e(biz.bring_note || '')}" placeholder="مثال: بطاقتك وتقرير طبي سابق">
+          <span class="hint">سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.</span></div>
       </div>
       <div class="pager"><button class="btn btn-sm" type="submit">حفظ</button></div>
     </form>
@@ -1332,6 +1338,8 @@ router.post('/settings', (req, res) => {
   const result = botconfig.saveConfig(db, biz.id, {
     insurance_info: req.body.insurance_info,
     bot_notes: req.body.bot_notes,
+    arrive_minutes: req.body.arrive_minutes,
+    bring_note: req.body.bring_note,
   }, scope.name);
   const message = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
   res.redirect('/clinic/settings?ok=' + encodeURIComponent(message));
