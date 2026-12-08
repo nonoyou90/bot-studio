@@ -74,6 +74,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'personas'),
     tabs: pages.agentTabs(scope, 'personas'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/personas')}
     ${card({
@@ -107,6 +108,7 @@ router.get('/:id/edit', (req, res) => {
     nav: pages.nav(scope, 'personas'),
     tabs: pages.agentTabs(scope, 'personas'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${card({
       title: persona.name,

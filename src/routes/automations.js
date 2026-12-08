@@ -114,6 +114,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'automations'),
     tabs: pages.agentTabs(scope, 'automations'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/automations')}
     ${card({
@@ -171,6 +172,7 @@ router.post('/preview', (req, res) => {
     nav: pages.nav(scope, 'automations'),
     tabs: pages.agentTabs(scope, 'automations'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: card({
       title: meta.label,
       desc: leads.length

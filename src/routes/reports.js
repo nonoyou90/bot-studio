@@ -313,6 +313,7 @@ function sendDecisions(req, res, db, scope, range) {
     nav: pages.nav(scope, 'reports'),
     tabs: reportTabs(scope, range, 'decisions', T),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
@@ -396,6 +397,7 @@ function sendOwnerDecisions(req, res, db, scope, range) {
     nav: pages.nav(scope, 'reports'),
     tabs: reportTabs(scope, range, 'decisions'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${rangeForm(scope, range)}
@@ -503,6 +505,7 @@ function sendLapsed(req, res, db, scope) {
     nav: pages.nav(scope, 'reports'),
     tabs: reportTabs(scope, { from: '', to: '' }, 'lapsed', T),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
     ${body}`,
@@ -541,6 +544,7 @@ router.get('/', (req, res) => {
       nav: pages.nav(scope, 'reports'),
       tabs: reportTabs(scope, range, 'reports'),
       userName: scope.name,
+    railClinic: pages.railClinic(scope),
       body: `${flash(req)}
       ${rangeForm(scope, range)}
       ${band([
@@ -693,6 +697,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'reports'),
     tabs: reportTabs(scope, range, tab === 'chats' ? 'chats' : 'reports', T),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}

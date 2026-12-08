@@ -102,6 +102,7 @@ router.get('/', (req, res) => {
     active: 'pages',
     nav: pages.nav(scope, 'pages'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body,
   }));
 });

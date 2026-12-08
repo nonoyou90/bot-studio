@@ -69,4 +69,13 @@ function agentTabs(scope, active) {
   return items.map((item) => ({ label: item.label, href: link(item.href, scope), active: item.key === active }));
 }
 
-module.exports = { resolveScope, query, link, switcher, tabs, nav, agentTabs };
+// The foot of the rail is the clinic itself, and the row under it is the person
+// signed in. Routes that do not compute plan usage still get the clinic name,
+// so the card never falls back to showing the doctor twice.
+function railClinic(scope) {
+  const biz = scope && scope.business;
+  if (!biz || !biz.name) return null;
+  return { name: biz.name };
+}
+
+module.exports = { resolveScope, query, link, switcher, tabs, nav, agentTabs, railClinic };

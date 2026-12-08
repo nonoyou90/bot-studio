@@ -364,6 +364,7 @@ router.get('/', (req, res) => {
     active: 'channels',
     nav: pages.nav(scope, 'channels'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     lang,
     body: `${flash(req)}
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}
@@ -445,8 +446,11 @@ router.post('/whatsapp/register-kapso', async (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const row = channels.get(db, scope.businessId, 'whatsapp');
+  // A clinic on Meta has no Kapso webhook to register, and should never be sent
+  // to Kapso's dashboard for it: the form is not on their screen, so a post that
+  // arrives anyway is answered in their own provider's terms.
   if (!row || String(row.provider || 'meta') !== 'kapso') {
-    return res.redirect(pages.link('/channels', scope, { err: 'التسجيل من هنا للقنوات اللي مزوّدها Kapso بس.' }));
+    return res.redirect(pages.link('/channels', scope, { err: 'هذي القناة مربوطة مع Meta مباشرة، فما فيه ويب هوك Kapso يتسجل هنا.' }));
   }
   const posted = String(req.body.public_base || '').trim();
   const base = posted || row.public_base || metaHooks.detectedBase(req);
@@ -466,14 +470,14 @@ router.post('/whatsapp/register-kapso', async (req, res) => {
       ok: 'سجلنا الويب هوك عند Kapso' + (result.id ? ' · ' + result.id : '') + ': ' + callback,
     }));
   }
-  // Kapso's own words, never a guess: HTTP status, their code, their message.
-  const why = [
-    result.http ? 'HTTP ' + result.http : '',
-    result.code != null ? 'خطأ ' + result.code : (result.codeText ? 'خطأ ' + result.codeText : ''),
-    result.error || '',
-  ].filter(Boolean).join(' · ');
+  // The raw answer stays in the recorded attempt above, for whoever debugs it.
+  // What the clinic owner reads is the one fact they can act on: did Kapso
+  // answer, or not. A timeout or a socket error is not a sentence to hand them.
+  const reason = result.http
+    ? 'Kapso رد بـ HTTP ' + result.http + (result.code != null ? ' · خطأ ' + result.code : (result.codeText ? ' · خطأ ' + result.codeText : ''))
+    : 'Kapso ما رد';
   return res.redirect(pages.link('/channels', scope, {
-    err: 'ما انسجل عند Kapso. ' + (why || 'ما رجع رد') + ' — تقدر تسجله يدوي من لوحة Kapso بالخطوات في نفس البطاقة.',
+    err: reason + '. الرابط لسه ما انسجل. تقدر تسجله يدوي من لوحة Kapso، والخطوات في نفس البطاقة.',
   }));
 });
 
@@ -747,6 +751,7 @@ router.get('/connect', (req, res) => {
     active: 'channels',
     nav: pages.nav(scope, 'channels'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     lang,
     body: `${flash(req)}${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}${pages.switcher(scope, '/channels')}${connectScreen(db, scope, req, lang)}`,
   }));

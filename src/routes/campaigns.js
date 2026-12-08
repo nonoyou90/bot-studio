@@ -141,6 +141,7 @@ router.get('/', (req, res) => {
     active: 'campaigns',
     nav: pages.nav(scope, 'campaigns'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/campaigns')}
     ${band([
@@ -218,6 +219,7 @@ router.get('/:id', (req, res) => {
     active: 'campaigns',
     nav: pages.nav(scope, 'campaigns'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/campaigns', scope))}">كل الحملات</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/campaigns')}

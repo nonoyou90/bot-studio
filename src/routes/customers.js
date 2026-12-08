@@ -54,6 +54,7 @@ router.get('/', (req, res) => {
     active: 'customers',
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
     roleLabel: T('فريق العيادة', 'Clinic team'),
     body: `${flash(req)}
     ${band([
@@ -96,6 +97,7 @@ router.get('/:id', (req, res) => {
       active: 'customers',
       nav: staff.staffNav(scope, 'customers'),
       userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
       roleLabel: T('فريق العيادة', 'Clinic team'),
       body: `<div class="notice notice-warn"><strong>${T('ما نقدر نفتح هذا الملف.', 'We cannot open this record.')}</strong>
         <p>${T('كل عيادة تشوف مرضى عيادتها بس.', 'Each clinic only sees its own patients.')}</p></div>
@@ -115,6 +117,7 @@ router.get('/:id', (req, res) => {
     active: 'customers',
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
     roleLabel: T('فريق العيادة', 'Clinic team'),
     actions: `<a class="btn btn-sm btn-ghost" href="/customers">${T('رجوع', 'Back')}</a>`,
     body: `${flash(req)}

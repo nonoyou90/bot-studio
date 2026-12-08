@@ -494,6 +494,7 @@ router.get('/', (req, res) => {
       nav: pages.nav(scope, 'bot'),
     tabs: pages.agentTabs(scope, 'bot').map((item) => Object.assign({}, item, { label: T(item.label) })),
       userName: scope.name,
+    railClinic: pages.railClinic(scope),
       body: `<div class="notice notice-warn"><strong>ما فيه عيادة بعد.</strong>
         <p>أضف عيادة من <a href="/admin/clinics/new">لوحة المالك</a> أول، وبعدها يشتغل محرر البوت.</p></div>`,
     }));
@@ -518,6 +519,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'bot'),
     tabs: pages.agentTabs(scope, 'bot').map((item) => Object.assign({}, item, { label: T(item.label) })),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}${pages.switcher(scope, '/bot')}${pages.tabs(scope, tab, tabItems(T))}${body}`,
   }));
 });

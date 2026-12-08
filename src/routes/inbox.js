@@ -335,6 +335,7 @@ router.get('/', (req, res) => {
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
     actions: `<form method="post" action="/inbox/logout-everywhere"><button class="btn btn-sm btn-ghost" type="submit">${e(L('اخرج من كل الأجهزة'))}</button></form>`,
     tabs: tabItems,
     body: `${flash(req)}
@@ -409,6 +410,7 @@ router.get('/c/:id', (req, res) => {
       active: 'inbox',
       nav: staff.staffNav(scope, 'inbox'),
       userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
       body: `<div class="notice notice-warn"><strong>ما نقدر نفتح هذي المحادثة.</strong>
         <p>إما إنها محذوفة، أو إنها لعيادة ثانية — كل عيادة تشوف محادثاتها بس.</p></div>
         <p><a class="btn" href="/inbox">رجوع للمحادثات</a></p>`,
@@ -520,6 +522,7 @@ router.get('/c/:id', (req, res) => {
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
+    railClinic: scope.business && scope.business.name ? { name: scope.business.name } : null,
     actions,
     body: `${flash(req)}
     ${convFlags}

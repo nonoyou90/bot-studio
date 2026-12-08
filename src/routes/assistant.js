@@ -50,6 +50,7 @@ function page(req, scope, extra) {
     active: 'assistant',
     nav: pages.nav(scope, 'assistant'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/assistant')}
     ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني بيرد «مش فاهم الطلب».</div>`}

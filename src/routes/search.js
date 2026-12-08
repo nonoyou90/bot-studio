@@ -140,6 +140,7 @@ function ownerSearch(db, req, res, scope) {
     active: 'search',
     nav: '',
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     roleLabel: T('مالك المنصة', 'Platform owner'),
     body,
   }));
@@ -269,6 +270,7 @@ router.get('/', (req, res) => {
     active: 'search',
     nav: pages.nav(scope, 'search'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body,
   }));
 });

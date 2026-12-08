@@ -200,6 +200,7 @@ router.get('/', (req, res) => {
     active: 'billing',
     nav: pages.nav(scope, 'billing'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/billing')}
     ${bannerFor(state, T)}

@@ -88,6 +88,7 @@ function planPage(scope, kind, planned, text, country) {
     nav: pages.nav(scope, 'patients'),
     tabs: pages.agentTabs(scope, 'patients'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${card({
       title: 'الخطة قبل الإضافة',
       desc: 'اقرأ السطور المرفوضة قبل ما تضغط الزر. ما بينضاف شي غير السطور اللي مكتوب عليها «ينضاف».',
@@ -121,6 +122,7 @@ router.get('/', (req, res) => {
       active: 'patients',
       nav: pages.nav(scope, 'patients'),
       userName: scope.name,
+    railClinic: pages.railClinic(scope),
       body: card({ title: 'ما عندك صلاحية', desc: 'الاستيراد للمالك بس.', body: '' }),
     }));
   }
@@ -131,6 +133,7 @@ router.get('/', (req, res) => {
     nav: pages.nav(scope, 'patients'),
     tabs: pages.agentTabs(scope, 'patients'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     body: `${flash(req)}
     ${pages.switcher(scope, '/import')}
     ${picker('patients', scope, importer.FIELDS.patients)}

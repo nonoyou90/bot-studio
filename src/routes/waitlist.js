@@ -104,6 +104,7 @@ router.get('/', (req, res) => {
     active: 'waitlist',
     nav: pages.nav(scope, 'waitlist'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     tabs: tabsFor(scope, 'waitlist'),
     body: `${flash(req)}
     ${pages.switcher(scope, '/waitlist')}

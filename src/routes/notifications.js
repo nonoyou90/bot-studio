@@ -282,6 +282,7 @@ router.get('/', (req, res) => {
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications/inbox', scope))}">${lang === 'en' ? 'The notification centre' : 'مركز الإشعارات'}</a>
       <form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">${lang === 'en' ? 'A test notification' : 'إشعار تجريبي'}</button></form>`,
     lang,
@@ -380,6 +381,7 @@ router.get('/inbox', (req, res) => {
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
     userName: scope.name,
+    railClinic: pages.railClinic(scope),
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications', scope))}">${lang === 'en' ? 'Notification settings' : 'إعدادات الإشعارات'}</a>`,
     lang,
     body: i18n.html(lang, `${flash(req)}${pages.switcher(scope, '/notifications')}
