@@ -264,6 +264,7 @@ app.use('/knowledge', require('./src/routes/knowledge'));
 app.use('/personas', require('./src/routes/personas'));
 app.use('/channels', require('./src/routes/channels'));
 app.use('/automations', require('./src/routes/automations'));
+app.use('/import', require('./src/routes/import'));
 app.use('/billing', require('./src/routes/billing'));
 app.use('/campaigns', require('./src/routes/campaigns'));
 app.use('/reports', require('./src/routes/reports'));
