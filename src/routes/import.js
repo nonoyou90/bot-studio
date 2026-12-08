@@ -9,6 +9,7 @@ const { e, shell, card, badge, field, textarea, table, flash } = require('../vie
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const importer = require('../lib/importer');
+const exporter = require('../lib/exporter');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -129,8 +130,27 @@ router.get('/', (req, res) => {
     body: `${flash(req)}
     ${pages.switcher(scope, '/import')}
     ${picker('patients', scope, importer.FIELDS.patients)}
-    ${picker('services', scope, importer.FIELDS.services)}`,
+    ${picker('services', scope, importer.FIELDS.services)}
+    ${card({
+      title: 'تصدير كل بيانات العيادة',
+      desc: 'ملف واحد يفتح في Excel فيه المرضى والحجوزات والخدمات والأطباء وسجل الأتمتة، وأول سطر فيه بيقول إيه الملف ده واتاخد امتى.',
+      body: `<a class="btn btn-sm" href="${e(pages.link('/import/export.csv', scope))}">نزّل الملف</a>`,
+    })}`,
   }));
+});
+
+router.get('/export.csv', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  if (!ownerOnly(scope)) return res.redirect(pages.link('/import', scope, { err: 'التصدير للمالك بس.' }));
+  const clinic = db.prepare('SELECT name, serial FROM businesses WHERE id = ?').get(scope.businessId);
+  const date = new Date().toISOString().slice(0, 10);
+  const csv = exporter.all(db, scope.businessId, { clinic: clinic.name, date });
+  // The BOM is what makes Excel read the Arabic as Arabic.
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="bot-studio-${clinic.serial}-${date}.csv"`);
+  res.send('\ufeff' + csv);
 });
 
 router.post('/preview', (req, res) => {
