@@ -3,7 +3,8 @@ const crm = require('./crm');
 const notifications = require('./notifications');
 const mailEvents = require('./mail/events');
 const calendar = require('./calendar');
-const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr } = require('./time');
+const crypto = require('crypto');
+const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr, addDays } = require('./time');
 const manage = require('./manage');
 
 function getBusiness(db, businessId) {
@@ -954,6 +955,59 @@ function rescheduleBooking(db, opts) {
   return { ok: true, booking: moved, previous: row };
 }
 
+// A repeating appointment: the same slot every N days for a set number of visits
+// (a cleaning every two weeks, an ortho follow-up every month). Each visit is a
+// real booking created through the same door as a single one, so the hours, the
+// overlaps and the night hold still apply. A date the clinic cannot take is
+// reported back instead of being dropped quietly.
+function createSeries(db, opts) {
+  const o = opts || {};
+  const count = Math.max(1, Math.min(24, Number(o.count) || 1));
+  const everyDays = Math.max(1, Math.min(120, Number(o.everyDays) || 7));
+  const base = String(o.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return { ok: false, error: 'bad_date' };
+  const seriesId = 'sr_' + crypto.randomBytes(6).toString('hex');
+  const created = [];
+  const skipped = [];
+  for (let i = 0; i < count; i++) {
+    const date = addDays(base, i * everyDays);
+    const out = createBooking(db, {
+      businessId: o.businessId, doctorId: o.doctorId, serviceId: o.serviceId,
+      patientName: o.patientName, patientPhone: o.patientPhone, patientEmail: o.patientEmail || null,
+      date, time: o.time, source: o.source || 'chat', notes: o.notes || null,
+      nowOverride: o.nowOverride, hold: o.hold,
+    });
+    if (out.ok) {
+      db.prepare('UPDATE bookings SET series_id = ? WHERE id = ?').run(seriesId, out.booking.id);
+      created.push(db.prepare('SELECT * FROM bookings WHERE id = ?').get(out.booking.id));
+    } else {
+      skipped.push({ date, time: o.time, error: out.error });
+    }
+  }
+  return { ok: created.length > 0, seriesId, created, skipped };
+}
+
+function seriesOf(db, businessId, seriesId) {
+  return db.prepare(
+    'SELECT * FROM bookings WHERE business_id = ? AND series_id = ? ORDER BY start_at'
+  ).all(businessId, String(seriesId || ''));
+}
+
+// Cancelling a series goes through the same cancel as one booking, one visit at a
+// time, so every freed slot is offered to the waitlist and every visit keeps its
+// own record of who cancelled it and why.
+function cancelSeries(db, businessId, seriesId, options) {
+  const rows = seriesOf(db, businessId, seriesId).filter((row) => ['confirmed', 'pending'].includes(row.status));
+  const done = [];
+  for (const row of rows) {
+    const out = cancelBooking(db, row.id, businessId, Object.assign({
+      by: 'الاستقبال', reason: 'إلغاء سلسلة مواعيد',
+    }, options || {}));
+    if (out.ok) done.push(row.id);
+  }
+  return { ok: done.length > 0, cancelled: done, count: done.length };
+}
+
 function cancelBooking(db, bookingId, businessId, options) {
   const opts = options || {};
   const row = db.prepare('SELECT * FROM bookings WHERE id = ? AND business_id = ?').get(bookingId, businessId);
@@ -1009,6 +1063,7 @@ function cancelBooking(db, bookingId, businessId, options) {
 
 module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
+  createSeries, seriesOf, cancelSeries,
   clinicWindow, hoursOutsideClinic,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,

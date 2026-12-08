@@ -853,6 +853,9 @@ function migrate(db) {
   // Minutes before the appointment after which the patient's own link stops
   // changing it. Empty or zero means the link keeps working until the start.
   add('businesses', 'change_cutoff_minutes', 'change_cutoff_minutes INTEGER');
+  // A repeating appointment keeps the id of the series it came from, so the desk
+  // can cancel or move the whole series instead of six separate bookings.
+  add('bookings', 'series_id', 'series_id TEXT');
   // A hold nobody confirms must not block a slot forever. 0 means "leave it",
   // and the clinic chooses; nothing here releases a booking on its own until
   // the number is set.
