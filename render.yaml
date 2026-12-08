@@ -21,9 +21,10 @@ services:
         value: "22"
       - key: SESSION_SECRET
         generateValue: true
-      # Set in the Render dashboard, never in the repository.
+      # Public on purpose: this is the demo console password, on a seeded fake
+      # clinic. It is not any of the owner's own credentials.
       - key: ADMIN_PASSWORD
-        sync: false
+        value: DemoConsole2026
       # The service's own https URL, so webhook URLs and links are absolute.
       - key: PUBLIC_BASE
         sync: false

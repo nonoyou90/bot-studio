@@ -10,6 +10,12 @@ This file, the code, and the rest of `docs/` are English, so anyone opening the 
 
 ![The public site](docs/screenshots/site-home.png)
 
+> **Public demo — not live yet.** The deployment is ready (`render.yaml`, `docs/DEMO.md`) and waiting on
+> a hosting account. When it is up, the four links land here: public site, console, clinic dashboard and
+> bot, with the demo credentials. Two things about it in advance: it runs on **sample data for a
+> fictional clinic**, and the console password is public on purpose, so anything a visitor changes is
+> wiped when the service restarts and re-seeds.
+
 ---
 
 ## Contents
