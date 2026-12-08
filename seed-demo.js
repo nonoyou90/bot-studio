@@ -75,10 +75,18 @@ const doctors = [
   db.prepare('INSERT INTO doctors (business_id, name) VALUES (?, ?)').run(biz, 'د. خالد الشمري').lastInsertRowid,
 ];
 const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-for (const doctorId of doctors) {
-  // Around the clock on purpose: a demo he opens at 23:00 must not land on
-  // the after-closing card with zeros in it.
-  for (let weekday = 0; weekday < 7; weekday += 1) hours.run(doctorId, weekday, '00:00', '23:59');
+// The hours a clinic would actually give two doctors: shifts inside the clinic's
+// opening hours, a short Saturday, and no Friday for anyone.
+const SHIFTS = [
+  { doctor: doctors[0], weekdays: [0, 1, 2, 3], start: '09:00', end: '19:00' },
+  { doctor: doctors[0], weekdays: [4], start: '09:00', end: '18:00' },
+  { doctor: doctors[0], weekdays: [6], start: '10:00', end: '14:00' },
+  { doctor: doctors[1], weekdays: [0, 1, 2, 3], start: '10:00', end: '21:00' },
+  { doctor: doctors[1], weekdays: [4], start: '10:00', end: '18:00' },
+  { doctor: doctors[1], weekdays: [6], start: '14:00', end: '18:00' },
+];
+for (const shift of SHIFTS) {
+  for (const weekday of shift.weekdays) hours.run(shift.doctor, weekday, shift.start, shift.end);
 }
 
 const services = {};

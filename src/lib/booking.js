@@ -41,6 +41,47 @@ function bookingsOn(db, doctorId, date) {
   ).all(doctorId, date + ' %');
 }
 
+// What the clinic's own hours allow on a date. null means shut: a closed day,
+// a holiday, or hours that leave no room. A clinic that never saved hours has no
+// bound to apply, so the doctor's hours stand alone.
+function clinicWindow(db, businessId, date) {
+  const row = db.prepare(
+    'SELECT is_open, start_time, end_time FROM business_hours WHERE business_id = ? AND weekday = ?'
+  ).get(businessId, weekdayOf(date));
+  const any = db.prepare('SELECT 1 x FROM business_hours WHERE business_id = ? LIMIT 1').get(businessId);
+  if (!row) return any ? null : { open: 0, close: 24 * 60 };
+  if (!Number(row.is_open)) return null;
+  const open = toMinutes(row.start_time);
+  const close = toMinutes(row.end_time);
+  if (open == null || close == null || close <= open) return null;
+  return { open, close };
+}
+
+// The guard the screens cannot break: a doctor's hours have to sit inside the
+// clinic's hours. Anything else offers appointments when the door is locked.
+function hoursOutsideClinic(db, businessId) {
+  const out = [];
+  const biz = db.prepare('SELECT * FROM business_hours WHERE business_id = ?').all(businessId);
+  if (!biz.length) return out;
+  const byDay = {};
+  for (const row of biz) byDay[row.weekday] = row;
+  const rows = db.prepare(
+    `SELECT h.*, d.name AS doctor_name FROM doctor_hours h
+       JOIN doctors d ON d.id = h.doctor_id
+      WHERE d.business_id = ? ORDER BY h.doctor_id, h.weekday`
+  ).all(businessId);
+  for (const row of rows) {
+    const day = byDay[row.weekday];
+    const open = toMinutes(row.start_time);
+    const close = toMinutes(row.end_time);
+    if (!day || !Number(day.is_open) || open == null || close == null
+      || open < toMinutes(day.start_time) || close > toMinutes(day.end_time)) {
+      out.push(row);
+    }
+  }
+  return out;
+}
+
 // Free slots for one doctor on one date. Times are clinic-local 'HH:MM'.
 function getSlots(db, { businessId, doctorId, date, durationMinutes, nowOverride }) {
   const biz = getBusiness(db, businessId);
@@ -56,6 +97,12 @@ function getSlots(db, { businessId, doctorId, date, durationMinutes, nowOverride
   if (isDayOff(db, businessId, doctorId, date)) return [];
 
   const duration = Math.max(5, Number(durationMinutes) || 30);
+
+  // The clinic's own hours are the outer bound. A doctor's hours say when that
+  // doctor sits, never when the clinic is open: a slot outside the clinic's
+  // hours is a patient sent to a locked door.
+  const clinic = clinicWindow(db, businessId, date);
+  if (clinic === null) return [];
   const hours = db.prepare(
     'SELECT start_time, end_time FROM doctor_hours WHERE doctor_id = ? AND weekday = ? ORDER BY start_time'
   ).all(doctorId, weekdayOf(date));
@@ -67,9 +114,11 @@ function getSlots(db, { businessId, doctorId, date, durationMinutes, nowOverride
 
   const slots = [];
   for (const range of hours) {
-    const open = toMinutes(range.start_time);
-    const close = toMinutes(range.end_time);
-    if (open == null || close == null) continue;
+    const doctorOpen = toMinutes(range.start_time);
+    const doctorClose = toMinutes(range.end_time);
+    if (doctorOpen == null || doctorClose == null) continue;
+    const open = Math.max(doctorOpen, clinic.open);
+    const close = Math.min(doctorClose, clinic.close);
     for (let m = open; m + duration <= close; m += duration) {
       if (date === now.date && m <= now.minutes) continue;
       const overlaps = busy.some((b) => m < b.end && m + duration > b.start);
@@ -918,6 +967,7 @@ function cancelBooking(db, bookingId, businessId, options) {
 
 module.exports = {
   getBusiness, getSlots, nextOpenDays, createBooking, cancelBooking, rescheduleBooking,
+  clinicWindow, hoursOutsideClinic,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
   holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, noticeDelayMin, findConflicts, conflictSummary, ackConflict, logEvent, eventsFor, pairSnapshot, slotBlockedReason, affectedBookings, warnAffectedBookings,

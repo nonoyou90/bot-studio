@@ -215,13 +215,16 @@ function seed(db) {
     else bizHours.run(bizId, wd, 1, '09:00', '21:00');
   }
   const docHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-  // A demo clinic is open around the clock on purpose: a prospect who tries it
-  // at eleven at night must get a real booking, not a hold that waits for a
-  // morning shift that never comes in a demo.
-  for (const doctorId of doctorIds) {
-    for (let wd = 0; wd < 7; wd++) {
-      docHours.run(doctorId, wd, '00:00', '23:59');
-    }
+  // Real shifts inside the clinic's hours. A doctor is never at the clinic
+  // before it opens or after it closes, demo or not.
+  const shifts = [
+    { doctor: doctorIds[0], weekdays: [0, 1, 2, 3, 4], start: '09:00', end: '19:00' },
+    { doctor: doctorIds[0], weekdays: [6], start: '10:00', end: '14:00' },
+    { doctor: doctorIds[1], weekdays: [0, 1, 2, 3, 4], start: '10:00', end: '18:00' },
+    { doctor: doctorIds[1], weekdays: [6], start: '14:00', end: '18:00' },
+  ];
+  for (const shift of shifts) {
+    for (const wd of shift.weekdays) docHours.run(shift.doctor, wd, shift.start, shift.end);
   }
 
   db.prepare('INSERT INTO staff_contacts (business_id, name, phone, role) VALUES (?, ?, ?, ?)')

@@ -37,12 +37,24 @@ test('one clinic, reachable with the serial and phone the runbook names', () => 
 test('two doctors with hours and four services with prices', () => {
   const doctors = db.prepare('SELECT id FROM doctors').all();
   assert.equal(doctors.length, 2);
+  const clinic = {};
+  for (const row of db.prepare('SELECT weekday, is_open, start_time, end_time FROM business_hours').all()) clinic[row.weekday] = row;
   for (const doctor of doctors) {
-    const hours = db.prepare('SELECT start_time, end_time FROM doctor_hours WHERE doctor_id = ?').all(doctor.id);
-    assert.equal(hours.length, 7);
-    // Around the clock, so the dashboard never opens onto the after-closing card.
-    assert.ok(hours.every((h) => h.start_time === '00:00' && h.end_time === '23:59'));
+    const hours = db.prepare('SELECT weekday, start_time, end_time FROM doctor_hours WHERE doctor_id = ? ORDER BY weekday').all(doctor.id);
+    // A doctor works shifts, not the whole day, and never on the clinic's day off.
+    assert.equal(hours.length, 6, 'أربعة أيام كاملة + خميس أقصر + السبت');
+    assert.ok(hours.every((h) => h.start_time !== '00:00' && h.end_time !== '23:59'));
+    assert.ok(!hours.some((h) => h.weekday === 5), 'الجمعة ما فيها دوام');
+    for (const h of hours) {
+      const day = clinic[h.weekday];
+      assert.ok(day && Number(day.is_open), 'دوام في يوم مقفل');
+      assert.ok(h.start_time >= day.start_time && h.end_time <= day.end_time,
+        'دوام ' + h.start_time + '-' + h.end_time + ' برّا دوام العيادة ' + day.start_time + '-' + day.end_time);
+    }
   }
+  const booking = require('../src/lib/booking');
+  const biz = db.prepare('SELECT id FROM businesses LIMIT 1').get();
+  assert.deepStrictEqual(booking.hoursOutsideClinic(db, biz.id), []);
   const services = db.prepare('SELECT name, price, duration_minutes FROM services ORDER BY price').all();
   assert.equal(services.length, 4);
   assert.ok(services.every((s) => s.price > 0 && s.duration_minutes > 0));
