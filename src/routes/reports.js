@@ -85,7 +85,8 @@ function serviceChart(items) {
 function reportTabs(scope, range, active) {
   const url = (tab) => pages.link('/reports', scope, { from: range.from, to: range.to, tab });
   return [
-    { label: 'التقارير', href: url(''), active: active === 'reports' },
+    { label: 'الأرقام', href: url(''), active: active === 'reports' },
+    { label: 'المحادثات', href: url('chats'), active: active === 'chats' },
     { label: 'القرارات', href: url('decisions'), active: active === 'decisions' },
   ];
 }
@@ -401,10 +402,11 @@ router.get('/', (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   const range = rangeOf(req);
+  const tab = String(req.query.tab || '');
 
   // Owner level: every clinic, busiest first.
   if (scope.isAdmin && !req.query.clinic) {
-    if (String(req.query.tab) === 'decisions') return sendOwnerDecisions(req, res, db, scope, range);
+    if (tab === 'decisions') return sendOwnerDecisions(req, res, db, scope, range);
     const rows = reports.allClinics(db, range.from, range.to);
     // Across every clinic: the totals the table below is made of, and the
     // clinics that carry the most of them. Both are summed from the same rows,
@@ -461,7 +463,7 @@ router.get('/', (req, res) => {
   }
 
   if (!scope.businessId) return res.redirect('/admin');
-  if (String(req.query.tab) === 'decisions') return sendDecisions(req, res, db, scope, range);
+  if (tab === 'decisions') return sendDecisions(req, res, db, scope, range);
   const report = reports.collect(db, scope.businessId, range.from, range.to);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
 
@@ -570,15 +572,15 @@ router.get('/', (req, res) => {
     subtitle: biz ? biz.name : '',
     active: 'reports',
     nav: pages.nav(scope, 'reports'),
-    tabs: reportTabs(scope, range, 'reports'),
+    tabs: reportTabs(scope, range, tab === 'chats' ? 'chats' : 'reports'),
     userName: scope.name,
     live: { from: range.from, to: range.to },
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
     ${rangeForm(scope, range)}
     ${thinNote}
-    ${numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range)}
-    ${oneLook}
+    ${tab === 'chats'
+      ? `${oneLook}
     ${cols(
       `${daysCard}
       ${hoursPanel}
@@ -586,6 +588,7 @@ router.get('/', (req, res) => {
       `${servicesCard}
       ${running}`
     )}`
+      : numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range)}`
 ,
   }));
 });

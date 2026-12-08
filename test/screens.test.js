@@ -102,7 +102,9 @@ test('one number, one value, on every screen', async (t) => {
   const range = 'from=' + day + '&to=' + day;
 
   const dashboard = await get('/dashboard');
-  const reports = await get('/reports?' + range);
+  // The conversations figures live on the المحادثات tab; the numbers board is
+  // the default tab and counts bookings, not conversations.
+  const reports = await get('/reports?tab=chats&' + range);
   const decisions = await get('/reports?tab=decisions&' + range);
   const live = await get('/api/metrics?' + range);
   assert.equal(dashboard.status, 200);

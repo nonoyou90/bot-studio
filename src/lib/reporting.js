@@ -19,7 +19,7 @@ const NOTES = {
   bookings: 'كل حجز موعده في الفترة، إلا الملغاة والمعلّقة اللي ما اتأكدتش. الحجز اللي ما حضرش بيتحسب هنا كمان.',
   noShow: 'اللي اتعلّم «لم يحضر» وموعده في الفترة. النسبة من عدد الحجوزات فوق، مش من كل الحجوزات.',
   canceled: 'الحجوزات اللي اتلغت وموعدها كان في الفترة. النسبة من (الحجوزات + الملغاة)، عشان الإلغاء ما يقللش نفسه.',
-  newPatients: 'أول حجز لكل رقم جوال عند العيادة، لو أول حجز اتعمل في الفترة. اللي حجز قبل كده ما بيتحسب جديد.',
+  newPatients: 'مريض جديد = أول موعد ليه عند العيادة، وموعده في الفترة. اللي له موعد أقدم من كده ما بيتحسبش جديد، واللي أول موعد ليه اتلغى ما بيتحسبش كمان.',
   hours: 'عدد الحجوزات حسب ساعة بداية الموعد، بتوقيت العيادة.',
   weekdays: 'عدد الحجوزات حسب يوم الموعد، بتوقيت العيادة.',
   services: 'مرتبة بعدد الحجوزات. الإيراد = سعر الخدمة × الحجوزات اللي تمت (مؤكدة أو مكتملة)، بدون الملغاة واللي ما حضروش.',
@@ -60,19 +60,20 @@ function board(db, businessId, from, to, timezone) {
   const canceled = rows.filter((row) => metrics.isCanceled(row.status));
   const noShows = counted.filter((row) => metrics.isNoShow(row.status));
 
-  // A patient is new when the first booking this clinic ever took from that
-  // number was made inside the window.
-  const firstByPhone = new Map();
-  for (const row of db.prepare('SELECT patient_phone, created_at FROM bookings WHERE business_id = ? ORDER BY created_at').all(businessId)) {
+  // A patient is new when the booking counted here is the earliest visit this
+  // clinic has ever had from that number. Counting inside the counted bookings
+  // keeps the figure honest: it can never be larger than the number of bookings
+  // above it, and a patient whose first visit was a cancellation or a hold is
+  // not "new" on the strength of a visit that never happened.
+  const earliest = new Map();
+  for (const row of db.prepare(
+    'SELECT id, patient_phone, start_at FROM bookings WHERE business_id = ? ORDER BY start_at, id'
+  ).all(businessId)) {
     const key = String(row.patient_phone || '');
-    if (!key || firstByPhone.has(key)) continue;
-    firstByPhone.set(key, row.created_at);
+    if (!key || earliest.has(key)) continue;
+    earliest.set(key, row.id);
   }
-  let newPatients = 0;
-  for (const made of firstByPhone.values()) {
-    const day = metrics.dayOf(made, tz);
-    if (day && day >= from && day <= to) newPatients += 1;
-  }
+  const newPatients = counted.filter((row) => earliest.get(String(row.patient_phone || '')) === row.id).length;
 
   const hours = new Array(24).fill(0);
   const weekdays = DAY_LABEL.map((label, index) => ({ key: index, label, count: 0 }));

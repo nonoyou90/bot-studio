@@ -74,13 +74,15 @@ test('الملغي مش «لم يحضر»، واللي ما حضرش لسه حج
   assert.equal(out.kpi.bookings, 4, 'and the no-show is still inside the booking count');
 });
 
-test('المرضى الجدد: أول حجز اتعمل في الفترة بس', () => {
+test('المرضى الجدد: أول موعد ليهم، ومش أكتر من الحجوزات', () => {
   const { db, biz } = seed();
   const out = reporting.board(db, biz.id, FROM, TO, TZ);
-  // Every number except 966500000001 made its first booking in December. The
-  // count follows when the booking was made, not when the visit is, so
-  // 966500000006 counts even though its visit falls in January.
-  assert.equal(out.kpi.newPatients, 6);
+  // 002, 003 and 007 are first visits for their numbers. 001 had a November
+  // visit so he is not new; 004's first visit was cancelled and 005's is still
+  // a hold, so neither counts; 006's visit is in January, outside the window.
+  assert.equal(out.kpi.newPatients, 3);
+  assert.ok(out.kpi.newPatients <= out.kpi.bookings,
+    'a new patient is one of the bookings counted above: ' + out.kpi.newPatients + ' of ' + out.kpi.bookings);
 });
 
 test('أكثر الساعات والأيام: من وقت الموعد نفسه', () => {
