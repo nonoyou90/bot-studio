@@ -311,7 +311,7 @@ function diagCard(db, scope, row, lang) {
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/test-send', scope))}" class="diag-form">
       <div class="form-grid compact">
-        ${field(T('رقم المستقبل (مع رمز الدولة)', 'The recipient number (with country code)'), `<input class="input input-ltr" dir="ltr" name="to" value="${e((sent && sent.recipient) || '')}" placeholder="201036701884">`)}
+        ${field(T('رقم المستقبل (مع رمز الدولة)', 'The recipient number (with country code)'), `<input class="input input-ltr" dir="ltr" name="to" value="${e((sent && sent.recipient) || '')}" placeholder="966501234567">`)}
         ${field(T('نص الرسالة', 'The message text'), input('text', T('رسالة تجريبية من منصة العيادة', 'A test message from the clinic platform')))}
       </div>
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('أرسل رسالة تجريبية', 'Send a test message')}</button></div>
