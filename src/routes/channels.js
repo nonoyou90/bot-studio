@@ -21,6 +21,10 @@ router.use(staff.requireStaff);
 
 function statusBadge(row) {
   if (row.kind === 'web') return badge('مربوطة', 'ok');
+  // The two Meta social channels are written but cannot be connected without the
+  // clinic's own Meta account, and the screen says exactly that instead of
+  // pretending they are one click away.
+  if (row.kind === 'instagram' || row.kind === 'messenger') return badge('محتاج ربط حساب ميتا', 'gold');
   if (!row.live) return badge('قريبًا', 'muted');
   if (row.connected) return badge('مربوطة', 'ok');
   if (row.hasToken && row.phone_number_id) return badge('محفوظة، ما اتأكدنا', 'gold');
@@ -331,7 +335,7 @@ router.get('/', (req, res) => {
     title: 'شات الموقع',
     desc: 'سطر واحد في موقع العيادة، والمحادثة تفتح بنفس البوت',
     body: slug
-      ? `<textarea class="in" dir="ltr" rows="3" readonly onclick="this.select()">${e(snippet)}</textarea>
+      ? `<textarea class="in" dir="ltr" rows="4" style="font-size:12px" readonly onclick="this.select()">${e(snippet)}</textarea>
          <p class="muted tiny" style="margin:8px 0 0">الصفحة نفسها: <span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> — اللينك يشتغل لما يكون فيه عنوان عام مضبوط.</p>`
       : '<p class="muted tiny" style="margin:0">ما فيه عنوان للعيادة بعد.</p>',
   });

@@ -28,7 +28,15 @@ const KINDS = [
     icon: 'chat',
     live: false,
     builtin: false,
-    note: 'نفس القناة تحتاج حساب Meta معتمد. جاهزة في السجل، والربط في مرحلة جاية.',
+    note: 'الواجهة جاهزة، والربط يحتاج حساب Instagram احترافي مربوط بتطبيق Meta بتاع العيادة.',
+  },
+  {
+    key: 'messenger',
+    label: 'ماسنجر',
+    icon: 'chat',
+    live: false,
+    builtin: false,
+    note: 'الواجهة جاهزة، والربط يحتاج صفحة فيسبوك بتطبيق Meta بتاع العيادة وصلاحية pages_messaging.',
   },
   {
     key: 'snapchat',

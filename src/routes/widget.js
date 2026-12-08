@@ -80,7 +80,7 @@ function page(db, biz) {
     <div><b>${e(name)}</b><span>${e(biz.city || '')}</span></div></div>
   <div class="log" id="log"></div>
   <form id="f"><input id="q" placeholder="اكتب سؤالك…" autocomplete="off" maxlength="500"><button type="submit">إرسال</button></form>
-  <div class="foot">المحادثة محفوظة عند ${e(name)} للرد على استفسارك.</div>
+  <div class="foot">المحادثة محفوظة عند ${e(name)} لأغراض الاستفسار والمتابعة.</div>
 </div>
 <script>
 (function () {
