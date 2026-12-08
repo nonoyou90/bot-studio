@@ -889,6 +889,11 @@ function migrate(db) {
   // A staff member's own picture. No upload screen yet: the column is what
   // the avatar resolver reads first, and it stays empty until one exists.
   add('staff_contacts', 'photo', 'photo TEXT');
+  // A clinic signs in with its serial and a password its owner set. The phone
+  // number is not a key: it is printed on every advert and it identifies a
+  // person to call, not a person allowed in.
+  add('staff_contacts', 'password_hash', 'password_hash TEXT');
+  add('staff_contacts', 'password_set_at', 'password_set_at TEXT');
   // Recorded gender, read by the avatar set so a woman never lands on a
   // bearded face. Null means unknown, and unknown means no filtering.
   add('customers', 'gender', 'gender TEXT');
