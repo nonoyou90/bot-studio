@@ -286,7 +286,8 @@ function langSwitch(lang) {
     </form>`;
 }
 
-function authShell({ title, subtitle, body, aside }) {
+function authShell({ title, subtitle, body, aside, lang }) {
+  const language = i18n.LANGS.indexOf(lang) !== -1 ? lang : 'ar';
   const a = aside || {};
   const health = a.health || null;
   const series = health && Array.isArray(health.series) ? health.series : [];
@@ -298,7 +299,7 @@ function authShell({ title, subtitle, body, aside }) {
     <div class="auth-side-top">
       <a class="auth-side-brand" href="/">
         <span class="rail-mark">BS</span>
-        <span class="rail-brand-text"><strong>Bot Studio</strong><small style="color:#9DBEC3">منصة بوت الواتساب</small></span>
+        <span class="rail-brand-text"><strong>Bot Studio</strong><small style="color:#9DBEC3">${language === 'en' ? 'The WhatsApp bot platform' : 'منصة بوت الواتساب'}</small></span>
       </a>
       <span>${e(a.version || 'لوحة الإدارة')}</span>
     </div>
@@ -315,7 +316,7 @@ function authShell({ title, subtitle, body, aside }) {
     </div>
   </aside>` : '';
   return `<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="${language}" dir="${i18n.dirOf(language)}" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
