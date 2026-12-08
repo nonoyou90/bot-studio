@@ -642,7 +642,13 @@ html[data-rail="collapsed"] .app { --rail: var(--rail-w-collapsed); }
   border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink);
   font-size: var(--fs-sm); font-weight: 700; line-height: 1; padding-block-start: 1px;
 }
-.rail-clinic-text { min-inline-size: 0; display: flex; flex-direction: column; line-height: 1.3; }
+/* A long clinic name must not widen the footer card past the rail: the card
+   takes the rail's width and the name gets an ellipsis, instead of the card
+   sliding out of the rail on the reading-start side. */
+.rail-foot { min-inline-size: 0; }
+.rail-clinic { max-inline-size: 100%; min-inline-size: 0; }
+.rail-clinic-text { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.rail-who { min-inline-size: 0; }
 .rail-clinic-text strong { font-size: var(--fs-sm); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-clinic-text small { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-usage { padding: 0 2px; }
