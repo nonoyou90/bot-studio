@@ -8,7 +8,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, flash, badge, readings, whenAr, dateAr, timeAr } = require('../views/layout');
+const { e, shell, card, flash, badge, readings, whenAr, dateAr, timeAr, field } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
@@ -221,7 +221,7 @@ function shellFor(req, scope, opts) {
     userName: scope && scope.isAdmin ? 'مالك المنصة' : (scope && scope.name) || '',
     roleLabel: scope && scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',
     owner: Boolean(scope && scope.isAdmin),
-    actions: opts.actions,
+    actions: (opts.actions || '') + `<a class="btn btn-sm" href="/bookings/new">+ حجز جديد</a>`,
     body: flash(req) + opts.body,
   });
 }
@@ -632,6 +632,110 @@ router.post('/series/:seriesId/cancel', (req, res) => {
     ? 'اتلغت ' + out.count + ' زيارة من السلسلة.'
     : 'ما فيه زيارات قابلة للإلغاء في السلسلة دي.';
   res.redirect(back + sep + (out.count ? 'ok=' : 'err=') + encodeURIComponent(message));
+});
+
+/* ------------------------------------------ a booking taken at the desk -- */
+
+// The receptionist's own booking: the patient is on the phone or standing at
+// the desk, so a person is making the promise and the booking is confirmed, not
+// the hold the bot creates after hours. The times offered come from the same
+// slot table the bot reads, so the two can never disagree about what is free.
+
+const NEW_FAIL = {
+  service_not_found: 'الخدمة ما عادتش متاحة. اختر خدمة تانية.',
+  doctor_not_found: 'الطبيب ما عادش متاح. اختر طبيب تاني.',
+  slot_unavailable: 'الوقت ده اتحجز أو خرج من الدوام. اعرض المواعيد من تاني.',
+};
+
+router.get('/new', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const biz = platform.getBusiness(db, scope.businessId);
+  const today = nowParts(biz.timezone || 'Asia/Riyadh').date;
+  const services = db.prepare('SELECT id, name, price, duration_minutes FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id').all(scope.businessId);
+  const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? AND active = 1 ORDER BY name').all(scope.businessId);
+  const serviceId = Number(req.query.service_id) || (services[0] ? services[0].id : 0);
+  const doctorId = Number(req.query.doctor_id) || (doctors[0] ? doctors[0].id : 0);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : today;
+  const service = services.find((row) => row.id === serviceId);
+  const shown = req.query.shown === '1';
+  const slots = shown && service && doctorId
+    ? booking.getSlots(db, { businessId: scope.businessId, doctorId, date, durationMinutes: service.duration_minutes })
+    : [];
+
+  const slotBlock = !shown
+    ? '<p class="muted">اكتب اسم المريض وجواله، اختر الخدمة والطبيب واليوم، واضغط «اعرض المواعيد المتاحة».</p>'
+    : slots.length
+      ? `<div class="slotgrid">${slots.map((slot) => `<button class="btn btn-sm" type="submit" name="time" value="${e(slot.time)}">${e(formatTimeAr(slot.time))}</button>`).join('')}</div>
+         <p class="muted tiny">اضغط الوقت اللي المريض اختاره، والحجز يتثبت على طول.</p>`
+      : '<p class="chip warn" style="display:inline-block">ما فيه مواعيد متاحة في اليوم ده لهذا الطبيب. جرّب يوم تاني أو طبيب تاني.</p>';
+
+  res.send(shellFor(req, scope, {
+    title: 'حجز جديد',
+    subtitle: 'حجز من الاستقبال: المريض على التليفون أو عند المكتب',
+    body: `${card({
+      title: 'بيانات الحجز',
+      desc: 'المواعيد المتاحة بتتقرأ من دوام الطبيب وحجوزاته الحقيقية.',
+      body: `<form class="form" method="post" action="/bookings/new">
+        <input type="hidden" name="shown" value="1">
+        <div class="form-grid">
+          ${field('اسم المريض', `<input class="input" name="patient_name" required maxlength="120" value="${e(req.query.patient_name || '')}" placeholder="سعد الحربي">`)}
+          ${field('جوال المريض', `<input class="input input-ltr" name="patient_phone" required maxlength="20" inputmode="tel" dir="ltr" value="${e(req.query.patient_phone || '')}" placeholder="+966 55 612 3480">`)}
+          ${field('الخدمة', `<select class="input" name="service_id">${services.map((row) => `<option value="${row.id}"${row.id === serviceId ? ' selected' : ''}>${e(row.name)}${row.price ? ' · ' + e(String(row.price)) + ' ر.س' : ''}</option>`).join('')}</select>`)}
+          ${field('الطبيب', `<select class="input" name="doctor_id">${doctors.map((row) => `<option value="${row.id}"${row.id === doctorId ? ' selected' : ''}>${e(row.name)}</option>`).join('')}</select>`)}
+          ${field('اليوم', dateAr('date', date))}
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn-ghost" type="submit" formmethod="get" formaction="/bookings/new">اعرض المواعيد المتاحة</button>
+        </div>
+        <div style="margin-top:14px">${slotBlock}</div>
+      </form>`,
+    })}`,
+  }));
+});
+
+router.post('/new', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const body = req.body || {};
+  const patientName = String(body.patient_name || '').trim();
+  const patientPhone = String(body.patient_phone || '').trim();
+  const time = String(body.time || '').trim();
+  const date = String(body.date || '').trim();
+  const serviceId = Number(body.service_id);
+  const doctorId = Number(body.doctor_id);
+  const back = '/bookings/new?' + new URLSearchParams({
+    service_id: String(serviceId || ''),
+    doctor_id: String(doctorId || ''),
+    date,
+    patient_name: patientName,
+    patient_phone: patientPhone,
+    shown: '1',
+  }).toString();
+  const fail = (message) => res.redirect(back + '&err=' + encodeURIComponent(message));
+
+  if (!patientName) return fail('اسم المريض مطلوب.');
+  if (patientPhone.replace(/\D/g, '').length < 9) return fail('جوال المريض ناقص.');
+  if (!serviceId || !doctorId) return fail('اختر الخدمة والطبيب.');
+  if (!time) return fail('اختر وقت من المواعيد المتاحة.');
+
+  const out = booking.createBooking(db, {
+    businessId: scope.businessId,
+    doctorId,
+    serviceId,
+    patientName,
+    patientPhone,
+    date,
+    time,
+    source: 'staff',
+    actorName: req.session.staffName || 'الاستقبال',
+  });
+  if (!out.ok) return fail(NEW_FAIL[out.error] || 'ما اتحجزش. جرّب وقت تاني.');
+  return res.redirect('/bookings?ok=' + encodeURIComponent('اتحجز ' + patientName + ' · ' + formatDateAr(date) + ' ' + formatTimeAr(time) + ' · رقم الحجز ' + out.booking.id));
 });
 
 router.get('/:id', (req, res) => {

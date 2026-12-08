@@ -18,3 +18,6 @@
 @import url("/assets/css/screens.css");
 @import url("/assets/css/motion.css");
 @import url("/assets/css/phone.css");
+
+/* the desk booking screen: the times it can actually book */
+.slotgrid { display: flex; flex-wrap: wrap; gap: 8px; }
