@@ -640,11 +640,17 @@ function checkbox(name, checked, label) {
 // of it. A cell that is already labelled keeps its own.
 function stampCells(rowHtml, headers) {
   let index = 0;
-  return String(rowHtml).replace(/<td(\s[^>]*)?>/g, (match, attrs) => {
+  return String(rowHtml).replace(/<td(\s[^>]*)?>([\s\S]*?)<\/td>/g, (match, attrs, content) => {
     const label = headers[index++];
-    if (label === undefined || String(label).trim() === '') return match;
-    if (attrs && /\bdata-label=/.test(attrs)) return match;
-    return '<td' + (attrs || '') + ' data-label="' + e(String(label)) + '">';
+    let at = attrs || '';
+    if (label !== undefined && String(label).trim() !== '' && !/\bdata-label=/.test(at)) {
+      at += ' data-label="' + e(String(label)) + '"';
+    }
+    // A long value is cut with an ellipsis on a wide screen, so it carries the
+    // whole thing in the title: the eye reads the start, the hover reads it all.
+    const plain = String(content).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/\btitle=/.test(at) && plain.length > 18) at += ' title="' + e(plain) + '"';
+    return '<td' + at + '>' + content + '</td>';
   });
 }
 

@@ -280,6 +280,20 @@ a:hover { text-decoration: underline; }
 .table tbody tr { transition: background var(--dur-1) var(--ease-out); }
 .table tbody tr:hover { background: var(--surface-2); }
 .table tbody tr:last-child td { border-bottom: 0; }
+
+/* A wide table keeps its columns and no cell wraps: a long value ends in an
+   ellipsis and carries the whole thing in its title, the last column (the
+   actions) keeps its own width, and the buttons stay on one line.
+   The rule follows the table's own width, not the window's: the same table sits
+   in a 460px card on a 1280 screen, and a window-wide rule would keep six
+   columns in a column that cannot hold them. */
+.table-wrap { container-type: inline-size; }
+@container (min-width: 620px) {
+  .table th, .table td { white-space: nowrap; }
+  .table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .table td:last-child { max-width: none; overflow: visible; }
+  .table .btn-row { flex-wrap: nowrap; }
+}
 .more-row { padding-top: var(--s3); }
 
 /* ---------------- empty state ---------------- */
