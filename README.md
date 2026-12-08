@@ -22,9 +22,9 @@ own prices and books real appointments, and the dashboard the clinic runs it fro
 > | Surface | Open | Sign in with |
 > | --- | --- | --- |
 > | Public site | <https://web-production-783c0ba2.up.railway.app/> | nothing |
-> | Platform console | <https://web-production-783c0ba2.up.railway.app/admin/login> | `DemoConsole2026` |
+> | Platform console | <https://web-production-783c0ba2.up.railway.app/admin/login> | `DemoConsole2026` (a password, no username) |
 > | Clinic dashboard | <https://web-production-783c0ba2.up.railway.app/inbox/login> | serial `BS-100001`, then `DemoOwner2026` (or `DemoReception2026`, `DemoStaff2026`) |
-> | The bot | <https://web-production-783c0ba2.up.railway.app/demo> | nothing |
+> | The bot | <https://web-production-783c0ba2.up.railway.app/demo> | nothing, just type a question in the box |
 >
 > The passwords are demo-only and public on purpose: they exist only on the seeded clinic, and they
 > are not the owner's credentials. On the free plan the service sleeps after a few minutes without
@@ -81,16 +81,16 @@ route, not only in the navigation.
 **Not built yet.** No clinic is on a live WhatsApp number, so sending is simulated and messages stay
 in the app's own store. Meta message templates are not approved, so a notice outside the 24-hour
 window fails and the booking stays held until staff act. Invoices are marked paid by hand, with a
-reference. There is no production host yet. No voice calls, and no Instagram or Messenger. The brand
+reference. The demo above is the only host: it runs on the free plan against sample data, so it sleeps
+when idle and keeps nothing a visitor does. No voice calls, and no Instagram or Messenger. The brand
 name and the logo are placeholders.
 
 **Next, in this order.**
 
-1. The public demo on a free host, with the four links and the demo logins published.
-2. A clinic's own WhatsApp number connected, and the message templates approved.
-3. Online payments, and a managed database behind the app.
-4. Screenshots re-shot against the deployed build, once the visual shell is signed off.
-5. Voice calls.
+1. A clinic's own WhatsApp number connected, and the message templates approved.
+2. Online payments, and a managed database behind the app.
+3. Screenshots re-shot against the deployed build, once the visual shell is signed off.
+4. Voice calls.
 
 This block belongs to the pull request that changes it: if a line here stops being true, the same
 commit fixes it. If it outgrows a screen it moves to `docs/STATUS.md` and the README keeps a summary.
@@ -138,7 +138,8 @@ Node 20 or newer, and nothing else. No internet needed: the fonts are embedded, 
 back to its rule engine when no model key is set. `npm run reset` wipes the database and rebuilds it.
 
 Sign in at `/admin/login` with `admin123`, or as the clinic with serial `BS-100001` and phone
-`0112345678`. `node scripts/demo-logins.js` creates one account per role on the demo clinic.
+`0112345678`. `node scripts/demo-logins.js` turns that phone key into one password per role
+(`DemoOwner2026`, `DemoReception2026`, `DemoStaff2026`), which is what the hosted demo uses.
 
 ## Reference
 
@@ -244,8 +245,9 @@ npm test
 705 tests across 100 files with `node:test`, no framework and no network, in about a minute. They
 cover the booking rules, the rule engine, the model layer against a stub provider, tenant isolation,
 the permission table, webhook signatures, plans and limits, mail and calendar, every screen (it
-renders, and it refuses the wrong role), and the acceptance cases for the booking lifecycle. CI runs
-`npm ci` and `npm test` on every push and pull request.
+renders, and it refuses the wrong role), and the acceptance cases for the booking lifecycle. The workflow that runs them on every push and pull
+request is written and parked at `docs/ci-workflow.yml`: it moves to `.github/workflows/` when the
+repository owner adds it, because the token that prepared this repo may not write workflow files.
 
 ## Docs
 
@@ -253,7 +255,7 @@ renders, and it refuses the wrong role), and the acceptance cases for the bookin
 | --- | --- |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | structure, naming rules, request lifecycle, security, design system, integrations |
 | [`docs/SCREENS.md`](docs/SCREENS.md) | every screen, with a screenshot and one line each |
-| [`docs/DEMO.md`](docs/DEMO.md) | hosting the public demo: the options, what they cost, what is needed |
+| [`docs/DEMO.md`](docs/DEMO.md) | the live demo: the four links, the logins, and how the free host sleeps |
 | [`CHANGELOG.md`](CHANGELOG.md) | what changed in each version |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | how to work on the code, and the rules that are not negotiable |
 | [`SECURITY.md`](SECURITY.md) | reporting a vulnerability privately |
