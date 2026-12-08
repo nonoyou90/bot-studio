@@ -54,3 +54,8 @@
 
 /* A notes box is typed into, not just clicked: the text needs room from the edge. */
 textarea.input { padding: 10px 12px; }
+
+/* English labels run longer than the Arabic ones, so a wide row wraps inside
+   its card instead of clipping its last cell. Arabic keeps its single line. */
+html[lang="en"] .tbl-inv td,
+html[lang="en"] .tbl-inv th { white-space: normal; }
