@@ -53,6 +53,20 @@ function verify(file) {
   }
 }
 
+// The owner reads Arabic, so a failure says what happened in Arabic. The raw
+// system message stays available, but not as the sentence he has to read.
+function reasonAr(err) {
+  const text = String(err || '');
+  if (!text) return 'تعذّر أخذ النسخة بدون سبب مسجل';
+  if (/ENOSPC|disk is full|database or disk is full/i.test(text)) return 'القرص ممتلئ، ما فيه مساحة للنسخة';
+  if (/EACCES|EPERM|permission denied/i.test(text)) return 'ما عندنا صلاحية نكتب في مجلد النسخ';
+  if (/ENOTDIR|ENOENT|no such file/i.test(text)) return 'مجلد النسخ غير موجود أو غير صالح';
+  if (/integrity/i.test(text)) return 'النسخة ما نجحت في فحص السلامة';
+  if (/exists/i.test(text)) return 'فيه نسخة بنفس الاسم، أعد المحاولة';
+  if (/missing/i.test(text)) return 'ملف النسخة غير موجود';
+  return 'تعذّر أخذ النسخة';
+}
+
 function record(db, row) {
   try {
     db.prepare(
@@ -162,4 +176,4 @@ function due(db, opts) {
   return Date.now() - at > hours * 3600 * 1000;
 }
 
-module.exports = { run, verify, restoreTo, recent, lastOk, lastFailed, due, prune, dirFor, dbPathOf, KEEP, TABLES };
+module.exports = { run, verify, restoreTo, recent, lastOk, lastFailed, due, prune, dirFor, dbPathOf, reasonAr, KEEP, TABLES };

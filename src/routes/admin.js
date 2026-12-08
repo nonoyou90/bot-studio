@@ -2,7 +2,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
-const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols } = require('../views/layout');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols, whenAr } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 const bookingLib = require('../lib/booking');
@@ -415,7 +415,7 @@ router.get('/', (req, res) => {
     <div class="card-h"><h3>النسخ الاحتياطي</h3><span class="sub">${lastBackup ? 'آخر نسخة سليمة' : 'ما بدأ بعد'}</span></div>
     <div class="card-b">
       <p>${backupLine}</p>
-      ${lastFailure ? `<p class="chip danger" style="display:inline-block">فشلت آخر محاولة: ${e(lastFailure.error || 'بدون سبب مسجل')}</p>` : ''}
+      ${lastFailure ? `<p class="chip danger" style="display:inline-block">فشلت آخر محاولة: ${e(backupLib.reasonAr(lastFailure.error))}</p>` : ''}
       <div class="btn-row">
         <form method="post" action="/admin/backup"><button class="btn btn-sm" type="submit">خذ نسخة الآن</button></form>
         <a class="btn btn-sm btn-ghost" href="/admin/backup">النسخ والاستعادة</a>
@@ -849,10 +849,9 @@ router.get('/backup', (req, res) => {
     <td>${r.bytes == null ? '—' : Math.round(r.bytes / 1024) + ' ك.ب'}</td>
     <td>${r.businesses == null ? '—' : e(String(r.businesses))}</td>
     <td>${r.bookings == null ? '—' : e(String(r.bookings))}</td>
-    <td>${e(r.error || '—')}</td>
+    <td>${r.error ? e(backup.reasonAr(r.error)) + `<div class="muted mono" dir="ltr" style="font-size:11px">${e(r.error)}</div>` : '—'}</td>
     <td>${e(r.trigger_by || '')}</td>
   </tr>`;
-  const options = files.map((f) => `<option value="${e(f.path)}">${e(f.name)} · ${Math.round(f.bytes / 1024)} ك.ب</option>`).join('');
   res.send(shell({
     title: 'النسخ الاحتياطي',
     subtitle: 'نسخة من قاعدة البيانات كلها، مفحوصة، وممكن ترجّعها',
@@ -865,18 +864,23 @@ router.get('/backup', (req, res) => {
       title: 'الحالة',
       desc: lastOk ? 'آخر نسخة سليمة: ' + whenAr(lastOk.finished_at || lastOk.started_at) : 'ما فيه نسخة سليمة بعد',
       actions: `<form method="post" action="/admin/backup"><button class="btn btn-sm" type="submit">خذ نسخة الآن</button></form>`,
-      body: `${lastFail ? `<p class="chip danger" style="display:inline-block">آخر محاولة فاشلة: ${e(lastFail.error || 'بدون سبب مسجل')}</p>` : '<p>ما فيه فشل مسجل.</p>'}
+      body: `${lastFail ? `<p class="chip danger" style="display:inline-block">آخر محاولة فاشلة: ${e(backup.reasonAr(lastFail.error))}</p>` : '<p>ما فيه فشل مسجل.</p>'}
         <p class="muted">النسخ تُحفظ داخل مجلد <span class="mono">backups</span> بجانب قاعدة البيانات، ويُحتفظ بآخر ${e(String(require('../lib/backup').KEEP))} نسخة.</p>`,
     })}
     ${card({
       title: 'استعادة',
       desc: 'الاستعادة تستبدل قاعدة البيانات الحالية. تُحفظ نسخة من الحالة الحالية قبلها، وتُفحص النسخة بعدها.',
       body: files.length ? `<form method="post" action="/admin/backup/restore" class="form">
-        <label class="field"><span class="field-label">النسخة</span>
-          <select class="input" name="file">${options}</select></label>
         <label class="field"><span class="field-label">كلمة مرور مالك المنصة</span>
           <input class="input" type="password" name="password" required></label>
-        <button class="btn" type="submit">استعادة هذه النسخة</button>
+        <table class="table">
+          <thead><tr><th>النسخة</th><th>الحجم</th><th></th></tr></thead>
+          <tbody>${files.map((f) => `<tr>
+            <td class="mono" dir="ltr">${e(f.name)}</td>
+            <td>${Math.round(f.bytes / 1024)} ك.ب</td>
+            <td><button class="btn" type="submit" name="file" value="${e(f.path)}">استعادة هذه النسخة</button></td>
+          </tr>`).join('')}</tbody>
+        </table>
       </form>` : '<p>ما فيه نسخ محفوظة بعد.</p>',
     })}
     ${card({
