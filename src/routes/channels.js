@@ -7,6 +7,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { e, shell, card, badge, field, input, textarea, select, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
+const i18n = require('../lib/i18n');
 const staff = require('../lib/staff');
 const channels = require('../lib/channels');
 const whatsapp = require('../lib/whatsapp');
@@ -19,57 +20,60 @@ const { BRAND } = require('../lib/brand');
 const router = express.Router();
 router.use(staff.requireStaff);
 
-function statusBadge(row) {
-  if (row.kind === 'web') return badge('مربوطة', 'ok');
+function statusBadge(row, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  if (row.kind === 'web') return badge(T('مربوطة', 'Linked'), 'ok');
   // The two Meta social channels are written but cannot be connected without the
   // clinic's own Meta account, and the screen says exactly that instead of
   // pretending they are one click away.
-  if (row.kind === 'instagram' || row.kind === 'messenger') return badge('محتاج ربط حساب ميتا', 'gold');
-  if (!row.live) return badge('قريبًا', 'muted');
-  if (row.connected) return badge('مربوطة', 'ok');
-  if (row.hasToken && row.phone_number_id) return badge('محفوظة، ما اتأكدنا', 'gold');
-  return badge('غير مربوطة', 'muted');
+  if (row.kind === 'instagram' || row.kind === 'messenger') return badge(T('محتاج ربط حساب ميتا', 'Needs a Meta account link'), 'gold');
+  if (!row.live) return badge(T('قريبًا', 'Coming soon'), 'muted');
+  if (row.connected) return badge(T('مربوطة', 'Linked'), 'ok');
+  if (row.hasToken && row.phone_number_id) return badge(T('محفوظة، ما اتأكدنا', 'Saved, not confirmed'), 'gold');
+  return badge(T('غير مربوطة', 'Not linked'), 'muted');
 }
 
-function whatsappCard(db, scope, row, req) {
+function whatsappCard(db, scope, row, req, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const check = row.checked_at
-    ? `<p class="muted">آخر فحص: <span class="mono">${e(stamp(row.checked_at))}</span>${
+    ? `<p class="muted">${T('آخر فحص: ', 'Last check: ')}<span class="mono">${e(stamp(row.checked_at))}</span>${
       row.display_name ? ' · ' + e(row.display_name) : ''
     }${row.display_phone ? ' · <span class="mono">' + e(row.display_phone) + '</span>' : ''}${
-      row.quality ? ' · الجودة: ' + e(row.quality) : ''
+      row.quality ? ' · ' + T('الجودة: ', 'Quality: ') + e(row.quality) : ''
     }</p>`
-    : '<p class="muted">ما فحصنا الاتصال بعد.</p>';
+    : `<p class="muted">${T('ما فحصنا الاتصال بعد.', 'The connection has not been checked yet.')}</p>`;
 
   return card({
-    title: 'واتساب أعمال (Cloud API)',
-    desc: 'تحط بيانات التطبيق من Meta، وتضغط «افحص الاتصال» — الفحص يروح لـMeta فعليًا ويرجع بالنتيجة.',
-    actions: statusBadge(row),
+    title: T('واتساب أعمال (Cloud API)', 'WhatsApp Business (Cloud API)'),
+    desc: T('تحط بيانات التطبيق من Meta، وتضغط «افحص الاتصال» — الفحص يروح لـMeta فعليًا ويرجع بالنتيجة.',
+      'Paste the app details from Meta and press "Check the connection" — the check really goes to Meta and comes back with the result.'),
+    actions: statusBadge(row, lang),
     body: `<form method="post" action="${e(pages.link('/channels/whatsapp', scope))}">
       <div class="form-grid">
         ${field('Phone number ID', input('phone_number_id', row.phone_number_id || '', { placeholder: '123456789012345' }))}
         ${field('WABA ID', input('waba_id', row.waba_id || '', { placeholder: '987654321098765' }))}
-        ${field('Verify token (تختاره أنت)', input('verify_token', row.verify_token || '', { placeholder: 'bot-studio-verify' }))}
-        ${field('التوكن الدائم', input('access_token', '', { type: 'password', placeholder: row.hasToken ? 'محفوظ — اتركه فاضي عشان يبقى' : 'EAAG...' }), 'ينحفظ مشفّر، وما ينعرض مرة ثانية.')}
-        ${field('App secret / Webhook secret', input('app_secret', '', { type: 'password', placeholder: row.hasSecret ? 'محفوظ — اتركه فاضي عشان يبقى' : 'لتحقق توقيع الويب هوك' }))}
-        ${field('المزوّد', select('provider', [{ value: 'meta', label: 'Meta مباشرة' }, { value: 'kapso', label: 'Kapso (وسيط رسمي)' }], row.provider || 'meta'), 'Kapso يشغّل نفس Cloud API تحت حساب وسيط، وما يحتاج تحقق نشاط.')}
-        ${field('عنوان الـAPI', `<input class="input input-ltr" dir="ltr" name="api_base" value="${e(row.api_base || '')}" placeholder="${e(row.provider === 'kapso' ? 'https://api.kapso.ai/meta/whatsapp/v24.0' : 'https://graph.facebook.com/v21.0')}">`, 'اتركه فاضي عشان يستخدم العنوان الافتراضي للمزوّد.')}
-        ${field('طريقة المصادقة', select('auth_style', [{ value: 'bearer', label: 'Authorization: Bearer' }, { value: 'x-api-key', label: 'X-API-Key' }], row.auth_style || (row.provider === 'kapso' ? 'x-api-key' : 'bearer')), 'Meta تاخذ Bearer، وKapso تاخذ X-API-Key (وتقبل Bearer بعد).')}
-        ${field('التحقق من توقيع الويب هوك', select('verify_signature', [{ value: '1', label: 'مفعّل (موصى به)' }, { value: '0', label: 'متوقف — للساندبوكس اللي ما يوقّع' }], String(row.verify_signature == null ? 1 : row.verify_signature)), 'لو وقّفته، أي POST بينقبل بدون توقيع. ما تتركه كذا في الإنتاج.')}
+        ${field(T('Verify token (تختاره أنت)', 'Verify token (you choose it)'), input('verify_token', row.verify_token || '', { placeholder: 'bot-studio-verify' }))}
+        ${field(T('التوكن الدائم', 'Permanent token'), input('access_token', '', { type: 'password', placeholder: row.hasToken ? T('محفوظ — اتركه فاضي عشان يبقى', 'Saved — leave it empty to keep it') : 'EAAG...' }), T('ينحفظ مشفّر، وما ينعرض مرة ثانية.', 'Stored encrypted, and never shown again.'))}
+        ${field('App secret / Webhook secret', input('app_secret', '', { type: 'password', placeholder: row.hasSecret ? T('محفوظ — اتركه فاضي عشان يبقى', 'Saved — leave it empty to keep it') : T('لتحقق توقيع الويب هوك', 'To verify the webhook signature') }))}
+        ${field(T('المزوّد', 'Provider'), select('provider', [{ value: 'meta', label: T('Meta مباشرة', 'Meta directly') }, { value: 'kapso', label: T('Kapso (وسيط رسمي)', 'Kapso (official reseller)') }], row.provider || 'meta'), T('Kapso يشغّل نفس Cloud API تحت حساب وسيط، وما يحتاج تحقق نشاط.', 'Kapso runs the same Cloud API under a reseller account, and needs no business verification.'))}
+        ${field(T('عنوان الـAPI', 'API base URL'), `<input class="input input-ltr" dir="ltr" name="api_base" value="${e(row.api_base || '')}" placeholder="${e(row.provider === 'kapso' ? 'https://api.kapso.ai/meta/whatsapp/v24.0' : 'https://graph.facebook.com/v21.0')}">`, T('اتركه فاضي عشان يستخدم العنوان الافتراضي للمزوّد.', 'Leave it empty to use the provider default.'))}
+        ${field(T('طريقة المصادقة', 'Auth method'), select('auth_style', [{ value: 'bearer', label: 'Authorization: Bearer' }, { value: 'x-api-key', label: 'X-API-Key' }], row.auth_style || (row.provider === 'kapso' ? 'x-api-key' : 'bearer')), T('Meta تاخذ Bearer، وKapso تاخذ X-API-Key (وتقبل Bearer بعد).', 'Meta takes Bearer, and Kapso takes X-API-Key (it also accepts Bearer).'))}
+        ${field(T('التحقق من توقيع الويب هوك', 'Webhook signature check'), select('verify_signature', [{ value: '1', label: T('مفعّل (موصى به)', 'On (recommended)') }, { value: '0', label: T('متوقف — للساندبوكس اللي ما يوقّع', 'Off — for a sandbox that does not sign') }], String(row.verify_signature == null ? 1 : row.verify_signature)), T('لو وقّفته، أي POST بينقبل بدون توقيع. ما تتركه كذا في الإنتاج.', 'If you turn it off, any POST is accepted without a signature. Do not leave it like that in production.'))}
       </div>
       <div class="btn-row" style="margin-top:12px">
-        <button class="btn" type="submit">حفظ الإعدادات</button>
+        <button class="btn" type="submit">${T('حفظ الإعدادات', 'Save the settings')}</button>
       </div>
     </form>
     <div class="btn-row" style="margin-top:10px">
-      <a class="btn btn-sm" href="${e(pages.link('/channels/connect', scope))}">اربط الرقم بخطوات</a>
+      <a class="btn btn-sm" href="${e(pages.link('/channels/connect', scope))}">${T('اربط الرقم بخطوات', 'Link the number step by step')}</a>
       <form method="post" action="${e(pages.link('/channels/whatsapp/check', scope))}">
-        <button class="btn btn-sm" type="submit">افحص الاتصال</button>
+        <button class="btn btn-sm" type="submit">${T('افحص الاتصال', 'Check the connection')}</button>
       </form>
       <form method="post" action="${e(pages.link('/channels/whatsapp/simulate', scope))}">
-        <button class="btn btn-sm btn-ghost" type="submit">جرّب رسالة واردة (محاكي محلي)</button>
+        <button class="btn btn-sm btn-ghost" type="submit">${T('جرّب رسالة واردة (محاكي محلي)', 'Try an incoming message (local simulator)')}</button>
       </form>
       ${row.hasToken ? `<form method="post" action="${e(pages.link('/channels/whatsapp/reset', scope))}">
-        <button class="btn btn-sm btn-danger" type="submit">حذف البيانات</button></form>` : ''}
+        <button class="btn btn-sm btn-danger" type="submit">${T('حذف البيانات', 'Delete the data')}</button></form>` : ''}
     </div>
     ${check}`,
   });
@@ -79,7 +83,8 @@ function whatsappCard(db, scope, row, req) {
 // Kapso takes the webhook per phone number. There is no verify-token handshake
 // and no app subscription, so the platform can register its own URL with one
 // press, and the manual steps stay there for the day that call fails.
-function kapsoCard(db, scope, row, req) {
+function kapsoCard(db, scope, row, req, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const base = (row && row.public_base) || metaHooks.detectedBase(req);
   const callback = metaHooks.callbackOf(base);
   const pid = (row && row.phone_number_id) || '{phone_number_id}';
@@ -89,7 +94,7 @@ function kapsoCard(db, scope, row, req) {
   const lastReg = metaHooks.last(db, scope.businessId, 'kapso_register');
   const bad = lastReg && (lastReg.http_status < 200 || lastReg.http_status >= 300);
   const regBlock = !lastReg
-    ? '<p class="muted">التسجيل من هنا: ما جرّبناه بعد.</p>'
+    ? `<p class="muted">${T('التسجيل من هنا: ما جرّبناه بعد.', 'Registering from here has not been tried yet.')}</p>`
     : `<div class="hook-result ${bad ? 'is-danger' : 'is-ok'}">
       <div class="mono" dir="ltr">${e(stamp(lastReg.created_at))}${lastReg.http_status ? ' · HTTP ' + e(String(lastReg.http_status)) : ''}${lastReg.error_code ? ' · ' + e(String(lastReg.error_code)) : ''}</div>
       <div>${e(lastReg.detail || '')}</div>
@@ -97,36 +102,37 @@ function kapsoCard(db, scope, row, req) {
   const ready = Boolean(row && row.hasToken && row.hasSecret && row.phone_number_id && metaHooks.isPublicHttps(callback));
 
   return card({
-    title: 'رابط الويب هوك في Kapso',
-    desc: 'سجّل الرابط عند Kapso بضغطة، أو انسخه وحطه في لوحتهم بنفسك. الرابط ينحط مرة وحدة، وما يتغير مع النفق.',
-    actions: metaHooks.isPublicHttps(callback) ? badge('رابط عام', 'ok') : badge('ما فيه رابط عام', 'gold'),
+    title: T('رابط الويب هوك في Kapso', 'The webhook URL in Kapso'),
+    desc: T('سجّل الرابط عند Kapso بضغطة، أو انسخه وحطه في لوحتهم بنفسك. الرابط ينحط مرة وحدة، وما يتغير مع النفق.',
+      'Register the URL with Kapso in one press, or copy it into their dashboard yourself. It is set once, and does not change with the tunnel.'),
+    actions: metaHooks.isPublicHttps(callback) ? badge(T('رابط عام', 'Public URL'), 'ok') : badge(T('ما فيه رابط عام', 'No public URL'), 'gold'),
     body: `<form method="post" action="${e(pages.link('/channels/whatsapp/register-kapso', scope))}">
       <div class="form-grid">
-        ${field('الرابط العام للمنصة (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, 'الرابط اللي بينبني عليه عنوان الويب هوك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط التسجيل.')}
+        ${field(T('الرابط العام للمنصة (HTTPS)', 'The platform public URL (HTTPS)'), `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, T('الرابط اللي بينبني عليه عنوان الويب هوك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط التسجيل.', 'The webhook address is built on this URL. If the tunnel changes its name, paste the new one here and press register.'))}
       </div>
-      <p class="muted">الرابط اللي بينسجل عند Kapso: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
+      <p class="muted">${T('الرابط اللي بينسجل عند Kapso: ', 'The URL that gets registered with Kapso: ')}<span class="mono" dir="ltr">${e(callback || '—')}</span></p>
       <div class="btn-row" style="margin-top:10px">
-        <button class="btn" type="submit" ${ready ? '' : 'disabled'}>سجل الويب هوك عند Kapso</button>
+        <button class="btn" type="submit" ${ready ? '' : 'disabled'}>${T('سجل الويب هوك عند Kapso', 'Register the webhook with Kapso')}</button>
       </div>
-      ${ready ? '' : '<p class="muted tiny">الزر يحتاج Phone number ID ومفتاح Kapso وsecret_key محفوظين، ورابط HTTPS عام.</p>'}
-      <p class="muted tiny">التسجيل عند Kapso يستخدم مفتاح المشروع في هيدر <span class="mono">X-API-Key</span> دايماً، حتى لو الإرسال محفوظ على Bearer — Kapso ما تقبل Bearer على مسار إدارة الويب هوك.</p>
+      ${ready ? '' : `<p class="muted tiny">${T('الزر يحتاج Phone number ID ومفتاح Kapso وsecret_key محفوظين، ورابط HTTPS عام.', 'The button needs a Phone number ID, a Kapso key and a saved secret_key, and a public HTTPS URL.')}</p>`}
+      <p class="muted tiny">${T('التسجيل عند Kapso يستخدم مفتاح المشروع في هيدر ', 'Registering with Kapso always uses the project key in the ')}<span class="mono">X-API-Key</span> ${T('دايماً، حتى لو الإرسال محفوظ على Bearer — Kapso ما تقبل Bearer على مسار إدارة الويب هوك.', 'header, even when sending is set to Bearer — Kapso does not accept Bearer on the webhook management path.')}</p>
     </form>
     ${regBlock}
     <details class="panel" style="margin-top:10px">
-      <summary><span class="panel-title">الطريقة اليدوية</span><span class="panel-sum">لو التسجيل من هنا فشل</span></summary>
+      <summary><span class="panel-title">${T('الطريقة اليدوية', 'The manual way')}</span><span class="panel-sum">${T('لو التسجيل من هنا فشل', 'If registering from here fails')}</span></summary>
       <div class="panel-body">
         <ol class="hook-steps">
-          <li>افتح Kapso ← WhatsApp ← الأرقام، واختار رقم الساندبوكس.</li>
-          <li>Edit ← Webhook destination URL، والصق الرابط اللي فوق.</li>
-          <li>اختار النوع <span class="mono">meta</span> (نفس صيغة ميتا)، وحدّد <span class="mono">secret_key</span> من عندك.</li>
-          <li>الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.</li>
-          <li>من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.</li>
+          <li>${T('افتح Kapso ← WhatsApp ← الأرقام، واختار رقم الساندبوكس.', 'Open Kapso → WhatsApp → Numbers, and pick the sandbox number.')}</li>
+          <li>${T('Edit ← Webhook destination URL، والصق الرابط اللي فوق.', 'Edit → Webhook destination URL, and paste the URL above.')}</li>
+          <li>${T('اختار النوع ', 'Pick the kind ')}<span class="mono">meta</span> ${T('(نفس صيغة ميتا)، وحدّد ', '(the same shape as Meta), and set ')}<span class="mono">secret_key</span> ${T('من عندك.', 'from your side.')}</li>
+          <li>${T('الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.', 'Paste the same secret_key in the "App secret / Webhook secret" field above, and leave "Webhook signature check" on.')}</li>
+          <li>${T('من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.', 'From WhatsApp → Sandbox: add your number, and send the activation code (6 letters) from your phone to the sandbox number. The code expires after 15 minutes.')}</li>
         </ol>
-        <p class="muted tiny">لو خليت النوع <span class="mono">kapso</span> بدل <span class="mono">meta</span> من لوحتهم، المنصة تقرا الحدث بعد: نفس الرقم والنص والحالة، بصيغة Kapso v2.</p>
+        <p class="muted tiny">${T('لو خليت النوع ', 'If you leave the kind as ')}<span class="mono">kapso</span> ${T('بدل ', 'instead of ')}<span class="mono">meta</span> ${T('من لوحتهم، المنصة تقرا الحدث بعد: نفس الرقم والنص والحالة، بصيغة Kapso v2.', 'in their dashboard, the platform reads the event too: the same number, text and status, in Kapso v2 shape.')}</p>
         <pre class="mono hook-curl" dir="ltr">${e(api)}</pre>
       </div>
     </details>
-    <p class="muted tiny">الساندبوكس يرسل نصوص ورسائل تفاعلية بس، وما يرسل قوالب، ويسمح بمستلم واحد — اللي فعّلته بكود التفعيل.</p>`,
+    <p class="muted tiny">${T('الساندبوكس يرسل نصوص ورسائل تفاعلية بس، وما يرسل قوالب، ويسمح بمستلم واحد — اللي فعّلته بكود التفعيل.', 'The sandbox sends text and interactive messages only, does not send templates, and allows one recipient — the one you activated with the code.')}</p>`,
   });
 }
 
@@ -134,7 +140,8 @@ function kapsoCard(db, scope, row, req) {
 // and Meta keeps posting to the dead one. Meta's app-level /subscriptions edge
 // does not accept WhatsApp, but the WABA's subscribed_apps edge takes an
 // override_callback_uri, so the platform can hand Meta its own URL.
-function hookCard(db, scope, row, req) {
+function hookCard(db, scope, row, req, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const detected = metaHooks.detectedBase(req);
   const saved = (row && row.public_base) || '';
   const base = saved || detected;
@@ -144,7 +151,7 @@ function hookCard(db, scope, row, req) {
   const lastCheck = metaHooks.last(db, scope.businessId, 'hook_check');
 
   const resultBlock = (entry, title) => {
-    if (!entry) return `<p class="muted">${e(title)}: ما جرّبنا بعد.</p>`;
+    if (!entry) return `<p class="muted">${e(title)}: ${T('ما جرّبنا بعد.', 'not tried yet.')}</p>`;
     const bad = entry.http_status && (entry.http_status < 200 || entry.http_status >= 300);
     return `<div class="hook-result ${bad || /فشل/.test(entry.detail || '') ? 'is-danger' : 'is-ok'}">
       <div class="mono" dir="ltr">${e(stamp(entry.created_at))}${entry.http_status ? ' · HTTP ' + e(String(entry.http_status)) : ''}${entry.error_code ? ' · ' + e(String(entry.error_code)) : ''}</div>
@@ -153,28 +160,29 @@ function hookCard(db, scope, row, req) {
   };
 
   return card({
-    title: 'رابط الويب هوك',
-    desc: 'المنصة تسجّل رابطها عند ميتا بنفسها، فما تحتاج تعدّل Meta بعد كل تشغيل. لازم الرابط يكون HTTPS عام.',
-    actions: publicOk ? badge('رابط عام', 'ok') : badge('ما فيه رابط عام', 'gold'),
+    title: T('رابط الويب هوك', 'The webhook URL'),
+    desc: T('المنصة تسجّل رابطها عند ميتا بنفسها، فما تحتاج تعدّل Meta بعد كل تشغيل. لازم الرابط يكون HTTPS عام.',
+      'The platform registers its own URL with Meta, so you do not have to edit Meta after every restart. The URL has to be public HTTPS.'),
+    actions: publicOk ? badge(T('رابط عام', 'Public URL'), 'ok') : badge(T('ما فيه رابط عام', 'No public URL'), 'gold'),
     body: `<form method="post" action="${e(pages.link('/channels/whatsapp/hook', scope))}">
       <div class="form-grid">
-        ${field('الرابط العام للمنصة (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, 'المنصة تقرأه من الطلب اللي وصلك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط تسجيل.')}
+        ${field(T('الرابط العام للمنصة (HTTPS)', 'The platform public URL (HTTPS)'), `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(base)}" placeholder="https://xxxx.trycloudflare.com">`, T('المنصة تقرأه من الطلب اللي وصلك. لو النفق بدّل اسمه، الصق الاسم الجديد هنا واضغط تسجيل.', 'The platform reads it from the request that reached it. If the tunnel changes its name, paste the new one here and press register.'))}
       </div>
-      <p class="muted">الرابط اللي بينسجل عند ميتا: <span class="mono" dir="ltr">${e(callback || '—')}</span></p>
+      <p class="muted">${T('الرابط اللي بينسجل عند ميتا: ', 'The URL that gets registered with Meta: ')}<span class="mono" dir="ltr">${e(callback || '—')}</span></p>
       <div class="btn-row" style="margin-top:10px">
-        <button class="btn" type="submit" ${row && row.waba_id && row.hasToken && row.verify_token ? '' : 'disabled'}>سجل رابط الويب هوك في ميتا</button>
+        <button class="btn" type="submit" ${row && row.waba_id && row.hasToken && row.verify_token ? '' : 'disabled'}>${T('سجل رابط الويب هوك في ميتا', 'Register the webhook URL with Meta')}</button>
       </div>
     </form>
     <form method="post" action="${e(pages.link('/channels/whatsapp/hook-check', scope))}" style="margin-top:8px">
-      <div class="btn-row"><button class="btn btn-sm btn-ghost" type="submit">افحص الرابط من برة</button></div>
+      <div class="btn-row"><button class="btn btn-sm btn-ghost" type="submit">${T('افحص الرابط من برة', 'Check the URL from outside')}</button></div>
     </form>
-    ${resultBlock(lastRegister, 'آخر تسجيل')}
-    ${resultBlock(lastCheck, 'آخر فحص')}
+    ${resultBlock(lastRegister, T('آخر تسجيل', 'Last registration'))}
+    ${resultBlock(lastCheck, T('آخر فحص', 'Last check'))}
     <details class="panel" style="margin-top:10px">
-      <summary><span class="panel-title">لو التسجيل فشل</span><span class="panel-sum">الطريقة اليدوية</span></summary>
+      <summary><span class="panel-title">${T('لو التسجيل فشل', 'If registering fails')}</span><span class="panel-sum">${T('الطريقة اليدوية', 'The manual way')}</span></summary>
       <div class="panel-body">
-        <p class="muted">انسخ الرابط اللي فوق وحطه في Meta → WhatsApp → Configuration → Callback URL، وفعّل حقل messages، ونفس الـVerify token اللي في البطاقة فوق.</p>
-        <p class="muted">التسجيل التلقائي يحتاج توكن فيه صلاحية whatsapp_business_management، وإن ميتا ترجع خطأ 2200 يعني جرّبت الرابط وما تحقق.</p>
+        <p class="muted">${T('انسخ الرابط اللي فوق وحطه في Meta → WhatsApp → Configuration → Callback URL، وفعّل حقل messages، ونفس الـVerify token اللي في البطاقة فوق.', 'Copy the URL above into Meta → WhatsApp → Configuration → Callback URL, turn on the messages field, and use the same verify token as the card above.')}</p>
+        <p class="muted">${T('التسجيل التلقائي يحتاج توكن فيه صلاحية whatsapp_business_management، وإن ميتا ترجع خطأ 2200 يعني جرّبت الرابط وما تحقق.', 'Automatic registration needs a token with the whatsapp_business_management permission, and a Meta error 2200 means it tried the URL and could not verify it.')}</p>
       </div>
     </details>`,
   });
@@ -183,53 +191,54 @@ function hookCard(db, scope, row, req) {
 // The fourth diagnostic: the four calls that answer "why is Meta not posting".
 // The subscribed list always carries Meta's own 1P app, so the check asks the
 // token who it belongs to and subscribes whenever that app is missing.
-function metaCard(db, scope, row) {
+function metaCard(db, scope, row, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const entry = diag.lastMeta(db, scope.businessId);
   const parsed = entry ? diag.parseRaw(entry) : null;
   const steps = parsed && Array.isArray(parsed.steps) ? parsed.steps : (Array.isArray(parsed) ? parsed : []);
   const meta = parsed && !Array.isArray(parsed) ? parsed : {};
   const bad = steps.find((step) => !step.ok);
   const tone = !entry ? 'muted' : bad ? 'danger' : (meta.how === 'unknown' ? 'gold' : 'ok');
-  const label = !entry ? 'ما انفحص'
+  const label = !entry ? T('ما انفحص', 'Not checked')
     : bad ? 'HTTP ' + (bad.http || '—') + (bad.data && bad.data.error && bad.data.error.code ? ' · ' + bad.data.error.code : '')
-      : meta.how === 'subscribed' ? 'انضم للقائمة'
-        : meta.how === 'already' ? 'مشترك' : 'سجّل، بلا تغيير';
+      : meta.how === 'subscribed' ? T('انضم للقائمة', 'Joined the list')
+        : meta.how === 'already' ? T('مشترك', 'Subscribed') : T('سجّل، بلا تغيير', 'Registered, no change');
   const verdict = badge(label, tone);
 
   const rawBlock = (data, caption) => (data
     ? `<details class="diag-raw"><summary>${e(caption)}</summary><pre class="raw" dir="ltr">${e(JSON.stringify(data, null, 2))}</pre></details>`
-    : '<div class="muted tiny">ما فيه رد محفوظ.</div>');
+    : `<div class="muted tiny">${T('ما فيه رد محفوظ.', 'No saved response.')}</div>`);
 
   const stepBlock = (step) => `<div class="meta-step">
-      <div class="meta-step-head"><strong>${e(diag.STEP_LABEL[step.key] || step.key)}</strong>
+      <div class="meta-step-head"><strong>${e(i18n.html(lang, diag.STEP_LABEL[step.key] || step.key))}</strong>
         ${badge('HTTP ' + (step.http || '—'), step.ok ? 'ok' : 'danger')}
         <span class="mono" dir="ltr">${e(step.method + ' ' + step.path)}</span></div>
-      ${rawBlock(step.data, 'الرد الخام من Meta')}
-      ${step.data2 ? rawBlock(step.data2, 'القائمة بعد التسجيل') : ''}
+      ${rawBlock(step.data, T('الرد الخام من Meta', 'The raw response from Meta'))}
+      ${step.data2 ? rawBlock(step.data2, T('القائمة بعد التسجيل', 'The list after registering')) : ''}
     </div>`;
 
   let conclusion = '';
   if (entry) {
     const his = meta.hisApp ? e(meta.hisApp.name) + ' <span class="mono" dir="ltr">' + e(meta.hisApp.id) + '</span>' : '';
     if (bad) {
-      conclusion = '<div class="meta-verdict is-danger">الخطوة «' + e(diag.STEP_LABEL[bad.key] || bad.key) + '» رجعت HTTP ' + e(String(bad.http || '—')) + '. شوف الرد الخام تحتها — غالبًا التوكن أو صلاحياته.</div>';
+      conclusion = '<div class="meta-verdict is-danger">' + T('الخطوة «', 'The step "') + e(i18n.html(lang, diag.STEP_LABEL[bad.key] || bad.key)) + T('» رجعت HTTP ', '" came back HTTP ') + e(String(bad.http || '—')) + T('. شوف الرد الخام تحتها — غالبًا التوكن أو صلاحياته.', '. Look at the raw response under it — usually the token or its permissions.') + '</div>';
     } else if (meta.how === 'subscribed') {
-      conclusion = '<div class="meta-verdict is-warn">تطبيقك كان مو مشترك في حساب واتساب، وسجّلناه الآن وصار في القائمة' + (his ? ': ' + his : '') + '. جرّب ترسل رسالة من جوالك بعد دقيقة، وشوف سطر «آخر رسالة واردة» فوق.</div>';
+      conclusion = '<div class="meta-verdict is-warn">' + T('تطبيقك كان مو مشترك في حساب واتساب، وسجّلناه الآن وصار في القائمة', 'Your app was not subscribed to the WhatsApp account, and it is registered now and on the list') + (his ? ': ' + his : '') + T('. جرّب ترسل رسالة من جوالك بعد دقيقة، وشوف سطر «آخر رسالة واردة» فوق.', '. Send a message from your phone in a minute, and watch the "last incoming message" line above.') + '</div>';
     } else if (meta.how === 'already') {
-      conclusion = '<div class="meta-verdict is-ok">تطبيقك مشترك في الحساب أصلًا' + (his ? ': ' + his : '') + '. المشكلة مو هنا: راجع في Meta → WhatsApp → Configuration إن حقل messages مفعّل، وإن الرابط هو نفس رابط الويب هوك اللي فوق.</div>';
+      conclusion = '<div class="meta-verdict is-ok">' + T('تطبيقك مشترك في الحساب أصلًا', 'Your app is already subscribed to the account') + (his ? ': ' + his : '') + T('. المشكلة مو هنا: راجع في Meta → WhatsApp → Configuration إن حقل messages مفعّل، وإن الرابط هو نفس رابط الويب هوك اللي فوق.', '. The problem is not here: check in Meta → WhatsApp → Configuration that the messages field is on, and that the URL is the same webhook URL as above.') + '</div>';
     } else {
-      conclusion = '<div class="meta-verdict is-warn">Meta قبلت التسجيل والقائمة ما تغيرت، يعني التطبيق كان مشترك أصلًا. القائمة الحالية فيها ' + e(String((meta.after || []).length)) + ' تطبيق — راجع حقل messages في Configuration.</div>';
+      conclusion = '<div class="meta-verdict is-warn">' + T('Meta قبلت التسجيل والقائمة ما تغيرت، يعني التطبيق كان مشترك أصلًا. القائمة الحالية فيها ', 'Meta accepted the registration and the list did not change, so the app was already subscribed. The current list has ') + e(String((meta.after || []).length)) + T(' تطبيق — راجع حقل messages في Configuration.', ' apps — check the messages field in Configuration.') + '</div>';
     }
   }
 
   return `<div class="diag-block">
-    <div class="diag-head"><strong>٤) فحص ميتا</strong>${verdict}</div>
-    <div class="muted tiny">أربع خطوات على حساب واتساب نفسه: هل تطبيقك مشترك؟ وإذا لا نسجّله فعليًا ونقرأ القائمة من جديد. ثم أرقام الحساب، وبيانات الرقم المحفوظ.</div>
+    <div class="diag-head"><strong>${T('٤) فحص ميتا', '4) The Meta check')}</strong>${verdict}</div>
+    <div class="muted tiny">${T('أربع خطوات على حساب واتساب نفسه: هل تطبيقك مشترك؟ وإذا لا نسجّله فعليًا ونقرأ القائمة من جديد. ثم أرقام الحساب، وبيانات الرقم المحفوظ.', 'Four steps on the WhatsApp account itself: is your app subscribed? If not, it is really subscribed and the list read again. Then the account numbers, and the saved number details.')}</div>
     <form method="post" action="${e(pages.link('/channels/whatsapp/meta-check', scope))}" style="margin-top:8px">
-      <button class="btn btn-sm" type="submit"${row && row.hasToken ? '' : ' disabled'}>افحص ميتا</button>
-      ${row && row.hasToken ? '' : '<span class="muted tiny">لازم تحفظ التوكن أول.</span>'}
+      <button class="btn btn-sm" type="submit"${row && row.hasToken ? '' : ' disabled'}>${T('افحص ميتا', 'Check Meta')}</button>
+      ${row && row.hasToken ? '' : `<span class="muted tiny">${T('لازم تحفظ التوكن أول.', 'Save the token first.')}</span>`}
     </form>
-    ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))} · ${e(entry.detail || '')}</div>` : '<div class="muted tiny">ما فحصناه بعد.</div>'}
+    ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))} · ${e(entry.detail || '')}</div>` : `<div class="muted tiny">${T('ما فحصناه بعد.', 'Not checked yet.')}</div>`}
     ${conclusion}
     ${steps.map(stepBlock).join('')}
   </div>`;
@@ -237,17 +246,18 @@ function metaCard(db, scope, row) {
 
 // The diagnostic card: three questions, each answered with the exact HTTP
 // status and the JSON Meta sent, kept so it survives a restart.
-function diagCard(db, scope, row) {
+function diagCard(db, scope, row, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const probe = diag.last(db, scope.businessId, 'probe');
   const sent = diag.last(db, scope.businessId, 'test_send');
   const status = diag.last(db, scope.businessId, 'status');
   const raw = (entry) => {
     const body = diag.parseRaw(entry);
-    if (!body) return '<p class="muted tiny">ما فيه رد محفوظ.</p>';
+    if (!body) return `<p class="muted tiny">${T('ما فيه رد محفوظ.', 'No saved response.')}</p>`;
     return `<pre class="raw" dir="ltr">${e(JSON.stringify(body, null, 2))}</pre>`;
   };
   const verdict = (entry) => {
-    if (!entry) return badge('ما انفحص', 'muted');
+    if (!entry) return badge(T('ما انفحص', 'Not checked'), 'muted');
     if (entry.http_status && entry.http_status >= 200 && entry.http_status < 300 && !entry.error_code) {
       return badge('HTTP ' + entry.http_status, 'ok');
     }
@@ -256,56 +266,58 @@ function diagCard(db, scope, row) {
   const errorLine = (entry) => {
     if (!entry || !entry.error_code) return '';
     const label = diag.codeLabel(entry.error_code);
-    return `<div class="diag-err">خطأ <span class="mono">${e(String(entry.error_code))}</span>${label ? ' — ' + e(label) : ''}${
+    return `<div class="diag-err">${T('خطأ', 'Error')} <span class="mono">${e(String(entry.error_code))}</span>${label ? ' — ' + e(i18n.html(lang, label)) : ''}${
       entry.error_message ? '<div class="muted tiny">' + e(entry.error_message) + '</div>' : ''}</div>`;
   };
   const block = (title, entry, extra) => `<div class="diag-block">
       <div class="diag-head"><strong>${e(title)}</strong>${verdict(entry)}</div>
-      ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))}${extra ? ' · ' + extra : ''}</div>` : '<div class="muted tiny">ما جرّبناه بعد.</div>'}
+      ${entry ? `<div class="muted tiny">${e(stamp(entry.created_at))}${extra ? ' · ' + extra : ''}</div>` : `<div class="muted tiny">${T('ما جرّبناه بعد.', 'Not tried yet.')}</div>`}
       ${errorLine(entry)}
-      <details class="diag-raw"><summary>الرد الخام من Meta</summary>${raw(entry)}</details>
+      <details class="diag-raw"><summary>${T('الرد الخام من Meta', 'The raw response from Meta')}</summary>${raw(entry)}</details>
     </div>`;
 
   const lastId = (status && status.message_id) || (sent && sent.message_id) || '';
   const statusBody = status ? diag.parseRaw(status) : null;
-  const statusText = statusBody && statusBody.status ? 'الحالة عند Meta: ' + statusBody.status : '';
+  const statusText = statusBody && statusBody.status ? T('الحالة عند Meta: ', 'Status at Meta: ') + statusBody.status : '';
   const probeBody = probe ? diag.parseRaw(probe) : null;
   const facts = probeBody ? [
-    probeBody.display_phone_number ? 'الرقم: ' + probeBody.display_phone_number : '',
-    probeBody.verified_name ? 'الاسم: ' + probeBody.verified_name : '',
-    probeBody.quality_rating ? 'الجودة: ' + probeBody.quality_rating : '',
-    probeBody.status ? 'الحالة: ' + probeBody.status : '',
+    probeBody.display_phone_number ? T('الرقم: ', 'Number: ') + probeBody.display_phone_number : '',
+    probeBody.verified_name ? T('الاسم: ', 'Name: ') + probeBody.verified_name : '',
+    probeBody.quality_rating ? T('الجودة: ', 'Quality: ') + probeBody.quality_rating : '',
+    probeBody.status ? T('الحالة: ', 'Status: ') + probeBody.status : '',
   ].filter(Boolean).join(' · ') : '';
 
   return card({
-    title: 'تشخيص واتساب',
-    desc: 'كل نتيجة هنا هي رد Meta نفسه: رمز HTTP، ومع رمز الخطأ ونصه. ما فيه تخمين.',
+    title: T('تشخيص واتساب', 'WhatsApp diagnosis'),
+    desc: T('كل نتيجة هنا هي رد Meta نفسه: رمز HTTP، ومع رمز الخطأ ونصه. ما فيه تخمين.', 'Every result here is Meta\'s own response: the HTTP code, with the error code and its text. Nothing is guessed.'),
     body: `<div class="diag-actions">
       <form method="post" action="${e(pages.link('/channels/whatsapp/check', scope))}">
-        <button class="btn btn-sm" type="submit">افحص الاتصال</button>
+        <button class="btn btn-sm" type="submit">${T('افحص الاتصال', 'Check the connection')}</button>
       </form>
     </div>
-    ${block('١) فحص الاتصال', probe, facts)}
+    ${block(T('١) فحص الاتصال', '1) The connection check'), probe, facts)}
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/test-send', scope))}" class="diag-form">
       <div class="form-grid compact">
-        ${field('رقم المستقبل (مع رمز الدولة)', `<input class="input input-ltr" dir="ltr" name="to" value="${e((sent && sent.recipient) || '')}" placeholder="201036701884">`)}
-        ${field('نص الرسالة', input('text', 'رسالة تجريبية من منصة العيادة'))}
+        ${field(T('رقم المستقبل (مع رمز الدولة)', 'The recipient number (with country code)'), `<input class="input input-ltr" dir="ltr" name="to" value="${e((sent && sent.recipient) || '')}" placeholder="201036701884">`)}
+        ${field(T('نص الرسالة', 'The message text'), input('text', T('رسالة تجريبية من منصة العيادة', 'A test message from the clinic platform')))}
       </div>
-      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">أرسل رسالة تجريبية</button></div>
+      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('أرسل رسالة تجريبية', 'Send a test message')}</button></div>
     </form>
-    ${block('٢) رسالة تجريبية', sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
+    ${block(T('٢) رسالة تجريبية', '2) A test message'), sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/status', scope))}" class="diag-form">
-      ${field('معرّف الرسالة (wamid...)', `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
-      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">حالة آخر رسالة</button></div>
+      ${field(T('معرّف الرسالة (wamid...)', 'The message id (wamid...)'), `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
+      <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('حالة آخر رسالة', 'The last message status')}</button></div>
     </form>
-    ${block('٣) حالة الرسالة عند Meta', status, statusText)}
-    ${(row.provider || 'meta') === 'meta' ? metaCard(db, scope, row) : ''}`,
+    ${block(T('٣) حالة الرسالة عند Meta', '3) The message status at Meta'), status, statusText)}
+    ${(row.provider || 'meta') === 'meta' ? metaCard(db, scope, row, lang) : ''}`,
   });
 }
 
 router.get('/', (req, res) => {
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
@@ -320,8 +332,8 @@ router.get('/', (req, res) => {
   const linked = list.filter((row) => row.sendable).length;
 
   const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel">
-    <div><strong>${e(row.label)}</strong><div class="muted">${e(row.note)}</div></div>
-    <div class="btn-row">${statusBadge(row)}</div>
+    <div><strong>${e(i18n.html(lang, row.label))}</strong><div class="muted">${e(i18n.html(lang, row.note))}</div></div>
+    <div class="btn-row">${statusBadge(row, lang)}</div>
   </div>`).join('');
 
   // The one line a clinic pastes into its own site. It is the whole setup for the
@@ -332,12 +344,12 @@ router.get('/', (req, res) => {
     ? `<script src="${BRAND.base}/widget.js" data-clinic="${slug}" defer></script>`
     : '';
   const webCard = card({
-    title: 'شات الموقع',
-    desc: 'سطر واحد في موقع العيادة، والمحادثة تفتح بنفس البوت',
+    title: T('شات الموقع', 'Website chat'),
+    desc: T('سطر واحد في موقع العيادة، والمحادثة تفتح بنفس البوت', 'One line on the clinic website, and the conversation opens on the same bot'),
     body: slug
       ? `<textarea class="in" dir="ltr" rows="4" style="font-size:12px" readonly onclick="this.select()">${e(snippet)}</textarea>
-         <p class="muted tiny" style="margin:8px 0 0">الصفحة نفسها: <span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> — اللينك يشتغل لما يكون فيه عنوان عام مضبوط.</p>`
-      : '<p class="muted tiny" style="margin:0">ما فيه عنوان للعيادة بعد.</p>',
+         <p class="muted tiny" style="margin:8px 0 0">${T('الصفحة نفسها: ', 'The page itself: ')}<span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> ${T('— اللينك يشتغل لما يكون فيه عنوان عام مضبوط.', '— the link works once a public address is set up.')}</p>`
+      : `<p class="muted tiny" style="margin:0">${T('ما فيه عنوان للعيادة بعد.', 'The clinic has no address yet.')}</p>`,
   });
 
   const eventList = events.map((row) => `<tr>
@@ -347,35 +359,36 @@ router.get('/', (req, res) => {
   </tr>`);
 
   res.send(shell({
-    title: 'القنوات',
+    title: T('القنوات', 'Channels'),
     subtitle: scope.business ? scope.business.name : '',
     active: 'channels',
     nav: pages.nav(scope, 'channels'),
     userName: scope.name,
+    lang,
     body: `${flash(req)}
-    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
+    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}
     ${pages.switcher(scope, '/channels')}
     ${band([
-      { label: 'واتساب', value: wa && wa.sendable ? (wa.connected ? 'مربوطة' : 'محفوظة، ما اتأكدنا') : 'غير مربوطة' },
-      { label: 'قنوات مربوطة', value: String(linked) + ' من ' + String(list.length) },
-      { label: 'آخر فحص', value: wa && wa.checked_at ? stamp(wa.checked_at) : '—' },
-      { label: 'أحداث مسجلة', value: String(events.length) },
+      { label: T('واتساب', 'WhatsApp'), value: wa && wa.sendable ? (wa.connected ? T('مربوطة', 'Linked') : T('محفوظة، ما اتأكدنا', 'Saved, not confirmed')) : T('غير مربوطة', 'Not linked') },
+      { label: T('قنوات مربوطة', 'Linked channels'), value: String(linked) + T(' من ', ' of ') + String(list.length) },
+      { label: T('آخر فحص', 'Last check'), value: wa && wa.checked_at ? stamp(wa.checked_at) : '—' },
+      { label: T('أحداث مسجلة', 'Recorded events'), value: String(events.length) },
     ])}
     ${cols(
-      `${whatsappCard(db, scope, wa, req)}
-      ${wa && wa.provider === 'kapso' ? kapsoCard(db, scope, wa, req) : hookCard(db, scope, wa, req)}
-      ${diagCard(db, scope, wa)}`,
+      `${whatsappCard(db, scope, wa, req, lang)}
+      ${wa && wa.provider === 'kapso' ? kapsoCard(db, scope, wa, req, lang) : hookCard(db, scope, wa, req, lang)}
+      ${diagCard(db, scope, wa, lang)}`,
       `${card({
-        title: 'بقية القنوات',
-        desc: 'نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية',
+        title: T('بقية القنوات', 'The other channels'),
+        desc: T('نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية', 'The same record and the same bot — linking comes in a later phase'),
         body: otherCards,
       })}
       ${webCard}
       ${panel({
         key: 'events',
-        title: 'آخر أحداث القناة',
-        summary: events.length ? events.length + ' حدث · آخرها ' + stamp(events[0].created_at) : 'ما فيه أحداث بعد',
-        body: table(['الوقت', 'القناة', 'الحدث'], eventList, 'ما فيه أحداث بعد. جرّب المحاكي أو افحص الاتصال.'),
+        title: T('آخر أحداث القناة', 'The latest channel events'),
+        summary: events.length ? (lang === 'en' ? String(events.length) + (events.length === 1 ? ' event · last ' : ' events · last ') : String(events.length) + ' حدث · آخرها ') + stamp(events[0].created_at) : T('ما فيه أحداث بعد', 'No events yet'),
+        body: table([T('الوقت', 'Time'), T('القناة', 'Channel'), T('الحدث', 'Event')], eventList, T('ما فيه أحداث بعد. جرّب المحاكي أو افحص الاتصال.', 'No events yet. Try the simulator or check the connection.')),
       })}`
     )}`,
   }));
@@ -600,22 +613,24 @@ const connect = require('../lib/connect');
 // One step is «الخطوة الجاية»: the first one still open. Everything else says
 // what it really is — done, stopped, or not tried yet — because four chips
 // claiming to be the current step tell a person nothing.
-function stepState(step, current) {
-  if (step.state === 'ok') return badge('تم', 'ok');
-  if (step.state === 'fail') return badge('وقف', 'danger');
-  if (step.state === 'skip') return badge('ما اتعملتش', 'muted');
-  return step.key === current ? badge('الخطوة الجاية', 'gold') : badge('ما اتعملتش', 'muted');
+function stepState(step, current, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  if (step.state === 'ok') return badge(T('تم', 'Done'), 'ok');
+  if (step.state === 'fail') return badge(T('وقف', 'Stopped'), 'danger');
+  if (step.state === 'skip') return badge(T('ما اتعملتش', 'Not done'), 'muted');
+  return step.key === current ? badge(T('الخطوة الجاية', 'Next step'), 'gold') : badge(T('ما اتعملتش', 'Not done'), 'muted');
 }
 
-function stepBlock(step, index, current) {
+function stepBlock(step, index, current, lang) {
   const mark = step.state === 'todo' && current === step.key ? ' is-now' : '';
   return `<div class="diag-block${mark}">
-    <div class="diag-head"><strong>${e(String(index + 1))}) ${e(step.title)}</strong>${stepState(step, current)}</div>
-    <div class="muted tiny">${e(step.detail || '')}</div>
+    <div class="diag-head"><strong>${e(String(index + 1))}) ${e(i18n.html(lang, step.title))}</strong>${stepState(step, current, lang)}</div>
+    <div class="muted tiny">${e(i18n.html(lang, step.detail || ''))}</div>
   </div>`;
 }
 
-function connectScreen(db, scope, req) {
+function connectScreen(db, scope, req, lang) {
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const st = connect.state(db, scope.businessId);
   const row = st.row || {};
   const emb = connect.embedded();
@@ -625,26 +640,26 @@ function connectScreen(db, scope, req) {
 
   const form = `<form method="post" action="${e(pages.link('/channels/connect/run', scope))}">
     <div class="form-grid">
-      ${field('Phone number ID', `<input class="input input-ltr" dir="ltr" name="phone_number_id" value="${e(row.phone_number_id || '')}" placeholder="123456789012345" autocomplete="off">`, 'من Meta → WhatsApp → API Setup.')}
-      ${field('WABA ID', `<input class="input input-ltr" dir="ltr" name="waba_id" value="${e(row.waba_id || '')}" placeholder="987654321098765" autocomplete="off">`, 'رقم حساب واتساب الأعمال نفسه.')}
-      ${field('التوكن الدائم', `<input class="input input-ltr" dir="ltr" type="password" name="access_token" value="" autocomplete="new-password" placeholder="${row.hasToken ? 'محفوظ — سيبه فاضي' : 'EAAG...'}">`, 'ينحفظ مشفّر وما ينعرض تاني. التوكن المؤقت بتاع ٢٤ ساعة ما ينفعش — لازم System User token دائم.')}
-      ${field('Verify token', `<input class="input input-ltr" dir="ltr" name="verify_token" value="${e(row.verify_token || connect.freshVerifyToken())}">`, 'مفتاح بنتفق عليه إحنا وميتا؛ المنصة بتولّده، وتلزقه في Meta → Configuration.')}
-      ${field('المزوّد', select('provider', [{ value: 'meta', label: connect.PROVIDERS.meta }, { value: 'kapso', label: connect.PROVIDERS.kapso }], row.provider || 'meta'))}
-      ${field('الرابط العام (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(row.public_base || '')}" placeholder="${e(base || 'https://your-domain.com')}">`, 'الرابط اللي ميتا هتوصلك عليه. لازم HTTPS عام — localhost ما ينفعش.')}
-      ${field('رقم جوالك للتجربة', `<input class="input input-ltr" dir="ltr" name="test_to" value="" placeholder="9665xxxxxxxx" autocomplete="off">`, 'اختياري. لو كتبته، بنبعت رسالة حقيقية من الرقم بعد الربط.')}
+      ${field('Phone number ID', `<input class="input input-ltr" dir="ltr" name="phone_number_id" value="${e(row.phone_number_id || '')}" placeholder="123456789012345" autocomplete="off">`, T('من Meta → WhatsApp → API Setup.', 'From Meta → WhatsApp → API Setup.'))}
+      ${field('WABA ID', `<input class="input input-ltr" dir="ltr" name="waba_id" value="${e(row.waba_id || '')}" placeholder="987654321098765" autocomplete="off">`, T('رقم حساب واتساب الأعمال نفسه.', 'The WhatsApp Business account id itself.'))}
+      ${field(T('التوكن الدائم', 'Permanent token'), `<input class="input input-ltr" dir="ltr" type="password" name="access_token" value="" autocomplete="new-password" placeholder="${row.hasToken ? T('محفوظ — سيبه فاضي', 'Saved — leave it empty') : 'EAAG...'}">`, T('ينحفظ مشفّر وما ينعرض تاني. التوكن المؤقت بتاع ٢٤ ساعة ما ينفعش — لازم System User token دائم.', 'Stored encrypted and never shown again. The 24-hour temporary token does not work — you need a permanent System User token.'))}
+      ${field('Verify token', `<input class="input input-ltr" dir="ltr" name="verify_token" value="${e(row.verify_token || connect.freshVerifyToken())}">`, T('مفتاح بنتفق عليه إحنا وميتا؛ المنصة بتولّده، وتلزقه في Meta → Configuration.', 'A key we and Meta agree on; the platform generates it, and you paste it in Meta → Configuration.'))}
+      ${field(T('المزوّد', 'Provider'), select('provider', [{ value: 'meta', label: i18n.html(lang, connect.PROVIDERS.meta) }, { value: 'kapso', label: connect.PROVIDERS.kapso }], row.provider || 'meta'))}
+      ${field(T('الرابط العام (HTTPS)', 'The public URL (HTTPS)'), `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(row.public_base || '')}" placeholder="${e(base || 'https://your-domain.com')}">`, T('الرابط اللي ميتا هتوصلك عليه. لازم HTTPS عام — localhost ما ينفعش.', 'The URL Meta will reach you on. It has to be public HTTPS — localhost does not work.'))}
+      ${field(T('رقم جوالك للتجربة', 'Your phone number for the test'), `<input class="input input-ltr" dir="ltr" name="test_to" value="" placeholder="9665xxxxxxxx" autocomplete="off">`, T('اختياري. لو كتبته، بنبعت رسالة حقيقية من الرقم بعد الربط.', 'Optional. If you fill it, a real message is sent from the number after linking.'))}
     </div>
     <div class="btn-row" style="margin-top:12px">
-      <button class="btn" type="submit">اربط الرقم</button>
-      <span class="muted tiny">بنجرّب الخطوات الأربعة ورا بعض، وبنوقف عند أول واحدة ميتا ما قبلتهاش.</span>
+      <button class="btn" type="submit">${T('اربط الرقم', 'Link the number')}</button>
+      <span class="muted tiny">${T('بنجرّب الخطوات الأربعة ورا بعض، وبنوقف عند أول واحدة ميتا ما قبلتهاش.', 'The four steps run one after another, and stop at the first one Meta does not accept.')}</span>
     </div>
   </form>`;
 
   const embeddedCard = emb.ready
     ? card({
-      title: 'ربط بضغطة من فيسبوك',
-      desc: 'تسجل دخول بحساب ميتا، تختار العيادة والرقم، والباقي علينا — مش هتشوف توكن ولا معرّف.',
-      body: `<div class="btn-row"><button class="btn" type="button" id="es-btn">اربط بحساب فيسبوك</button></div>
-        <p class="muted tiny">بيانات الرقم بتوصل من ميتا نفسها بعد ما تختارها، وما بتتخزن عندنا غير مشفّرة.</p>
+      title: T('ربط بضغطة من فيسبوك', 'One-press link from Facebook'),
+      desc: T('تسجل دخول بحساب ميتا، تختار العيادة والرقم، والباقي علينا — مش هتشوف توكن ولا معرّف.', 'Sign in with your Meta account, pick the clinic and the number, and the rest is ours — you never see a token or an id.'),
+      body: `<div class="btn-row"><button class="btn" type="button" id="es-btn">${T('اربط بحساب فيسبوك', 'Link with a Facebook account')}</button></div>
+        <p class="muted tiny">${T('بيانات الرقم بتوصل من ميتا نفسها بعد ما تختارها، وما بتتخزن عندنا غير مشفّرة.', 'The number details come from Meta itself once you pick them, and are only stored encrypted.')}</p>
         <form method="post" action="${e(pages.link('/channels/connect/embedded', scope))}" id="es-form" style="display:none">
           <input type="hidden" name="code" id="es-code">
           <input type="hidden" name="waba_id" id="es-waba">
@@ -685,53 +700,55 @@ function connectScreen(db, scope, req) {
         </script>`,
     })
     : card({
-      title: 'ربط بضغطة من فيسبوك',
-      desc: 'مش مفعّل على المنصة بعد.',
-      body: `<p class="muted">الربط بضغطة زي بيلفوكس محتاج تطبيق ميتا واحد للمنصة: App ID و App secret و Embedded Signup configuration. لحد ما يتضبطوا في إعدادات السيرفر، العيادة تدخل البيانات تحت بإيدها — نفس النتيجة، بس بخطوات أكتر.</p>`,
+      title: T('ربط بضغطة من فيسبوك', 'One-press link from Facebook'),
+      desc: T('مش مفعّل على المنصة بعد.', 'Not turned on for the platform yet.'),
+      body: `<p class="muted">${T('الربط بضغطة زي بيلفوكس محتاج تطبيق ميتا واحد للمنصة: App ID و App secret و Embedded Signup configuration. لحد ما يتضبطوا في إعدادات السيرفر، العيادة تدخل البيانات تحت بإيدها — نفس النتيجة، بس بخطوات أكتر.', 'One-press linking like Belfox needs one Meta app for the platform: an App ID, an App secret and an Embedded Signup configuration. Until those are set on the server, the clinic enters the details below by hand — the same result, in more steps.')}</p>`,
     });
 
   return `${band([
-    { label: 'الرقم', value: st.connected ? (row.display_phone || 'مربوط') : 'غير مربوط' },
-    { label: 'الخطوة الجاية', value: next ? next.title : 'خلصنا' },
-    { label: 'آخر فحص', value: row.checked_at ? stamp(row.checked_at) : '—' },
-    { label: 'الرابط العام', value: metaHooks.isPublicHttps(metaHooks.callbackOf(base)) ? 'جاهز' : 'ناقص' },
+    { label: T('الرقم', 'The number'), value: st.connected ? (row.display_phone || T('مربوط', 'linked')) : T('غير مربوط', 'not linked') },
+    { label: T('الخطوة الجاية', 'Next step'), value: next ? i18n.html(lang, next.title) : T('خلصنا', 'All done') },
+    { label: T('آخر فحص', 'Last check'), value: row.checked_at ? stamp(row.checked_at) : '—' },
+    { label: T('الرابط العام', 'The public URL'), value: metaHooks.isPublicHttps(metaHooks.callbackOf(base)) ? T('جاهز', 'Ready') : T('ناقص', 'Missing') },
   ])}
   ${cols(
     `${card({
-      title: 'الربط في أربع خطوات',
-      desc: 'الترتيب علينا: بيانات، توكن، ويب هوك، رسالة تجربة. كل خطوة بتتحقق من ميتا نفسها قبل ما تقول «تم».',
-      actions: st.connected ? badge('مربوط', 'ok') : badge('ما كملناش', 'gold'),
-      body: st.steps.map((step, i) => stepBlock(step, i, current)).join('') + '<div style="margin-top:14px">' + form + '</div>',
+      title: T('الربط في أربع خطوات', 'Linking in four steps'),
+      desc: T('الترتيب علينا: بيانات، توكن، ويب هوك، رسالة تجربة. كل خطوة بتتحقق من ميتا نفسها قبل ما تقول «تم».', 'The order is ours: details, token, webhook, test message. Each step is confirmed by Meta itself before it says "done".'),
+      actions: st.connected ? badge(T('مربوط', 'Linked'), 'ok') : badge(T('ما كملناش', 'Not finished'), 'gold'),
+      body: st.steps.map((step, i) => stepBlock(step, i, current, lang)).join('') + '<div style="margin-top:14px">' + form + '</div>',
     })}`,
     `${embeddedCard}
     ${panel({
       key: 'where',
-      title: 'من وين تجيب كل رقم',
-      summary: 'خطوات ميتا بالترتيب',
+      title: T('من وين تجيب كل رقم', 'Where to get each id'),
+      summary: T('خطوات ميتا بالترتيب', 'The Meta steps in order'),
       body: `<ol class="hook-steps">
-        <li>افتح <span class="mono" dir="ltr">business.facebook.com</span> ← الإعدادات ← حسابات ← WhatsApp accounts.</li>
-        <li>افتح حساب واتساب الأعمال بتاع العيادة. الرقم اللي في الرابط أو في «حساب واتساب» هو <strong>WABA ID</strong>.</li>
-        <li>من <span class="mono" dir="ltr">WhatsApp → API Setup</span> خد <strong>Phone number ID</strong> بتاع الرقم.</li>
-        <li>التوكن الدائم من <span class="mono" dir="ltr">Business settings → Users → System users</span>: اعمل System user، وادّيه صلاحية <span class="mono" dir="ltr">whatsapp_business_messaging</span>، وولّد توكن. التوكن المؤقت اللي في API Setup بينتهي بعد ٢٤ ساعة.</li>
-        <li>الرقم لازم يكون متحقق منه في الحساب (Verified) ومستوى الجودة مش «مقيد».</li>
+        <li>${T('افتح ', 'Open ')}<span class="mono" dir="ltr">business.facebook.com</span>${T(' ← الإعدادات ← حسابات ← WhatsApp accounts.', ' → Settings → Accounts → WhatsApp accounts.')}</li>
+        <li>${T('افتح حساب واتساب الأعمال بتاع العيادة. الرقم اللي في الرابط أو في «حساب واتساب» هو ', 'Open the clinic WhatsApp Business account. The number in the URL or in "WhatsApp account" is the ')}<strong>WABA ID</strong>.</li>
+        <li>${T('من ', 'From ')}<span class="mono" dir="ltr">WhatsApp → API Setup</span>${T(' خد ', ' take the ')}<strong>Phone number ID</strong>${T(' بتاع الرقم.', ' of the number.')}</li>
+        <li>${T('التوكن الدائم من ', 'The permanent token comes from ')}<span class="mono" dir="ltr">Business settings → Users → System users</span>${T(': اعمل System user، وادّيه صلاحية ', ': create a System user, give it the ')}<span class="mono" dir="ltr">whatsapp_business_messaging</span>${T('، وولّد توكن. التوكن المؤقت اللي في API Setup بينتهي بعد ٢٤ ساعة.', ' permission, and generate a token. The temporary token in API Setup expires after 24 hours.')}</li>
+        <li>${T('الرقم لازم يكون متحقق منه في الحساب (Verified) ومستوى الجودة مش «مقيد».', 'The number has to be verified on the account, and its quality rating must not be "restricted".')}</li>
       </ol>
-      <p class="muted tiny">لو الرقم لسه على حساب ميتا بتاع حد تاني، لازم يتحول للعيادة الأول — المنصة ما تقدرش تعمل ده بالنيابة.</p>`,
+      <p class="muted tiny">${T('لو الرقم لسه على حساب ميتا بتاع حد تاني، لازم يتحول للعيادة الأول — المنصة ما تقدرش تعمل ده بالنيابة.', 'If the number is still on someone else\'s Meta account, it has to be moved to the clinic first — the platform cannot do that on your behalf.')}</p>`,
     })}`
   )}`;
 }
 
 router.get('/connect', (req, res) => {
+  const lang = i18n.langOf(req);
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
   res.send(shell({
-    title: 'ربط رقم واتساب',
+    title: lang === 'en' ? 'Link a WhatsApp number' : 'ربط رقم واتساب',
     subtitle: scope.business ? scope.business.name : '',
     active: 'channels',
     nav: pages.nav(scope, 'channels'),
     userName: scope.name,
-    body: `${flash(req)}${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}${pages.switcher(scope, '/channels')}${connectScreen(db, scope, req)}`,
+    lang,
+    body: `${flash(req)}${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}${pages.switcher(scope, '/channels')}${connectScreen(db, scope, req, lang)}`,
   }));
 });
 
