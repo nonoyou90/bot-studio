@@ -67,3 +67,17 @@ test('تغيير في محرر البوت ينزل في السجل باسم ال
   assert.equal(greeting.new_value, 'هلا والله، نورت العيادة');
   assert.equal(rows.length, 2, 'only the two fields that changed are recorded');
 });
+
+test('تغيير في أتمتة ينزل في السجل باسم اللي غيّره', () => {
+  const automations = require('../src/lib/automations');
+  const { db, id } = clinic();
+  const before = automations.get(db, id, 'reminder');
+  const saved = automations.save(db, id, 'reminder', { enabled: '1', template: 'هلا {{name}}، موعدك بكرة الساعة {{time}}.' }, 'سالم');
+  assert.ok(saved, 'the automation saved');
+  const rows = audit.recent(db, id, { area: 'automations' });
+  assert.ok(rows.length >= 1, 'the change is in the record');
+  assert.ok(rows.every((row) => row.actor === 'سالم'), 'with the name of the person who saved it');
+  const enabled = rows.find((row) => row.field.indexOf('مفعّلة') >= 0);
+  assert.ok(enabled, 'the switch is recorded by its Arabic name');
+  if (before) assert.notEqual(enabled.old_value, enabled.new_value, 'old and new are different');
+});

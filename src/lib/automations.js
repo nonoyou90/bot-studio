@@ -103,7 +103,25 @@ function get(db, businessId, kind) {
   return db.prepare('SELECT * FROM automations WHERE business_id = ? AND kind = ?').get(businessId, kind) || null;
 }
 
-function save(db, businessId, kind, body) {
+
+// A change to one automation, recorded with who made it: on, off, how long
+// before the appointment, and the words themselves.
+function save(db, businessId, kind, body, actor) {
+  const audit = require('./audit');
+  const before = get(db, businessId, kind);
+  const result = saveInner(db, businessId, kind, body);
+  if (!result) return result;
+  const after = get(db, businessId, kind);
+  const name = (KIND_MAP[kind] ? KIND_MAP[kind].label : kind) + ' — ';
+  audit.record(db, businessId, 'automations', audit.diff(
+    { enabled: before ? before.enabled : '', delay_minutes: before ? before.delay_minutes : '', template: before ? before.template : '' },
+    { enabled: after.enabled, delay_minutes: after.delay_minutes, template: after.template },
+    { enabled: name + 'مفعّلة', delay_minutes: name + 'المدة قبل الإرسال', template: name + 'نص الرسالة' }
+  ), actor || 'الفريق');
+  return result;
+}
+
+function saveInner(db, businessId, kind, body) {
   const meta = KIND_MAP[kind];
   if (!meta) return null;
   const before = get(db, businessId, kind);

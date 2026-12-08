@@ -204,7 +204,7 @@ router.post('/:kind', (req, res) => {
   const enabled = String(req.body.enabled || '') === '1' ? '1' : '';
   const saved = automations.save(db, scope.businessId, kind, {
     enabled, delay_minutes: req.body.delay_minutes, lead_minutes: req.body.lead_minutes, template: req.body.template,
-  });
+  }, scope.name);
   res.redirect(pages.link('/automations', scope, { ok: saved ? 'تم حفظ ' + automations.KIND_MAP[kind].label : 'ما قدرنا نحفظ.' }));
 });
 
