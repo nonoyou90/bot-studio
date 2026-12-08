@@ -212,16 +212,18 @@ function branchPicker(scope, path, extra) {
 }
 
 function shellFor(req, scope, opts) {
+  const lang = i18n.langOf(req);
+  const L = (text) => i18n.t(lang, text);
   return shell({
     lang: i18n.langOf(req),
     title: opts.title,
     subtitle: opts.subtitle,
     active: 'bookings',
     nav: scope && scope.isAdmin ? ownerNav('bookings') : staff.staffNav(scope, 'bookings'),
-    userName: scope && scope.isAdmin ? 'مالك المنصة' : (scope && scope.name) || '',
-    roleLabel: scope && scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',
+    userName: scope && scope.isAdmin ? L('مالك المنصة') : (scope && scope.name) || '',
+    roleLabel: scope && scope.isAdmin ? L('مدير المنصة') : L('فريق العيادة'),
     owner: Boolean(scope && scope.isAdmin),
-    actions: (opts.actions || '') + `<a class="btn btn-sm" href="/bookings/new">+ حجز جديد</a>`,
+    actions: (opts.actions || '') + `<a class="btn btn-sm" href="/bookings/new">+ ${e(L('حجز جديد'))}</a>`,
     body: flash(req) + opts.body,
   });
 }
@@ -318,8 +320,9 @@ router.get('/', (req, res) => {
   };
   const overdue = held.filter(overdueOf);
   const heldBlock = held.length ? `<section class="card held-card">
-    <div class="card-h"><h3>بحاجة تأكيد</h3><span class="sub">${e(String(held.length))} حجز وصل والبوت ما أكّده${overdue.length ? ' · ' + e(String(overdue.length)) + ' قرب انتهاء مهلته' : ''}</span></div>
-    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', perms, lang, overdue: overdueOf(b), at: (v) => (v ? 'وصل ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
+    <div class="card-h"><h3>${e(L('بحاجة تأكيد'))}</h3><span class="sub">${e(L('{n} حجز وصل والبوت ما أكّده').replace('{n}', String(held.length)))}
+      ${overdue.length ? ' · ' + e(L('{n} قرب انتهاء مهلته').replace('{n}', String(overdue.length))) : ''}</span></div>
+    <div class="card-b tight">${held.map((b) => heldRow(db, b, biz, { back: '/bookings', perms, lang, overdue: overdueOf(b), at: (v) => (v ? L('وصل') + ' ' + whenAr(v, biz.timezone) : '') })).join('')}</div>
   </section>` : '';
 
   const conflicts = booking.conflictSummary(db, scope.businessId);
@@ -331,17 +334,17 @@ router.get('/', (req, res) => {
     <div class="fill-body">
       ${rows.length
         ? `<table class="tbl"><thead><tr><th>${e(L('المريض'))}</th><th>${e(L('الخدمة'))}</th><th>${e(L('الطبيب'))}</th><th>${e(L('الموعد'))}</th><th>${e(L('السعر (ر.س)'))}</th>${showStatus ? `<th>${e(L('الحالة'))}</th>` : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
-        : `<div class="empty fill"><span class="eic">⌁</span><b>لا حجوزات في هذه الفترة</b><p>غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.</p></div>`}
+        : `<div class="empty fill"><span class="eic">⌁</span><b>${e(L('لا حجوزات في هذه الفترة'))}</b><p>${e(L('غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.'))}</p></div>`}
     </div>
     <div class="pager"><span>${lang === 'en'
       ? e('Showing ' + rows.length + (rows.length === 1 ? ' booking' : ' bookings'))
-      : 'عرض ' + e(String(rows.length)) + ' ' + (rows.length === 1 ? 'حجز' : 'حجوزات')}</span><div class="pg"><b class="on">1</b></div></div>
+      : L('عرض') + ' ' + e(String(rows.length)) + ' ' + L(rows.length === 1 ? 'حجز' : 'حجوزات')}</span><div class="pg"><b class="on">1</b></div></div>
   </section>`;
 
   res.send(shellFor(req, scope, {
-    title: 'الحجوزات',
+    title: L('الحجوزات'),
     subtitle: lang === 'en'
-      ? `${biz.name} · ${i18n.dateEn(fromShown, false)} – ${i18n.dateEn(toShown, false)}`
+      ? `${i18n.dateEn(fromShown, false)} – ${i18n.dateEn(toShown, false)} · ${biz.name}`
       : `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
     actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">${e(L('حجز متكرر'))}</a>`,
     body,

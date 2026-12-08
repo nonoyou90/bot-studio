@@ -849,6 +849,14 @@ const EN = {
   'تقويم أسنان': 'Orthodontics',
   'إجازة رسمية': 'Public holiday',
   'أضف التطبيق على جوالك': 'Add the app to your phone',
+  'تحتاج رداً': 'Needs a reply',
+  'بحاجة تأكيد': 'Waiting for confirmation',
+  '{n} حجز وصل والبوت ما أكّده': '{n} bookings came in and the bot has not confirmed them',
+  '{n} قرب انتهاء مهلته': '{n} are close to their deadline',
+  'وصل': 'Arrived',
+  'لا حجوزات في هذه الفترة': 'No bookings in this period',
+  'غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.': 'Change the period or the status, or add a booking by hand. Bookings the bot takes show up here at once.',
+  'حجز جديد': 'New booking',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.
