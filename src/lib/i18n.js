@@ -654,7 +654,6 @@ const EN = {
   '٪': '%',
   'مريض': 'patient',
   'دقيقة': 'min',
-  'البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز مؤكد). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.': 'There is little data in this period ({c} conversations, {b} confirmed bookings). The numbers below are right but not enough to read a trend, so widen the period.',
   'كل حجز موعده في الفترة، إلا الملغاة والمعلّقة اللي ما اتأكدتش. الحجز اللي ما حضرش بيتحسب هنا كمان.': 'Every booking whose appointment falls in the period, except canceled and unconfirmed ones. A no-show still counts here.',
   'اللي اتعلّم «لم يحضر» وموعده في الفترة. النسبة من عدد الحجوزات فوق، مش من كل الحجوزات.': 'Bookings marked no-show whose appointment fell in the period. The rate is out of the bookings above, not out of all bookings.',
   'الحجوزات اللي اتلغت وموعدها كان في الفترة. النسبة من (الحجوزات + الملغاة)، عشان الإلغاء ما يقللش نفسه.': 'Bookings that were canceled and whose appointment was in the period. The rate is out of bookings plus canceled, so a cancellation does not shrink its own denominator.',
@@ -671,6 +670,7 @@ const EN = {
   'أعلى ٥ من {n}': 'Top 5 of {n}',
   '{n} محادثة': '{n} conversations',
   '{n} يوم': '{n} days',
+  'البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.': 'There is little data in this period ({c} conversations, {b} bookings). The numbers below are right but not enough to read a trend, so widen the period.',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.

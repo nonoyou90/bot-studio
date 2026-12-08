@@ -372,7 +372,7 @@ function band(items) {
   return `<div class="band kpis">${list.map((item) => `<div class="stat kpi band-stat">
     <div class="stat-label">${e(item.label)}${item.unit ? `<span class="kpi-unit">${e(item.unit)}</span>` : ''}</div>
     <div class="stat-value"${item.liveKey ? ` data-live="${e(item.liveKey)}"` : ''}${countAttr(item.value)}>${e(item.value)}</div>
-    ${item.delta ? `<div class="kpi-meta"><span class="kpi-delta is-${item.tone || 'flat'}">${e(item.delta)}</span>${item.prev != null ? `<span class="kpi-prev">عن السابق ${e(item.prev)}</span>` : ''}</div>` : ''}
+    ${item.delta ? `<div class="kpi-meta"><span class="kpi-delta is-${item.tone || 'flat'}">${e(item.delta)}</span>${item.prev != null ? `<span class="kpi-prev">${e(item.prevLabel || 'عن السابق')} ${e(item.prev)}</span>` : ''}</div>` : ''}
   </div>`).join('')}</div>`;
 }
 
@@ -444,7 +444,7 @@ function kpi(spec) {
     <div class="stat-value"${spec.liveKey ? ` data-live="${e(spec.liveKey)}"` : ''}${countAttr(spec.value)}>${e(spec.value)}</div>
     <div class="kpi-meta">
       ${delta ? live(spec.deltaKey, delta, 'kpi-delta is-' + tone) : '<span class="kpi-delta is-flat">—</span>'}
-      ${spec.prev != null ? `<span class="kpi-prev">عن الفترة السابقة ${live(spec.prevKey, spec.prev, 'kpi-prev-value')}</span>` : ''}
+      ${spec.prev != null ? `<span class="kpi-prev">${e(spec.prevLabel || 'عن الفترة السابقة')} ${live(spec.prevKey, spec.prev, 'kpi-prev-value')}</span>` : ''}
     </div>
     ${spec.series ? sparkline(spec.series) : ''}
     ${spec.hint ? `<div class="stat-hint">${e(spec.hint)}</div>` : ''}

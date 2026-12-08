@@ -573,12 +573,13 @@ router.get('/', (req, res) => {
   if (tab === 'lapsed') return sendLapsed(req, res, db, scope);
   const report = reports.collect(db, scope.businessId, range.from, range.to);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
+  const board = reporting.board(db, scope.businessId, range.from, range.to, biz.timezone);
 
   const thinNote = report.thin
-    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز مؤكد). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', String(report.conversations)).replace('{b}', String(report.bookings.confirmed)))}</div>`
+    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', String(report.conversations)).replace('{b}', String(board.kpi.bookings)))}</div>`
     : '';
 
-  const shown = metrics.display(report);
+  const shown = metrics.display(report, null, lang);
   const k = report.kpis;
   const pctOf = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 + '%' : '—');
   const kpiCard = (key, label, opts) => {
@@ -591,6 +592,7 @@ router.get('/', (req, res) => {
       delta: shown[key + '_delta'],
       deltaKey: key + '_delta',
       prev: shown[key + '_prev'],
+      prevLabel: T('عن الفترة السابقة'),
       prevKey: key + '_prev',
       series: report.series ? report.series[options.seriesKey || key] : null,
       goodWhen: metrics.BAD_WHEN_UP.indexOf(key) >= 0 ? 'down' : 'up',
@@ -617,6 +619,7 @@ router.get('/', (req, res) => {
     value: shown[pair[0]],
     liveKey: pair[0],
     delta: shown[pair[0] + '_delta'],
+    prevLabel: T('عن السابق'),
     tone: toneFor(pair[0], shown[pair[0] + '_delta']),
     prev: shown[pair[0] + '_prev'],
   })));
@@ -696,7 +699,7 @@ router.get('/', (req, res) => {
       `${servicesCard}
       ${running}`
     )}`
-      : numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range, T)}`
+      : numbersBoard(board, biz, scope, range, T)}`
 ,
   }));
 });

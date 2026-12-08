@@ -126,9 +126,10 @@ function eachDay(from, to) {
   return out;
 }
 
-function money(amount, currency) {
+function money(amount, currency, lang) {
   const labels = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
-  return Number(Math.round(Number(amount) || 0)).toLocaleString('en-US') + ' ' + (labels[currency] || currency || 'ريال');
+  const unit = lang === 'en' ? (currency || 'SAR') : (labels[currency] || currency || 'ريال');
+  return Number(Math.round(Number(amount) || 0)).toLocaleString('en-US') + ' ' + unit;
 }
 
 function pct(value) {
@@ -481,62 +482,62 @@ function now(db, businessId) {
   return { needs, open_sessions: openSessions, waiting, open_handoffs: openHandoffs };
 }
 
-function fmt(key, value, currency) {
+function fmt(key, value, currency, lang) {
   if (value == null) return '—';
-  if (key === 'recovered_value' || key === 'avg_price') return money(value, currency);
+  if (key === 'recovered_value' || key === 'avg_price') return money(value, currency, lang);
   if (key === 'conversion') return pct(value / 100);
   if (key === 'first_reply') return number(value);
   return number(value);
 }
 
 // The change against the previous period, as one ready-made string.
-function deltaText(model, key) {
+function deltaText(model, key, lang) {
   if (!model.compare) return '';
   const cur = model.kpis[key];
   const prev = model.compare.kpis[key];
   if (cur == null || prev == null) return '';
-  if (!prev) return cur ? 'جديد في هذي الفترة' : '';
+  if (!prev) return cur ? (lang === 'en' ? 'new in this period' : 'جديد في هذي الفترة') : '';
   const change = ((cur - prev) / Math.abs(prev)) * 100;
   const rounded = Math.round(change * 10) / 10;
-  if (!rounded) return 'بدون تغيير';
+  if (!rounded) return lang === 'en' ? 'no change' : 'بدون تغيير';
   return (rounded > 0 ? '▲ ' : '▼ ') + Math.abs(rounded).toLocaleString('en-US') + '%';
 }
 
 // The same numbers, already formatted the one way the app writes them. The page
 // renders these strings and the live poller replaces them with the same ones.
-function display(model, extras) {
+function display(model, extras, lang) {
   const currency = model.currency;
   const k = model.kpis;
   const out = {
-    conversations: fmt('conversations', k.conversations, currency),
-    messages_in: fmt('messages_in', k.messages_in, currency),
-    messages_out: fmt('messages_out', k.messages_out, currency),
-    first_reply: fmt('first_reply', k.first_reply, currency),
-    needed_human: fmt('needed_human', k.needed_human, currency),
-    bot_closed: fmt('bot_closed', k.bot_closed, currency),
-    handoffs: fmt('handoffs', k.handoffs, currency),
-    booked: fmt('booked', k.booked, currency),
-    confirmed: fmt('confirmed', k.confirmed, currency),
-    canceled: fmt('canceled', k.canceled, currency),
-    canceled_total: fmt('canceled_total', k.canceled_total, currency),
-    no_show: fmt('no_show', k.no_show, currency),
-    completed: fmt('completed', k.completed, currency),
-    passed: fmt('passed', k.passed, currency),
-    chat_bookings: fmt('chat_bookings', k.chat_bookings, currency),
-    recovered: fmt('recovered', k.recovered, currency),
-    recovered_value: fmt('recovered_value', k.recovered_value, currency),
-    enquiries: fmt('enquiries', k.enquiries, currency),
-    enquiries_booked: fmt('enquiries_booked', k.enquiries_booked, currency),
-    conversion: fmt('conversion', k.conversion, currency),
-    avg_price: fmt('avg_price', k.avg_price, currency),
+    conversations: fmt('conversations', k.conversations, currency, lang),
+    messages_in: fmt('messages_in', k.messages_in, currency, lang),
+    messages_out: fmt('messages_out', k.messages_out, currency, lang),
+    first_reply: fmt('first_reply', k.first_reply, currency, lang),
+    needed_human: fmt('needed_human', k.needed_human, currency, lang),
+    bot_closed: fmt('bot_closed', k.bot_closed, currency, lang),
+    handoffs: fmt('handoffs', k.handoffs, currency, lang),
+    booked: fmt('booked', k.booked, currency, lang),
+    confirmed: fmt('confirmed', k.confirmed, currency, lang),
+    canceled: fmt('canceled', k.canceled, currency, lang),
+    canceled_total: fmt('canceled_total', k.canceled_total, currency, lang),
+    no_show: fmt('no_show', k.no_show, currency, lang),
+    completed: fmt('completed', k.completed, currency, lang),
+    passed: fmt('passed', k.passed, currency, lang),
+    chat_bookings: fmt('chat_bookings', k.chat_bookings, currency, lang),
+    recovered: fmt('recovered', k.recovered, currency, lang),
+    recovered_value: fmt('recovered_value', k.recovered_value, currency, lang),
+    enquiries: fmt('enquiries', k.enquiries, currency, lang),
+    enquiries_booked: fmt('enquiries_booked', k.enquiries_booked, currency, lang),
+    conversion: fmt('conversion', k.conversion, currency, lang),
+    avg_price: fmt('avg_price', k.avg_price, currency, lang),
     // the two places a page shows a pair as one figure
-    enquiries_pair: k.enquiries_booked + ' من ' + k.enquiries,
+    enquiries_pair: lang === 'en' ? k.enquiries_booked + ' of ' + k.enquiries : k.enquiries_booked + ' من ' + k.enquiries,
     canceled_pair: k.canceled + ' / ' + k.no_show,
   };
   for (const key of Object.keys(k)) {
     if (key === 'avg_price') continue;
-    out[key + '_delta'] = deltaText(model, key);
-    out[key + '_prev'] = model.compare ? fmt(key, model.compare.kpis[key], currency) : '—';
+    out[key + '_delta'] = deltaText(model, key, lang);
+    out[key + '_prev'] = model.compare ? fmt(key, model.compare.kpis[key], currency, lang) : '—';
   }
   if (extras) Object.assign(out, extras);
   return out;
