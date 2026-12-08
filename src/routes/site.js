@@ -2,9 +2,10 @@
 // The public site: the pages a clinic reads before it ever sees the panel.
 //
 // Content rule for this whole file: a line may only say what the product does
-// today. That is why there is no free trial, no "sign up in a minute", no card
-// payment, no Instagram, no voice and no English here. Those are real gaps (see
-// the gap inventory); a marketing page that promises them is a refund waiting.
+// today. A clinic can now open its own account at /signup on the trial the
+// product already defines, so that claim is allowed here; card payment,
+// Instagram, voice and English are still real gaps (see the gap inventory), and
+// a marketing page that promises them is a refund waiting.
 //
 // Every screenshot under /assets/site is a real capture of this app.
 
@@ -126,10 +127,10 @@ router.get('/', (req, res) => {
       <h1>بوت واتساب عربي يحجز مواعيد عيادتك ويعرف أسعارها</h1>
       <p class="mk-lead">تبنيه مرة وحدة على بيانات عيادتك: الخدمات بأسعارها، دوام دكاترتك، وأيام الإجازات. بعدها يرد على المرضى على الواتساب، يحجز موعد حقيقي، ويحوّل لموظف لما يحتاج المريض إنسان.</p>
       <div class="mk-actions">
-        <a class="btn" href="/demo">جرّب المحادثة</a>
-        <a class="btn btn-ghost" href="/start">أبغى بوت لعيادتي</a>
+        <a class="btn" href="/signup">افتح حساب عيادتك</a>
+        <a class="btn btn-ghost" href="/demo">جرّب المحادثة</a>
       </div>
-      <p class="mk-note">العرض التجريبي عيادة كاملة داخل المنصة: خدماتها وأسعارها وحجوزاتها. ما فيه تسجيل، وما فيه بيانات مريض حقيقي.</p>
+      <p class="mk-note">التسجيل من الموقع، وتجربة 14 يوم بدون بطاقة. العرض التجريبي عيادة كاملة داخل المنصة، وما فيه بيانات مريض حقيقي.</p>
     </div>
     <div class="mk-hero-shot">
       ${shot('chat.png', 'محادثة واتساب تجريبية مع بوت العيادة', 'محادثة حقيقية من محرك البوت: سعر، ثم يوم ووقت، ثم حجز.')}
@@ -507,7 +508,7 @@ function requestPage(message, values) {
     </label>
     <div class="mk-form-foot">
       <button class="btn" type="submit">أرسل الطلب</button>
-      <span class="mk-note">ما فيه تسجيل ولا دفع من هنا. نتواصل معك أول.</span>
+      <span class="mk-note">ما فيه دفع من هنا. تبي تفتح الحساب بنفسك؟ <a href="/signup">التسجيل من الموقع</a>.</span>
     </div>
   </form>
 </section>

@@ -256,6 +256,7 @@ app.use('/leads', require('./src/routes/leads'));
 app.use('/analytics', require('./src/routes/analytics'));
 app.use('/serials', require('./src/routes/serials'));
 app.use('/activate', require('./src/routes/activate'));
+app.use('/signup', require('./src/routes/signup'));
 app.use('/settings', require('./src/routes/settings'));
 app.use('/api-keys', require('./src/routes/apikeys'));
 app.use('/clinic', require('./src/routes/clinic'));

@@ -121,7 +121,7 @@ function registered() {
 const PUBLIC = [
   '/', '/about', '/faq', '/how', '/pricing', '/privacy', '/terms', '/start', '/what',
   '/demo/', '/portal/', '/admin/login', '/inbox/login', '/favicon.ico', '/activate/',
-  '/reset/:token', '/api/push/key', '/sw.js', '/webhook/whatsapp', '/leads',
+  '/reset/:token', '/signup/', '/signup/done', '/api/push/key', '/sw.js', '/webhook/whatsapp', '/leads',
 ];
 
 function fill(route, a) {

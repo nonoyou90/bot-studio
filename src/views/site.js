@@ -78,7 +78,7 @@ function siteShell(opts) {
     <div class="mk-head-cta">
       <a class="mk-login" href="/inbox/login">دخول</a>
       <a class="btn btn-sm btn-ghost" href="/demo">جرّب المحادثة</a>
-      <a class="btn btn-sm" href="/start">أبغى بوت لعيادتي</a>
+      <a class="btn btn-sm" href="/signup">افتح حساب عيادتك</a>
     </div>
   </div>
 </header>
@@ -100,7 +100,7 @@ ${o.body || ''}
       <a href="/inbox/login">دخول فريق العيادة</a>
     </nav>
     <div class="mk-foot-side">
-      <a class="btn btn-sm" href="/start">أبغى بوت لعيادتي</a>
+      <a class="btn btn-sm" href="/signup">افتح حساب عيادتك</a>
       ${contact ? `<div class="mk-foot-contact">${contact}</div>` : ''}
       ${BRAND.contact.entity ? `<div class="mk-foot-entity">${e(BRAND.contact.entity)}</div>` : ''}
     </div>
@@ -116,10 +116,10 @@ function ctaBand(title, line) {
     <div class="mk-cta-in">
       <div>
         <h2>${e(title || 'جاهز تجرب بوت على عيادتك؟')}</h2>
-        <p>${e(line || 'أرسل بيانات عيادتك، ونتواصل معك ونضبط البوت عليها.')}</p>
+        <p>${e(line || 'افتح حساب عيادتك في دقيقة: تجربة 14 يوم، بدون بطاقة.')}</p>
       </div>
       <div class="mk-cta-actions">
-        <a class="btn" href="/start">أبغى بوت لعيادتي</a>
+        <a class="btn" href="/signup">افتح حساب عيادتك</a>
         <a class="btn btn-ghost" href="/demo">جرّب المحادثة أول</a>
       </div>
     </div>

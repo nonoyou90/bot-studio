@@ -7,12 +7,12 @@
 // transaction that creates the business, so a second attempt is refused.
 
 const express = require('express');
-const crypto = require('crypto');
 const { getDb } = require('../store');
 const { e, shell, flash, card, field, input, select, textarea } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const plans = require('../lib/plans');
+const signup = require('../lib/signup');
 
 const router = express.Router();
 
@@ -24,17 +24,7 @@ function requireOwner(req, res, next) {
 }
 router.use(requireOwner);
 
-// BS-XXXXXX, digits only after the prefix so it can be read over the phone.
-function makeSerial(db) {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const value = 'BS-' + String(crypto.randomInt(100000, 999999));
-    if (!db.prepare('SELECT 1 FROM serials WHERE serial = ?').get(value)
-      && !db.prepare('SELECT 1 FROM businesses WHERE serial = ?').get(value)) {
-      return value;
-    }
-  }
-  throw new Error('تعذّر توليد سيريال غير مستخدم.');
-}
+const makeSerial = signup.makeSerial;
 
 router.get('/', (req, res) => {
   const db = getDb();
