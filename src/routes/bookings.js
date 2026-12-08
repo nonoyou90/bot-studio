@@ -224,19 +224,23 @@ router.get('/', (req, res) => {
   const q = String(req.query.q || '').trim();
   const doctor = req.query.doctor ? Number(req.query.doctor) : null;
 
-  const week = platform.bookingRows(db, scope.businessId, { from: weekStart, to: weekEnd });
-  const rows = platform.bookingRows(db, scope.businessId, {
-    status, q, doctor, from: req.query.from || weekStart, to: req.query.to || weekEnd,
-  });
+  // The range on screen is the range the list was asked for, not always this week.
+  const fromShown = String(req.query.from || weekStart);
+  const toShown = String(req.query.to || weekEnd);
+  const rows = platform.bookingRows(db, scope.businessId, { status, q, doctor, from: fromShown, to: toShown });
   const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? ORDER BY id').all(scope.businessId);
 
-  const confirmed = week.filter((b) => b.status === 'confirmed').length;
-  const pending = week.filter((b) => b.status === 'pending').length;
-  const value = week.filter((b) => !platform.isCanceled(b.status)).reduce((sum, b) => sum + Number(b.price || 0), 0);
+  // The counters read the same rows the table shows. A number that counts one
+  // range while the list shows another is a number the desk cannot trust.
+  const scoped = Boolean(req.query.from || req.query.to || q || doctor || (status && status !== 'all'));
+  const base = rows;
+  const confirmed = base.filter((b) => b.status === 'confirmed').length;
+  const pending = base.filter((b) => b.status === 'pending').length;
+  const value = base.filter((b) => !platform.isCanceled(b.status)).reduce((sum, b) => sum + Number(b.price || 0), 0);
 
   const band = readings([
-    { label: 'حجوزات هذا الأسبوع', value: week.length, count: week.length },
-    { label: 'مؤكدة', value: confirmed, count: confirmed, delta: week.length ? { text: Math.round((confirmed / week.length) * 100) + '%', tone: 'flat' } : null },
+    { label: scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع', value: base.length, count: base.length },
+    { label: 'مؤكدة', value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
     { label: 'بانتظار التأكيد', value: pending, count: pending, delta: pending ? { text: 'تحتاج رداً', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
     { label: 'الإيراد المتوقع', value: value, count: value, unit: 'ر.س' },
   ]);
@@ -271,7 +275,7 @@ router.get('/', (req, res) => {
       ${doctors.map((d) => `<option value="${d.id}"${doctor === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}
     </select></div>
     <button class="btn btn-sm" type="submit">تطبيق</button>
-    <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(formatDateAr(weekStart))} – ${e(formatDateAr(weekEnd))}</span>
+    <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(formatDateAr(fromShown))} – ${e(formatDateAr(toShown))}</span>
   </form>`;
 
   // The morning list: what the bot took while the doors were shut, waiting for
@@ -305,12 +309,12 @@ router.get('/', (req, res) => {
         ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th><th>السعر (ر.س)</th>${showStatus ? '<th>الحالة</th>' : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
         : `<div class="empty fill"><span class="eic">⌁</span><b>لا حجوزات في هذه الفترة</b><p>غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.</p></div>`}
     </div>
-    <div class="pager"><span>عرض ${e(String(rows.length))} من ${e(String(week.length))}</span><div class="pg"><b class="on">1</b></div></div>
+    <div class="pager"><span>عرض ${e(String(rows.length))} ${rows.length === 1 ? 'حجز' : 'حجوزات'}</span><div class="pg"><b class="on">1</b></div></div>
   </section>`;
 
   res.send(shellFor(req, scope, {
     title: 'الحجوزات',
-    subtitle: `${biz.name} · ${formatDateAr(weekStart)} – ${formatDateAr(weekEnd)}`,
+    subtitle: `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
     actions: `${clinicPicker(scope, '/bookings', { status, q })}${seg}`,
     body,
   }));
