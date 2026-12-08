@@ -6,7 +6,16 @@ const { open } = require('../src/db');
 const plans = require('../src/lib/plans');
 const channels = require('../src/lib/channels');
 
+// The amounts are the platform owner's to set now, so each test sets them the
+// way he would from the admin screen instead of the code inventing them.
+function prices(db) {
+  plans.savePlan(db, 'starter', { name: 'الأساسية', price_monthly: 299, message_allowance: 300, trial_days: 14 });
+  plans.savePlan(db, 'growth', { name: 'النمو', price_monthly: 599, message_allowance: 1000, trial_days: 14 });
+  plans.savePlan(db, 'pro', { name: 'الاحترافية', price_monthly: 999, message_allowance: 5000, trial_days: 14 });
+}
+
 function clinic(db, name, slug, serial) {
+  prices(db);
   const id = db.prepare(
     `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, quiet_start, quiet_end)
      VALUES (?, ?, 'الرياض', 'حي النخيل', '0112345678', '966501234567', 'Asia/Riyadh', 'SAR', ?, 'سارة', '03:00', '03:01')`

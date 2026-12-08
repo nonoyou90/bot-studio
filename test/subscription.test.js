@@ -1,0 +1,112 @@
+'use strict';
+// The subscription edges that bite: a trial running out must not take a booking
+// with it, a suspended clinic must stop sending, and a clinic that has ended
+// must still be able to take its own data out.
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const path = require('node:path');
+
+const DB = path.join('/tmp', 'bot-studio-subs-' + process.pid + '.db');
+process.env.DB_PATH = DB;
+
+const { open } = require('../src/db');
+const plans = require('../src/lib/plans');
+const automations = require('../src/lib/automations');
+const app = require('../server');
+
+function seed() {
+  const db = open(DB);
+  db.prepare('DELETE FROM businesses').run();
+  const biz = db.prepare(
+    `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
+     VALUES ('عيادة الاشتراك', 'subs', 'الرياض', '0115555555', '966555555555', 'Asia/Riyadh', 'SAR', 'BS-955001', 'سارة')`
+  ).run().lastInsertRowid;
+  const doc = db.prepare('INSERT INTO doctors (business_id, name) VALUES (?, ?)').run(biz, 'د. سارة').lastInsertRowid;
+  const svc = db.prepare('INSERT INTO services (business_id, name, price) VALUES (?, ?, 100)').run(biz, 'تنظيف').lastInsertRowid;
+  db.prepare('INSERT INTO customers (business_id, name, phone, phone_key) VALUES (?, ?, ?, ?)')
+    .run(biz, 'منى عبدالله', '966500000301', '966500000301');
+  db.prepare(
+    `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status)
+     VALUES (?, ?, ?, 'منى عبدالله', '966500000301', datetime('now', '+1 day'), datetime('now', '+1 day'), 'confirmed')`
+  ).run(biz, doc, svc);
+  db.close();
+  return biz;
+}
+
+function listen() {
+  return new Promise((resolve) => {
+    const server = app.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+function request(port, urlPath, options) {
+  const opts = Object.assign({ host: '127.0.0.1', port, path: urlPath, method: 'GET', headers: {} }, options || {});
+  return new Promise((resolve, reject) => {
+    const req = http.request(opts, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
+test('تجربة بتنتهي نص الليل ما تلغي موعد محجوز', () => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  // A trial that ended a minute ago: the replies stop, the appointment does not.
+  db.prepare("UPDATE subscriptions SET status = 'trial', trial_ends_at = datetime('now', '-1 minute') WHERE business_id = ?").run(biz);
+  const state = plans.state(db, biz);
+  assert.equal(state.status, 'expired');
+  assert.equal(state.trialDaysLeft, 0);
+  const gate = plans.canRespond(db, biz);
+  assert.equal(gate.ok, false, 'the bot stops answering after the trial ends');
+  assert.equal(gate.reason, 'trial_ended');
+  const booking = db.prepare('SELECT * FROM bookings WHERE business_id = ?').get(biz);
+  assert.ok(booking, 'the appointment the patient already made is still there');
+  assert.equal(booking.status, 'confirmed');
+  db.close();
+});
+
+test('عيادة موقوفة ما ترسل ولا رسالة أتمتة', async () => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  plans.setStatus(db, biz, 'suspended', 'admin');
+  db.close();
+  const results = await automations.run(open(DB), { businessId: biz });
+  const mine = results.filter((r) => r.businessId === biz);
+  assert.ok(mine.some((r) => r.status === 'skipped_suspended'), 'the run skipped the suspended clinic');
+  const db2 = open(DB);
+  const logged = db2.prepare('SELECT COUNT(*) AS c FROM automation_log WHERE business_id = ?').get(biz).c;
+  assert.equal(logged, 0, 'nothing was written to the log, so nothing went out');
+  db2.close();
+});
+
+test('عيادة انتهت تجربتها تقدر تنزّل بياناتها', async (t) => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  plans.setStatus(db, biz, 'expired', 'admin');
+  db.close();
+
+  const server = await listen();
+  const port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+
+  const form = 'serial=BS-955001&phone=0115555555';
+  const login = await request(port, '/inbox/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(form) },
+    body: form,
+  });
+  const cookie = (login.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');
+  const res = await request(port, '/import/export.csv', { headers: { Cookie: cookie } });
+  assert.equal(res.status, 200, 'the export is not behind the subscription gate');
+  assert.ok(res.body.includes('عيادة الاشتراك'), 'the file names the clinic');
+  assert.ok(res.body.includes('966500000301'), 'and carries the clinic\'s own patients');
+});

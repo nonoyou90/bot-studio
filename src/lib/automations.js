@@ -9,6 +9,7 @@ const booking = require('./booking');
 const notifications = require('./notifications');
 const { nowParts, formatDateAr, formatTimeAr } = require('./time');
 const whatsapp = require('./whatsapp');
+const plans = require('./plans');
 
 const KINDS = [
   {
@@ -400,6 +401,13 @@ async function run(db, options) {
 
   for (const biz of businesses) {
     ensureDefaults(db, biz.id);
+    // A clinic that is suspended, or whose trial ran out, sends nothing. The
+    // messages would go out on the platform's number and be paid for by nobody.
+    const sub = plans.state(db, biz.id);
+    if (sub.status === 'suspended' || sub.status === 'expired') {
+      results.push({ businessId: biz.id, kind: null, status: 'skipped_' + sub.status });
+      continue;
+    }
     const nowParts2 = nowParts(biz.timezone || 'Asia/Riyadh');
     const ctx = {
       nowMs: now.getTime(),

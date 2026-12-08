@@ -210,6 +210,17 @@ CREATE TABLE IF NOT EXISTS automation_log (
 );
 CREATE INDEX IF NOT EXISTS ix_automation_log_business ON automation_log(business_id, id);
 
+CREATE TABLE IF NOT EXISTS plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  price_monthly REAL,
+  message_allowance INTEGER,
+  trial_days INTEGER NOT NULL DEFAULT 14,
+  sort INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS subscriptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,

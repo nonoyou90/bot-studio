@@ -99,11 +99,21 @@ test('pricing comes from the plans the product actually bills', async (t) => {
   const port = server.address().port;
   const plans = require('../src/lib/plans');
 
+  const { open } = require('../src/db');
+  const db = open(DB);
+  const rows = plans.planRows(db);
+  assert.ok(rows.length >= 2, 'two starter plans ship with the product');
   const res = await request(port, '/pricing');
-  for (const plan of plans.PLANS) {
-    assert.ok(res.body.includes(plan.name), 'the pricing page is missing the ' + plan.key + ' plan');
-    assert.ok(res.body.includes(String(plan.price)), 'the pricing page is missing the ' + plan.key + ' price');
+  for (const row of rows) {
+    assert.ok(res.body.includes(row.name), 'the pricing page is missing the ' + row.key + ' plan');
   }
+  // No invented money: an amount the owner has not set is shown as not set.
+  assert.ok(res.body.includes('السعر تحدده العيادة'), 'an unset amount is shown as unset');
+  assert.ok(!res.body.includes('299'), 'no price the owner never set appears on the page');
+
+  plans.savePlan(db, rows[0].key, { name: rows[0].name, price_monthly: 350, message_allowance: 500, trial_days: 14 });
+  const after = await request(port, '/pricing');
+  assert.ok(after.body.includes('350'), 'the price the owner set is the price the page shows');
 });
 
 test('the request form lands a lead the owner can open', async (t) => {

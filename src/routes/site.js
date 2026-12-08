@@ -69,6 +69,17 @@ function faqList(items) {
     .join('')}</div>`;
 }
 
+// The plans the product actually bills, with the amounts the platform owner set.
+// An unset amount is shown as unset: the marketing page does not invent a price.
+function publicPlans() {
+  const db = require('../store').getDb();
+  return plans.planRows(db).map((row) => Object.assign({}, plans.planOf(row.key), {
+    name: row.name,
+    price: row.price_monthly,
+    messageAllowance: row.message_allowance,
+  }));
+}
+
 function planCard(plan, opts) {
   const o = opts || {};
   const limits = Object.keys(plan.limits).map((key) =>
@@ -79,7 +90,9 @@ function planCard(plan, opts) {
     ${o.featured ? '<span class="mk-plan-tag">الأكثر طلبًا</span>' : ''}
     <h3>${e(plan.name)}</h3>
     <p class="mk-plan-tag-line">${e(plan.tagline || '')}</p>
-    <div class="mk-plan-price"><b>${money(plan.price)}</b><span>ريال / شهريًا</span></div>
+    <div class="mk-plan-price">${plan.price == null
+      ? '<b>السعر تحدده العيادة</b><span>تواصل معنا</span>'
+      : `<b>${money(plan.price)}</b><span>ريال / شهريًا</span>`}</div>
     <ul class="mk-plan-limits">${limits}</ul>
     <ul class="mk-plan-features">${features}</ul>
     <a class="btn${o.featured ? '' : ' btn-ghost'}" href="/start">أبغى ${e(plan.name)}</a>
@@ -96,7 +109,7 @@ router.get('/', (req, res) => {
       <h3>${e(title)}</h3>
       <p>${e(line)}</p>
     </div>`).join('');
-  const strip = plans.PLANS.map((plan, i) => planCard(plan, { featured: i === 1 })).join('');
+  const strip = publicPlans().map((plan, i) => planCard(plan, { featured: i === 1 })).join('');
 
   res.send(page({
     title: '',
@@ -276,12 +289,12 @@ ${ctaBand('نبدأ بعيادتك؟', 'أرسل بيانات العيادة م�
 /* ------------------------------------------------------------------ pricing */
 
 router.get('/pricing', (req, res) => {
-  const cards = plans.PLANS.map((plan, i) => planCard(plan, { featured: i === 1 })).join('');
+  const cards = publicPlans().map((plan, i) => planCard(plan, { featured: i === 1 })).join('');
   res.send(page({
     title: 'الأسعار',
     active: 'pricing',
     path: '/pricing',
-    description: 'ثلاث خطط شهرية للعيادات: الأساسية والنمو والاحترافية، بحدود واضحة للمحادثات وحسابات الفريق وقواعد المعرفة.',
+    description: 'خطط شهرية للعيادات، بحدود واضحة للمحادثات وحسابات الفريق وقواعد المعرفة.',
     body: `
 <section class="mk-page-head">
   <span class="pill">الأسعار</span>
