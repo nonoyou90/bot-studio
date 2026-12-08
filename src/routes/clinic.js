@@ -18,6 +18,10 @@ const mail = require('../lib/mail');
 const calendar = require('../lib/calendar');
 const mailEvents = require('../lib/mail/events');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
+const i18n = require('../lib/i18n');
+// The clinic panel speaks the language the person is reading; the clinic's own
+// data never changes with it.
+const say = (req, text) => i18n.t(i18n.langOf(req), text);
 
 // The plan and its state are stored as keys. The clinic reads Arabic, so the
 // two places that print them translate instead of showing the raw key.
@@ -25,6 +29,8 @@ const PLAN_AR = { starter: 'الأساسية', growth: 'النمو', pro: 'ال�
 const SUB_STATUS_AR = { active: 'نشطة', trial: 'تجربة', past_due: 'متأخرة السداد', canceled: 'ملغاة', paused: 'موقوفة' };
 function planAr(key) { return PLAN_AR[key] || key || '—'; }
 function subStatusAr(key) { return SUB_STATUS_AR[key] || key || '—'; }
+const planIn = (key, lang) => (lang === 'en' ? i18n.t(lang, planAr(key)) : planAr(key));
+const subStatusIn = (key, lang) => (lang === 'en' ? i18n.t(lang, subStatusAr(key)) : subStatusAr(key));
 
 const router = express.Router();
 
@@ -72,23 +78,28 @@ function ctx(req, res) {
   const biz = platform.getBusiness(db, scope.businessId);
   if (!biz) { res.redirect('/admin'); return null; }
   const now = nowParts(biz.timezone || 'Asia/Riyadh');
-  return { db, scope, biz, today: now.date, nowTime: now.time };
+  return { db, scope, biz, req, lang: i18n.langOf(req), today: now.date, nowTime: now.time };
 }
 
 function page(c, o) {
-  const brandSub = [VERTICAL[c.biz.vertical] || 'منشأة', c.biz.city].filter(Boolean).join(' · ');
+  const lang = c.lang || 'ar';
+  const T = (text) => i18n.t(lang, text);
+  const brandSub = [T(VERTICAL[c.biz.vertical] || 'منشأة'), c.biz.city].filter(Boolean).join(' · ');
   return shell({
-    title: o.title,
-    subtitle: o.subtitle,
+    lang,
+    title: T(o.title),
+    subtitle: o.subtitle ? T(o.subtitle) : o.subtitle,
     body: o.body,
     active: o.active,
     actions: o.actions,
     userName: c.scope.name,
-    roleLabel: c.scope.isOwner ? 'مدير العيادة' : 'فريق الاستقبال',
+    roleLabel: T(c.scope.isOwner ? 'مدير العيادة' : 'فريق الاستقبال'),
     brandName: c.biz.name,
     brandSub,
     brandHref: '/clinic',
-    railItems: CLINIC_RAIL,
+    railItems: CLINIC_RAIL.map((item) => Object.assign({}, item, {
+      label: T(item.label), short: T(item.short || item.label),
+    })),
   });
 }
 
@@ -1234,7 +1245,9 @@ router.post('/support', (req, res) => {
 
 router.get('/settings', (req, res) => {
   const c = ctx(req, res); if (!c) return;
-  const { db, biz } = c;
+  const { db, biz, lang } = c;
+  const T = (text) => i18n.t(lang, text);
+  const clock = (v) => (lang === 'en' ? i18n.timeEn(v) : formatTimeAr(v));
   const subscription = db.prepare('SELECT * FROM subscriptions WHERE business_id = ?').get(biz.id);
   const channel = db.prepare("SELECT * FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(biz.id);
 
@@ -1242,8 +1255,8 @@ router.get('/settings', (req, res) => {
     'SELECT weekday, is_open, start_time, end_time FROM business_hours WHERE business_id = ? ORDER BY weekday'
   ).all(biz.id);
   const hoursPanel = hourRows.length
-    ? hourRows.map((row) => `<div class="panel-row"><b>${e(AR_WEEKDAYS[row.weekday])}</b><span class="v mono">${row.is_open ? e(formatTimeAr(row.start_time)) + ' - ' + e(formatTimeAr(row.end_time)) : 'إجازة'}</span></div>`).join('')
-    : '<div class="empty"><b>الدوام ما انحدد</b><p>اضبط ساعات العيادة ليحجز البوت في الأوقات الصح.</p></div>';
+    ? hourRows.map((row) => `<div class="panel-row"><b>${e(T(AR_WEEKDAYS[row.weekday]))}</b><span class="v mono">${row.is_open ? e(clock(row.start_time)) + ' - ' + e(clock(row.end_time)) : e(T('إجازة'))}</span></div>`).join('')
+    : '<div class="empty"><b>' + e(T('الدوام ما انحدد')) + '</b><p>' + e(T('اضبط ساعات العيادة ليحجز البوت في الأوقات الصح.')) + '</p></div>';
   const lastHandoff = db.prepare(
     'SELECT customer_name, customer_phone, reason, created_at FROM handoffs WHERE business_id = ? ORDER BY id DESC LIMIT 1'
   ).get(biz.id);
@@ -1255,74 +1268,74 @@ router.get('/settings', (req, res) => {
   const body = `<div class="row2 side-340">
     <div class="sidecards">
     <section class="card">
-      <div class="card-h"><h3>بيانات المنشأة</h3></div>
+      <div class="card-h"><h3>${e(T('بيانات المنشأة'))}</h3></div>
       <div class="card-b"><div class="panel-list">
-        <div class="panel-row"><b>الاسم</b><span class="v">${e(biz.name)}</span></div>
-        <div class="panel-row"><b>الرقم التسلسلي</b><span class="v mono">${e(biz.serial)}</span></div>
-        <div class="panel-row"><b>المدينة</b><span class="v">${e(biz.city || '—')}</span></div>
-        <div class="panel-row"><b>رقم واتساب المنشأة</b><span class="v mono">${e(biz.whatsapp || '—')}</span></div>
-        <div class="panel-row"><b>المنطقة الزمنية</b><span class="v">${e(biz.timezone)}</span></div>
-        <div class="panel-row"><b>اسم البوت</b><span class="v">${e(biz.bot_name)}</span></div>
+        <div class="panel-row"><b>${e(T('الاسم'))}</b><span class="v">${e(biz.name)}</span></div>
+        <div class="panel-row"><b>${e(T('الرقم التسلسلي'))}</b><span class="v mono">${e(biz.serial)}</span></div>
+        <div class="panel-row"><b>${e(T('المدينة'))}</b><span class="v">${e(biz.city || '—')}</span></div>
+        <div class="panel-row"><b>${e(T('رقم واتساب المنشأة'))}</b><span class="v mono">${e(biz.whatsapp || '—')}</span></div>
+        <div class="panel-row"><b>${e(T('المنطقة الزمنية'))}</b><span class="v">${e(biz.timezone)}</span></div>
+        <div class="panel-row"><b>${e(T('اسم البوت'))}</b><span class="v">${e(biz.bot_name)}</span></div>
       </div></div>
-      <div class="card-f"><a href="/portal">فتح بوابة العيادة القديمة</a></div>
+      <div class="card-f"><a href="/portal">${e(T('فتح بوابة العيادة القديمة'))}</a></div>
     </section>
     <form class="card" method="post" action="/clinic/settings">
-      <div class="card-h"><h3>التأمين والملاحظات ورسالة التأكيد</h3><span class="sub">البوت يجاوب منها حرفيًا</span></div>
+      <div class="card-h"><h3>${e(T('التأمين والملاحظات ورسالة التأكيد'))}</h3><span class="sub">${e(T('البوت يجاوب منها حرفيًا'))}</span></div>
       <div class="card-b">
-        <div class="fld"><label>شركات التأمين المقبولة</label>
-          <textarea class="in" name="insurance_info" rows="3" placeholder="مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.">${e(biz.insurance_info || '')}</textarea>
-          <span class="hint">لو تركته فاضي، البوت يقول إنه ما عنده علم ويحوّل المريض للاستقبال بدل ما يخمّن.</span></div>
-        <div class="fld" style="margin-top:10px"><label>ملاحظات العيادة</label>
-          <textarea class="in" name="bot_notes" rows="3" placeholder="مثال: ما نحجز لأطفال أقل من 6 سنوات بدون موافقة ولي الأمر.">${e(biz.bot_notes || '')}</textarea></div>
-        <div class="fld" style="margin-top:10px"><label>الحضور قبل الموعد (دقيقة)</label>
-          <input class="in" name="arrive_minutes" dir="ltr" inputmode="numeric" value="${biz.arrive_minutes ? e(String(biz.arrive_minutes)) : ''}" placeholder="مثال: 10">
-          <span class="hint">يظهر في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر وقت الحضور.</span></div>
-        <div class="fld" style="margin-top:10px"><label>اللي يجهزه المريض</label>
-          <input class="in" name="bring_note" value="${e(biz.bring_note || '')}" placeholder="مثال: بطاقتك وتقرير طبي سابق">
-          <span class="hint">سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.</span></div>
-        <div class="fld" style="margin-top:10px"><label>آخر وقت يسمح للمريض يغيّر موعده من اللينك (دقيقة قبل الموعد)</label>
-          <input class="in" name="change_cutoff_minutes" dir="ltr" inputmode="numeric" value="${biz.change_cutoff_minutes ? e(String(biz.change_cutoff_minutes)) : ''}" placeholder="فاضي = لين حتى يبدأ الموعد">
-          <span class="hint">لو تركته فاضي، لينك المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.</span></div>
+        <div class="fld"><label>${e(T('شركات التأمين المقبولة'))}</label>
+          <textarea class="in" name="insurance_info" rows="3" placeholder="${e(T('مثال: نتعامل مع بوبا وتكافل الراجحي وتعاونية. ميدغلف وملاذ ما نتعامل معهم.'))}">${e(biz.insurance_info || '')}</textarea>
+          <span class="hint">${e(T('لو تركته فاضي، البوت يقول إنه ما عنده علم ويحوّل المريض للاستقبال بدل ما يخمّن.'))}</span></div>
+        <div class="fld" style="margin-top:10px"><label>${e(T('ملاحظات العيادة'))}</label>
+          <textarea class="in" name="bot_notes" rows="3" placeholder="${e(T('مثال: ما نحجز لأطفال أقل من 6 سنوات بدون موافقة ولي الأمر.'))}">${e(biz.bot_notes || '')}</textarea></div>
+        <div class="fld" style="margin-top:10px"><label>${e(T('الحضور قبل الموعد (دقيقة)'))}</label>
+          <input class="in" name="arrive_minutes" dir="ltr" inputmode="numeric" value="${biz.arrive_minutes ? e(String(biz.arrive_minutes)) : ''}" placeholder="${e(T('مثال: 10'))}">
+          <span class="hint">${e(T('يظهر في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر وقت الحضور.'))}</span></div>
+        <div class="fld" style="margin-top:10px"><label>${e(T('اللي يجهزه المريض'))}</label>
+          <input class="in" name="bring_note" value="${e(biz.bring_note || '')}" placeholder="${e(T('مثال: بطاقتك وتقرير طبي سابق'))}">
+          <span class="hint">${e(T('سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.'))}</span></div>
+        <div class="fld" style="margin-top:10px"><label>${e(T('آخر وقت يسمح للمريض يغيّر موعده من اللينك (دقيقة قبل الموعد)'))}</label>
+          <input class="in" name="change_cutoff_minutes" dir="ltr" inputmode="numeric" value="${biz.change_cutoff_minutes ? e(String(biz.change_cutoff_minutes)) : ''}" placeholder="${e(T('فاضي = لين حتى يبدأ الموعد'))}">
+          <span class="hint">${e(T('لو تركته فاضي، لينك المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.'))}</span></div>
       </div>
-      <div class="pager"><button class="btn btn-sm" type="submit">حفظ</button></div>
+      <div class="pager"><button class="btn btn-sm" type="submit">${e(T('حفظ'))}</button></div>
     </form>
-    <section class="card"><div class="card-h"><h3>تغيير البيانات الأساسية</h3></div><div class="card-b">
-      <p class="muted" style="font-size:12px;margin:0">الاسم والرقم التسلسلي ورقم واتساب المنشأة تتغير من المنصة، لأن الرقم هو ما يُربط به البوت. افتح تذكرة من الدعم الفني وسيُحدَّث من هناك. التأمين والملاحظات فوق تقدر تعدّلها بنفسك.</p>
-    </div><div class="card-f"><a href="/clinic/support">الدعم الفني</a></div></section>
+    <section class="card"><div class="card-h"><h3>${e(T('تغيير البيانات الأساسية'))}</h3></div><div class="card-b">
+      <p class="muted" style="font-size:12px;margin:0">${e(T('الاسم والرقم التسلسلي ورقم واتساب المنشأة تتغير من المنصة، لأن الرقم هو ما يُربط به البوت. افتح تذكرة من الدعم الفني وسيُحدَّث من هناك. التأمين والملاحظات فوق تقدر تعدّلها بنفسك.'))}</p>
+    </div><div class="card-f"><a href="/clinic/support">${e(T('الدعم الفني'))}</a></div></section>
     </div>
     <div class="sidecards">
-      <section class="card"><div class="card-h"><h3>دوام العيادة</h3><span class="sub">${e(num(teamCount))} طبيبًا</span></div>
+      <section class="card"><div class="card-h"><h3>${e(T('دوام العيادة'))}</h3><span class="sub">${e(lang === 'en' ? teamCount + (teamCount === 1 ? ' doctor' : ' doctors') : T('{n} طبيبًا').replace('{n}', num(teamCount)))}</span></div>
         <div class="card-b"><div class="panel-list">${hoursPanel}</div></div>
-        <div class="card-f"><a href="/clinic/hours">تعديل الساعات والخدمات</a></div>
+        <div class="card-f"><a href="/clinic/hours">${e(T('تعديل الساعات والخدمات'))}</a></div>
       </section>
       <form class="card" method="post" action="/clinic/hold-policy">
-        <div class="card-h"><h3>سياسة الحجز الليلي</h3><span class="sub">قبل ما ينفك حجز معلّق</span></div>
+        <div class="card-h"><h3>${e(T('سياسة الحجز الليلي'))}</h3><span class="sub">${e(T('قبل ما ينفك حجز معلّق'))}</span></div>
         <div class="card-b">
-          <div class="fld"><label>مهلة انتظار تأكيد الحجز (ساعات)</label>
+          <div class="fld"><label>${e(T('مهلة انتظار تأكيد الحجز (ساعات)'))}</label>
             <input class="in" type="number" min="0" max="72" name="hold_release_hours" value="${e(String(Number(biz.hold_release_hours) || 0))}">
-            <span class="hint">صفر يعني الحجز ما ينفك تلقائيًا أبدًا.</span></div>
-          <div class="fld" style="margin-top:10px"><label>تنبيه الاستقبال قبل انتهاء المهلة (ساعات)</label>
+            <span class="hint">${e(T('صفر يعني الحجز ما ينفك تلقائيًا أبدًا.'))}</span></div>
+          <div class="fld" style="margin-top:10px"><label>${e(T('تنبيه الاستقبال قبل انتهاء المهلة (ساعات)'))}</label>
             <input class="in" type="number" min="0" max="72" name="hold_warn_hours" value="${e(String(Number(biz.hold_warn_hours) || 0))}"></div>
-          <div class="fld" style="margin-top:10px"><label>عند انتهاء المهلة</label>
+          <div class="fld" style="margin-top:10px"><label>${e(T('عند انتهاء المهلة'))}</label>
             <select class="in" name="hold_release_policy">
-              <option value="auto"${String(biz.hold_release_policy || 'auto') === 'auto' ? ' selected' : ''}>ينفك تلقائيًا بعد تنبيه الاستقبال وإبلاغ المريض</option>
-              <option value="manual"${String(biz.hold_release_policy) === 'manual' ? ' selected' : ''}>يبقى محفوظًا لين يقرر الاستقبال</option>
+              <option value="auto"${String(biz.hold_release_policy || 'auto') === 'auto' ? ' selected' : ''}>${e(T('ينفك تلقائيًا بعد تنبيه الاستقبال وإبلاغ المريض'))}</option>
+              <option value="manual"${String(biz.hold_release_policy) === 'manual' ? ' selected' : ''}>${e(T('يبقى محفوظًا لين يقرر الاستقبال'))}</option>
             </select></div>
-          <p class="hint" style="margin-top:8px">في الحالتين: الحجز المؤكد ما ينلمس، والمريض يوصل له خبر قبل أي تحرير.</p>
+          <p class="hint" style="margin-top:8px">${e(T('في الحالتين: الحجز المؤكد ما ينلمس، والمريض يوصل له خبر قبل أي تحرير.'))}</p>
         </div>
-        <div class="pager"><button class="btn btn-sm" type="submit">حفظ السياسة</button></div>
+        <div class="pager"><button class="btn btn-sm" type="submit">${e(T('حفظ السياسة'))}</button></div>
       </form>
-      <section class="card"><div class="card-h"><h3>آخر نشاط</h3></div><div class="card-b"><div class="panel-list">
-        <div class="panel-row"><b>آخر حجز</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(formatDateAr(lastBooking.start_at.slice(0, 10))) + ' ' + e(formatTimeAr(lastBooking.start_at.slice(11, 16))) : '—'}</span></div>
-        <div class="panel-row"><b>آخر تحويل</b><span class="v">${lastHandoff ? e(lastHandoff.reason || 'طلب موظف') : '—'}</span></div>
-        <div class="panel-row"><b>المحادثات</b><a href="/inbox">افتح صندوق المحادثات</a></div>
+      <section class="card"><div class="card-h"><h3>${e(T('آخر نشاط'))}</h3></div><div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>${e(T('آخر حجز'))}</b><span class="v">${lastBooking ? e(lastBooking.patient_name) + ' · ' + e(lang === 'en' ? i18n.dateEn(lastBooking.start_at.slice(0, 10), true) + ' · ' + i18n.timeEn(lastBooking.start_at.slice(11, 16)) : formatDateAr(lastBooking.start_at.slice(0, 10)) + ' ' + formatTimeAr(lastBooking.start_at.slice(11, 16))) : '—'}</span></div>
+        <div class="panel-row"><b>${e(T('آخر تحويل'))}</b><span class="v">${lastHandoff ? e(lastHandoff.reason || T('طلب موظف')) : '—'}</span></div>
+        <div class="panel-row"><b>${e(T('المحادثات'))}</b><a href="/inbox">${e(T('افتح صندوق المحادثات'))}</a></div>
       </div></div></section>
-      <section class="card"><div class="card-h"><h3>الاشتراك</h3></div><div class="card-b"><div class="panel-list">
-        <div class="panel-row"><b>الخطة</b><span class="v">${e(subscription ? planAr(subscription.plan_key) : '—')}</span></div>
-        <div class="panel-row"><b>الحالة</b><span class="v">${e(subscription ? subStatusAr(subscription.status) : '—')}</span></div>
-        <div class="panel-row"><b>القناة</b>${channel && channel.status === 'connected' ? '<span class="chip ok">متصلة</span>' : '<span class="chip warn">غير متصلة</span>'}</div>
+      <section class="card"><div class="card-h"><h3>${e(T('الاشتراك'))}</h3></div><div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>${e(T('الخطة'))}</b><span class="v">${e(subscription ? planIn(subscription.plan_key, lang) : '—')}</span></div>
+        <div class="panel-row"><b>${e(T('الحالة'))}</b><span class="v">${e(subscription ? subStatusIn(subscription.status, lang) : '—')}</span></div>
+        <div class="panel-row"><b>${e(T('القناة'))}</b>${channel && channel.status === 'connected' ? '<span class="chip ok">' + e(T('متصلة')) + '</span>' : '<span class="chip warn">' + e(T('غير متصلة')) + '</span>'}</div>
       </div></div>
-      <div class="card-f"><a href="/billing">الفواتير والخطة</a></div></section>
+      <div class="card-f"><a href="/billing">${e(T('الفواتير والخطة'))}</a></div></section>
     </div>
   </div>`;
 
