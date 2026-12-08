@@ -144,6 +144,8 @@ const EN = {
   'الوضع': 'Theme',
   'أضف للتطبيق': 'Install app',
   'الرئيسية': 'Home',
+  'GPT-4o mini (أرخص وأسرع)': 'GPT-4o mini (cheapest and fastest)',
+  'Gemini 3.1 Flash Lite (أرخص وأسرع)': 'Gemini 3.1 Flash Lite (cheapest and fastest)',
   'OpenAI أو Gemini أو Groq': 'OpenAI, Gemini or Groq',
   'سارة': 'Sara',
   'قواعد المعرفة المربوطة': 'Linked knowledge bases',

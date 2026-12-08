@@ -430,7 +430,7 @@ function modelTab(db, scope, cfg, T) {
       <input type="hidden" name="mode" value="${e(st.mode)}">
       <div class="row2">
         ${field(T('المزوّد'), select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
-        ${field(T('الموديل'), select('model', st.models, st.model))}
+        ${field(T('الموديل'), select('model', st.models.map((m) => ({ value: m.value, label: T(m.label) })), st.model))}
       </div>
       ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('ألصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا على السيرفر.'))}
       <button class="btn" type="submit">${e(T('حفظ المفتاح'))}</button>
