@@ -74,6 +74,10 @@ const EN = {
   'قائمة': 'List',
   'يوم': 'Day',
   'ابحث باسم المريض أو الجوال…': 'Search by patient name or phone…',
+  'كل الحالات': 'All statuses',
+  'كل الأطباء': 'All doctors',
+  'تطبيق': 'Apply',
+  'عرض': 'Showing',
 
   // login
   'دخول العيادة': 'Clinic sign in',

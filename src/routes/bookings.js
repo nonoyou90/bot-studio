@@ -286,15 +286,15 @@ router.get('/', (req, res) => {
   const toolbar = `<form class="toolbar" method="get" action="/bookings">
     ${scope.isAdmin ? `<input type="hidden" name="clinic" value="${e(String(scope.businessId))}">` : ''}
     <div class="tsearch"><span class="muted">⌕</span><input name="q" value="${e(q)}" placeholder="${e(L('ابحث باسم المريض أو الجوال…'))}"></div>
-    <div class="sel"><select name="status" onchange="this.form.submit()">
-      <option value="all">كل الحالات</option>
+    <div class="sel"><select name="status" onchange="this.form.submit()" aria-label="${e(L('كل الحالات'))}">
+      <option value="all">${e(L('كل الحالات'))}</option>
       ${Object.keys(STATUS).map((key) => `<option value="${key}"${status === key ? ' selected' : ''}>${e(STATUS[key].label)}</option>`).join('')}
     </select></div>
     <div class="sel"><select name="doctor" onchange="this.form.submit()">
-      <option value="">كل الأطباء</option>
+      <option value="">${e(L('كل الأطباء'))}</option>
       ${doctors.map((d) => `<option value="${d.id}"${doctor === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}
     </select></div>
-    <button class="btn btn-sm" type="submit">تطبيق</button>
+    <button class="btn btn-sm" type="submit">${e(L('تطبيق'))}</button>
     <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(formatDateAr(fromShown))} – ${e(formatDateAr(toShown))}</span>
   </form>`;
 

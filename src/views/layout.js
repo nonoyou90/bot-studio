@@ -211,7 +211,7 @@ ${THEME_SCRIPT}
       <span class="rail-mark">${e(brand.mark)}</span>
       <span class="rail-brand-text"><strong>${e(brand.name)}</strong><small>${e(brand.sub)}</small></span>
     </a>
-    <nav class="rail-nav">${rail}</nav>
+    <nav class="rail-nav">${i18n.html(language, rail)}</nav>
     <div class="rail-foot">
       <span class="rail-avatar" title="${e(userName || '')}">${e(initials(userName))}<i class="rail-avatar-dot"></i></span>
       <span class="rail-who"><strong>${e(userName || 'المستخدم')}</strong><small>${e(roleLabel || '')}</small></span>
@@ -220,10 +220,10 @@ ${THEME_SCRIPT}
       </button></form>
     </div>
   </aside>`}
-  ${plain ? '' : `<nav class="phone-nav" aria-label="التنقل">${PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
+  ${plain ? '' : `<nav class="phone-nav" aria-label="التنقل">${i18n.html(language, PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
     <span class="phone-ico">${ICON[item.icon] || ICON.grid}</span>
     <span class="phone-label">${e(item.label)}</span>
-  </a>`).join('')}</nav>`}
+  </a>`).join(''))}</nav>`}
   <main class="main">
     ${tabsBar(tabs)}
     <header class="page-head top">
@@ -235,8 +235,8 @@ ${THEME_SCRIPT}
           ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${langSwitch(language)}${viewControls()}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
-        ${ICON.app}<span class="install-door-text">أضف للتطبيق</span>
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${langSwitch(language)}${i18n.html(language, viewControls())}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
+        ${ICON.app}<span class="install-door-text">${e(i18n.t(language, 'أضف للتطبيق'))}</span>
       </button><button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
         <span class="bell-count" data-bell-count hidden>0</span>
