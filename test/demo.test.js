@@ -165,10 +165,17 @@ test('الحجز داخل العرض التجريبي ينزل في العياد
     await ask('اسمي سعد');
     await ask('0551234567');
     const done = await ask('نعم');
-    assert.match(done.replies.join('\n'), /تم الحجز بنجاح/);
+    // العيادة التجريبية دوامها ٠٩:٠٠–١٩:٠٠ بتوقيت الرياض، والمنتج بيمسك الحجز
+    // كطلب لما تكون العيادة مقفولة في لحظة الحجز. الاختبار كان بيثبّت جملة
+    // التأكيد، فكان بيفشل بعد الساعة ٧ م. الصح إنه يطابق حال العيادة الحين.
+    const openNow = require('../src/lib/botconfig').isOpenNow(db, biz.id, biz.timezone);
+    const held = Boolean(openNow.known && !openNow.open);
+    assert.match(done.replies.join('\n'), held ? /تم حفظ طلبك/ : /تم الحجز بنجاح/);
 
     const demoAfter = db.prepare('SELECT COUNT(*) c FROM bookings WHERE business_id = ?').get(biz.id).c;
     assert.strictEqual(demoAfter, demoBefore + 1, 'the demo booking did not land in the demo clinic');
+    const landed = db.prepare('SELECT status FROM bookings WHERE business_id = ? ORDER BY id DESC LIMIT 1').get(biz.id);
+    assert.strictEqual(landed.status, held ? 'pending' : 'confirmed', 'the booking state does not match the clinic state at that moment');
     assert.deepStrictEqual(realSnapshot(), before, 'the demo booking landed in the real clinic');
   } finally {
     server.close();
