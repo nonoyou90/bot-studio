@@ -15,6 +15,9 @@ const security = require('../lib/security');
 const { inboundLine } = require('../views/inbound');
 const avatar = require('../lib/avatar');
 const i18n = require('../lib/i18n');
+// What an action says when it comes back follows the language the person is
+// reading, so a saved reply never answers in the other language.
+const say = (req, text) => i18n.t(i18n.langOf(req), text);
 
 const router = express.Router();
 
@@ -112,7 +115,7 @@ router.post('/set-password', setPasswordLimit, (req, res) => {
   req.session.staffId = staffId;
   req.session.staffOwner = Boolean(proven.isOwner);
   req.session.staffRole = proven.role;
-  res.redirect('/inbox?ok=' + encodeURIComponent('تم. الدخول بعد كده بكلمة السر مع الرقم التسلسلي.'));
+  res.redirect('/inbox?ok=' + encodeURIComponent(say(req, 'تم. الدخول بعد كده بكلمة السر مع الرقم التسلسلي.')));
 });
 
 router.post('/login', loginLimit, (req, res) => {
@@ -166,7 +169,7 @@ router.post('/logout-everywhere', (req, res) => {
       .run(scope.businessId, 'sessions_closed', 'signed out of every device · ' + (scope.name || ''));
   }
   req.session.destroy(() => {});
-  res.redirect('/inbox/login?ok=' + encodeURIComponent('قفلنا كل الجلسات. ادخل تاني بكلمة السر.'));
+  res.redirect('/inbox/login?ok=' + encodeURIComponent(say(req, 'قفلنا كل الجلسات. ادخل تاني بكلمة السر.')));
 });
 
 router.post('/logout', (req, res) => {
@@ -232,7 +235,7 @@ router.get('/', (req, res) => {
   // that matters. Everything else lives in the thread.
   const shown = String(req.query.all) === '1' ? rows : rows.slice(0, 9);
   const rowList = shown.map((row) => {
-    const who = row.customer_name || row.customer_phone || 'زائر';
+    const who = row.customer_name || row.customer_phone || L('زائر');
     // The preview is one clean line: the first line of the last message that is
     // not a link, a phone number, or the clinic's own signature, so a booking
     // confirmation does not turn the list into machine output.
@@ -244,16 +247,16 @@ router.get('/', (req, res) => {
     const last = (lines[0] || '').replace(/\s+/g, ' ').slice(0, 90);
     // A session with no text still has to say what it is, or the row reads as a
     // failed render instead of a conversation nobody has started yet.
-    const preview = last || (row.last_at ? 'محادثة بدون نص' : 'ما وصلت رسالة بعد');
+    const preview = last || L(row.last_at ? 'محادثة بدون نص' : 'ما وصلت رسالة بعد');
     // The row is the patient: their line needs no label. Only our own last
     // message says who spoke, so the list never reads as if they said it.
-    const speaker = row.last_role === 'staff' ? '<span class="conv-who">الاستقبال</span>'
-      : row.last_role === 'bot' || row.last_role === 'assistant' ? '<span class="conv-who">البوت</span>' : '';
+    const speaker = row.last_role === 'staff' ? '<span class="conv-who">' + e(L('الاستقبال')) + '</span>'
+      : row.last_role === 'bot' || row.last_role === 'assistant' ? '<span class="conv-who">' + e(L('البوت')) + '</span>' : '';
     const av = avatar.html(avatar.actor('user', { name: who, phone: row.customer_phone || '' }));
     // The tab already says they need you, so the row does not repeat it: only a
     // state the tab does not carry gets a chip.
     const state = row.open_handoff_id
-      ? '<span class="conv-state is-handoff">تحويل</span>'
+      ? '<span class="conv-state is-handoff">' + e(L('تحويل')) + '</span>'
       : row.needs && tab !== 'needs' ? '<span class="conv-state is-needs">يحتاج تدخلك</span>' : '';
     const waiting = row.last_role === 'user' && tab !== 'needs';
     const clinic = scope.isAdmin ? `<span class="conv-clinic">${e(row.clinic_name)}</span>` : '';
@@ -269,31 +272,31 @@ router.get('/', (req, res) => {
 
   const filters = `<form class="inbox-filters" method="get" action="/inbox">
     <input type="hidden" name="tab" value="${e(tab)}">
-    ${scope.isAdmin && scope.clinics.length ? `<label class="field" style="min-width:190px"><span class="field-label">العيادة</span>
+    ${scope.isAdmin && scope.clinics.length ? `<label class="field" style="min-width:190px"><span class="field-label">${e(L('العيادة'))}</span>
       <select class="input" name="clinic" onchange="this.form.submit()">
-        <option value="">كل العيادات</option>
+        <option value="">${e(L('كل العيادات'))}</option>
         ${scope.clinics.map((c) => `<option value="${c.id}"${scope.businessId === c.id ? ' selected' : ''}>${e(c.name)}</option>`).join('')}
       </select></label>` : ''}
-    <label class="field" style="min-width:240px"><span class="field-label">بحث بالاسم أو الجوال</span>
-      <input class="input" name="q" value="${e(q)}" placeholder="اسم المريض أو 05xxxxxxxx"></label>
-    ${doctors.length ? `<label class="field"><span class="field-label">الدكتور</span>
+    <label class="field" style="min-width:240px"><span class="field-label">${e(L('بحث بالاسم أو الجوال'))}</span>
+      <input class="input" name="q" value="${e(q)}" placeholder="${e(L('اسم المريض أو 05xxxxxxxx'))}"></label>
+    ${doctors.length ? `<label class="field"><span class="field-label">${e(L('الدكتور'))}</span>
       <select class="input" name="doctor" onchange="this.form.submit()">
-        <option value="">الكل</option>
+        <option value="">${e(L('الكل'))}</option>
         ${doctors.map((d) => `<option value="${d.id}"${doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}
       </select></label>` : ''}
-    ${services.length ? `<label class="field"><span class="field-label">الخدمة</span>
+    ${services.length ? `<label class="field"><span class="field-label">${e(L('الخدمة'))}</span>
       <select class="input" name="service" onchange="this.form.submit()">
-        <option value="">الكل</option>
+        <option value="">${e(L('الكل'))}</option>
         ${services.map((s2) => `<option value="${s2.id}"${serviceId === s2.id ? ' selected' : ''}>${e(s2.name)}</option>`).join('')}
       </select></label>` : ''}
-    <label class="field"><span class="field-label">القناة</span>
+    <label class="field"><span class="field-label">${e(L('القناة'))}</span>
       <select class="input" name="channel" onchange="this.form.submit()">
-        <option value="">كل القنوات</option>
+        <option value="">${e(L('كل القنوات'))}</option>
         <option value="whatsapp"${channel === 'whatsapp' ? ' selected' : ''}>واتساب</option>
         <option value="chat"${channel === 'chat' ? ' selected' : ''}>محادثة الموقع</option>
       </select></label>
-    <button class="btn btn-sm" type="submit">تطبيق</button>
-    ${q || doctorId || serviceId || channel ? '<a class="btn btn-sm btn-ghost" href="/inbox?tab=' + e(tab) + '">مسح</a>' : ''}
+    <button class="btn btn-sm" type="submit">${e(L('تطبيق'))}</button>
+    ${q || doctorId || serviceId || channel ? '<a class="btn btn-sm btn-ghost" href="/inbox?tab=' + e(tab) + '">' + e(L('مسح')) + '</a>' : ''}
   </form>`;
 
   const tabHref = (key) => {
@@ -387,6 +390,8 @@ function deliveryNote(message, lang) {
 }
 
 router.get('/c/:id', (req, res) => {
+  const threadLang = i18n.langOf(req);
+  const T = (text) => i18n.t(threadLang, text);
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   const data = crm.getConversation(db, req.params.id, scope.businessId);
@@ -449,8 +454,6 @@ router.get('/c/:id', (req, res) => {
     }
     return {};
   });
-  const threadLang = i18n.langOf(req);
-  const T = (text) => i18n.t(threadLang, text);
   // "1 message" and "2 messages", so the English subtitle never reads like a machine.
   const msgWord = threadLang === 'en' ? (data.messages.length === 1 ? 'message' : 'messages') : T('رسالة');
   const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i], threadLang)).join('')
@@ -492,20 +495,20 @@ router.get('/c/:id', (req, res) => {
       <button class="btn btn-sm btn-ghost" type="submit">${e(label)}</button>
     </form>`;
   const convFlags = `<div class="conv-flags">
-    ${assignee ? `<span class="notif-flag is-soft">مسندة إلى ${e(assignee.name)}</span>` : ''}
+    ${assignee ? `<span class="notif-flag is-soft">${e(T('مسندة إلى'))} ${e(assignee.name)}</span>` : ''}
     <form method="post" action="/notifications/assign">
       <input type="hidden" name="session_id" value="${e(String(data.session.id))}">
       <input type="hidden" name="back" value="${e(convHref)}">
-      <button class="btn btn-sm btn-ghost" type="submit">تعيين لي</button>
+      <button class="btn btn-sm btn-ghost" type="submit">${e(T('تعيين لي'))}</button>
     </form>
-    ${muted.muted ? `<span class="notif-flag is-alert">مكتومة${muteUntilLabel ? ' حتى ' + e(muteUntilLabel) : ''}</span>` : ''}
-    ${muted.muted ? muteForm('off', 'إلغاء الكتم') : muteForm('hour', 'كتم ساعة')}
-    ${muteForm('tomorrow', 'كتم لبكرة')}
+    ${muted.muted ? `<span class="notif-flag is-alert">${e(T('مكتومة'))}${muteUntilLabel ? ' ' + e(T('حتى')) + ' ' + e(muteUntilLabel) : ''}</span>` : ''}
+    ${muted.muted ? muteForm('off', T('إلغاء الكتم')) : muteForm('hour', T('كتم ساعة'))}
+    ${muteForm('tomorrow', T('كتم لبكرة'))}
   </div>`;
 
   const actions = `<div class="btn-row">
-    ${data.customer ? `<a class="btn btn-sm btn-ghost" href="/customers/${data.customer.id}">ملف المريض</a>` : ''}
-    ${patientPhone ? `<form method="post" action="/inbox/c/${e(data.session.id)}/waitlist"><button class="btn btn-sm btn-ghost" type="submit">أضف لقائمة الانتظار</button></form>` : ''}
+    ${data.customer ? `<a class="btn btn-sm btn-ghost" href="/customers/${data.customer.id}">${e(T('ملف المريض'))}</a>` : ''}
+    ${patientPhone ? `<form method="post" action="/inbox/c/${e(data.session.id)}/waitlist"><button class="btn btn-sm btn-ghost" type="submit">${e(T('أضف لقائمة الانتظار'))}</button></form>` : ''}
     ${patientPhone ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${crm.digits(patientPhone)}" target="_blank" rel="noopener">${e(i18n.t(i18n.langOf(req), 'واتساب المريض'))}</a>` : ''}
     <a class="btn btn-sm btn-ghost" href="/inbox">${e(i18n.t(i18n.langOf(req), 'رجوع'))}</a>
   </div>`;
@@ -562,7 +565,7 @@ router.post('/c/:id/reply', async (req, res) => {
   // exist: back to the inbox, with no detail about why.
   if (!session) return res.redirect('/inbox');
   const result = crm.addStaffReply(db, req.params.id, scope.businessId, req.body.text, scope.staffName || scope.name);
-  if (!result) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نرسل الرد. اكتب نص أول.'));
+  if (!result) return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'ما قدرنا نرسل الرد. اكتب نص أول.')));
 
   // On WhatsApp the reply has to leave through the Graph API, not just the thread.
   if (session && session.channel === 'whatsapp') {
@@ -572,15 +575,15 @@ router.post('/c/:id/reply', async (req, res) => {
     whatsapp.applyOutcome(db, result.messageId, out);
     if (out.ok) {
       channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف انرسل لـ' + session.customer_phone + ' · ' + (out.messageId || ''));
-      return res.redirect(back + '?ok=' + encodeURIComponent('وصل ردك على واتساب.'));
+      return res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'وصل ردك على واتساب.')));
     }
     // The banner carries Meta's own answer: HTTP status, error code, subcode and
     // text. "القناة مو مربوطة" is only said when the token or number id is missing.
     const why = whatsapp.describeFailure(out);
     channels.logEvent(db, session.business_id, 'whatsapp', 'رد موظف ما انرسل: ' + why);
-    return res.redirect(back + '?err=' + encodeURIComponent('انحفظ الرد في المحادثة، بس ما انرسل على واتساب. السبب: ' + why));
+    return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'انحفظ الرد في المحادثة، بس ما انرسل على واتساب. السبب: ') + why));
   }
-  res.redirect(back + '?ok=' + encodeURIComponent('وصل ردك للمريض.'));
+  res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'وصل ردك للمريض.')));
 });
 
 router.post('/c/:id/done', (req, res) => {
@@ -588,8 +591,8 @@ router.post('/c/:id/done', (req, res) => {
   const scope = staff.effectiveScope(db, req);
   const result = crm.markDone(db, req.params.id, scope.businessId);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
-  if (!result) return res.redirect('/inbox?err=' + encodeURIComponent('ما قدرنا نحدّث المحادثة.'));
-  res.redirect(back + '?ok=' + encodeURIComponent('تم تعليم المحادثة كمنتهية.'));
+  if (!result) return res.redirect('/inbox?err=' + encodeURIComponent(say(req, 'ما قدرنا نحدّث المحادثة.')));
+  res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'تم تعليم المحادثة كمنتهية.')));
 });
 
 router.post('/c/:id/bot', (req, res) => {
@@ -597,8 +600,8 @@ router.post('/c/:id/bot', (req, res) => {
   const scope = staff.effectiveScope(db, req);
   const result = crm.backToBot(db, req.params.id, scope.businessId);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
-  if (!result) return res.redirect('/inbox?err=' + encodeURIComponent('ما قدرنا نرجّع المحادثة للبوت.'));
-  res.redirect(back + '?ok=' + encodeURIComponent('رجعت المحادثة للبوت.'));
+  if (!result) return res.redirect('/inbox?err=' + encodeURIComponent(say(req, 'ما قدرنا نرجّع المحادثة للبوت.')));
+  res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'رجعت المحادثة للبوت.')));
 });
 
 // Staff edit the handoff summary before they close it.
@@ -609,7 +612,7 @@ router.post('/c/:id/handoff', (req, res) => {
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!session) return res.redirect('/inbox');
   const handoff = db.prepare('SELECT * FROM handoffs WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(session.id);
-  if (!handoff) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه تحويل في هذي المحادثة'));
+  if (!handoff) return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'ما فيه تحويل في هذي المحادثة')));
 
   const clean = (value, size) => String(value || '').trim().slice(0, size) || null;
   db.prepare(
@@ -620,7 +623,7 @@ router.post('/c/:id/handoff', (req, res) => {
     clean(req.body.patient_choice, 120), clean(req.body.followup, 300),
     scope.staffName || scope.name || 'الاستقبال', handoff.id
   );
-  res.redirect(back + '?ok=' + encodeURIComponent('انحفظ ملخص التحويل'));
+  res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'انحفظ ملخص التحويل')));
 });
 
 // One click from the conversation: put this patient on the waitlist.
@@ -630,15 +633,15 @@ router.post('/c/:id/waitlist', (req, res) => {
   const session = staff.sessionInScope(db, scope, req.params.id);
   const back = `/inbox/c/${encodeURIComponent(req.params.id)}`;
   if (!session) return res.redirect('/inbox');
-  if (!session.customer_phone) return res.redirect(back + '?err=' + encodeURIComponent('ما فيه رقم جوال لهذا المريض'));
+  if (!session.customer_phone) return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'ما فيه رقم جوال لهذا المريض')));
 
   const added = waitlist.addEntry(db, session.business_id, {
     name: session.customer_name || session.customer_phone,
     phone: session.customer_phone,
     source: 'chat',
   });
-  if (!added.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نضيفه للقائمة'));
-  res.redirect(back + '?ok=' + encodeURIComponent('انضاف لقائمة الانتظار. أول موعد يفضى بنعرضه عليه.'));
+  if (!added.ok) return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'ما قدرنا نضيفه للقائمة')));
+  res.redirect(back + '?ok=' + encodeURIComponent(say(req, 'انضاف لقائمة الانتظار. أول موعد يفضى بنعرضه عليه.')));
 });
 
 // Staff cancel a booking from the thread: the slot goes to the waitlist.
@@ -650,11 +653,11 @@ router.post('/c/:id/bookings/:bid/cancel', async (req, res) => {
   if (!session) return res.redirect('/inbox');
 
   const result = booking.cancelBooking(db, req.params.bid, session.business_id, { actorStaffId: staff.viewerOf(scope).staffId });
-  if (!result.ok) return res.redirect(back + '?err=' + encodeURIComponent('ما قدرنا نلغي هذا الموعد'));
+  if (!result.ok) return res.redirect(back + '?err=' + encodeURIComponent(say(req, 'ما قدرنا نلغي هذا الموعد')));
   const offers = (result.recovery && result.recovery.offers) || [];
   if (offers.length) await waitlist.deliver(db, offers);
   const note = offers.length
-    ? 'انلغى الموعد، وانعرض على ' + offers.length + ' من قائمة الانتظار'
+    ? say(req, 'انلغى الموعد، وانعرض على {n} من قائمة الانتظار').replace('{n}', String(offers.length))
     : 'انلغى الموعد';
   res.redirect(back + '?ok=' + encodeURIComponent(note));
 });
