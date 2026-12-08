@@ -661,6 +661,8 @@ router.get('/new', (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : today;
   const service = services.find((row) => row.id === serviceId);
   const shown = req.query.shown === '1';
+  const channel = db.prepare("SELECT status FROM channels WHERE business_id = ? AND kind = 'whatsapp'").get(scope.businessId);
+  const waReady = Boolean(channel && channel.status === 'connected');
   const slots = shown && service && doctorId
     ? booking.getSlots(db, { businessId: scope.businessId, doctorId, date, durationMinutes: service.duration_minutes })
     : [];
@@ -687,6 +689,12 @@ router.get('/new', (req, res) => {
           ${field('الطبيب', `<select class="input" name="doctor_id">${doctors.map((row) => `<option value="${row.id}"${row.id === doctorId ? ' selected' : ''}>${e(row.name)}</option>`).join('')}</select>`)}
           ${field('اليوم', dateAr('date', date))}
         </div>
+        <div style="margin-top:10px">
+          ${field('ملاحظات على الحجز (اختياري)', `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="مثال: يجي معاها مرافقة، أو يفضل العصر">${e(req.query.notes || '')}</textarea>`)}
+          ${waReady ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="notify" value="1" checked><span>ابعت تأكيد الحجز للمريض على الواتساب</span></label>
+            <p class="muted tiny">الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر ٢٤ ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.</p>`
+            : '<p class="muted tiny">قناة واتساب العيادة مش متصلة، فما فيه تأكيد بيتبعت للمريض من هنا.</p>'}
+        </div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn btn-ghost" type="submit" formmethod="get" formaction="/bookings/new">اعرض المواعيد المتاحة</button>
         </div>
@@ -696,7 +704,7 @@ router.get('/new', (req, res) => {
   }));
 });
 
-router.post('/new', (req, res) => {
+router.post('/new', async (req, res) => {
   const db = getDb();
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
@@ -732,10 +740,22 @@ router.post('/new', (req, res) => {
     date,
     time,
     source: 'staff',
+    notes: String(body.notes || '').trim().slice(0, 400) || null,
     actorName: req.session.staffName || 'الاستقبال',
   });
   if (!out.ok) return fail(NEW_FAIL[out.error] || 'ما اتحجزش. جرّب وقت تاني.');
-  return res.redirect('/bookings?ok=' + encodeURIComponent('اتحجز ' + patientName + ' · ' + formatDateAr(date) + ' ' + formatTimeAr(time) + ' · رقم الحجز ' + out.booking.id));
+
+  const bits = ['اتحجز ' + patientName + ' · ' + formatDateAr(date) + ' ' + formatTimeAr(time) + ' · رقم الحجز ' + out.booking.id];
+  if (body.notify) {
+    // The booking stands either way; the message is the second thing. WhatsApp
+    // only carries a message to a patient who wrote in the last 24 hours, and
+    // when it refuses, the desk is told plainly instead of assuming it landed.
+    const sent = await booking.tellPatient(db, out.booking, booking.confirmMessage(db, out.booking));
+    bits.push(sent && sent.ok
+      ? 'والتأكيد اتبعت على الواتساب'
+      : 'والتأكيد ما اتبعتش على الواتساب (' + (sent && sent.error === 'outside_window' ? 'المحادثة مقفولة، المريض ما راسلناش في آخر ٢٤ ساعة' : 'قناة الواتساب رفضت الإرسال') + ')');
+  }
+  return res.redirect('/bookings?ok=' + encodeURIComponent(bits.join(' · ')));
 });
 
 router.get('/:id', (req, res) => {

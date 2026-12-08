@@ -174,3 +174,18 @@ test('عيادة اتطلب منها كلمة سر ما بتشوفش أي شاش
     server.close();
   }
 });
+
+test('صفحات الدخول ما فيها شهادة منسوبة لعميل مش حقيقي', async () => {
+  const server = await listen();
+  const port = server.address().port;
+  try {
+    for (const path of ['/inbox/login', '/inbox/set-password', '/admin/login']) {
+      const page = await request(port, path);
+      assert.equal(page.status, 200, path);
+      assert.ok(!/أ\. ريم الحربي/.test(page.body), 'شهادة منسوبة لعميل في ' + path);
+      assert.ok(!/عيادة النخبة لطب الأسنان/.test(page.body), 'اسم عيادة تجريبية كشهادة في ' + path);
+    }
+  } finally {
+    server.close();
+  }
+});

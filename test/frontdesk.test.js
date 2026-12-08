@@ -115,6 +115,7 @@ test('شاشة الحجز بتفتح للموظف وبالأيام المتاح�
         doctor_id: String(seeded.doctorId),
         date,
         time: slot[1],
+        notes: 'يجي معاها مرافقة',
       }),
     });
     assert.equal(posted.status, 302);
@@ -124,6 +125,7 @@ test('شاشة الحجز بتفتح للموظف وبالأيام المتاح�
     assert.equal(row.patient_name, 'سعد الحربي');
     assert.equal(row.status, 'confirmed', 'حجز الاستقبال مؤكد مش معلّق');
     assert.equal(row.source, 'staff');
+    assert.equal(row.notes, 'يجي معاها مرافقة', 'ملاحظة الاستقبال ما اتخزنتش');
     assert.equal(row.start_at, date + ' ' + slot[1]);
 
     // The same slot twice is refused: the desk cannot double-book.

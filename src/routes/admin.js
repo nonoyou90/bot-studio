@@ -143,8 +143,7 @@ router.get('/login', (req, res) => {
         { value: channels, label: 'قناة متصلة' },
       ],
       quote: {
-        text: 'صار الاستقبال يشتغل بدون ما نضيّع أي رسالة، والحجوزات توصلنا جاهزة.',
-        by: 'أ. ريم الحربي · عيادة النخبة لطب الأسنان',
+        text: 'كل العيادات في مكان واحد، وكل عيادة معزولة عن التانية ببياناتها.',
       },
     },
     body: `<form class="auth-form" method="post" action="/admin/login">
