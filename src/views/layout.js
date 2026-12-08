@@ -12,7 +12,8 @@ const THEME_SCRIPT = `<script>
 (function(){try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);
 var m=localStorage.getItem('bs-motion');
 var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.documentElement.setAttribute('data-motion', (m==='off'||reduce)?'off':'on');}catch(e){}})();
+document.documentElement.setAttribute('data-motion', (m==='off'||reduce)?'off':'on');
+var r=localStorage.getItem('bs-rail');if(r==='collapsed')document.documentElement.setAttribute('data-rail','collapsed');}catch(e){}})();
 </script>`;
 
 
@@ -74,26 +75,35 @@ function navLink(href, label, active, icon) {
     <span class="nav-ico">${icon || ''}</span><span>${e(label)}</span></a>`;
 }
 
+// The rail reads in three groups: what the clinic runs every day, the bot
+// itself, and the doors at the bottom. A group is a label and a gap, nothing
+// more; the screens did not move.
 const RAIL = [
-  { key: 'dashboard', href: '/dashboard', label: 'لوحة التحكم', short: 'الرئيسية', icon: 'home' },
-  { key: 'inbox', href: '/inbox', label: 'المحادثات', short: 'المحادثات', icon: 'inbox' },
-  { key: 'agents', href: '/bot', label: 'البوتات', short: 'البوت', icon: 'bot' },
-  { key: 'customers', href: '/customers', label: 'المرضى', short: 'المرضى', icon: 'users' },
-  { key: 'connections', href: '/channels', label: 'القنوات', short: 'القنوات', icon: 'plug' },
-  { key: 'search', href: '/search', label: 'بحث', short: 'بحث', icon: 'search' },
-  { key: 'assistant', href: '/assistant', label: 'المساعد', short: 'المساعد', icon: 'spark', accent: true },
-  { key: 'pages', href: '/pages', label: 'المزيد', short: 'المزيد', icon: 'list' },
+  { key: 'dashboard', href: '/dashboard', label: 'لوحة التحكم', short: 'الرئيسية', icon: 'home', group: 'ops' },
+  { key: 'inbox', href: '/inbox', label: 'المحادثات', short: 'المحادثات', icon: 'inbox', group: 'ops' },
+  { key: 'customers', href: '/customers', label: 'المرضى', short: 'المرضى', icon: 'users', group: 'ops' },
+  { key: 'search', href: '/search', label: 'بحث', short: 'بحث', icon: 'search', group: 'ops' },
+  { key: 'agents', href: '/bot', label: 'البوتات', short: 'البوت', icon: 'bot', group: 'bot' },
+  { key: 'connections', href: '/channels', label: 'القنوات', short: 'القنوات', icon: 'plug', group: 'bot' },
+  { key: 'assistant', href: '/assistant', label: 'المساعد', short: 'المساعد', icon: 'spark', accent: true, group: 'bot' },
+  { key: 'pages', href: '/pages', label: 'المزيد', short: 'المزيد', icon: 'list', group: 'settings' },
+];
+const RAIL_GROUPS = [
+  { key: 'platform', label: 'المنصة' },
+  { key: 'ops', label: 'التشغيل' },
+  { key: 'bot', label: 'البوت' },
+  { key: 'settings', label: 'الإعدادات' },
 ];
 
 // The owner's rail carries the platform screens: every clinic, every clinic's
 // appointments, the queue of changes waiting on a decision, support, and the
 // numbers across all of them. A clinic's staff never see these.
 const OWNER_RAIL = [
-  { key: 'businesses', href: '/businesses', label: 'المنشآت', short: 'المنشآت', icon: 'home' },
-  { key: 'bookings', href: '/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: 'book' },
-  { key: 'review', href: '/review', label: 'طلبات المراجعة', short: 'المراجعة', icon: 'panel' },
-  { key: 'tickets', href: '/tickets', label: 'تذاكر الدعم', short: 'الدعم', icon: 'mail' },
-  { key: 'analytics', href: '/analytics', label: 'التحليلات', short: 'التحليلات', icon: 'chart' },
+  { key: 'businesses', href: '/businesses', label: 'المنشآت', short: 'المنشآت', icon: 'home', group: 'platform' },
+  { key: 'bookings', href: '/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: 'book', group: 'platform' },
+  { key: 'review', href: '/review', label: 'طلبات المراجعة', short: 'المراجعة', icon: 'panel', group: 'platform' },
+  { key: 'tickets', href: '/tickets', label: 'تذاكر الدعم', short: 'الدعم', icon: 'mail', group: 'platform' },
+  { key: 'analytics', href: '/analytics', label: 'التحليلات', short: 'التحليلات', icon: 'chart', group: 'platform' },
 ];
 
 const ACTIVE_TO_RAIL = {
@@ -161,7 +171,7 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, lang, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
+function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, lang, railItems: railOverride, railClinic, brandName, brandSub, brandHref, brandMark }) {
   const language = i18n.LANGS.indexOf(lang) !== -1 ? lang : 'ar';
   const dir = i18n.dirOf(language);
   if (language === 'en') {
@@ -189,11 +199,33 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     name: brandName || 'Bot Studio',
     sub: brandSub || (language === 'en' ? 'The WhatsApp bot platform' : 'منصة بوت الواتساب'),
   };
-  const rail = railItems.map((item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}">
+  const labelOf = (item) => i18n.t(language, item.label) || item.label;
+  const railLink = (item) => `<a class="rail-item${item.key === key ? ' is-active' : ''}${item.accent ? ' rail-accent' : ''}" href="${e(item.href + q)}" title="${e(labelOf(item))}">
       <span class="rail-ico">${ICON[item.icon] || ICON.grid}</span>
-      <span class="rail-label">${e(item.label)}</span>
-      <span class="rail-label-sm">${e(item.short || item.label)}</span>
-    </a>`).join('');
+      <span class="rail-label">${e(labelOf(item))}</span>
+    </a>`;
+  const rail = RAIL_GROUPS.map((group) => {
+    const items = railItems.filter((item) => (item.group || 'ops') === group.key);
+    if (!items.length) return '';
+    return `<div class="rail-group"><span class="rail-group-label">${e(i18n.t(language, group.label))}</span>${items.map(railLink).join('')}</div>`;
+  }).join('');
+  // The foot of the rail belongs to the clinic, not to a nameless user chip: its
+  // own name, and how much of the plan it has used, so the answer is one glance
+  // away on every screen.
+  const clinicCard = (() => {
+    const info = railClinic || {};
+    const name = info.name || userName || '';
+    if (!name) return '';
+    const usage = info.usage && info.usage.limit ? info.usage : null;
+    const pct = usage ? Math.max(2, Math.min(100, Math.round((usage.used / usage.limit) * 100))) : 0;
+    return `<div class="rail-clinic">
+      <span class="rail-clinic-mark" data-initial="${e(initials(name).slice(0, 1))}">${e(initials(name))}</span>
+      <span class="rail-clinic-text"><strong>${e(i18n.isolateArabic(name))}</strong><small>${e(i18n.html(language, info.meta || roleLabel || ''))}</small></span>
+    </div>${usage ? `<div class="rail-usage">
+      <div class="rail-usage-line"><span>${e(i18n.t(language, 'رسائل الشهر'))}</span><b>${e(String(usage.used))} / ${e(String(usage.limit))}</b></div>
+      <div class="rail-usage-bar"><i style="inline-size:${pct}%"></i></div>
+    </div>` : ''}`;
+  })();
 
   return `<!doctype html>
 <html lang="${language}" dir="${dir}" data-theme="light">
@@ -213,17 +245,25 @@ ${THEME_SCRIPT}
 <body data-user="${e(userName || '')}"${live ? ` data-live-from="${e(live.from)}" data-live-to="${e(live.to)}"` : ''}>
 <div class="app${plain ? ' app-plain' : ''}">
   ${plain ? '' : `<aside class="rail side">
-    <a class="rail-brand" href="${e(brand.href)}" aria-label="${e(brand.name)}">
-      <span class="rail-mark">${e(brand.mark)}</span>
-      <span class="rail-brand-text"><strong>${e(brand.name)}</strong><small>${e(brand.sub)}</small></span>
-    </a>
-    <nav class="rail-nav">${i18n.html(language, rail)}</nav>
+    <div class="rail-head">
+      <a class="rail-brand" href="${e(brand.href)}" aria-label="${e(brand.name)}">
+        <span class="rail-mark">${e(brand.mark)}</span>
+        <span class="rail-brand-text"><strong>${e(brand.name)}</strong><small>${e(brand.sub)}</small></span>
+      </a>
+      <button class="rail-collapse" type="button" data-rail-toggle aria-label="${e(i18n.t(language, 'طيّ القائمة'))}" aria-pressed="false" title="${e(i18n.t(language, 'طيّ القائمة'))}">
+        ${ICON.panel}
+      </button>
+    </div>
+    <nav class="rail-nav" aria-label="${e(i18n.t(language, 'التنقل'))}">${i18n.html(language, rail)}</nav>
     <div class="rail-foot">
-      <span class="rail-avatar" title="${e(userName || '')}">${e(initials(userName))}<i class="rail-avatar-dot"></i></span>
-      <span class="rail-who"><strong>${e(userName || 'المستخدم')}</strong><small>${e(roleLabel || '')}</small></span>
-      <form method="post" action="/inbox/logout"><button class="rail-exit" type="submit" title="خروج" aria-label="خروج">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
-      </button></form>
+      ${clinicCard}
+      <div class="rail-user">
+        <span class="rail-avatar" title="${e(userName || '')}">${e(initials(userName))}<i class="rail-avatar-dot"></i></span>
+        <span class="rail-who"><strong>${e(userName || i18n.t(language, 'المستخدم'))}</strong><small>${e(roleLabel || '')}</small></span>
+        <form method="post" action="/inbox/logout"><button class="rail-exit" type="submit" title="${e(i18n.t(language, 'خروج'))}" aria-label="${e(i18n.t(language, 'خروج'))}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
+        </button></form>
+      </div>
     </div>
   </aside>`}
   ${plain ? '' : `<nav class="phone-nav" aria-label="التنقل">${i18n.html(language, PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
@@ -241,7 +281,11 @@ ${THEME_SCRIPT}
           ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${langSwitch(language)}${i18n.html(language, viewControls())}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${plain ? '' : `<button class="hdr-search" type="button" data-palette-open aria-label="${e(i18n.t(language, 'بحث في المنصة'))}">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>
+        <span class="hdr-search-text">${e(i18n.t(language, 'بحث'))}</span>
+        <kbd class="hdr-kbd">⌘K</kbd>
+      </button>`}${langSwitch(language)}${i18n.html(language, viewControls())}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
         ${ICON.app}<span class="install-door-text">${e(i18n.t(language, 'أضف للتطبيق'))}</span>
       </button><button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
@@ -266,6 +310,24 @@ ${THEME_SCRIPT}
     <div class="sheet-body" data-notif-body><p class="muted">افتح الإشعارات لعرضها.</p></div>
   </aside>
 </div>
+${plain ? '' : `<div class="palette" id="palette" hidden>
+  <div class="palette-veil" data-palette-close></div>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="${e(i18n.t(language, 'بحث في المنصة'))}">
+    <div class="palette-field">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>
+      <input class="palette-input" type="text" data-palette-input autocomplete="off" placeholder="${e(i18n.t(language, 'اكتب اسم الشاشة'))}" aria-label="${e(i18n.t(language, 'بحث في المنصة'))}">
+      <button class="palette-x" type="button" data-palette-close aria-label="${e(i18n.t(language, 'إغلاق'))}">Esc</button>
+    </div>
+    <div class="palette-list" data-palette-list>
+      ${railItems.map((item) => `<a class="palette-item" href="${e(item.href + q)}" data-palette-item data-label="${e(labelOf(item))}"${item.key === key ? ' data-active="1"' : ''}>
+        <span class="palette-ico">${ICON[item.icon] || ICON.grid}</span>
+        <span class="palette-text">${e(labelOf(item))}</span>
+        <span class="palette-hint">${e(i18n.t(language, (RAIL_GROUPS.find((g) => g.key === (item.group || 'ops')) || {}).label || ''))}</span>
+      </a>`).join('')}
+      <p class="palette-empty" data-palette-empty hidden>${e(i18n.t(language, 'ما فيه نتيجة بهذا الاسم.'))}</p>
+    </div>
+  </div>
+</div>`}
 <script src="/assets/app.js"></script>
 <script src="/assets/chart.js"></script>
 <script src="/assets/notif.js"></script>

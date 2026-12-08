@@ -432,6 +432,13 @@ router.get('/', (req, res) => {
     userName: scope.name,
     live: { from: today, to: today },
     roleLabel: T('فريق العيادة', 'Clinic team'),
+    // The foot of the rail is the clinic itself: its name, its plan, and how
+    // much of the month's allowance it has spent.
+    railClinic: {
+      name: (scope.business && scope.business.name) || scope.name || '',
+      meta: state.plan ? i18n.t(lang, state.plan.name) + ' · ' + i18n.t(lang, state.label) : '',
+      usage: allowance == null ? null : { used: state.used.messages, limit: allowance },
+    },
     actions: `<a class="btn btn-ghost btn-sm" href="${e(pages.link('/reports', scope))}">${T('التقارير', 'Reports')}</a>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/dashboard')}

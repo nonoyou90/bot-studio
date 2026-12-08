@@ -1095,6 +1095,20 @@ const EN = {
   "يحتاج إعداد SMTP": "Needs SMTP setup",
   "يحتاج مزوّد رسائل": "Needs a message provider",
   "يحتاج ربط واتساب": "Needs WhatsApp linking",
+  "طيّ القائمة": "Collapse the menu",
+  "التنقل": "Navigation",
+  "خروج": "Sign out",
+  "المستخدم": "The user",
+  "بحث": "Search",
+  "بحث في المنصة": "Search the platform",
+  "اكتب اسم الشاشة": "Type a screen name",
+  "إغلاق": "Close",
+  "ما فيه نتيجة بهذا الاسم.": "Nothing matches that name.",
+  "رسائل الشهر": "Messages this month",
+  "المنصة": "Platform",
+  "التشغيل": "Operations",
+  "البوت": "Bot",
+  "الإعدادات": "Settings",
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.

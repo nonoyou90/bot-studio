@@ -575,3 +575,147 @@ select.input { appearance: none; background-image: none; padding-inline-end: 28p
 
 .auth-foot { position: fixed; inset-block-end: var(--s4); inset-inline-start: 50%; transform: translateX(-50%); display: flex; gap: var(--s2); }
 .ts-label { font-size: var(--fs-xs); }
+
+/* ---------------------------------------------------------------------------
+   v2 shell: the rail, the header and the palette. Everything here is written
+   with logical sides, so the RTL build mirrors without a second rule.
+   --------------------------------------------------------------------------- */
+.app { --rail: var(--rail-w); }
+html[data-rail="collapsed"] .app { --rail: var(--rail-w-collapsed); }
+.rail {
+  inline-size: var(--rail);
+  width: var(--rail);
+  flex: 0 0 var(--rail);
+  border-inline-end: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  block-size: 100vh;
+  min-block-size: 0;
+  align-self: flex-start;
+  position: sticky;
+  inset-block-start: 0;
+  transition: inline-size var(--d-base) var(--ease-std);
+}
+.rail-head {
+  display: flex; align-items: center; gap: var(--s2);
+  padding: 14px 12px 8px;
+  border-block-end: 1px solid var(--line-soft);
+}
+.rail-head .rail-brand { display: flex; align-items: center; gap: 10px; min-inline-size: 0; flex: 1; height: auto; padding: 0; }
+.rail-brand-text { min-inline-size: 0; }
+.rail-collapse {
+  display: grid; place-items: center;
+  inline-size: 30px; block-size: 30px; flex: 0 0 30px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.rail-collapse:hover { background: var(--surface-3); color: var(--ink); }
+.rail-nav {
+  display: flex; flex-direction: column; gap: var(--gap-section);
+  padding: 14px 12px 16px; overflow-y: auto; flex: 1;
+}
+.rail-group { display: flex; flex-direction: column; gap: 2px; }
+.rail-group-label {
+  font-size: var(--fs-xs); font-weight: 600; color: var(--muted-2);
+  padding: 0 10px 6px; letter-spacing: .02em;
+}
+.rail-item {
+  display: flex; align-items: center; gap: 10px;
+  min-block-size: var(--row-h); padding: 0 10px;
+  border-radius: 10px; color: var(--ink-2); position: relative;
+  font-size: var(--fs-md); text-decoration: none;
+}
+.rail-item:hover { background: var(--surface-3); color: var(--ink); }
+.rail-item.is-active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.rail-item.is-active::before {
+  content: ''; position: absolute; inset-inline-start: 0; inset-block: 9px;
+  inline-size: 3px; border-radius: 2px; background: var(--accent);
+}
+.rail-ico { display: grid; place-items: center; flex: 0 0 18px; }
+.rail-ico svg { width: 18px; height: 18px; }
+.rail-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-foot { padding: 12px; border-block-start: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 10px; }
+.rail-clinic { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.rail-clinic-mark {
+  display: grid; place-items: center; inline-size: 32px; block-size: 32px; flex: 0 0 32px;
+  border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink);
+  font-size: var(--fs-sm); font-weight: 700;
+}
+.rail-clinic-text { min-inline-size: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.rail-clinic-text strong { font-size: var(--fs-sm); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-clinic-text small { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-usage { padding: 0 2px; }
+.rail-usage-line { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
+.rail-usage-line b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rail-usage-bar { block-size: 5px; border-radius: 999px; background: var(--surface-3); margin-block-start: 6px; overflow: hidden; }
+.rail-usage-bar i { display: block; block-size: 100%; background: var(--accent); border-radius: 999px; }
+.rail-user { display: flex; align-items: center; gap: 8px; }
+
+/* Collapsed: icons only, and the mark becomes the door back to the names. */
+html[data-rail="collapsed"] .rail-group-label,
+html[data-rail="collapsed"] .rail-label,
+html[data-rail="collapsed"] .rail-brand-text,
+html[data-rail="collapsed"] .rail-clinic-text,
+html[data-rail="collapsed"] .rail-usage,
+html[data-rail="collapsed"] .rail-who { display: none; }
+html[data-rail="collapsed"] .rail-item { justify-content: center; padding: 0; }
+html[data-rail="collapsed"] .rail-head { flex-direction: column; gap: 6px; justify-content: center; padding-inline: 8px; }
+html[data-rail="collapsed"] .rail-brand { flex: 0 0 auto; justify-content: center; }
+html[data-rail="collapsed"] .rail-collapse { inline-size: 34px; block-size: 26px; }
+html[data-rail="collapsed"] .rail-nav { padding-inline: 12px; align-items: center; }
+html[data-rail="collapsed"] .rail-group { inline-size: 100%; align-items: center; }
+html[data-rail="collapsed"] .rail-foot { align-items: center; padding-inline: 8px; }
+html[data-rail="collapsed"] .rail-clinic { justify-content: center; padding: 6px; }
+html[data-rail="collapsed"] .rail-user { justify-content: center; }
+
+/* The header: one 56px band, the page's name at the reading start, the doors at
+   the far end. */
+/* The header holds one band at every rail width: the name truncates before the
+   doors ever wrap to a second row. */
+.page-head.top { flex-wrap: nowrap; gap: var(--s4); }
+.page-head.top .page-head-main { flex: 1 1 auto; min-inline-size: 0; }
+.page-head.top .page-head-text { min-inline-size: 0; }
+.page-head.top h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-head.top .page-head-actions { flex: 0 0 auto; flex-wrap: nowrap; }
+/* Collapsed, the clinic card and the user row are marks, not cards. */
+html[data-rail="collapsed"] .rail-clinic { border-color: transparent; background: transparent; }
+html[data-rail="collapsed"] .rail-clinic-mark { font-size: 0; overflow: hidden; }
+html[data-rail="collapsed"] .rail-clinic-mark::after { content: attr(data-initial); font-size: var(--fs-sm); }
+html[data-rail="collapsed"] .rail-user { gap: 0; }
+html[data-rail="collapsed"] .rail-nav { gap: 14px; }
+
+.page-head.top { min-block-size: 56px; align-items: center; }
+.hdr-search {
+  display: flex; align-items: center; gap: 8px;
+  block-size: 34px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-btn);
+  background: var(--surface); color: var(--muted);
+  font-size: var(--fs-sm); cursor: pointer;
+}
+.hdr-search:hover { border-color: var(--line-strong); color: var(--ink-2); }
+.hdr-kbd {
+  font-size: 11px; color: var(--muted-2);
+  border: 1px solid var(--line); border-radius: 5px; padding: 0 4px;
+  font-family: var(--fn);
+}
+
+/* The palette: the one floating layer on a screen, so the one thing with a
+   shadow. */
+.palette { position: fixed; inset: 0; z-index: 130; }
+.palette-veil { position: absolute; inset: 0; background: rgba(16, 24, 32, .34); }
+.palette-box {
+  position: relative; margin: 12vh auto 0; inline-size: min(560px, 92vw);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-card); box-shadow: var(--sh-pop); overflow: hidden;
+}
+.palette-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-block-end: 1px solid var(--line); color: var(--muted); }
+.palette-input { flex: 1; border: 0; background: transparent; font-size: var(--fs-lg); color: var(--ink); outline: none; font-family: inherit; }
+.palette-x { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted-2); font-size: 11px; padding: 2px 6px; cursor: pointer; font-family: var(--fn); }
+.palette-list { max-block-size: 52vh; overflow: auto; padding: 8px; }
+.palette-item { display: flex; align-items: center; gap: 10px; min-block-size: var(--row-h); padding: 0 10px; border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: var(--fs-md); }
+.palette-item:hover, .palette-item[data-pick="1"] { background: var(--accent-soft); color: var(--accent-ink); }
+.palette-ico { display: grid; place-items: center; flex: 0 0 18px; color: var(--muted); }
+.palette-ico svg { width: 18px; height: 18px; }
+.palette-hint { margin-inline-start: auto; font-size: var(--fs-xs); color: var(--muted-2); }
+.palette-empty { margin: 0; padding: 12px 10px; color: var(--muted); font-size: var(--fs-sm); }

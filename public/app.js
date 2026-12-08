@@ -164,3 +164,100 @@ document.addEventListener('change', function (ev) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showTab);
   else showTab();
 })();
+
+// ---------------------------------------------------------------------------
+// The shell's two controls: the rail folds to an icon strip and back, and the
+// palette finds any door by name. Both remember nothing they should not: the
+// rail keeps its width in localStorage, the palette forgets on close.
+// ---------------------------------------------------------------------------
+(function () {
+  var root = document.documentElement;
+  var toggle = document.querySelector('[data-rail-toggle]');
+  var brand = document.querySelector('.rail-brand');
+
+  function setRail(mode) {
+    if (mode === 'collapsed') root.setAttribute('data-rail', 'collapsed');
+    else root.removeAttribute('data-rail');
+    if (toggle) toggle.setAttribute('aria-pressed', mode === 'collapsed' ? 'true' : 'false');
+    try { localStorage.setItem('bs-rail', mode); } catch (e) {}
+  }
+  if (toggle) {
+    toggle.addEventListener('click', function () {
+      setRail(root.getAttribute('data-rail') === 'collapsed' ? 'expanded' : 'collapsed');
+    });
+  }
+  if (brand) {
+    brand.addEventListener('click', function (ev) {
+      if (root.getAttribute('data-rail') !== 'collapsed') return;
+      ev.preventDefault();
+      setRail('expanded');
+    });
+  }
+
+  var box = document.getElementById('palette');
+  if (!box) return;
+  var input = box.querySelector('[data-palette-input]');
+  var empty = box.querySelector('[data-palette-empty]');
+  var items = Array.prototype.slice.call(box.querySelectorAll('[data-palette-item]'));
+  var pick = -1;
+
+  function visible() {
+    return items.filter(function (item) { return !item.hidden; });
+  }
+  function mark(index) {
+    items.forEach(function (item) { item.removeAttribute('data-pick'); });
+    var shown = visible();
+    if (!shown.length) { pick = -1; return; }
+    pick = Math.max(0, Math.min(shown.length - 1, index));
+    shown[pick].setAttribute('data-pick', '1');
+    shown[pick].scrollIntoView({ block: 'nearest' });
+  }
+  function filter() {
+    var term = String(input.value || '').trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (item) {
+      var label = String(item.getAttribute('data-label') || '').toLowerCase();
+      var hit = !term || label.indexOf(term) !== -1;
+      item.hidden = !hit;
+      if (hit) shown += 1;
+    });
+    if (empty) empty.hidden = shown > 0;
+    mark(0);
+  }
+  function open() {
+    box.hidden = false;
+    if (input) { input.value = ''; filter(); input.focus(); }
+  }
+  function close() {
+    box.hidden = true;
+  }
+  function isOpen() { return !box.hidden; }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-palette-open]'), function (el) {
+    el.addEventListener('click', open);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-palette-close]'), function (el) {
+    el.addEventListener('click', close);
+  });
+  if (input) input.addEventListener('input', filter);
+  box.addEventListener('click', function (ev) {
+    var hit = ev.target.closest('[data-palette-item]');
+    if (hit) close();
+  });
+  document.addEventListener('keydown', function (ev) {
+    var key = ev.key || '';
+    if ((ev.metaKey || ev.ctrlKey) && (key === 'k' || key === 'K')) {
+      ev.preventDefault();
+      if (isOpen()) close(); else open();
+      return;
+    }
+    if (!isOpen()) return;
+    if (key === 'Escape') { close(); return; }
+    if (key === 'ArrowDown') { ev.preventDefault(); mark(pick + 1); return; }
+    if (key === 'ArrowUp') { ev.preventDefault(); mark(pick - 1); return; }
+    if (key === 'Enter') {
+      var shown = visible();
+      if (shown[pick]) { ev.preventDefault(); window.location.href = shown[pick].getAttribute('href'); }
+    }
+  });
+})();
