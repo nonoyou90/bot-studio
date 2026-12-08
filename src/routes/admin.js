@@ -7,6 +7,7 @@ const { e, shell, authShell, card, stat, badge, field, input, textarea, select, 
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 const bookingLib = require('../lib/booking');
+const platform = require('../lib/platform');
 
 const security = require('../lib/security');
 
@@ -231,7 +232,12 @@ router.get('/', (req, res) => {
      FROM businesses b ORDER BY b.id DESC`
   ).all();
 
-  const activeClinics = clinics.filter((c) => c.bot_enabled).length;
+  // «نشطة» means one thing on every screen: the plan is live. The clinics list
+  // counts it that way, so this card reads the same count instead of its own
+  // reading of bot_enabled, which made a trial clinic look active here and
+  // تجريبية one click away.
+  const platformCounts = platform.listBusinesses(db, { today }).counts;
+  const activeClinics = platformCounts.active;
   const newThisWeek = clinics.filter((c) => String(c.created_at || '').slice(0, 10) > shift(today, -7)).length;
 
   const convOn = (day) => one('SELECT COUNT(*) c FROM chat_sessions WHERE substr(updated_at, 1, 10) = ?', day);
@@ -255,7 +261,8 @@ router.get('/', (req, res) => {
   ).all().map((row) => row.business_id));
   const healthy = clinics.filter((c) => c.bot_enabled && connectedIds.has(c.id)).length;
   const healthPct = clinics.length ? Math.round((healthy / clinics.length) * 1000) / 10 : 0;
-  const unhealthy = clinics.length - healthy;
+  // «تحتاج مراجعة» is the list's «تحتاج انتباه», counted once.
+  const unhealthy = platformCounts.attention;
 
   const needsSessions = one("SELECT COUNT(*) c FROM chat_sessions WHERE status = 'needs'");
   const openTickets = one("SELECT COUNT(*) c FROM tickets WHERE status = 'open'");
