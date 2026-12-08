@@ -210,6 +210,21 @@ CREATE TABLE IF NOT EXISTS automation_log (
 );
 CREATE INDEX IF NOT EXISTS ix_automation_log_business ON automation_log(business_id, id);
 
+-- Who changed what, with the old and the new value side by side. A clinic that
+-- breaks its own bot on a Friday night needs to see what changed and undo it.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  area TEXT NOT NULL,
+  field TEXT NOT NULL,
+  old_value TEXT,
+  new_value TEXT,
+  actor TEXT,
+  actor_kind TEXT NOT NULL DEFAULT 'person',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_audit_business ON audit_log(business_id, id);
+
 CREATE TABLE IF NOT EXISTS plans (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   key TEXT NOT NULL UNIQUE,

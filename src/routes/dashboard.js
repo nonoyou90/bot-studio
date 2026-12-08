@@ -74,7 +74,11 @@ router.get('/', (req, res) => {
       WHERE business_id = ? ORDER BY updated_at DESC LIMIT 6`
   ).all(scope.businessId);
 
-  const usedPct = Math.min(100, Math.round((state.used.conversations / Math.max(1, state.limits.conversations)) * 100));
+  // The bar and the numbers only mean something once a limit exists. A limit
+  // nobody chose is not shown as if it were the deal.
+  const allowance = state.messageAllowance;
+  const convLimit = allowance == null ? null : state.limits.conversations;
+  const usedPct = allowance == null ? 0 : Math.min(100, Math.round((state.used.messages / Math.max(1, allowance)) * 100));
 
   const setupSteps = [
     { label: 'البوت جاهز', done: Boolean(biz.bot_enabled) },
@@ -298,7 +302,10 @@ router.get('/', (req, res) => {
     desc: state.plan.name + ' · ' + state.label,
     body: `<div class="usage-line">
       <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
-      <div class="usage-text">${e(String(state.used.conversations))} من ${e(String(state.limits.conversations))} محادثة</div>
+      <div class="usage-text">${e(String(state.used.messages))} من ${allowance == null ? 'ما تحدد' : e(String(allowance))} رسالة هذا الشهر</div>
+    </div>
+    <div class="usage-line">
+      <div class="usage-text">${e(String(state.used.conversations))} محادثة${convLimit == null ? ' — الحد ما تحدد' : ' من ' + e(String(convLimit))}</div>
     </div>
     <p class="muted">${state.status === 'trial' ? 'باقي ' + e(String(state.trialDaysLeft)) + ' يوم في التجربة، بدون بطاقة.' : 'التجديد ' + e(String(state.periodEnd || '').slice(0, 10))}</p>`,
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">الاشتراك</a>`,

@@ -173,6 +173,8 @@ test('عيادة في التجربة تشوف الباقي من التجربة �
   const dash = await get('/dashboard');
   assert.ok(dash.body.includes('تجربة — باقي'), 'the trial banner is on the page they land on');
   assert.ok(/باقي\s*9\s*يوم/.test(dash.body) || dash.body.includes('باقي 9 يوم'), 'and it counts the days left');
+  assert.ok(!dash.body.includes('من 100 محادثة'), 'no conversation limit the owner never set');
+  assert.ok(dash.body.includes('الحد ما تحدد'), 'the limit reads as not set, not as a number');
 
   const billing = await get('/billing');
   assert.equal(billing.status, 200);
