@@ -110,6 +110,49 @@ const SERVICE_KEYWORDS = [
   ['جلسه', ['جلسه', 'جلسات']],
 ];
 
+// A patient describes the problem, not the service: «وجع في ضرسي», «ورمة في
+// اللثة», «سن مكسور». Each symptom names the services that treat it, in the
+// order a clinic would offer them, and the words are the ones people actually
+// type — including the Egyptian and Gulf forms of the same complaint.
+const SYMPTOMS = [
+  {
+    label: 'ألم في الضرس',
+    words: ['وجع', 'الم', 'بيوجعني', 'يوجعني', 'وجعاني', 'يعورني', 'مغص', 'حساسيه', 'حساسية', 'يضرب'],
+    services: ['كشف', 'حشو', 'خلع', 'علاج'],
+  },
+  {
+    label: 'ورمة أو التهاب في اللثة',
+    words: ['ورمه', 'ورمة', 'تورم', 'انتفاخ', 'خراج', 'التهاب', 'لثه', 'لثة', 'نزيف'],
+    services: ['كشف', 'تنظيف', 'علاج', 'خلع'],
+  },
+  {
+    label: 'سن مكسور',
+    words: ['مكسور', 'انكسر', 'كسر', 'متكسر', 'تكسير'],
+    services: ['كشف', 'حشو', 'خلع', 'تلبيس'],
+  },
+  {
+    label: 'خلع ضرس',
+    words: ['اشيل', 'أشيل', 'اشلع', 'أشلع', 'نشيل', 'قلع', 'خلع'],
+    services: ['خلع', 'جراحه', 'كشف'],
+  },
+];
+
+// The clinic's own service for that complaint, or the complaint with no service:
+// the caller decides what to say, but it is never «ما فهمت عليك».
+function readSymptom(services, text) {
+  const t = normalizeArabic(text);
+  for (const symptom of SYMPTOMS) {
+    const said = symptom.words.some((word) => t.includes(normalizeArabic(word)));
+    if (!said) continue;
+    for (const key of symptom.services) {
+      const service = services.find((row) => normalizeArabic(row.name).includes(normalizeArabic(key)));
+      if (service) return { label: symptom.label, service };
+    }
+    return { label: symptom.label, service: null };
+  }
+  return null;
+}
+
 const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
 
 function money(biz, amount) {
@@ -1132,6 +1175,26 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
   // "عندكم تبييض؟" — a service named inside a yes/no question is a price
   // question. A question about children or pregnancy is not: the bot does not
   // know the clinic's rule for that case, so it says so and hands off.
+  // A complaint, not a service name: offer the clinic's service for it and start
+  // the booking, or say plainly that the clinic has nothing for it and hand off.
+  // A complaint reads as a symptom even when the service keyword also matched:
+  // «وجع في ضرسي» contains «ضرس», and the clinic's extraction service is not the
+  // answer to pain.
+  const symptom = readSymptom(ctx.services, rawText);
+  if (symptom && symptom.service) {
+    insights.logEvent(db, biz.id, 'symptom', rawText, { sessionId: state.sessionId, detail: symptom.label + ' → ' + symptom.service.name });
+    const when = {
+      date: parseDate(text, nowParts(biz.timezone).date) || null,
+      dayPart: (parseDayPart(text) || {}).key || null,
+    };
+    return [`أفهم إن عندك ${symptom.label}.`].concat(startBooking(db, biz, state, ctx, symptom.service, null, when));
+  }
+  if (symptom && !symptom.service) {
+    insights.logEvent(db, biz.id, 'symptom_unmet', rawText, { sessionId: state.sessionId, detail: symptom.label });
+    return [`أفهم إن عندك ${symptom.label}، وما عندنا خدمة مسجلة للحالة دي في ${biz.name}.`]
+      .concat(handoff(db, biz, state, rawText, ctx, 'عَرَض يحتاج تقييم: ' + symptom.label));
+  }
+
   const special = /اطفال|طفل|عمر|سن |حامل|حمل/.test(text) ? findService(ctx.services, text) : null;
   if (special) {
     insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId, detail: 'special_case' });
