@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
 const booking = require('../lib/booking');
+const timeline = require('../lib/timeline');
 const waitlist = require('../lib/waitlist');
 const { nowParts, addDays, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
 
@@ -101,6 +102,7 @@ function heldRow(db, b, biz, opts) {
       ${noticeLine}
     </div>
     <div class="held-acts">
+      <a class="btn btn-sm btn-ghost" href="/bookings/${b.id}">السجل</a>
       ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">المحادثة</a>` : ''}
       ${digits ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${e(digits)}" target="_blank" rel="noopener">تواصل</a>` : ''}
       ${digits ? `<a class="btn btn-sm btn-ghost" href="tel:${e(digits)}">اتصال</a>` : ''}
@@ -130,6 +132,9 @@ function heldRow(db, b, biz, opts) {
 // straight to the waitlist either way.
 function actsFor(b, back, perms) {
   const may = perms || { edit: true, cancel: true };
+  // Every row leads to its own record, including a cancelled one: the question
+  // "who cancelled this, and why" is asked most often about the closed ones.
+  const log = `<a class="btn btn-sm btn-ghost" href="/bookings/${b.id}">السجل</a>`;
   const cancel = may.cancel ? `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
     <input type="hidden" name="back" value="${e(back || '/bookings')}">
     <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
@@ -139,10 +144,10 @@ function actsFor(b, back, perms) {
       <input type="hidden" name="back" value="${e(back || '/bookings')}">
       <button class="btn btn-sm btn-primary" type="submit">تأكيد</button>
     </form>` : '';
-    return confirm || cancel ? `<div class="row-acts">${confirm}${cancel}</div>` : '';
+    return `<div class="row-acts">${confirm}${cancel}${log}</div>`;
   }
-  if (b.status === 'confirmed') return cancel ? `<div class="row-acts">${cancel}</div>` : '';
-  return '';
+  if (b.status === 'confirmed') return `<div class="row-acts">${cancel}${log}</div>`;
+  return `<div class="row-acts">${log}</div>`;
 }
 
 function chipOf(status) {
@@ -331,11 +336,14 @@ router.get('/conflicts', (req, res) => {
         <span dir="ltr">${e(phone || '')}</span>
       </div>
       <div class="cf-time">${e(formatDateAr(String(start).slice(0, 10)))} · <bdi>${e(formatTimeAr(String(start).slice(11, 16)))} – ${e(formatTimeAr(String(end).slice(11, 16)))}</bdi></div>
-      <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
-        <input type="hidden" name="back" value="${e(back)}">
-        <input type="hidden" name="pair_key" value="${e(pairKey || '')}">
-        <button class="btn btn-sm btn-ghost" type="submit">ألغِ هذا الحجز</button>
-      </form>
+      <div class="row-acts">
+        <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+          <input type="hidden" name="back" value="${e(back)}">
+          <input type="hidden" name="pair_key" value="${e(pairKey || '')}">
+          <button class="btn btn-sm btn-ghost" type="submit">ألغِ هذا الحجز</button>
+        </form>
+        <a class="btn btn-sm btn-ghost" href="/bookings/${id}">السجل</a>
+      </div>
     </div>`;
 
   const cards = conflicts.pairs.map((c) => `<section class="card conflict-card">
@@ -474,6 +482,40 @@ router.get('/day', (req, res) => {
 });
 
 /* ------------------------------- mutations ------------------------------ */
+
+/* --------------------------- one booking's record ------------------------ */
+// Everything that happened to one appointment, in the order it happened, with
+// the name of whoever did it. The lines are written by the code that makes the
+// change, so this page cannot disagree with the data.
+router.get('/:id', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.redirect('/bookings');
+  const row = db.prepare(
+    `SELECT bk.*, s.name AS service_name, s.price AS price, d.name AS doctor_name
+       FROM bookings bk
+       LEFT JOIN services s ON s.id = bk.service_id
+       LEFT JOIN doctors d ON d.id = bk.doctor_id
+      WHERE bk.id = ?`
+  ).get(id);
+  // Another clinic's booking is not "not found": it is simply not this person's
+  // to look at, and the answer says the same thing either way.
+  if (!row || row.business_id !== scope.businessId) {
+    return res.redirect('/bookings?err=' + encodeURIComponent('ما فيه حجز بهذا الرقم في عيادتك.'));
+  }
+  const biz = platform.getBusiness(db, scope.businessId) || {};
+  const events = booking.eventsFor(db, row.business_id, row.id, 200);
+  const back = String(req.query.back || '/bookings');
+  res.send(shellFor(req, scope, {
+    title: 'سجل الحجز',
+    subtitle: `${row.patient_name || ''} · ${biz.name || ''}`,
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
+    body: timeline.page({ row, biz, events }),
+  }));
+});
 
 router.post('/:id/confirm', async (req, res) => {
   const db = getDb();

@@ -755,7 +755,7 @@ router.post('/doctors/:id/hours', (req, res) => {
   const d = db.prepare('SELECT * FROM doctors WHERE id = ?').get(req.params.id);
   if (!d) return res.redirect('/admin');
   saveHours(db, d.id, req.body);
-  const warned = bookingLib.warnAffectedBookings(db, d.business_id, d.id, 'outside_hours');
+  const warned = bookingLib.warnAffectedBookings(db, d.business_id, d.id, 'outside_hours', { by: 'مالك المنصة' });
   res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حفظ أوقات الدوام' + (warned.count ? ` — ${warned.count} حجز صار خارج الأوقات الجديدة` : '')));
 });
 
@@ -768,7 +768,7 @@ router.post('/doctors/:id/delete', (req, res) => {
     else db.prepare('DELETE FROM doctors WHERE id = ?').run(d.id);
     // A doctor switched off still has patients booked with him: the desk is told
     // which ones, and decides. Nothing moves on its own.
-    if (used) bookingLib.warnAffectedBookings(db, d.business_id, d.id, 'doctor_inactive');
+    if (used) bookingLib.warnAffectedBookings(db, d.business_id, d.id, 'doctor_inactive', { by: 'مالك المنصة' });
   }
   res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حذف الدكتور'));
 });
@@ -782,7 +782,7 @@ router.post('/clinics/:id/daysoff', (req, res) => {
     const doctors = doctorId
       ? [doctorId]
       : db.prepare('SELECT id FROM doctors WHERE business_id = ? AND active = 1').all(req.params.id).map((row) => row.id);
-    for (const id of doctors) bookingLib.warnAffectedBookings(db, req.params.id, id, 'day_off');
+    for (const id of doctors) bookingLib.warnAffectedBookings(db, req.params.id, id, 'day_off', { by: 'مالك المنصة' });
   }
   res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الإجازة'));
 });

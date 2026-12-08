@@ -135,6 +135,16 @@ function createBooking(db, opts) {
     ).run(businessId, doctorId, serviceId, patientName, patientPhone,
       patientEmail ? String(patientEmail).trim().toLowerCase() : null, startAt, endAt, status, source, notes, idem);
     const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(info.lastInsertRowid);
+    // The first line of the booking's record. Every later change appends its own
+    // line from the code that makes it, so the page never guesses.
+    logEvent(db, {
+      businessId, bookingId: booking.id, kind: 'created',
+      actor: opts.actorName || (source === 'chat' || source === 'whatsapp' ? 'البوت' : 'الاستقبال'),
+      actorKind: source === 'chat' || source === 'whatsapp' ? 'system' : 'person',
+      detail: `${service.name} مع ${doctor.name} · ${stampAr(startAt)} · `
+        + (held ? 'بانتظار تأكيد الاستقبال' : 'مؤكد من أول لحظة')
+        + ' · المصدر: ' + (SOURCE_AR[source] || 'غير معروف'),
+    });
     // Everything below is a copy of the booking, not the booking itself. If one
     // of them fails, the patient still has an appointment: the row is already
     // saved, and telling him it failed would send him looking for a second one.
@@ -287,6 +297,16 @@ async function confirmBooking(db, opts) {
       .run(session.id, text);
     db.prepare("UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?").run(session.id);
   }
+  // A hold closed by a person is a line in the record, whoever closed it. The
+  // message is part of what happened, so a failure to send is written down too.
+  if (wasHeld) {
+    logEvent(db, {
+      businessId: booking.business_id, bookingId: booking.id, kind: 'confirmed',
+      actor: String(o.staffName || 'الاستقبال').slice(0, 80),
+      detail: 'أكّد الاستقبال الحجز المعلّق'
+        + (sent.ok ? ' · ووصل المريض التأكيد' : ' · وما وصل المريض التأكيد: ' + sendErrAr(sent.error) + ' (' + String(sent.error || 'unknown') + ')'),
+    });
+  }
   notifications.emit(db, booking.business_id, {
     kind: 'booking',
     title: 'تأكيد حجز',
@@ -372,10 +392,32 @@ const REASON_AR = {
   outside_hours: 'خارج ساعات العمل',
 };
 
-function warnAffectedBookings(db, businessId, doctorId, reason) {
+const SLOT_WHY_AR = {
+  doctor_inactive: 'صار عند طبيب موقوف',
+  day_off: 'صار في يوم إجازة',
+  outside_hours: 'صار خارج ساعات العمل',
+};
+
+function warnAffectedBookings(db, businessId, doctorId, reason, opts) {
+  const o = opts || {};
   const hit = affectedBookings(db, businessId, doctorId);
   if (!hit.length) return { count: 0, bookings: [] };
   const doctor = db.prepare('SELECT name FROM doctors WHERE id = ?').get(doctorId) || {};
+  // The clinic changed the doctor's week, not the booking. Each booking that no
+  // longer fits gets its own line, so the desk can open one and see why.
+  const kind = reason === 'day_off' ? 'leave_added'
+    : reason === 'doctor_inactive' ? 'doctor_inactive' : 'hours_changed';
+  const why = reason === 'day_off' ? 'سُجّل يوم إجازة للطبيب'
+    : reason === 'doctor_inactive' ? 'الطبيب صار موقوفاً'
+      : 'ساعات دوام الطبيب تغيّرت';
+  for (const item of hit) {
+    logEvent(db, {
+      businessId, bookingId: item.booking.id, kind,
+      actor: String(o.by || 'الاستقبال').slice(0, 80),
+      detail: why + ' · الحجز ' + (SLOT_WHY_AR[item.reason] || 'صار خارج أوقات الطبيب')
+        + ' · ما تغيّر الحجز نفسه، ويحتاج قرار من الاستقبال' + (o.note ? ' · ' + o.note : ''),
+    });
+  }
   const first = hit[0].booking;
   const names = hit.slice(0, 3).map((item) => `${item.booking.patient_name} ${String(item.booking.start_at).slice(5, 16)}`).join(' · ');
   notifications.emit(db, businessId, {
@@ -542,7 +584,8 @@ async function sendHoldNotice(db, opts) {
   logEvent(db, {
     businessId: row.business_id, bookingId: row.id, kind: 'notice_failed',
     actor: byPerson || 'النظام', actorKind: byPerson ? 'person' : 'system',
-    detail: 'فشل إبلاغ المريض · المحاولة ' + attempts + ' · السبب: ' + why + (byPerson ? ' · إعادة إرسال يدوية' : ''),
+    detail: 'فشل إبلاغ المريض · المحاولة ' + attempts + ' · السبب: ' + sendErrAr(why) + ' (' + why + ')'
+      + (byPerson ? ' · إعادة إرسال يدوية' : ''),
   });
   notifications.emit(db, row.business_id, {
     kind: 'booking',
@@ -557,6 +600,40 @@ async function sendHoldNotice(db, opts) {
   }, { dedupeKey: (gaveUp ? 'hold-notice-gaveup:' : 'hold-notice-fail:') + row.id });
   return { ok: false, error: why, attempts, gaveUp, nextAt };
 }
+
+// How a failed message is said out loud. The raw provider code still travels in
+// the same line, because a technician needs it, but the sentence the desk reads
+// is Arabic and says what to do about it.
+const SEND_ERR_AR = {
+  no_template: 'ما فيه قالب واتساب معتمد للإشعار',
+  outside_window: 'آخر رسالة من المريض أقدم من ٢٤ ساعة',
+  not_connected: 'قناة الواتساب مو مربوطة',
+  no_channel: 'ما فيه قناة توصل للمريض',
+  skipped: 'الإرسال ما تم',
+};
+
+function sendErrAr(why) {
+  const key = String(why || '');
+  if (SEND_ERR_AR[key]) return SEND_ERR_AR[key];
+  if (/network|ECONN|timeout|fetch/i.test(key)) return 'الاتصال بخدمة واتساب ما استجاب';
+  return 'تعذّر الإرسال';
+}
+
+// A time the way the desk says it out loud, not the way the database stores it.
+function stampAr(stamp) {
+  const text = String(stamp || '');
+  if (text.length < 16) return text;
+  return formatDateAr(text.slice(0, 10)) + ' ' + formatTimeAr(text.slice(11, 16));
+}
+
+const SOURCE_AR = {
+  chat: 'محادثة واتساب',
+  whatsapp: 'محادثة واتساب',
+  manual: 'إدخال يدوي من العيادة',
+  desk: 'الاستقبال',
+  portal: 'بوابة العيادة',
+  demo: 'بيانات تجريبية',
+};
 
 // One place that writes "who did what, when" for a booking. The card, the
 // conflict page and the phase-two timeline all read this instead of guessing
@@ -759,6 +836,15 @@ function rescheduleBooking(db, opts) {
        FROM bookings bk JOIN services s ON s.id = bk.service_id JOIN doctors d ON d.id = bk.doctor_id
       WHERE bk.id = ?`
   ).get(bookingId);
+  // Moving an appointment changes the thing the patient was promised, so the old
+  // time stays on the record instead of being overwritten by the new one.
+  logEvent(db, {
+    businessId, bookingId, kind: 'rescheduled',
+    actor: String(opts.by || 'الاستقبال').slice(0, 80),
+    detail: 'نُقل الموعد من ' + stampAr(row.start_at) + ' إلى ' + stampAr(startAt)
+      + (targetDoctor !== row.doctor_id ? ' · الطبيب صار ' + (moved.doctor_name || '') : '')
+      + (opts.reason ? ' · السبب: ' + opts.reason : ''),
+  });
   notifications.emit(db, businessId, {
     kind: 'booking',
     title: 'تأجيل موعد',

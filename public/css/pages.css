@@ -1010,3 +1010,20 @@ body.chat-body .chips { flex: 0 0 auto; }
 .cf-ack b { color: var(--ink); }
 
 .held-notice.bad { background: #fdeaea; border-color: #f0c2c2; color: #a51f1f; }
+
+/* ---- one booking's record: a rail of what happened, newest first ---- */
+.brec { list-style: none; margin: 0; padding: 0; display: block; }
+.brec-item { position: relative; display: flex; gap: 12px; padding-bottom: 16px; }
+.brec-item:last-child { padding-bottom: 0; }
+.brec-item::before { content: ""; position: absolute; inset-inline-start: 7px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+.brec-item:last-child::before { display: none; }
+.brec-dot { position: relative; z-index: 1; flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface, #fff); }
+.brec-ok .brec-dot { border-color: var(--ok); }
+.brec-warn .brec-dot { border-color: var(--warn); }
+.brec-dgr .brec-dot { border-color: var(--danger); }
+.brec-main { flex: 1 1 auto; min-width: 0; }
+.brec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brec-top b { font-weight: 600; color: var(--ink); }
+.brec-detail { margin-top: 3px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.8; }
+.brec-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; opacity: .55; margin-inline-start: 6px; }
+.brec-meta { margin-top: 4px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }

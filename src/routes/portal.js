@@ -264,7 +264,7 @@ router.post('/doctors/:id/hours', (req, res) => {
   }
   // New hours can strand the bookings that already exist. The desk is told which
   // ones; nothing is moved or cancelled behind the patient's back.
-  const warned = d ? bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, d.id, 'outside_hours') : { count: 0 };
+  const warned = d ? bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, d.id, 'outside_hours', { by: 'بوابة العيادة' }) : { count: 0 };
   const note = warned.count ? ` — ${warned.count} حجز صار خارج الأوقات الجديدة ويحتاج مراجعة` : '';
   res.redirect('/portal?ok=' + encodeURIComponent('تم حفظ أوقات الدوام' + note));
 });
@@ -281,7 +281,7 @@ router.post('/daysoff', (req, res) => {
     const doctors = doctorId
       ? [doctorId]
       : db.prepare('SELECT id FROM doctors WHERE business_id = ? AND active = 1').all(req.session.portalBusinessId).map((row) => row.id);
-    for (const id of doctors) warned += bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, id, 'day_off').count;
+    for (const id of doctors) warned += bookingLib.warnAffectedBookings(db, req.session.portalBusinessId, id, 'day_off', { by: 'بوابة العيادة' }).count;
   }
   res.redirect('/portal?ok=' + encodeURIComponent('تمت إضافة الإجازة' + (warned ? ` — ${warned} حجز صار في يوم إجازة ويحتاج مراجعة` : '')));
 });

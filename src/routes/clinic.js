@@ -382,6 +382,14 @@ router.get('/hours', (req, res) => {
 router.post('/hours', (req, res) => {
   const c = ctx(req, res); if (!c) return;
   const result = saveHours(c.db, c.biz.id, req.body, c.scope.name);
+  if (result.applied) {
+    // New opening hours can leave bookings outside them. Each one is written into
+    // its own record, so the desk can open a booking and see why it needs a call.
+    const docs = c.db.prepare('SELECT id FROM doctors WHERE business_id = ? AND active = 1').all(c.biz.id);
+    for (const doc of docs) {
+      bookingLib.warnAffectedBookings(c.db, c.biz.id, doc.id, 'outside_hours', { by: c.scope.name });
+    }
+  }
   const message = result.applied
     ? 'تم حفظ ساعات العمل، وحدّث البوت ردوده.'
     : 'التعديل يقع خلال ٣٠ دقيقة من موعد الفتح، فتحوّل إلى طلب مراجعة للمنصة بدل التطبيق المباشر.';
@@ -716,10 +724,17 @@ router.post('/bookings', (req, res) => {
   const endAt = fromMinutes(toMinutes(time) + Number(service.duration_minutes || 30));
   const clash = db.prepare("SELECT id FROM bookings WHERE doctor_id = ? AND start_at = ? AND status = 'confirmed'").get(doctor.id, startAt);
   if (clash) return fail('هذا الموعد محجوز عند نفس الطبيب. اختر وقتاً آخر.');
-  db.prepare(
+  const made = db.prepare(
     `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', 'manual')`
   ).run(biz.id, doctor.id, service.id, name, phone, startAt, date + ' ' + endAt);
+  // The same first line every other creation writes, so a booking made at the
+  // desk is not the one appointment with no history.
+  bookingLib.logEvent(db, {
+    businessId: biz.id, bookingId: made.lastInsertRowid, kind: 'created',
+    actor: c.scope.name || 'الاستقبال',
+    detail: `${service.name} مع ${doctor.name} · ${startAt.slice(0, 10)} ${startAt.slice(11, 16)} · مؤكد من أول لحظة · المصدر: إدخال يدوي من العيادة`,
+  });
   res.redirect('/clinic/bookings?ok=' + encodeURIComponent('سُجّل الحجز وأصبح الموعد محجوزاً في البوت.'));
 });
 
