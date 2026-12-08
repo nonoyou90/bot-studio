@@ -451,6 +451,8 @@ router.get('/c/:id', (req, res) => {
   });
   const threadLang = i18n.langOf(req);
   const T = (text) => i18n.t(threadLang, text);
+  // "1 message" and "2 messages", so the English subtitle never reads like a machine.
+  const msgWord = threadLang === 'en' ? (data.messages.length === 1 ? 'message' : 'messages') : T('رسالة');
   const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i], threadLang)).join('')
     || '<p class="muted">ما فيه رسائل.</p>';
 
@@ -511,7 +513,7 @@ router.get('/c/:id', (req, res) => {
   res.send(shell({
     lang: threadLang,
     title: data.session.customer_name || patientPhone || T('محادثة'),
-    subtitle: `${data.session.clinic_name} · ${data.needs ? T('يحتاج تدخلك') : data.failedCount ? data.failedCount + ' ' + T('رد ما انرسل') : T('تم')} · ${data.messages.length} ${T('رسالة')}`,
+    subtitle: `${data.session.clinic_name} · ${data.needs ? T('يحتاج تدخلك') : data.failedCount ? data.failedCount + ' ' + T('رد ما انرسل') : T('تم')} · ${data.messages.length} ${msgWord}`,
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
