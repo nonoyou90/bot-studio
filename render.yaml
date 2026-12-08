@@ -26,5 +26,9 @@ services:
       - key: ADMIN_PASSWORD
         value: DemoConsole2026
       # The service's own https URL, so webhook URLs and links are absolute.
+      # The name above is fixed, so the address is known before the first deploy.
       - key: PUBLIC_BASE
-        sync: false
+        value: https://bot-studio-demo.onrender.com
+      # Show the demo strip with the sample logins, so a visitor can sign in.
+      - key: DEMO_MODE
+        value: "1"
