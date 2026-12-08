@@ -386,3 +386,10 @@
   .filter-actions { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .filter-actions .btn { flex: 0 0 auto; }
 }
+
+/* the conversation: the fixed bottom bar sits over the page, and the thread used
+   to run under it, so the newest message was read through the bar. On a phone the
+   thread stops above the bar instead. */
+@media (max-width: 760px) {
+  .thread.has-av { min-height: max(320px, calc(100vh - 460px)); }
+}
