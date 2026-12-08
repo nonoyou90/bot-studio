@@ -110,3 +110,35 @@ test('عيادة انتهت تجربتها تقدر تنزّل بياناتها'
   assert.ok(res.body.includes('عيادة الاشتراك'), 'the file names the clinic');
   assert.ok(res.body.includes('966500000301'), 'and carries the clinic\'s own patients');
 });
+
+test('عيادة انتهى اشتراكها تشوف شاشة تقول لها إيه اللي صار، مش تطبيق مكسور', async (t) => {
+  const biz = seed();
+  const db = open(DB);
+  plans.get(db, biz);
+  plans.setStatus(db, biz, 'expired', 'admin');
+  db.close();
+
+  const server = await listen();
+  const port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+
+  const form = 'serial=BS-955001&phone=0115555555';
+  const login = await request(port, '/inbox/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(form) },
+    body: form,
+  });
+  const cookie = (login.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');
+  const get = (urlPath) => request(port, urlPath, { headers: { Cookie: cookie } });
+
+  const dashboard = await get('/dashboard');
+  assert.equal(dashboard.status, 200, 'the clinic gets a page, not an error');
+  assert.ok(dashboard.body.includes('انتهت فترة الاشتراك'), 'the page says what happened');
+  assert.ok(dashboard.body.includes('/import/export.csv'), 'and offers the data on the same screen');
+  assert.ok(dashboard.body.includes('نزّل بيانات العيادة'), 'the way out is a button on the same screen');
+  assert.ok(dashboard.body.includes('المواعيد والمرضى والخدمات محفوظة'), 'and it says the data is safe');
+
+  const billing = await get('/billing');
+  assert.equal(billing.status, 200, 'the billing page still opens');
+  assert.ok(!billing.body.includes('انتهت فترة الاشتراك'), 'the stopped screen does not swallow the page that fixes it');
+});

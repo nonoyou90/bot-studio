@@ -36,9 +36,55 @@ function viewerOf(scope) {
   return { staffId: scope.staffId == null ? null : Number(scope.staffId), isAdmin: Boolean(scope.isAdmin), isOwner: Boolean(scope.isOwner) };
 }
 
+// What a clinic can still reach when its subscription is over: its own data,
+// and the page that tells it how to come back. Everything else gets the clear
+// screen below instead of a broken app.
+const OPEN_WHEN_STOPPED = [/\/export\.csv$/, /^\/billing/, /^\/inbox\/logout$/, /^\/inbox\/login$/];
+
+function subscriptionStop(req) {
+  const scope = sessionScope(req);
+  if (!scope || scope.isAdmin || !scope.businessId) return null;
+  const path = String(req.originalUrl || '').split('?')[0];
+  if (OPEN_WHEN_STOPPED.some((re) => re.test(path))) return null;
+  const plans = require('./plans');
+  const { getDb } = require('../store');
+  const state = plans.state(getDb(), scope.businessId);
+  return state.status === 'expired' || state.status === 'suspended' ? state : null;
+}
+
+function stoppedPage(state, req) {
+  const { shell, card } = require('../views/layout');
+  const scope = sessionScope(req);
+  const suspended = state.status === 'suspended';
+  return shell({
+    title: suspended ? 'الاشتراك موقوف' : 'انتهى الاشتراك',
+    subtitle: '',
+    active: 'billing',
+    nav: staffNav(scope, 'billing'),
+    userName: scope ? scope.staffName : '',
+    body: card({
+      title: suspended ? 'الاشتراك موقوف' : 'انتهت فترة الاشتراك',
+      desc: suspended
+        ? 'الردود والرسائل موقوفة على العيادة. البيانات كلها محفوظة، وما ضاع منها شي.'
+        : 'انتهت فترة التجربة أو الاشتراك، فوقفت الردود والرسائل. البيانات كلها محفوظة، وما ضاع منها شي.',
+      body: `<ul>
+          <li>تقدر تنزّل كل بيانات العيادة من <a href="/import">صفحة الاستيراد والتصدير</a> في أي وقت.</li>
+          <li>المواعيد والمرضى والخدمات محفوظة زي ما هي، وترجع زي ما كانت أول ما يتجدد الاشتراك.</li>
+          <li>للتجديد أو السؤال عن الأسعار: تواصل معنا على واتساب المنصة.</li>
+        </ul>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <a class="btn btn-sm" href="/import/export.csv">نزّل بيانات العيادة</a>
+          <a class="btn btn-sm btn-ghost" href="/billing">صفحة الاشتراك</a>
+        </div>`,
+    }),
+  });
+}
+
 function requireStaff(req, res, next) {
-  if (sessionScope(req)) return next();
-  res.redirect('/inbox/login');
+  if (!sessionScope(req)) return res.redirect('/inbox/login');
+  const stop = subscriptionStop(req);
+  if (stop) return res.send(stoppedPage(stop, req));
+  next();
 }
 
 // The owner may narrow the view to one clinic; staff cannot move at all.

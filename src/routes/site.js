@@ -90,9 +90,11 @@ function planCard(plan, opts) {
     ${o.featured ? '<span class="mk-plan-tag">الأكثر طلبًا</span>' : ''}
     <h3>${e(plan.name)}</h3>
     <p class="mk-plan-tag-line">${e(plan.tagline || '')}</p>
-    <div class="mk-plan-price">${plan.price == null
-      ? '<b>السعر تحدده العيادة</b><span>تواصل معنا</span>'
-      : `<b>${money(plan.price)}</b><span>ريال / شهريًا</span>`}</div>
+    ${plan.price == null
+      // No price on a public page until the owner sets one: a number here is a
+      // promise the platform has to keep.
+      ? '<p class="mk-plan-note">الأسعار تحدد لكل عيادة على حدة — تواصل معنا.</p>'
+      : `<div class="mk-plan-price"><b>${money(plan.price)}</b><span>ريال / شهريًا</span></div>`}
     <ul class="mk-plan-limits">${limits}</ul>
     <ul class="mk-plan-features">${features}</ul>
     <a class="btn${o.featured ? '' : ' btn-ghost'}" href="/start">أبغى ${e(plan.name)}</a>

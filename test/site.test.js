@@ -108,7 +108,7 @@ test('pricing comes from the plans the product actually bills', async (t) => {
     assert.ok(res.body.includes(row.name), 'the pricing page is missing the ' + row.key + ' plan');
   }
   // No invented money: an amount the owner has not set is shown as not set.
-  assert.ok(res.body.includes('السعر تحدده العيادة'), 'an unset amount is shown as unset');
+  assert.ok(res.body.includes('الأسعار تحدد لكل عيادة على حدة'), 'an unset amount is one honest line, not a price');
   assert.ok(!res.body.includes('299'), 'no price the owner never set appears on the page');
 
   plans.savePlan(db, rows[0].key, { name: rows[0].name, price_monthly: 350, message_allowance: 500, trial_days: 14 });
