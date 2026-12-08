@@ -294,6 +294,30 @@ a:hover { text-decoration: underline; }
   .table td:last-child { max-width: none; overflow: visible; }
   .table .btn-row { flex-wrap: nowrap; }
 }
+
+/* A table in a narrow space is a list of cards: each row keeps its cells and
+   puts the column's name above each value, so nothing is cut off and nothing
+   scrolls sideways. The name comes from the cell's data-label. */
+@container (max-width: 619.98px) {
+  .table thead { display: none; }
+  .table, .table tbody, .table tr, .table td { display: block; width: auto; }
+  .table tbody { display: flex; flex-direction: column; gap: 10px; }
+  .table tbody tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .table td { padding: 0; border: 0; white-space: normal; }
+  .table td + td { margin-top: 8px; }
+  .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted, #6b7280);
+    margin-bottom: 2px;
+  }
+  .table td:empty { display: none; }
+  .table .btn-row { display: flex; gap: 8px; margin-top: 2px; }
+  .table .btn-row .btn { flex: 1; width: 100%; }
+  .table .btn-row form { flex: 1; display: flex; }
+}
 .more-row { padding-top: var(--s3); }
 
 /* ---------------- empty state ---------------- */
