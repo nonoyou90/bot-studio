@@ -78,7 +78,23 @@ router.get('/', (req, res) => {
       { title: 'بيانات العيادة', desc: 'الخدمات، الأطباء، والدوام', href: '/portal', icon: 'panel', count: n.services },
       { title: 'الإعداد الأولي', desc: 'سحب البيانات من موقعك', href: '/onboarding', icon: 'plus' },
       { title: 'إدارة المنصة', desc: 'العيادات والاشتراكات', href: '/admin', icon: 'grid' },
-    ])}`;
+    ])}
+    ${group('شاشات العيادة', 'الساعات والفريق والإيرادات، والإعداد اللي تمر عليه مرة.', [
+      { title: 'الساعات والخدمات', desc: 'الدوام، الإجازات، والأسعار', href: '/clinic/hours', icon: 'panel' },
+      { title: 'الأطباء والفريق', desc: 'من يستقبل ومن يعالج', href: '/clinic/team', icon: 'users' },
+      { title: 'الإيرادات والإحصاءات', desc: 'أرقام العيادة على المدى', href: '/clinic/revenue', icon: 'chart' },
+      { title: 'الدعم الفني', desc: 'تواصل مع فريق المنصة', href: '/clinic/support', icon: 'mail' },
+      { title: 'الإعدادات', desc: 'بيانات العيادة والتفضيلات', href: '/clinic/settings', icon: 'bolt' },
+      { title: 'سجل التغييرات', desc: 'مين عدّل وشي، ومتى', href: '/clinic/history', icon: 'book' },
+      { title: 'الربط والتكاملات', desc: 'واتساب والموقع', href: '/clinic/integrations', icon: 'plug' },
+      { title: 'الإشعارات', desc: 'وين يوصلك كل تنبيه', href: '/notifications', icon: 'bell' },
+      { title: 'مركز الإشعارات', desc: 'التنبيهات اللي وصلت', href: '/notifications/inbox', icon: 'bell' },
+      { title: 'استيراد وتصدير', desc: 'ملف المرضى والخدمات', href: '/import', icon: 'panel' },
+    ])}
+    <section class="stack">
+      <div class="section-head"><div><h2>الحساب</h2><p class="muted">الخروج من الجلسة على هذا الجهاز.</p></div></div>
+      <form method="post" action="/inbox/logout"><button class="btn btn-ghost" type="submit">خروج</button></form>
+    </section>`;
 
   res.send(shell({
     title: 'كل الصفحات',

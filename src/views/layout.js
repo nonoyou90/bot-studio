@@ -117,6 +117,31 @@ function todayEyebrow() {
   }
 }
 
+// The phone has one bar on every screen, and it is the same five items
+// everywhere: the clinic's owner opens this on his phone far more than on a
+// laptop, and two different bars read as two products stapled together. What
+// is not in the five lives behind المزيد, which lists every screen.
+const PHONE_NAV = [
+  { section: 'home', href: '/dashboard', label: 'الرئيسية', icon: 'home' },
+  { section: 'chats', href: '/inbox', label: 'المحادثات', icon: 'inbox' },
+  { section: 'bookings', href: '/bookings', label: 'الحجوزات', icon: 'book' },
+  { section: 'bot', href: '/bot', label: 'البوت', icon: 'bot' },
+  { section: 'more', href: '/pages', label: 'المزيد', icon: 'list' },
+];
+
+// Which of the five a screen belongs to. Anything not named here is «المزيد»,
+// which is where every other screen is reachable from.
+const PHONE_SECTION = {
+  dashboard: 'home', home: 'home',
+  inbox: 'chats',
+  bookings: 'bookings',
+  bot: 'bot', agents: 'bot', knowledge: 'bot', personas: 'bot', automations: 'bot',
+};
+
+function phoneSection(active) {
+  return PHONE_SECTION[railKey(active)] || 'more';
+}
+
 function tabsBar(tabs) {
   if (!tabs || !tabs.length) return '';
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
@@ -164,6 +189,10 @@ ${THEME_SCRIPT}
       </button></form>
     </div>
   </aside>`}
+  ${plain ? '' : `<nav class="phone-nav" aria-label="التنقل">${PHONE_NAV.map((item) => `<a class="phone-item${item.section === phoneSection(active) ? ' is-active' : ''}" href="${e(item.href)}">
+    <span class="phone-ico">${ICON[item.icon] || ICON.grid}</span>
+    <span class="phone-label">${e(item.label)}</span>
+  </a>`).join('')}</nav>`}
   <main class="main">
     ${tabsBar(tabs)}
     <header class="page-head top">

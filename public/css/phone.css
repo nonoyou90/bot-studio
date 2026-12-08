@@ -259,3 +259,44 @@
 @media (min-width: 761px) {
   .rail-label-sm { display: none; }
 }
+
+/* --- one bar, the same five items on every screen ------------------------- */
+.phone-nav { display: none; }
+
+@media (max-width: 760px) {
+  /* The rail is a desktop sidebar; on the phone the five-item bar replaces it
+     whole, so a clinic owner learns one navigation and keeps it everywhere. */
+  .rail { display: none; }
+  .phone-nav {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 60;
+    background: var(--surface);
+    border-top: var(--hair) solid var(--line);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+  .phone-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 4px 2px;
+    border-radius: var(--r-md);
+    color: var(--ink-2);
+    font-size: 10.5px;
+    font-weight: 500;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .phone-item:hover { text-decoration: none; }
+  .phone-item.is-active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  .phone-ico svg { width: 22px; height: 22px; }
+  .phone-label { white-space: nowrap; }
+  .main { padding-bottom: 78px; }
+}

@@ -145,33 +145,6 @@ document.addEventListener('change', function (ev) {
   else showActive();
 })();
 
-/* The phone's bottom bar holds six items and does not scroll. Past six, the bar
-   keeps the screen you are on, then the first four, then a way to the full list:
-   a bar that scrolls is a bar nobody discovers. */
-(function () {
-  function capBar() {
-    if (!window.matchMedia || !window.matchMedia('(max-width: 760px)').matches) return;
-    var nav = document.querySelector('.rail-nav');
-    if (!nav) return;
-    var items = Array.prototype.slice.call(nav.querySelectorAll('.rail-item'));
-    if (items.length <= 6) return;
-    var active = nav.querySelector('.rail-item.is-active');
-    var keep = [];
-    if (active) keep.push(active);
-    for (var i = 0; i < items.length && keep.length < 5; i += 1) {
-      if (items[i] === active) continue;
-      keep.push(items[i]);
-    }
-    items.forEach(function (item) { if (keep.indexOf(item) === -1) item.remove(); });
-    var more = document.createElement('a');
-    more.className = 'rail-item';
-    more.href = '/pages';
-    more.innerHTML = '<span class="rail-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span class="rail-label-sm">المزيد</span>';
-    nav.appendChild(more);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', capBar);
-  else capBar();
-})();
 
 /* A tab strip on a phone is one line that scrolls sideways: open it on the tab
    the person is actually reading. */
