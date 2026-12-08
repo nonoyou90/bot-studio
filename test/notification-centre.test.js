@@ -12,7 +12,7 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const DB = path.join('/tmp', 'bot-studio-centre-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-centre-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 const { open } = require('../src/db');

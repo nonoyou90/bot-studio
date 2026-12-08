@@ -110,7 +110,7 @@ test('الحجز العادي ما له سلسلة', () => {
 // الشاشة نفسها: الاستقبال يفتح «حجز متكرر» ويحجز سلسلة من الفورم.
 const http = require('node:http');
 const path = require('node:path');
-const DB = path.join('/tmp', 'bot-studio-series-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-series-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 const app = require('../server');
 const { open: openFile } = require('../src/db');

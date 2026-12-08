@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
-const DB = path.join('/tmp', 'bot-studio-avatar-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-avatar-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 process.env.ADMIN_PASSWORD = 'admin123';
 

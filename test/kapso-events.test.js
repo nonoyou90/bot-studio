@@ -277,7 +277,7 @@ test('a Meta-shaped payload still drives the same Kapso channel', async () => {
 
 /* ---------------- the route: the header decides how a POST is checked ------ */
 
-const DB = path.join(os.tmpdir(), 'botstudio-kapso-' + process.pid + '.db');
+const DB = path.join(os.tmpdir(), 'botstudio-kapso-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 async function withServer(fn) {

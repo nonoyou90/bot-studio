@@ -164,7 +164,7 @@ test('Kapso\'s signature is hex HMAC-SHA256 over the raw body, with no prefix', 
 
 /* ---------------- the route: provider decides how a POST is checked -------- */
 
-const DB = path.join(os.tmpdir(), 'botstudio-provider-' + process.pid + '.db');
+const DB = path.join(os.tmpdir(), 'botstudio-provider-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 function payload(phoneNumberId, from, text) {

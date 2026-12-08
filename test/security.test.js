@@ -77,7 +77,7 @@ test('the weak-settings list names the defaults without printing any secret', ()
 
 /* ---------------- the route floor, over real HTTP ---------------- */
 
-const DB = path.join(os.tmpdir(), 'botstudio-security-' + process.pid + '.db');
+const DB = path.join(os.tmpdir(), 'botstudio-security-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 let seeded = null;

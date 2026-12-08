@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-process.env.DB_PATH = path.join('/tmp', 'bot-studio-voice-' + process.pid + '.db');
+process.env.DB_PATH = path.join('/tmp', 'bot-studio-voice-' + process.pid + '-' + Date.now() + '.db');
 
 const { open } = require('../src/db');
 const whatsapp = require('../src/lib/whatsapp');

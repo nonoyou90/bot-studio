@@ -9,7 +9,7 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const DB = path.join('/tmp', 'bot-studio-perms-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-perms-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 const { open } = require('../src/db');
@@ -123,7 +123,7 @@ test('a session with no level is the lowest level, never the owner', () => {
 });
 
 test('a role this build does not know becomes staff, and the row is not left empty', () => {
-  const file = path.join('/tmp', 'bot-studio-rolemig-' + process.pid + '.db');
+  const file = path.join('/tmp', 'bot-studio-rolemig-' + process.pid + '-' + Date.now() + '.db');
   fs.rmSync(file, { force: true });
   let db = open(file);
   const biz = db.prepare(

@@ -254,7 +254,7 @@ test('the inbound line reads the newest hit, and names a number no clinic owns',
 
 /* -------- the route: every POST is written down, whatever we decide -------- */
 
-const DB = path.join(os.tmpdir(), 'botstudio-meta-check-' + process.pid + '.db');
+const DB = path.join(os.tmpdir(), 'botstudio-meta-check-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 function webhookPayload(phoneNumberId, from, text) {

@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const DB = path.join('/tmp', 'bot-studio-assistant-examples-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-assistant-examples-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 const { open } = require('../src/db');

@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const http = require('node:http');
 const path = require('node:path');
 
-const DB = path.join('/tmp', 'bot-studio-screens2-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-screens2-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 process.env.ADMIN_PASSWORD = 'admin123';
 

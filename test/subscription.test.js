@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const http = require('node:http');
 const path = require('node:path');
 
-const DB = path.join('/tmp', 'bot-studio-subs-' + process.pid + '.db');
+const DB = path.join('/tmp', 'bot-studio-subs-' + process.pid + '-' + Date.now() + '.db');
 process.env.DB_PATH = DB;
 
 const { open } = require('../src/db');

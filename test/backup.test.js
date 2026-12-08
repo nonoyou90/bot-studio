@@ -97,7 +97,7 @@ test('only the last few copies are kept', () => {
 });
 
 test('a restore is refused for any file outside the backups folder', () => {
-  const db = open(path.join('/tmp', 'bot-studio-bk-guard-' + process.pid + '.db'));
+  const db = open(path.join('/tmp', 'bot-studio-bk-guard-' + process.pid + '-' + Date.now() + '.db'));
   const outside = backup.restoreTo('/tmp/x/botstudio.db', '/etc/passwd');
   assert.equal(outside.ok, false);
   assert.equal(outside.error, 'outside_backups', 'a path from the form cannot reach the live file');
