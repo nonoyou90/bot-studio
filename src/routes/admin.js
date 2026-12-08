@@ -130,6 +130,19 @@ router.get('/login', (req, res) => {
   );
   const channels = one("SELECT COUNT(*) c FROM channels WHERE kind = 'whatsapp' AND status = 'connected'");
 
+  // A count and its noun have to agree: «5 محادثة» reads as a mistake on the
+  // first screen anyone sees, and it is the most-read line in the product.
+  // The reading prints the number in its own <b>, so the label is the noun
+  // alone, in the form that number takes. This page's own text is Arabic (it
+  // has no language switch), so the label follows the page and not the cookie:
+  // an English noun under an Arabic heading is a worse read than either.
+  const loginLang = 'ar';
+  const noun = (count, key, en) => (loginLang === 'en'
+    ? en[Math.abs(Number(count) || 0) === 1 ? 0 : 1]
+    : i18n.arNoun(count, key));
+  const todayLabel = (count, key, en) => noun(count, key, en) + (loginLang === 'en' ? ' today' : ' اليوم');
+  const liveLabel = (count, key, en) => noun(count, key, en) + (loginLang === 'en' ? '' : ' متصلة');
+
   const ownerPassword = require('../lib/ownerPassword');
   const demoStrip = require('../lib/demoStrip');
   // On the demo the password is published on purpose, so the line names that
@@ -150,9 +163,9 @@ router.get('/login', (req, res) => {
       version: 'لوحة الإدارة',
       health: { label: 'صحة المنصة', period: 'آخر ١٤ يوم', value: healthPct, unit: '%', chip, series },
       readings: [
-        { value: convToday, label: 'محادثة اليوم' },
-        { value: bookToday, label: 'حجز اليوم' },
-        { value: channels, label: 'قناة متصلة' },
+        { value: convToday, label: todayLabel(convToday, 'conversation', ['conversation', 'conversations']) },
+        { value: bookToday, label: todayLabel(bookToday, 'booking', ['booking', 'bookings']) },
+        { value: channels, label: liveLabel(channels, 'channel', ['connected channel', 'connected channels']) },
       ],
       quote: {
         text: 'كل العيادات في مكان واحد، وكل عيادة معزولة عن التانية ببياناتها.',

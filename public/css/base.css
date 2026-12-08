@@ -675,13 +675,18 @@ html[data-rail="collapsed"] .rail-user { justify-content: center; }
    something is 0% used. */
 .usage-rule { block-size: 1px; background: var(--line); margin-block: 2px; }
 
-/* The header holds one band at every rail width: the name truncates before the
-   doors ever wrap to a second row. */
+/* The header holds one band while the doors fit beside the name. When they do
+   not - the console's header carries a search field and three buttons - the
+   doors take their own row rather than squeezing the name to nothing. The name
+   keeps a floor, so the date and the description under it always have a column
+   to sit in. */
 .page-head.top { flex-wrap: nowrap; gap: var(--s4); }
-.page-head.top .page-head-main { flex: 1 1 auto; min-inline-size: 0; }
+.page-head.top .page-head-main { flex: 1 1 auto; min-inline-size: 240px; }
 .page-head.top .page-head-text { min-inline-size: 0; }
 .page-head.top h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-head.top .page-head-actions { flex: 0 0 auto; flex-wrap: nowrap; }
+/* The doors give way before the name does: they wrap inside their own column,
+   so the date and the description keep a column of their own at every width. */
+.page-head.top .page-head-actions { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 62%; flex-wrap: wrap; justify-content: flex-end; }
 /* Collapsed, the clinic card and the user row are marks, not cards. */
 html[data-rail="collapsed"] .rail-clinic { border-color: transparent; background: transparent; }
 html[data-rail="collapsed"] .rail-user { gap: 0; }

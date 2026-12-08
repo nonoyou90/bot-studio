@@ -217,7 +217,9 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
   const clinicCard = (() => {
     const info = railClinic || {};
     const name = info.name || userName || '';
-    if (!name) return '';
+    // On the console there is no clinic: the person row below already says who
+    // this is, so a card built from the same name is the same card twice.
+    if (!name || name === userName) return '';
     const usage = info.usage && info.usage.limit ? info.usage : null;
     const pct = usage ? Math.max(2, Math.min(100, Math.round((usage.used / usage.limit) * 100))) : 0;
     return `<div class="rail-clinic">

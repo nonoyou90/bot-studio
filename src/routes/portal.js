@@ -67,6 +67,7 @@ router.get('/login', (req, res) => {
   const serial = req.query.serial || '';
   res.send(authShell({
     lang,
+    demo: true,
     title: T('بوابة العميل'),
     subtitle: T('ادخل بالرقم التسلسلي ورقم جوال العيادة'),
     body: `<form class="auth-form" method="post" action="/portal/login">
