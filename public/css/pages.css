@@ -642,6 +642,10 @@ html[lang="en"] .hours-row .tin-s { padding-inline: 2px; }
 .bot-channel { justify-content: flex-start; gap: var(--s3); }
 .bot-channel > div:first-of-type { flex: 1; min-width: 0; }
 .bot-channel .btn-row { flex: 0 0 auto; }
+/* The channel cards on the channels screen carry a long description and a state
+   badge. Stacked, the sentence gets the whole card width instead of a sliver. */
+.bot-channel-stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.bot-channel-stack .btn-row { justify-content: flex-start; }
 
 /* The owner's decisions: every card carries the clinic it belongs to, so the
    page answers "which clinic needs me" before "what does it need". */

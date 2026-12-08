@@ -331,7 +331,7 @@ router.get('/', (req, res) => {
   // connection check was run: the credentials are the line.
   const linked = list.filter((row) => row.sendable).length;
 
-  const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel">
+  const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel bot-channel-stack">
     <div><strong>${e(i18n.html(lang, row.label))}</strong><div class="muted">${e(i18n.html(lang, row.note))}</div></div>
     <div class="btn-row">${statusBadge(row, lang)}</div>
   </div>`).join('');
@@ -702,7 +702,7 @@ function connectScreen(db, scope, req, lang) {
     : card({
       title: T('ربط بضغطة من فيسبوك', 'One-press link from Facebook'),
       desc: T('مش مفعّل على المنصة بعد.', 'Not turned on for the platform yet.'),
-      body: `<p class="muted">${T('الربط بضغطة زي بيلفوكس محتاج تطبيق ميتا واحد للمنصة: App ID و App secret و Embedded Signup configuration. لحد ما يتضبطوا في إعدادات السيرفر، العيادة تدخل البيانات تحت بإيدها — نفس النتيجة، بس بخطوات أكتر.', 'One-press linking like Belfox needs one Meta app for the platform: an App ID, an App secret and an Embedded Signup configuration. Until those are set on the server, the clinic enters the details below by hand — the same result, in more steps.')}</p>`,
+      body: `<p class="muted">${T('الربط بضغطة محتاج تطبيق ميتا واحد للمنصة: App ID و App secret و Embedded Signup configuration. لحد ما يتضبطوا في إعدادات السيرفر، العيادة تدخل البيانات تحت بإيدها — نفس النتيجة، بس بخطوات أكتر.', 'One-press linking needs one Meta app for the platform: an App ID, an App secret and an Embedded Signup configuration. Until those are set on the server, enter the details below by hand — the same result, in more steps.')}</p>`,
     });
 
   return `${band([
