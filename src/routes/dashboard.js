@@ -307,7 +307,7 @@ router.get('/', (req, res) => {
     title: T('الاشتراك والاستخدام', 'Subscription and usage'),
     desc: i18n.t(lang, state.plan.name) + ' · ' + i18n.t(lang, state.label),
     body: `<div class="usage-line">
-      <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
+      ${allowance == null ? '<div class="usage-rule"></div>' : `<div class="usage-bar"><span style="width:${usedPct}%"></span></div>`}
       <div class="usage-text">${allowance == null
         ? e(String(state.used.messages)) + T(' رسالة هذا الشهر — الحد ما تحدد', ' messages this month — no monthly limit on your plan')
         : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + T(' رسالة هذا الشهر', ' messages this month')}</div>
