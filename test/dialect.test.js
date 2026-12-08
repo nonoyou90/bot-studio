@@ -13,12 +13,25 @@ const { open } = require('../src/db');
 const bot = require('../src/lib/bot');
 const whatsapp = require('../src/lib/whatsapp');
 
-function clinic() {
+// The clinic's own clock decides which slots are left in its day, so a test that
+// books today depends on what hour the suite happens to run at: late in the
+// Riyadh evening there is nothing left to book. This zone is the one where it is
+// mid-morning right now, so "today" always has room and the dialect is what the
+// test is actually about.
+function midMorningZone() {
+  const utcHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const ahead = ((10 - utcHour) % 24 + 24) % 24;
+  if (ahead === 0) return 'Etc/GMT';
+  // Etc/GMT signs run backwards: Etc/GMT-3 is three hours ahead of UTC.
+  return 'Etc/GMT' + (ahead <= 12 ? '-' + ahead : '+' + (24 - ahead));
+}
+
+function clinic(zone) {
   const db = open(':memory:');
   const biz = db.prepare(
     `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name, greeting)
-     VALUES ('عيادة اللهجة', 'dial', 'الرياض', '0112345678', '966501234567', 'Asia/Riyadh', 'SAR', 'BS-960001', 'سارة', 'حياك الله')`
-  ).run().lastInsertRowid;
+     VALUES ('عيادة اللهجة', 'dial', 'الرياض', '0112345678', '966501234567', ?, 'SAR', 'BS-960001', 'سارة', 'حياك الله')`
+  ).run(zone || 'Asia/Riyadh').lastInsertRowid;
   const doc = db.prepare('INSERT INTO doctors (business_id, name) VALUES (?, ?)').run(biz, 'د. نورة').lastInsertRowid;
   db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
     .run(biz, 'تنظيف الأسنان', 200, 30);
@@ -80,7 +93,7 @@ test('الحقائق واحدة في اللهجتين: نفس الخدمة وا�
 });
 
 test('«النهارده» يوم زي «اليوم»، واللهجة تفضل مع المحادثة', () => {
-  const { db, biz } = clinic();
+  const { db, biz } = clinic(midMorningZone());
   const session = whatsapp.sessionForPhone(db, biz, '966555555555', 'منى');
   bot.handleMessage(db, session.id, 'عايز أحجز موعد تنظيف');
   const today = bot.handleMessage(db, session.id, 'النهارده').replies.join('\n');
