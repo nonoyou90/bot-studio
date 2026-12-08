@@ -8,7 +8,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, flash, badge, readings, whenAr } = require('../views/layout');
+const { e, shell, card, flash, badge, readings, whenAr, dateAr, timeAr } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const platform = require('../lib/platform');
@@ -500,7 +500,7 @@ function seriesCard(db, row) {
   if (visits.length < 2) return '';
   const open = visits.filter((v) => ['confirmed', 'pending'].includes(v.status));
   const rows = visits.map((v) => `<tr>
-    <td>${e(formatDateAr(String(v.start_at).slice(0, 10)))} · <span class="mono">${e(formatTimeAr(String(v.start_at).slice(11, 16)))}</span></td>
+    <td>${e(formatDateAr(String(v.start_at).slice(0, 10)).replace(/ /g, '\u00a0'))} · <span class="mono">${e(formatTimeAr(String(v.start_at).slice(11, 16)))}</span></td>
     <td>${v.status === 'cancelled' ? '<span class="chip err">ملغي</span>' : v.status === 'pending' ? '<span class="chip warn">معلّق</span>' : '<span class="chip ok">مؤكد</span>'}</td>
     <td><a href="/bookings/${e(String(v.id))}">فتح</a></td>
   </tr>`).join('');
@@ -523,6 +523,7 @@ function seriesCard(db, row) {
 // visits. It writes through booking.createSeries, so a date the clinic cannot
 // take comes back named instead of disappearing.
 function seriesForm(db, scope) {
+  const today = nowParts(scope.business ? scope.business.timezone : null).date;
   const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? AND active = 1 ORDER BY name').all(scope.businessId);
   const services = db.prepare('SELECT id, name, duration_minutes FROM services WHERE business_id = ? ORDER BY sort, id').all(scope.businessId);
   if (!doctors.length || !services.length) {
@@ -536,8 +537,8 @@ function seriesForm(db, scope) {
       <label>الخدمة<select name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · ${Number(s.duration_minutes)} دقيقة</option>`).join('')}</select></label>
       <label>اسم المريض<input class="in" name="patient_name" required maxlength="80"></label>
       <label>جوال المريض<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required></label>
-      <label>أول موعد<input class="in" type="date" name="date" required></label>
-      <label>الوقت<input class="in" type="time" name="time" required></label>
+      <div class="fld"><label>أول موعد</label>${dateAr('date', today)}</div>
+      <div class="fld"><label>الوقت</label>${timeAr('time', '09:00')}</div>
       <label>كل كم يوم<input class="in" type="number" name="every" min="1" max="120" value="14" required></label>
       <label>عدد الزيارات<input class="in" type="number" name="count" min="1" max="24" value="4" required></label>
       <div class="btn-row"><button class="btn" type="submit">احجز السلسلة</button></div>
