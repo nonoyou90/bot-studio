@@ -495,7 +495,8 @@ function select(name, options, value) {
 // A time a person types in Arabic: hour, minute and ص/م, in the product's own
 // controls. The route keeps reading the same 24-hour "HH:MM" string from a
 // hidden field, so no handler changes and no value is lost in translation.
-function timeAr(name, value) {
+function timeAr(name, value, lang) {
+  const en = lang === 'en';
   const raw = String(value == null ? '' : value).trim();
   const hit = /^(\d{1,2}):(\d{2})/.exec(raw);
   const blank = !hit;
@@ -511,10 +512,10 @@ function timeAr(name, value) {
   const pad = (n) => (n < 10 ? '0' + n : String(n));
   return `<span class="tin" data-tin>
       <input type="hidden" name="${e(name)}" value="${blank ? '' : pad(h24) + ':' + pad(mm)}">
-      <select class="tin-s tin-h" aria-label="الساعة">${blank ? '<option value="">—</option>' : ''}${hours.map((h) => `<option value="${h}"${!blank && h === h12 ? ' selected' : ''}>${h}</option>`).join('')}</select>
+      <select class="tin-s tin-h" aria-label="${en ? 'Hour' : 'الساعة'}">${blank ? '<option value="">—</option>' : ''}${hours.map((h) => `<option value="${h}"${!blank && h === h12 ? ' selected' : ''}>${h}</option>`).join('')}</select>
       <b class="tin-c">:</b>
-      <select class="tin-s tin-m" aria-label="الدقيقة">${blank ? '<option value="">—</option>' : ''}${minutes.map((m) => `<option value="${m}"${!blank && m === mm ? ' selected' : ''}>${pad(m)}</option>`).join('')}</select>
-      <select class="tin-s tin-p" aria-label="صباحاً أو مساءً">${blank ? '<option value="">—</option>' : ''}<option value="am"${!blank && h24 < 12 ? ' selected' : ''}>ص</option><option value="pm"${!blank && h24 >= 12 ? ' selected' : ''}>م</option></select>
+      <select class="tin-s tin-m" aria-label="${en ? 'Minute' : 'الدقيقة'}">${blank ? '<option value="">—</option>' : ''}${minutes.map((m) => `<option value="${m}"${!blank && m === mm ? ' selected' : ''}>${pad(m)}</option>`).join('')}</select>
+      <select class="tin-s tin-p" aria-label="${en ? 'Morning or evening' : 'صباحاً أو مساءً'}">${blank ? '<option value="">—</option>' : ''}<option value="am"${!blank && h24 < 12 ? ' selected' : ''}>${en ? 'AM' : 'ص'}</option><option value="pm"${!blank && h24 >= 12 ? ' selected' : ''}>${en ? 'PM' : 'م'}</option></select>
     </span>`;
 }
 

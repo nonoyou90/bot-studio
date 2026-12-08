@@ -191,6 +191,10 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
   display: grid; grid-template-columns: 90px repeat(3, minmax(0, 1fr)) auto;
   gap: var(--s2); align-items: center; font-size: var(--fs-sm);
 }
+/* Four time pickers do not fit on one line once the day name and AM/PM are
+   spelled out in English, so the two stretches take a line each. */
+html[lang="en"] .hours-head, html[lang="en"] .hours-row { grid-template-columns: 90px repeat(2, minmax(0, 1fr)); }
+.hours-row .tin, .hours-row .tin-s { min-width: 0; max-width: 100%; }
 .hours-head { color: var(--muted); font-size: var(--fs-xs); }
 .hours-row { padding: 4px 0; border-bottom: var(--hair) solid var(--line); }
 .inv { width: 100%; }
