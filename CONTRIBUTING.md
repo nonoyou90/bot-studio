@@ -1,6 +1,6 @@
 # Contributing
 
-This is a private, source-available product, not a library. Read [LICENSE](LICENSE) before you do
+This is a source-available product, not a library. Read [LICENSE](LICENSE) before you do
 anything with the code, and open an issue before starting a large change.
 
 ## Before you start
@@ -28,9 +28,9 @@ anything with the code, and open an issue before starting a large change.
 - Add a file per area under `test/`. Screens are tested by rendering them, and by checking that the
   wrong role is refused.
 - For a bug, the test that fails first is the one to add.
-- Continuous integration runs the same suite on every push and pull request. The workflow lives in
-  `docs/ci-workflow.yml` and is added to `.github/workflows/` by the owner on the repository settings
-  side, so do not add it yourself.
+- Continuous integration runs the same suite on every push and pull request once the workflow is
+  installed. It is written and parked at `docs/ci-workflow.yml`, and the repository owner moves it to
+  `.github/workflows/`.
 
 ## Screens and docs
 
