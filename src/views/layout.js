@@ -394,7 +394,7 @@ function field(label, inputHtml, hint) {
 }
 
 function input(name, value, opts = {}) {
-  return `<input class="input" type="${opts.type || 'text'}" name="${e(name)}" value="${e(value == null ? '' : value)}"${opts.placeholder ? ` placeholder="${e(opts.placeholder)}"` : ''}${opts.required ? ' required' : ''}${opts.step ? ` step="${e(opts.step)}"` : ''}${opts.min != null ? ` min="${e(opts.min)}"` : ''}${opts.max != null ? ` max="${e(opts.max)}"` : ''}>`;
+  return `<input class="input" type="${opts.type || 'text'}" name="${e(name)}" value="${e(value == null ? '' : value)}"${opts.placeholder ? ` placeholder="${e(opts.placeholder)}"` : ''}${opts.required ? ' required' : ''}${opts.step ? ` step="${e(opts.step)}"` : ''}${opts.min != null ? ` min="${e(opts.min)}"` : ''}${opts.max != null ? ` max="${e(opts.max)}"` : ''}${opts.dir ? ` dir="${e(opts.dir)}"` : ''}>`;
 }
 
 function textarea(name, value, opts = {}) {

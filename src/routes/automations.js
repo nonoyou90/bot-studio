@@ -27,6 +27,22 @@ function sampleVars(biz) {
   };
 }
 
+// What this one automation actually did lately, on its own card. The shared
+// table at the bottom is every kind mixed together; a clinic reading one
+// reminder wants to know whether that reminder is working.
+function historyFor(db, businessId, kind) {
+  const rows = db.prepare(
+    'SELECT * FROM automation_log WHERE business_id = ? AND kind = ? ORDER BY id DESC LIMIT 3'
+  ).all(businessId, kind);
+  if (!rows.length) return '<div class="auto-history muted">ما أرسلت شي بعد.</div>';
+  const lines = rows.map((row) => {
+    const state = STATUS[row.status] || ['—', 'muted'];
+    const body = String(row.body || '').replace(/\s+/g, ' ').trim();
+    return `<li><span class="mono">${e(whenAr(row.created_at))}</span> · <span class="mono" dir="ltr">${e(row.target || '')}</span> · ${badge(state[0], state[1])}${row.error ? ' <span class="muted">' + e(row.error) + '</span>' : ''}<div class="muted">${e(body.slice(0, 80))}${body.length > 80 ? '…' : ''}</div></li>`;
+  }).join('');
+  return `<div class="auto-history"><div class="field-label">آخر ما أرسلته</div><ul class="auto-history-list">${lines}</ul></div>`;
+}
+
 function previewBox(text) {
   return `<div class="auto-preview">
       <div class="field-label">المعاينة ببيانات تجريبية</div>
@@ -67,12 +83,13 @@ router.get('/', (req, res) => {
         <input type="hidden" name="kind" value="${e(row.kind)}">
         <label class="check auto-toggle"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1"${row.enabled ? ' checked' : ''}><span>شغّلها لهذي العيادة</span></label>
         ${row.leads
-    ? `<label class="field auto-delay"><span class="field-label">التذكيرات قبل الموعد (دقيقة)</span>${input('lead_minutes', automations.leadsOf(row).join(', '), { placeholder: '1440, 120' })}<span class="field-hint">اكتبها بالدقائق مفصولة بفاصلة، من ${e(String(row.min))} إلى ${e(String(row.max))}. كل واحد ينرسل مرة واحدة بس.</span></label>`
+    ? `<label class="field auto-delay"><span class="field-label">التذكيرات قبل الموعد (دقيقة)</span>${input('lead_minutes', automations.leadsOf(row).join(', '), { placeholder: '1440, 120', dir: 'ltr' })}<span class="field-hint">اكتبها بالدقائق مفصولة بفاصلة، من ${e(String(row.min))} إلى ${e(String(row.max))}. كل واحد ينرسل مرة واحدة بس.</span></label>`
     : `<label class="field auto-delay"><span class="field-label">المدة (${e(row.unit)})</span>${input('delay_minutes', row.delay_minutes, { type: 'number', min: row.min, max: row.max })}<span class="field-hint">من ${e(String(row.min))} إلى ${e(String(row.max))}</span></label>`}
         <button class="btn btn-sm auto-save" type="submit">حفظ</button>
       </div>
       ${field('نص الرسالة', textarea('template', row.template, { rows: 4 }), 'المتغيرات: {{name}} {{clinic}} {{doctor}} {{date}} {{time}} {{service}} {{review_link}}')}
       ${previewBox(automations.render(row.template, sample))}
+      ${historyFor(db, scope.businessId, row.kind)}
       <button class="btn btn-sm btn-ghost" type="submit" formaction="${e(pages.link('/automations/preview', scope))}">معاينة قبل الحفظ</button>
     </form>`,
   })).join('');

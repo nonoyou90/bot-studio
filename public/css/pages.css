@@ -1036,3 +1036,7 @@ body.chat-body .chips { flex: 0 0 auto; }
   white-space: pre-line; background: #eaf7ef; border: 1px solid #cfe8d8;
   border-radius: 12px; padding: 10px 12px; max-width: 420px; line-height: 1.7;
 }
+.auto-history { margin: 0 0 var(--s3); }
+.auto-history-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-sm); }
+.auto-history-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+.auto-history-list li:first-child { border-top: 0; }
