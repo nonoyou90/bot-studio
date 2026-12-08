@@ -291,9 +291,8 @@ router.get('/hours', (req, res) => {
       <span class="dn">${e(day.label)}</span>
       <label class="togwrap"><input type="checkbox" name="open_${day.weekday}" value="1"${day.isOpen ? ' checked' : ''}><span class="tog${day.isOpen ? ' on' : ''}"></span></label>
       <div class="rng${day.isOpen ? '' : ' off'}">
-        ${timeAr('start_' + day.weekday, day.start)}
-        <i>إلى</i>
-        ${timeAr('end_' + day.weekday, day.end)}
+        <span class="rng-k">من</span>${timeAr('start_' + day.weekday, day.start)}
+        <span class="rng-k">إلى</span>${timeAr('end_' + day.weekday, day.end)}
         ${day.isOpen ? '' : '<span class="cl">مغلق</span>'}
       </div>
     </div>`).join('') + '</div>';
@@ -547,6 +546,34 @@ router.get('/team', (req, res) => {
       </div>
       <div class="pager"><span>${e(num(doctors.length))} طبيباً · ${e(num(people.length))} من الفريق</span></div>
     </section>
+    <section class="stack" style="margin-top:var(--s5)">
+      <div class="section-head"><div><h2>ساعات الأطباء</h2><p class="muted">كل طبيب على حدة. ما تحفظ يوم خارج دوام العيادة.</p></div></div>
+      ${doctors.length ? doctors.map((doc) => {
+        const byDay = {};
+        for (const row of doc.ranges || []) byDay[row.weekday] = row;
+        const days = [];
+        for (let day = 0; day < 7; day += 1) {
+          const row = byDay[day];
+          const open = Boolean(row);
+          days.push(`<div class="day-row">
+            <span class="dn">${e(AR_WEEKDAYS[day])}</span>
+            <label class="togwrap"><input type="checkbox" name="open_${day}" value="1"${open ? ' checked' : ''}><span class="tog${open ? ' on' : ''}"></span></label>
+            <div class="rng${open ? '' : ' off'}">
+              <span class="rng-k">من</span>${timeAr('start_' + day, open ? row.start_time : '')}
+              <span class="rng-k">إلى</span>${timeAr('end_' + day, open ? row.end_time : '')}
+            </div>
+          </div>`);
+        }
+        return `<section class="card">
+          <div class="card-h"><h3>ساعات ${e(doc.name)}</h3><span class="sub">${e(doc.hoursLabel)}</span></div>
+          <form method="post" action="/clinic/team/hours">
+            <input type="hidden" name="doctor_id" value="${e(String(doc.id))}">
+            <div class="card-b"><div class="week-list">${days.join('')}</div></div>
+            <div class="card-f"><button class="btn btn-sm" type="submit">حفظ ساعات ${e(doc.name)}</button></div>
+          </form>
+        </section>`;
+      }).join('') : ''}
+    </section>
     <div class="row2">
       <section class="card"><div class="card-h"><h3>فريق العيادة</h3></div><div class="card-b">${peopleRows || '<div class="empty"><b>لا أحد بعد</b><p>فريق الاستقبال يظهر هنا بعد ربط أرقامهم.</p></div>'}</div></section>
       <section class="card"><div class="card-h"><h3>حجوزات الشهر لكل طبيب</h3></div><div class="card-b">${doctors.length ? `<div class="panel-list">${doctors.map((doc) => {
@@ -564,6 +591,54 @@ router.get('/team', (req, res) => {
   }));
 });
 
+
+// A doctor's week, edited on the doctor's own screen. The clinic's hours are
+// the bound: a day the clinic is shut cannot be given to a doctor, and a shift
+// that runs past closing is refused with the day named, not saved quietly.
+router.post('/team/hours', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const doctorId = Number(req.body.doctor_id);
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND business_id = ?').get(doctorId, biz.id);
+  if (!doctor) return res.redirect('/clinic/team?err=' + encodeURIComponent('الطبيب غير موجود.'));
+  const clinic = {};
+  for (const row of platform.hours(db, biz.id)) clinic[row.weekday] = row;
+
+  const save = [];
+  const refused = [];
+  for (let day = 0; day < 7; day += 1) {
+    if (String(req.body['open_' + day] || '') !== '1') continue;
+    const start = String(req.body['start_' + day] || '');
+    const end = String(req.body['end_' + day] || '');
+    const dayRow = clinic[day];
+    const okTime = /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && start < end;
+    if (!dayRow || !dayRow.isOpen || !okTime || start < dayRow.start || end > dayRow.end) {
+      refused.push(AR_WEEKDAYS[day]);
+      continue;
+    }
+    save.push([day, start, end]);
+  }
+
+  // Nothing is written when any day is refused: a half-saved week is worse than
+  // a week that did not change, and the message says which day to fix.
+  if (refused.length) {
+    return res.redirect('/clinic/team?err=' + encodeURIComponent('ما حفظت شي: ' + refused.join('، ') + ' — خارج دوام العيادة أو الوقت غير صحيح.'));
+  }
+
+  const write = db.transaction(() => {
+    db.prepare('DELETE FROM doctor_hours WHERE doctor_id = ?').run(doctor.id);
+    const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+    for (const row of save) ins.run(doctor.id, row[0], row[1], row[2]);
+  });
+  write();
+
+  const parts = [];
+  if (save.length) parts.push('محفوظة ساعات ' + doctor.name + ' لأيام: ' + save.map((r) => AR_WEEKDAYS[r[0]]).join('، ') + '.');
+  if (refused.length) parts.push('ما حفظت: ' + refused.join('، ') + ' — لأنها خارج دوام العيادة أو الوقت غير صحيح.');
+  if (!save.length && !refused.length) parts.push('ما فيه أي يوم مفتوح لهذا الطبيب.');
+  const flag = refused.length ? 'err=' : 'ok=';
+  res.redirect('/clinic/team?' + flag + encodeURIComponent(parts.join(' ')));
+});
 
 /* ------------------------------- bookings ------------------------------- */
 

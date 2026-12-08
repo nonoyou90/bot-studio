@@ -351,3 +351,26 @@
   .tin-s, .din-s { min-height: 36px; }
   .tin, .din { display: inline-flex; gap: 4px; align-items: center; }
 }
+
+/* a week row on a phone: the day and its switch, then one picker per line */
+@media (max-width: 760px) {
+  .day-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "dn tog" "rng rng"; row-gap: 2px; padding: 9px 0; }
+  .day-row .dn { grid-area: dn; }
+  .day-row .togwrap { grid-area: tog; justify-self: end; }
+  .day-row .rng { grid-area: rng; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5px 8px; flex-wrap: nowrap; }
+  .day-row .rng > .rng-k { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted-2); }
+  .day-row .rng > i { display: none; }
+  .day-row .rng .tin { grid-column: 2; }
+  .day-row .rng > .cl { grid-column: 1 / -1; }
+}
+
+/* tablet: the week row keeps two lines, but من and إلى sit on one line */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .day-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "dn tog" "rng rng"; row-gap: 4px; }
+  .day-row .dn { grid-area: dn; }
+  .day-row .togwrap { grid-area: tog; justify-self: end; }
+  .day-row .rng { grid-area: rng; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+  .day-row .rng > .rng-k { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted-2); }
+  .day-row .rng > i { display: none; }
+  .day-row .rng > .cl { flex-basis: 100%; }
+}
