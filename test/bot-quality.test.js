@@ -243,13 +243,15 @@ test('طلب موظف صريح: تحويل بسببه', () => {
   assert.match(rows[0].reason, /موظف/);
 });
 
-test('سؤال خارج الموضوع: تنبيه مرة، وتحويل مع سبب في المرة الثانية', () => {
+test('سؤال خارج الموضوع: تحويل من أول سؤال، برسالة واحدة ورقم واحد', () => {
   const { db, biz, sessionId } = fixture();
-  assert.match(say(db, sessionId, 'وش رايك في مباراة الهلال أمس؟'), /ما فهمت عليك/);
-  say(db, sessionId, 'ومباراة النصر؟');
+  const reply = say(db, sessionId, 'وش رايك في مباراة الهلال أمس؟');
+  assert.doesNotMatch(reply, /ما فهمت عليك/, 'أول سؤال مش مفهوم لسه بيقول «ما فهمت»: ' + reply);
   const rows = handoffs(db, biz);
-  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows.length, 1, 'ما حوّل من أول سؤال');
   assert.ok(rows[0].reason && rows[0].reason.length > 5, 'no reason on the handoff');
+  const numbers = new Set(reply.match(/\d{9,}/g) || []);
+  assert.ok(numbers.size <= 1, 'أكثر من رقم في الرسالة: ' + reply);
 });
 
 test('وقت اليوم (العصر) يضيّق المواعيد ولا يعلّق المحادثة', () => {
@@ -343,11 +345,11 @@ test('"عندكم تبييض؟" سؤال سعر مو قائمة خدمات', () 
   assert.ok(!/هذي خدماتنا/.test(reply), 'a price question got the whole menu');
 });
 
-test('miss واحد ما يدفع المحادثة للتحويل', () => {
+test('بعد التحويل، سؤال عادي بعده يترد عليه عادي وما يفتح تحويل تاني', () => {
   const { db, biz, sessionId } = fixture();
   say(db, sessionId, 'وش رايك في مباراة الهلال أمس؟');
   assert.match(say(db, sessionId, 'كم سعر التنظيف؟'), /200 ريال/);
-  assert.strictEqual(handoffs(db, biz).length, 0, 'one off-topic line pushed the patient to a handoff');
+  assert.strictEqual(handoffs(db, biz).length, 1, 'السؤال التاني فتح تحويل تاني');
 });
 
 test('سؤال عن حالة خاصة يتحول بسبب مكتوب بدل ما يخمّن', () => {

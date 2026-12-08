@@ -392,23 +392,23 @@ function handoff(db, biz, state, text, ctx, reason) {
     serviceName: wanted ? wanted.name : null,
   }, { dedupeKey: 'handoff:' + state.sessionId });
 
-  const lines = [
-    'أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال، وبيكلمونك في أقرب وقت.',
-  ];
-  if (staff.length) {
-    lines.push('تقدر تتواصل معهم مباشرة:');
-    for (const s of staff) {
-      const phone = String(s.phone || '').replace(/[^\d+]/g, '');
-      const wa = 'https://wa.me/' + phone.replace(/^\+/, '');
-      lines.push(`${s.name}\nواتساب: ${wa}\nاتصال: tel:${phone}`);
-    }
-  } else {
-    lines.push(`أو كلمنا على ${biz.phone || biz.whatsapp || 'رقم الاستقبال'}`);
-  }
+  // One contact, not a directory: the first person on the reception list who has
+  // a number, and the clinic's own number when nobody is on the list. A patient
+  // handed three numbers calls none of them.
+  const reachable = staff.find((row) => String(row.phone || '').trim());
+  // wa.me wants the international form: a reception number saved as 0111111111
+  // opens nothing. The clinic's own number carries the country code.
+  const local = String(reachable ? reachable.phone : '').replace(/[^\d]/g, '').replace(/^0+/, '');
+  const country = (String(biz.whatsapp || '').replace(/[^\d]/g, '').match(/^\d{2,3}/) || [''])[0];
+  const intl = local && local.length <= 10 && country ? country + local : local;
+  const contactLine = reachable
+    ? `تقدر تكلم ${reachable.name} على ${String(reachable.phone).trim()} أو واتساب: https://wa.me/${intl}`
+    : `أو كلمنا على ${biz.phone || biz.whatsapp || 'رقم الاستقبال'}`;
   state.step = 'idle';
   state.booking = {};
   state.misses = 0;
-  return lines;
+  // One message: what happened, and the one number to call.
+  return [`أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال وبيكلمونك في أقرب وقت.\n${contactLine}`];
 }
 
 function startBooking(db, biz, state, ctx, service, doctor, when) {
@@ -1285,15 +1285,12 @@ function runIntent(db, biz, state, rawText, ctx) {
     return [known.text];
   }
 
-  // Fallback: after two misses, hand off to a human with the reason recorded.
-  state.misses = (state.misses || 0) + 1;
-  if (state.misses >= 2) {
-    state.misses = 0;
-    insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId });
-    return ['أعتذر، هذي ما عندي معلومة عنها.']
-      .concat(handoff(db, biz, state, rawText, ctx, 'سؤال خارج معلومات العيادة — البوت ما عرف يجاوب'));
-  }
-  return ['ما فهمت عليك تمام. أقدر أساعدك بالحجز، الأسعار، الدوام، أو أحولك للاستقبال.'];
+  // One unknown question is enough. The patient asked something the clinic's bot
+  // cannot answer, so a person takes it from here in the same message — a second
+  // «ما فهمت» only costs them a turn.
+  state.misses = 0;
+  insights.logEvent(db, biz.id, 'unsure', rawText, { sessionId: state.sessionId });
+  return handoff(db, biz, state, rawText, ctx, 'سؤال خارج معلومات العيادة — البوت ما عرف يجاوب');
 }
 
 function buildContext(db, biz) {
