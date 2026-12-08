@@ -337,3 +337,11 @@
 /* the doctor's hours get the card's width: the name sits above them */
 .doctor-hours .panel-row { flex-direction: column; align-items: flex-start; gap: 2px; }
 .doctor-hours .panel-row .v { font-size: 13px; line-height: 1.7; }
+
+/* a phone form field is 16px or the page zooms when the keyboard opens */
+@media (max-width: 760px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=submit]),
+  select,
+  textarea,
+  .tin-s { font-size: 16px; }
+}
