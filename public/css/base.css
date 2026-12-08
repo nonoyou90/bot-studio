@@ -686,11 +686,14 @@ html[data-rail="collapsed"] .rail-user { justify-content: center; }
    description under it collapsed to a column a word wide. Now the doors give
    way instead - they shrink and wrap inside their own column, capped so they
    can never take the whole band - and the name keeps its column. */
-.page-head.top { flex-wrap: wrap; gap: var(--s4); }
-.page-head.top .page-head-main { flex: 1 1 320px; min-inline-size: 0; }
-.page-head.top .page-head-text { min-inline-size: 0; }
+.page-head.top { flex-wrap: nowrap; gap: var(--s4); }
+.page-head.top .page-head-main { flex: 0 1 auto; min-inline-size: 300px; max-inline-size: 42%; }
+.page-head.top .page-head-text { flex: 1 1 auto; min-inline-size: 0; }
+/* The text column used to stop at the width of the title, so the description
+   under it wrapped to a word a line on a 1280 laptop. It takes the row now. */
+.page-head.top .page-head-text { max-inline-size: 100%; }
 .page-head.top h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-head.top .page-head-actions { flex: 0 1 auto; min-inline-size: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: var(--s2); column-gap: var(--s2); }
+.page-head.top .page-head-actions { flex: 1 1 auto; min-inline-size: 0; max-inline-size: 100%; flex-wrap: wrap; justify-content: flex-start; row-gap: var(--s2); column-gap: var(--s2); }
 /* Collapsed, the clinic card and the user row are marks, not cards. */
 html[data-rail="collapsed"] .rail-clinic { border-color: transparent; background: transparent; }
 html[data-rail="collapsed"] .rail-user { gap: 0; }

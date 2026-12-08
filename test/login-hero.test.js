@@ -28,8 +28,11 @@ const svc = db.prepare("INSERT INTO services (business_id, name, price, duration
 db.prepare("UPDATE channels SET status = 'connected' WHERE business_id = ?").run(biz);
 // Five of each, so the plural is the case under test.
 for (let i = 0; i < 5; i++) {
-  db.prepare("INSERT INTO chat_sessions (id, business_id, state, customer_name, customer_phone, status, channel, updated_at) VALUES (?, ?, '{}', ?, ?, 'open', 'whatsapp', datetime('now'))")
-    .run('hero_' + i, biz, 'مريض ' + i, '0550000' + i);
+  // Stamped on the clinic's own day, not on UTC: between 21:00 and midnight UTC
+  // the Riyadh date is already tomorrow, and datetime('now') then counts as
+  // yesterday on the panel.
+  db.prepare("INSERT INTO chat_sessions (id, business_id, state, customer_name, customer_phone, status, channel, updated_at) VALUES (?, ?, '{}', ?, ?, 'open', 'whatsapp', ?)")
+    .run('hero_' + i, biz, 'مريض ' + i, '0550000' + i, today + ' 1' + i + ':00');
   db.prepare("INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status) VALUES (?,?,?,?,?,?,?,'confirmed')")
     .run(biz, doc, svc, 'مريض ' + i, '0550000' + i, today + ' 1' + i + ':00', today + ' 1' + i + ':30');
 }
