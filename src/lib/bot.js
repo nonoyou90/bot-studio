@@ -252,6 +252,19 @@ function openState(db, biz) {
   return { known: true, open: now.time >= today.open && now.time < today.close, now, today };
 }
 
+// The next date the clinic opens, as a date the booking flow can use.
+function nextOpenDate(db, biz, now) {
+  const rows = weeklyHoursRows(db, biz.id);
+  if (!rows.length) return null;
+  const base = new Date(now.date + 'T00:00:00Z').getTime();
+  for (let i = 1; i <= 7; i += 1) {
+    const wd = (now.weekday + i) % 7;
+    if (!rows.find((r) => r.weekday === wd)) continue;
+    return new Date(base + i * 86400000).toISOString().slice(0, 10);
+  }
+  return null;
+}
+
 function nextOpenDayLabel(db, biz, now) {
   const rows = weeklyHoursRows(db, biz.id);
   if (!rows.length) return '';
@@ -461,6 +474,15 @@ function showSlotsFor(db, biz, state, ctx, date) {
   });
   if (!slots.length) {
     insights.logEvent(db, biz.id, 'no_availability', service.name, { detail: date, sessionId: state.sessionId });
+    // Closed for the rest of the day: the slots are gone because the clinic is
+    // shut, not because it is full. Say that, and show the next open day instead
+    // of queueing the patient for a slot that cannot exist today.
+    const open = openState(db, biz);
+    const nextDate = nextOpenDate(db, biz, open.now);
+    if (!state.booking.rescheduleOf && open.known && !open.open && date <= open.now.date && nextDate && nextDate !== date) {
+      return [`ما فيه مواعيد ${formatDateAr(date)} لأن العيادة مقفلة الحين.`]
+        .concat(showSlotsFor(db, biz, state, ctx, nextDate));
+    }
     // Moving an existing appointment: the day they named is gone, so ask for
     // another one instead of queueing them behind their own booking.
     if (state.booking.rescheduleOf) {
@@ -832,6 +854,13 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         state.waitlist = null;
         state.step = 'date';
         return ['تمام. اكتب اليوم اللي يناسبك وأشوف لك.'];
+      }
+      // A day typed here is a patient who does want an appointment, just not on
+      // the waitlist: show that day instead of repeating the question.
+      const otherDay = parseDate(text, now.date);
+      if (otherDay) {
+        state.waitlist = null;
+        return showSlotsFor(db, biz, state, ctx, otherDay);
       }
       return null;
     }
