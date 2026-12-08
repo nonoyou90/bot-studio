@@ -141,3 +141,51 @@ test('فترة فاضية: أصفار، مش أخطاء', () => {
   assert.equal(out.doctors.length, 0);
   assert.equal(out.services.length, 0);
 });
+
+/* ---------------- the sweep: one non-trivial fixture, counted by hand ------ */
+
+// Everything the board can get wrong in one window: a cancelled visit, a
+// no-show, a hold, a patient whose older visit is outside the range, and a
+// doctor with no bookings at all. Each figure below is counted here by hand
+// from the rows this test wrote, and the board has to say the same.
+test('كل رقم في اللوحة يطابق عد يدوي على نفس الصفوف', () => {
+  const db = open(':memory:');
+  const biz = clinic(db);
+  const quiet = db.prepare("INSERT INTO doctors (business_id, name) VALUES (?, 'د. ليلى')").run(biz.id).lastInsertRowid;
+  assert.ok(quiet, 'a doctor with no bookings exists');
+
+  // inside the window
+  book(db, biz, { start: '2026-12-02 09:00', status: 'completed', phone: '966500000011', created: '2026-11-30 09:00:00' });
+  book(db, biz, { start: '2026-12-03 10:00', status: 'no_show', phone: '966500000012', created: '2026-12-02 10:00:00' });
+  book(db, biz, { start: '2026-12-04 11:00', status: 'cancelled', phone: '966500000013', created: '2026-12-01 10:00:00' });
+  book(db, biz, { start: '2026-12-05 12:00', status: 'pending', phone: '966500000014', created: '2026-12-01 10:00:00' });
+  book(db, biz, { start: '2026-12-06 13:00', status: 'confirmed', phone: '966500000015', created: '2026-12-01 13:00:00' });
+  // the same patient, an older visit outside the window: not a new patient
+  book(db, biz, { start: '2026-09-01 09:00', status: 'completed', phone: '966500000015', created: '2026-08-30 09:00:00' });
+  // a second visit for a patient who is new inside the window
+  book(db, biz, { start: '2026-12-07 14:00', status: 'confirmed', phone: '966500000011', created: '2026-12-05 09:00:00' });
+
+  const out = reporting.board(db, biz.id, FROM, TO, TZ);
+  const rows = db.prepare("SELECT * FROM bookings WHERE substr(start_at,1,10) >= ? AND substr(start_at,1,10) <= ?").all(FROM, TO);
+  const countedRows = rows.filter((r) => ['confirmed', 'completed', 'done', 'attended', 'no_show', 'noshow'].includes(r.status));
+  const canceledRows = rows.filter((r) => ['canceled', 'cancelled'].includes(r.status));
+  const noShowRows = countedRows.filter((r) => ['no_show', 'noshow'].includes(r.status));
+
+  assert.equal(out.kpi.bookings, countedRows.length, 'bookings');
+  assert.equal(out.kpi.canceled, canceledRows.length, 'cancellations');
+  assert.equal(out.kpi.noShow, noShowRows.length, 'no-shows');
+  assert.equal(out.kpi.bookings, 4, 'three visits that happened and one no-show');
+  assert.equal(out.kpi.canceled, 1);
+  assert.equal(out.kpi.noShow, 1);
+  assert.equal(out.kpi.noShowRate, 25);
+  assert.equal(out.kpi.cancelRate, 20, 'one cancellation in five scheduled visits');
+  // 011 is new on 2 December and comes back on the 7th, so only the first visit
+  // counts; 012 is new; 015 had a September visit so is not new.
+  assert.equal(out.kpi.newPatients, 2);
+  assert.equal(out.services.find((s) => s.name === 'تنظيف').count, 4);
+  assert.equal(out.services.find((s) => s.name === 'تنظيف').revenue, 600, 'the no-show is not revenue');
+  assert.equal(out.doctors.find((d) => d.name === 'د. ليلى'), undefined, 'a doctor with no bookings is not on the list');
+  assert.equal(out.doctors.find((d) => d.name === 'د. نورة').bookings, 4);
+  assert.equal(out.hours.reduce((a, b) => a + b, 0), 4);
+  assert.equal(out.weekdays.reduce((a, d) => a + d.count, 0), 4);
+});
