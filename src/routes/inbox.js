@@ -24,10 +24,12 @@ function loginPage(req) {
     body: `${flash(req)}
     <form class="auth-form" method="post" action="/inbox/login">
       ${field('الرقم التسلسلي للعيادة', input('serial', req.query.serial || '', { placeholder: 'BS-100001', required: true }))}
-      ${field('رقم جوال العيادة أو الاستقبال', input('phone', '', { placeholder: '0112345678', required: true }))}
+      ${field('كلمة السر', input('password', '', { type: 'password', placeholder: '••••••••', autocomplete: 'current-password' }), 'لو لسه ما عندك كلمة سر، سيب الخانة فاضية واكتب رقم جوال العيادة تحت.')}
+      ${field('رقم جوال العيادة أو الاستقبال (للدخول الأول)', input('phone', '', { placeholder: '0112345678' }))}
       <button class="btn" type="submit">دخول</button>
     </form>
-    <p class="muted" style="margin-top:14px">مالك المنصة يدخل من <a href="/admin/login">لوحة المالك</a> ويشوف كل العيادات.</p>`,
+    <p class="muted" style="margin-top:14px">أول مرة؟ <a href="/inbox/set-password">حدّد كلمة السر</a> بالرقم التسلسلي ورقم الجوال.</p>
+    <p class="muted">مالك المنصة يدخل من <a href="/admin/login">لوحة المالك</a> ويشوف كل العيادات.</p>`,
     aside: {
       headline: 'استقبال عيادتك على الواتساب، بدون رسالة تضيع.',
       lead: 'المحادثات والحجوزات في مكان واحد، وفريقك يشوف اللي يحتاج تدخله بس.',
@@ -45,11 +47,98 @@ router.get('/login', (req, res) => res.send(loginPage(req)));
 // A serial plus a phone number is guessable at volume, so the login is limited.
 const loginLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 20 });
 
+// The first password: the clinic proves the serial and its own number once, and
+// the number stops being a key from that moment on.
+function setPasswordPage(req) {
+  return authShell({
+    title: 'حدّد كلمة السر',
+    subtitle: 'مرة واحدة: الرقم التسلسلي ورقم جوال العيادة، وبعدها الدخول بكلمة السر',
+    body: `${flash(req)}
+    <form class="auth-form" method="post" action="/inbox/set-password">
+      ${field('الرقم التسلسلي للعيادة', input('serial', req.query.serial || '', { placeholder: 'BS-100001', required: true }))}
+      ${field('رقم جوال العيادة أو الاستقبال', input('phone', '', { placeholder: '0112345678', required: true }))}
+      ${field('كلمة السر الجديدة', input('password', '', { type: 'password', placeholder: '٨ حروف على الأقل', autocomplete: 'new-password', required: true }))}
+      ${field('تأكيد كلمة السر', input('password2', '', { type: 'password', autocomplete: 'new-password', required: true }))}
+      <button class="btn" type="submit">احفظ وادخل</button>
+    </form>
+    <p class="muted" style="margin-top:14px">رقم الجوال بيفضل للتواصل مع العيادة، وما بقاش مفتاح دخول بعد كده.</p>`,
+
+    aside: {
+      headline: 'كلمة سر واحدة تحمي بيانات مرضاك.',
+      lead: 'رقم العيادة معروف من الإعلانات، فما ينفعش يكون هو المفتاح لوحده.',
+      version: 'دخول العيادة',
+    },
+  });
+}
+
+router.get('/set-password', (req, res) => res.send(setPasswordPage(req)));
+
+const setPasswordLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 10 });
+
+router.post('/set-password', setPasswordLimit, (req, res) => {
+  const db = getDb();
+  const serial = String(req.body.serial || '').trim().toUpperCase();
+  const phone = String(req.body.phone || '').trim();
+  const password = String(req.body.password || '');
+  const again = String(req.body.password2 || '');
+  const back = '/inbox/set-password?serial=' + encodeURIComponent(serial);
+  const fail = (message) => res.redirect(back + '&err=' + encodeURIComponent(message));
+
+  const proven = staff.loginStaff(db, serial, phone);
+  if (!proven.ok) {
+    return fail(proven.error === 'password_required'
+      ? 'هذه العيادة عندها كلمة سر بالفعل. ادخل بيها، أو صفّرها مع مالك المنصة.'
+      : proven.error);
+  }
+  const weak = require('../lib/password').weak(password, { phone, serial });
+  if (weak) return fail(weak);
+  if (password !== again) return fail('كلمة السر والتأكيد ما اتطابقوش.');
+
+  let staffId = proven.staffId;
+  if (!staffId) {
+    // The clinic signed in with its own number and has no contact row for it, so
+    // the first password belongs to the owner contact this creates.
+    staffId = db.prepare("INSERT INTO staff_contacts (business_id, name, phone, role) VALUES (?, ?, ?, 'owner')")
+      .run(proven.business.id, proven.staffName, phone).lastInsertRowid;
+  }
+  staff.setPassword(db, proven.business.id, staffId, password);
+  // The clinic's own record of the change: who set a password, and when. The
+  // password itself is never written anywhere.
+  db.prepare('INSERT INTO channel_events (business_id, kind, detail) VALUES (?, ?, ?)')
+    .run(proven.business.id, 'password_set', 'set the clinic password · ' + proven.staffName);
+
+  req.session.staffBusinessId = proven.business.id;
+  req.session.staffName = proven.staffName;
+  req.session.staffId = staffId;
+  req.session.staffOwner = Boolean(proven.isOwner);
+  req.session.staffRole = proven.role;
+  res.redirect('/inbox?ok=' + encodeURIComponent('تم. الدخول بعد كده بكلمة السر مع الرقم التسلسلي.'));
+});
+
 router.post('/login', loginLimit, (req, res) => {
   const db = getDb();
+  const given = String(req.body.password || '');
+  if (given) {
+    const result = staff.loginWithPassword(db, req.body.serial, given);
+    if (!result.ok) {
+      if (result.error === 'no_password') {
+        return res.redirect('/inbox/set-password?serial=' + encodeURIComponent(req.body.serial || ''));
+      }
+      return res.redirect('/inbox/login?err=' + encodeURIComponent(result.error) + '&serial=' + encodeURIComponent(req.body.serial || ''));
+    }
+    req.session.staffBusinessId = result.business.id;
+    req.session.staffName = result.staffName;
+    req.session.staffId = result.staffId == null ? null : result.staffId;
+    req.session.staffOwner = Boolean(result.isOwner);
+    req.session.staffRole = result.role;
+    return res.redirect('/inbox');
+  }
   const result = staff.loginStaff(db, req.body.serial, req.body.phone);
   if (!result.ok) {
-    return res.redirect('/inbox/login?err=' + encodeURIComponent(result.error) + '&serial=' + encodeURIComponent(req.body.serial || ''));
+    const message = result.error === 'password_required'
+      ? 'العيادة بقت بتدخل بكلمة سر. اكتب الرقم التسلسلي وكلمة السر، أو حدّدها من «حدّد كلمة السر».'
+      : result.error;
+    return res.redirect('/inbox/login?err=' + encodeURIComponent(message) + '&serial=' + encodeURIComponent(req.body.serial || ''));
   }
   req.session.staffBusinessId = result.business.id;
   req.session.staffName = result.staffName;

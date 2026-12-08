@@ -139,11 +139,52 @@ function staffNav(scope, active) {
   return links.join('');
 }
 
+// A clinic that has a password signs in with it. The phone number is printed on
+// every advert, so it identifies a person to call, not a person allowed in.
+function clinicHasPassword(db, businessId) {
+  return Boolean(db.prepare('SELECT 1 x FROM staff_contacts WHERE business_id = ? AND LENGTH(password_hash) > 0').get(businessId));
+}
+
+function loginWithPassword(db, serial, password) {
+  const value = String(serial || '').trim().toUpperCase();
+  if (!value) return { ok: false, error: 'اكتب الرقم التسلسلي.' };
+  const biz = db.prepare('SELECT * FROM businesses WHERE UPPER(serial) = ?').get(value);
+  if (!biz) return { ok: false, error: 'ما فيه عيادة بهذا الرقم التسلسلي.' };
+  const given = String(password || '');
+  if (!given) return { ok: false, error: 'اكتب كلمة السر.' };
+  const rows = db.prepare('SELECT * FROM staff_contacts WHERE business_id = ? AND password_hash IS NOT NULL').all(biz.id);
+  if (!rows.length) return { ok: false, error: 'no_password' };
+  const hit = rows.find((row) => require('./password').matches(row.password_hash, given));
+  if (!hit) return { ok: false, error: 'كلمة السر غلط. جرّب تاني، أو صفّرها مع مالك المنصة.' };
+  const declared = String(hit.role || '').trim();
+  const owner = declared === 'owner';
+  return {
+    ok: true,
+    business: biz,
+    staffName: hit.name,
+    staffId: hit.id,
+    isOwner: owner,
+    role: owner ? 'owner' : (permissions.ROLES.includes(declared) ? declared : 'staff'),
+  };
+}
+
+// Setting or changing one person's password. The caller decides who is allowed
+// to do it; this only writes the hash.
+function setPassword(db, businessId, staffId, password) {
+  const info = db.prepare("UPDATE staff_contacts SET password_hash = ?, password_set_at = datetime('now') WHERE id = ? AND business_id = ?")
+    .run(require('./password').hash(password), staffId, businessId);
+  return info.changes > 0;
+}
+
 function loginStaff(db, serial, phone) {
   const value = String(serial || '').trim().toUpperCase();
   if (!value) return { ok: false, error: 'اكتب الرقم التسلسلي.' };
   const biz = db.prepare('SELECT * FROM businesses WHERE UPPER(serial) = ?').get(value);
   if (!biz) return { ok: false, error: 'ما فيه عيادة بهذا الرقم التسلسلي.' };
+
+  // Once a password exists the number stops being a key, even for the clinic's
+  // own number. Otherwise the weak door would stay open beside the strong one.
+  if (clinicHasPassword(db, biz.id)) return { ok: false, error: 'password_required' };
 
   const wanted = digits(phone);
   if (wanted.length < 7) return { ok: false, error: 'اكتب رقم الجوال.' };
@@ -209,4 +250,4 @@ function agoLabel(value) {
   return `قبل ${days} يوم`;
 }
 
-module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, sessionInScope, staffNav, loginStaff, agoLabel };
+module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, sessionInScope, staffNav, loginStaff, loginWithPassword, setPassword, clinicHasPassword, agoLabel };
