@@ -20,6 +20,15 @@ const { BRAND } = require('../lib/brand');
 const router = express.Router();
 router.use(staff.requireStaff);
 
+// One question, asked once: is this line actually able to send? The badge, the
+// WhatsApp tile and the count at the top all read this, so the same page cannot
+// call one channel linked and not linked at the same time.
+function isLinked(row) {
+  if (!row) return false;
+  if (row.kind === 'web') return true;
+  return Boolean(row.sendable) && Boolean(row.connected);
+}
+
 function statusBadge(row, lang) {
   const T = (ar, en) => (lang === 'en' ? en : ar);
   if (row.kind === 'web') return badge(T('مربوطة', 'Linked'), 'ok');
@@ -28,8 +37,11 @@ function statusBadge(row, lang) {
   // pretending they are one click away.
   if (row.kind === 'instagram' || row.kind === 'messenger') return badge(T('محتاج ربط حساب ميتا', 'Needs a Meta account link'), 'gold');
   if (!row.live) return badge(T('قريبًا', 'Coming soon'), 'muted');
-  if (row.connected) return badge(T('مربوطة', 'Linked'), 'ok');
-  if (row.hasToken && row.phone_number_id) return badge(T('محفوظة، ما اتأكدنا', 'Saved, not confirmed'), 'gold');
+  // The badge and the WhatsApp tile above it answer one question: can this line
+  // send? Reading a check result here and the credentials there is how the same
+  // page came to say "Linked" and "Not linked" about the same channel.
+  if (isLinked(row)) return badge(T('مربوطة', 'Linked'), 'ok');
+  if (row.sendable) return badge(T('محفوظة، ما اتأكدنا', 'Saved, not confirmed'), 'gold');
   return badge(T('غير مربوطة', 'Not linked'), 'muted');
 }
 
@@ -329,7 +341,7 @@ router.get('/', (req, res) => {
 
   // A channel counts as linked when it can actually send, not only when a
   // connection check was run: the credentials are the line.
-  const linked = list.filter((row) => row.sendable).length;
+  const linked = list.filter(isLinked).length;
 
   const otherCards = list.filter((row) => row.kind !== 'whatsapp').map((row) => `<div class="bot-channel bot-channel-stack">
     <div><strong>${e(i18n.html(lang, row.label))}</strong><div class="muted">${e(i18n.html(lang, row.note))}</div></div>
@@ -370,7 +382,7 @@ router.get('/', (req, res) => {
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}
     ${pages.switcher(scope, '/channels')}
     ${band([
-      { label: T('واتساب', 'WhatsApp'), value: wa && wa.sendable ? (wa.connected ? T('مربوطة', 'Linked') : T('محفوظة، ما اتأكدنا', 'Saved, not confirmed')) : T('غير مربوطة', 'Not linked') },
+      { label: T('واتساب', 'WhatsApp'), value: isLinked(wa) ? T('مربوطة', 'Linked') : (wa && wa.sendable ? T('محفوظة، ما اتأكدنا', 'Saved, not confirmed') : T('غير مربوطة', 'Not linked')) },
       { label: T('قنوات مربوطة', 'Linked channels'), value: String(linked) + T(' من ', ' of ') + String(list.length) },
       { label: T('آخر فحص', 'Last check'), value: wa && wa.checked_at ? stamp(wa.checked_at) : '—' },
       { label: T('أحداث مسجلة', 'Recorded events'), value: String(events.length) },
