@@ -155,7 +155,7 @@ function appointmentPage(db, biz, row, token, flash) {
 
   const actions = [];
   if (window.open) {
-    actions.push(`<a class="btn" href="${e(base + '/move')}">أبغى وقت ثاني</a>`);
+    actions.push(`<a class="btn" href="${e(base + '/move')}">غيّر الموعد</a>`);
     actions.push(`<a class="btn ghost" href="${e(base + '/cancel')}">ألغِ الموعد</a>`);
   }
 
@@ -257,7 +257,7 @@ router.get('/:token/cancel', (req, res) => {
   res.send(cancelPage(db, biz, row, req.params.token));
 });
 
-router.post('/:token/cancel', (req, res) => {
+router.post('/:token/cancel', async (req, res) => {
   const db = getDb();
   const row = manage.find(db, req.params.token);
   if (!row) return notFound(res);
@@ -272,6 +272,13 @@ router.post('/:token/cancel', (req, res) => {
     by: 'المريض من لينك التأكيد', reason: 'طلب المريض من صفحة الموعد',
   });
   if (!out.ok) return res.redirect(303, '/a/' + req.params.token);
+  // The page already says it. The WhatsApp message is the copy the patient keeps,
+  // and it only goes out while the 24-hour window is open.
+  try {
+    await bookingLib.tellPatient(db, row, bookingLib.changeMessage(db, row, 'cancelled'));
+  } catch (err) {
+    console.error('[manage] cancel message failed:', err.message);
+  }
   res.redirect(303, '/a/' + req.params.token + '?done=cancelled');
 });
 
@@ -287,7 +294,7 @@ router.get('/:token/move', (req, res) => {
   res.send(movePage(db, biz, row, req.params.token, String(req.query.d || ''), err));
 });
 
-router.post('/:token/move', (req, res) => {
+router.post('/:token/move', async (req, res) => {
   const db = getDb();
   const row = manage.find(db, req.params.token);
   if (!row) return notFound(res);
@@ -309,6 +316,11 @@ router.post('/:token/move', (req, res) => {
       ? 'هذا الوقت انحجز قبل ما تأكده. اختر وقتًا ثاني.'
       : 'ما قدرنا نغيّر الموعد. اختر وقتًا ثاني أو كلّم العيادة.';
     return res.redirect(303, '/a/' + req.params.token + '/move?d=' + encodeURIComponent(date) + '&err=' + encodeURIComponent(message));
+  }
+  try {
+    await bookingLib.tellPatient(db, out.booking, bookingLib.changeMessage(db, out.booking, 'moved'));
+  } catch (err) {
+    console.error('[manage] move message failed:', err.message);
   }
   res.redirect(303, '/a/' + req.params.token + '?done=moved');
 });

@@ -131,7 +131,7 @@ test('الصفحة بتعرض الموعد: التاريخ والخدمة وال
     assert.match(html, /د\. نورة/);
     assert.match(html, /محمد سامي/);
     assert.match(html, new RegExp('>' + f.bookingId + '<'), 'رقم الحجز');
-    assert.match(html, /أبغى وقت ثاني/);
+    assert.match(html, /غيّر الموعد/);
     assert.match(html, /ألغِ الموعد/);
     assert.match(html, /noindex/, 'صفحة خاصة ما تتأرشف');
   });
@@ -271,8 +271,43 @@ test('موعد مضى: الصفحة بتقول مضى وما بتعرضش تغي
     const page = await fetch(base + '/a/' + token);
     const html = await page.text();
     assert.match(html, /هذا الموعد مضى/);
-    assert.ok(!html.includes('أبغى وقت ثاني'), 'ما فيه زر تأجيل');
+    assert.ok(!html.includes('غيّر الموعد'), 'ما فيه زر تأجيل');
     const move = await fetch(base + '/a/' + token + '/move', { redirect: 'manual' });
     assert.strictEqual(move.status, 303, 'صفحة التأجيل بترجع للموعد');
   });
+});
+
+test('رسالة واتساب بعد التغيير: تتبعت جوه نافذة ال٢٤ ساعة وبتتسجل في المحادثة', async () => {
+  const f = memory();
+  f.db.prepare("INSERT INTO chat_sessions (id, business_id, customer_phone) VALUES ('s1', ?, '0551234567')").run(f.biz);
+  f.db.prepare("INSERT INTO chat_messages (session_id, role, body) VALUES ('s1', 'user', 'أبغى موعد')").run();
+  const row = futureBooking(f.db, f);
+  const calls = [];
+  const send = async (db, bizId, phone, body) => { calls.push({ phone, body }); return { ok: true }; };
+  const text = booking.changeMessage(f.db, row, 'cancelled');
+  assert.match(text, /تم إلغاء موعدك/);
+  assert.match(text, /تنظيف الأسنان/);
+  const out = await booking.tellPatient(f.db, row, text, { send });
+  assert.strictEqual(out.ok, true);
+  assert.strictEqual(calls.length, 1, 'اتبعثت مرة واحدة');
+  assert.strictEqual(calls[0].phone, '0551234567');
+  const stored = f.db.prepare("SELECT body FROM chat_messages WHERE session_id = 's1' AND role = 'bot'").get();
+  assert.strictEqual(stored.body, text, 'الرسالة مسجلة في المحادثة');
+  const moved = booking.changeMessage(f.db, row, 'moved');
+  assert.match(moved, /تم تغيير موعدك/);
+  f.db.close();
+});
+
+test('النافذة مقفولة: ما فيه محاولة إرسال ولا قالب', async () => {
+  const f = memory();
+  f.db.prepare("INSERT INTO chat_sessions (id, business_id, customer_phone) VALUES ('s2', ?, '0551234567')").run(f.biz);
+  f.db.prepare("INSERT INTO chat_messages (session_id, role, body) VALUES ('s2', 'user', 'قديم')").run();
+  f.db.prepare("UPDATE chat_messages SET created_at = datetime('now', '-3 days')").run();
+  const row = futureBooking(f.db, f);
+  let calls = 0;
+  const out = await booking.tellPatient(f.db, row, 'تم إلغاء موعدك ✓', { send: async () => { calls += 1; return { ok: true }; } });
+  assert.strictEqual(out.ok, false);
+  assert.strictEqual(out.error, 'outside_window');
+  assert.strictEqual(calls, 0, 'ما حاولنا نرسل');
+  f.db.close();
 });

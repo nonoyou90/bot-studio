@@ -299,6 +299,45 @@ function confirmMessage(db, booking) {
     (link ? '\n' + link : '');
 }
 
+// The two messages a patient gets after changing their own appointment from the
+// link. Same shape as the confirmation, because it is the same news.
+function changeMessage(db, row, kind) {
+  const service = db.prepare('SELECT name FROM services WHERE id = ?').get(row.service_id) || {};
+  const doctor = db.prepare('SELECT name FROM doctors WHERE id = ?').get(row.doctor_id) || {};
+  const biz = getBusiness(db, row.business_id) || {};
+  const when = formatDateAr(String(row.start_at).slice(0, 10)) + ' ' + formatTimeAr(String(row.start_at).slice(11, 16));
+  const head = kind === 'cancelled' ? 'تم إلغاء موعدك ✓' : 'تم تغيير موعدك ✓';
+  const tail = kind === 'cancelled'
+    ? 'إذا تبغى موعد ثاني، اكتب لنا هنا.'
+    : `ننتظرك في ${biz.name || 'العيادة'}.`;
+  return head + '\n' +
+    `${service.name || 'موعدك'} — ${when}` + (doctor.name ? ` مع ${doctor.name}` : '') + '\n' + tail;
+}
+
+// Tells the patient about a change they made themselves, inside the 24-hour
+// window only: outside it WhatsApp wants a template, and a change confirmation is
+// not worth sending a marketing template for. Nothing is sent when the window is
+// closed, and nothing is retried.
+async function tellPatient(db, row, text, options) {
+  const opts = options || {};
+  const session = findSession(db, row.business_id, row.patient_phone);
+  const win = freeTextWindow(db, session && session.id);
+  if (!win.inside) return { ok: false, error: 'outside_window' };
+  const send = opts.send || ((d, bizId, phone, body) => require('./whatsapp').sendToCustomer(d, bizId, phone, body));
+  let sent;
+  try {
+    sent = await send(db, row.business_id, row.patient_phone, text);
+  } catch (err) {
+    sent = { ok: false, error: String(err.message || err) };
+  }
+  if (sent && sent.ok && session) {
+    db.prepare("INSERT INTO chat_messages (session_id, role, body, author) VALUES (?, 'bot', ?, 'staff')")
+      .run(session.id, text);
+    db.prepare("UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?").run(session.id);
+  }
+  return sent;
+}
+
 // One tap in the morning closes a hold. The booking is confirmed first and the
 // message second, so a dead WhatsApp channel can never leave the appointment
 // unconfirmed.
@@ -973,6 +1012,7 @@ module.exports = {
   clinicWindow, hoursOutsideClinic,
   isDayOff, upcomingForPhone,
   closedNow, confirmBooking, releaseExpiredHolds, findSession, freeTextWindow, confirmMessage,
+  changeMessage, tellPatient,
   holdSweep, holdPolicy, releaseHold, sendHoldNotice, noticeState, NOTICE_MAX_ATTEMPTS, noticeDelayMin, findConflicts, conflictSummary, ackConflict, logEvent, eventsFor, pairSnapshot, slotBlockedReason, affectedBookings, warnAffectedBookings,
   HELD,
 };
