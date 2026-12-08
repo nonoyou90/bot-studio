@@ -12,6 +12,7 @@ const { BRAND } = require('../lib/brand');
 const staff = require('../lib/staff');
 const { getDb } = require('../store');
 const { ownerNav } = require('../lib/ownerNav');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 
@@ -43,6 +44,21 @@ function manifest() {
     ],
   };
 }
+
+// The interface language follows the person, not the clinic: one cookie, and the
+// next page opens in the language they asked for.
+router.post('/lang', (req, res) => {
+  const want = String((req.body && req.body.lang) || 'ar');
+  const lang = i18n.LANGS.indexOf(want) !== -1 ? want : 'ar';
+  res.cookie(i18n.COOKIE, lang, { maxAge: 1000 * 60 * 60 * 24 * 365, sameSite: 'lax' });
+  const back = String(req.get('referer') || '/');
+  let target = '/';
+  try {
+    const url = new URL(back, 'http://local');
+    target = url.pathname + url.search;
+  } catch (err) { target = '/'; }
+  res.redirect(target.startsWith('/') ? target : '/');
+});
 
 router.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').send(JSON.stringify(manifest()));
@@ -103,6 +119,7 @@ router.get('/app', (req, res) => {
     title: 'التطبيق',
     subtitle: 'ثبّت المنصة على شاشة جوالك',
     active: 'app',
+    lang: i18n.langOf(req),
     nav: scope.isAdmin ? ownerNav('app') : staff.staffNav(scope, 'app'),
     userName: scope.isAdmin ? 'مالك المنصة' : (scope.name || ''),
     roleLabel: scope.isAdmin ? 'مدير المنصة' : 'فريق العيادة',

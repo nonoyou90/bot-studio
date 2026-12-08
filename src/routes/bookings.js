@@ -17,6 +17,7 @@ const manage = require('../lib/manage');
 const timeline = require('../lib/timeline');
 const waitlist = require('../lib/waitlist');
 const { nowParts, addDays, formatDateAr, formatTimeAr, AR_WEEKDAYS } = require('../lib/time');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -210,6 +211,7 @@ function branchPicker(scope, path, extra) {
 
 function shellFor(req, scope, opts) {
   return shell({
+    lang: i18n.langOf(req),
     title: opts.title,
     subtitle: opts.subtitle,
     active: 'bookings',
@@ -226,6 +228,8 @@ function shellFor(req, scope, opts) {
 
 router.get('/', (req, res) => {
   const db = getDb();
+  const lang = i18n.langOf(req);
+  const L = (text) => i18n.t(lang, text);
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
@@ -255,10 +259,10 @@ router.get('/', (req, res) => {
   const value = base.filter((b) => !platform.isCanceled(b.status)).reduce((sum, b) => sum + Number(b.price || 0), 0);
 
   const band = readings([
-    { label: scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع', value: base.length, count: base.length },
-    { label: 'مؤكدة', value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
-    { label: 'بانتظار التأكيد', value: pending, count: pending, delta: pending ? { text: 'تحتاج رداً', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
-    { label: 'الإيراد المتوقع', value: value, count: value, unit: 'ر.س' },
+    { label: L(scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع'), value: base.length, count: base.length },
+    { label: L('مؤكدة'), value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
+    { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: 'تحتاج رداً', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
+    { label: L('الإيراد المتوقع'), value: value, count: value, unit: 'ر.س' },
   ]);
 
   // Where a row action returns to: the list as it is, filters and all.
@@ -277,11 +281,11 @@ router.get('/', (req, res) => {
     <td>${actsFor(b, backTo, perms)}</td>
   </tr>`).join('');
 
-  const seg = `<div class="seg"><b class="on">قائمة</b><a href="/bookings/day?clinic=${e(String(scope.businessId))}&date=${e(today)}">يوم</a></div>`;
+  const seg = `<div class="seg"><b class="on">${e(L('قائمة'))}</b><a href="/bookings/day?clinic=${e(String(scope.businessId))}&date=${e(today)}">${e(L('يوم'))}</a></div>`;
 
   const toolbar = `<form class="toolbar" method="get" action="/bookings">
     ${scope.isAdmin ? `<input type="hidden" name="clinic" value="${e(String(scope.businessId))}">` : ''}
-    <div class="tsearch"><span class="muted">⌕</span><input name="q" value="${e(q)}" placeholder="ابحث باسم المريض أو الجوال…"></div>
+    <div class="tsearch"><span class="muted">⌕</span><input name="q" value="${e(q)}" placeholder="${e(L('ابحث باسم المريض أو الجوال…'))}"></div>
     <div class="sel"><select name="status" onchange="this.form.submit()">
       <option value="all">كل الحالات</option>
       ${Object.keys(STATUS).map((key) => `<option value="${key}"${status === key ? ' selected' : ''}>${e(STATUS[key].label)}</option>`).join('')}
@@ -322,7 +326,7 @@ router.get('/', (req, res) => {
     ${toolbar}
     <div class="fill-body">
       ${rows.length
-        ? `<table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th><th>السعر (ر.س)</th>${showStatus ? '<th>الحالة</th>' : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
+        ? `<table class="tbl"><thead><tr><th>${e(L('المريض'))}</th><th>${e(L('الخدمة'))}</th><th>${e(L('الطبيب'))}</th><th>${e(L('الموعد'))}</th><th>${e(L('السعر (ر.س)'))}</th>${showStatus ? `<th>${e(L('الحالة'))}</th>` : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
         : `<div class="empty fill"><span class="eic">⌁</span><b>لا حجوزات في هذه الفترة</b><p>غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.</p></div>`}
     </div>
     <div class="pager"><span>عرض ${e(String(rows.length))} ${rows.length === 1 ? 'حجز' : 'حجوزات'}</span><div class="pg"><b class="on">1</b></div></div>
@@ -331,7 +335,7 @@ router.get('/', (req, res) => {
   res.send(shellFor(req, scope, {
     title: 'الحجوزات',
     subtitle: `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
-    actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">حجز متكرر</a>`,
+    actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">${e(L('حجز متكرر'))}</a>`,
     body,
   }));
 });

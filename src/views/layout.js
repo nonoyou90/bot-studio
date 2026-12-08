@@ -6,6 +6,8 @@ function e(value) {
   }[c]));
 }
 
+const i18n = require('../lib/i18n');
+
 const THEME_SCRIPT = `<script>
 (function(){try{var t=localStorage.getItem('bs-theme');if(t)document.documentElement.setAttribute('data-theme',t);
 var m=localStorage.getItem('bs-motion');
@@ -159,7 +161,18 @@ function tabsBar(tabs) {
   return `<div class="tabs">${tabs.map((tab) => `<a class="tab${tab.active ? ' is-active' : ''}" href="${e(tab.href || '#')}">${e(tab.label)}${tab.count != null ? `<span class="tab-count">${e(String(tab.count))}</span>` : ''}</a>`).join('')}</div>`;
 }
 
-function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
+function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, roleLabel, actions, tabs, eyebrow, plain, live, owner, lang, railItems: railOverride, brandName, brandSub, brandHref, brandMark }) {
+  const language = i18n.LANGS.indexOf(lang) !== -1 ? lang : 'ar';
+  const dir = i18n.dirOf(language);
+  if (language === 'en') {
+    // The frame speaks English: the doors, the page heading and the person's
+    // role. What the clinic wrote itself - names, services, patients - stays as
+    // it was written.
+    nav = i18n.html(language, nav);
+    title = i18n.html(language, title);
+    subtitle = i18n.html(language, subtitle);
+    roleLabel = i18n.html(language, roleLabel);
+  }
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);
   const q = clinic ? '?' + clinic[0] : '';
@@ -177,7 +190,7 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     </a>`).join('');
 
   return `<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="${language}" dir="${dir}" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -222,7 +235,7 @@ ${THEME_SCRIPT}
           ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${viewControls()}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${langSwitch(language)}${viewControls()}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
         ${ICON.app}<span class="install-door-text">أضف للتطبيق</span>
       </button><button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
@@ -261,6 +274,18 @@ ${live ? '<script src="/assets/live.js"></script>' : ''}
 // product's own numbers on a deep teal panel beside it. A route that has real
 // numbers to show passes them as `aside`; a route that does not still gets the
 // headline and the quote, never invented figures.
+
+// One control, two languages: the interface follows the person, the data does
+// not. It posts the page it came from so the switch lands where they were.
+function langSwitch(lang) {
+  const other = lang === 'en' ? 'ar' : 'en';
+  const label = lang === 'en' ? 'ع' : 'EN';
+  return `<form class="lang-switch" method="post" action="/lang">
+      <input type="hidden" name="lang" value="${other}">
+      <button type="submit" aria-label="${lang === 'en' ? 'العربية' : 'English'}">${label}</button>
+    </form>`;
+}
+
 function authShell({ title, subtitle, body, aside }) {
   const a = aside || {};
   const health = a.health || null;

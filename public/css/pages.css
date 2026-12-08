@@ -1087,3 +1087,13 @@ body.chat-body .chips { flex: 0 0 auto; }
   .install-door { padding: 0 10px; }
   .install-door-text { display: none; }
 }
+
+/* the language switch: one letter, the language you would get, beside the theme */
+.lang-switch { display: inline-flex; }
+.lang-switch button {
+  font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+  min-width: 34px; height: 30px; padding: 0 8px; cursor: pointer;
+  color: var(--ink-2); background: var(--surface-2);
+  border: 1px solid var(--line-soft); border-radius: var(--r-pill);
+}
+.lang-switch button:hover { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-line); }
