@@ -172,6 +172,12 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
     title = i18n.html(language, title);
     subtitle = i18n.html(language, subtitle);
     roleLabel = i18n.html(language, roleLabel);
+    // The clinic's own names sit inside English sentences, so each Arabic run
+    // is isolated: without it the browser reorders the words and it reads wrong.
+    title = i18n.isolateArabic(title);
+    subtitle = i18n.isolateArabic(subtitle);
+    roleLabel = i18n.isolateArabic(roleLabel);
+    userName = i18n.isolateArabic(userName);
   }
   const key = railKey(active);
   const clinic = String(nav || '').match(/clinic=\d+/);

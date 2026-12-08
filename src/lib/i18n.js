@@ -924,11 +924,27 @@ function t(lang, arabic) {
 // built by each screen): swap the phrases this file knows, longest first, so
 // «حجوزات هذا الأسبوع» is not half-replaced by «الحجوزات».
 const KEYS = Object.keys(EN).sort((a, b) => b.length - a.length);
+// A key only counts as a word of its own: «د» is the minute unit, and it must
+// not turn «عيادة» into «عياmة». Both sides are checked against Arabic letters.
+const AR_LETTER = '[\\u0621-\\u064A\\u0671-\\u06D3]';
+const BOUNDED = KEYS.map((key) => {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return [new RegExp('(?<!' + AR_LETTER + ')' + escaped + '(?!' + AR_LETTER + ')', 'g'), EN[key]];
+});
 function html(lang, markup) {
   if (lang !== 'en' || !markup) return markup;
   let out = String(markup);
-  for (const key of KEYS) out = out.split(key).join(EN[key]);
+  for (const [re, value] of BOUNDED) out = out.replace(re, () => value);
   return out;
 }
 
-module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, dateEn, timeEn, moneyUnit };
+// Data stays as the clinic wrote it, but a run of Arabic inside an English
+// sentence has to be isolated or the browser reorders it and it reads wrong.
+const FSI = '\u2068';
+const PDI = '\u2069';
+function isolateArabic(text) {
+  if (!text) return text;
+  return String(text).replace(/[\u0600-\u06FF][\u0600-\u06FF\s\u060C\u061B\u061F.\-()]*/g, (run) => FSI + run.replace(/\s+$/, '') + PDI + (/\s+$/.test(run) ? ' ' : ''));
+}
+
+module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, moneyUnit };

@@ -1,4 +1,5 @@
 'use strict';
+const i18n = require('./i18n');
 // One booking's own record.
 //
 // Every change that touched an appointment is written by the code that made the
@@ -60,9 +61,71 @@ const STATUS_AR = {
   released: { label: 'انتهى الحجز المبدئي', chip: 'neu' },
 };
 
-function labelOf(kind) {
+
+// The record page speaks the screen's language; the clinic's own names inside
+// the lines stay as the clinic wrote them.
+const EN_TIMELINE = {
+  "أُنشئ الحجز": "Booking created",
+  "تأكيد الحجز": "Booking confirmed",
+  "نُقل الموعد": "Appointment moved",
+  "تعديل بيانات الحجز": "Booking details edited",
+  "إلغاء الحجز": "Booking cancelled",
+  "تحرير حجز معلّق": "Held booking released",
+  "وصل المريض التنبيه": "Patient got the notice",
+  "ما وصل المريض التنبيه": "Patient did not get the notice",
+  "اعتُبر التعارض مقصوداً": "Conflict marked intended",
+  "حُلّ تعارض بإلغاء حجز": "Conflict settled by cancelling one side",
+  "ساعات الطبيب تغيّرت": "Doctor hours changed",
+  "يوم إجازة للطبيب": "Doctor day off",
+  "الطبيب صار موقوفاً": "Doctor paused",
+  "أُرسل تذكير الموعد": "Appointment reminder sent",
+  "ما انرسل تذكير الموعد": "Reminder not sent",
+  "أُرسلت متابعة بعد الزيارة": "Follow-up sent after the visit",
+  "أُرسل طلب تقييم": "Review request sent",
+  "أُرسلت رسالة إعادة الحجز": "Rebooking message sent",
+  "لم يحضر الموعد": "Patient did not show",
+  "من نظام خارجي": "From an outside system",
+  "محادثة واتساب": "WhatsApp conversation",
+  "إدخال يدوي من العيادة": "Entered by hand at the clinic",
+  "الاستقبال": "Reception",
+  "بوابة العيادة": "Clinic portal",
+  "بيانات تجريبية": "Demo data",
+  "قائمة الانتظار": "Waitlist",
+  "مؤكد": "Confirmed",
+  "معلّق": "Pending",
+  "ملغى": "Cancelled",
+  "لم يحضر": "No-show",
+  "مكتمل": "Completed",
+  "انتهى الحجز المبدئي": "The hold ended",
+  "تحديث على الحجز": "Booking update",
+  "غير معروف": "Unknown",
+  "النظام": "System",
+  "تلقائي": "automatic",
+  "الخدمة": "Service",
+  "الطبيب": "Doctor",
+  "الموعد": "Appointment",
+  "جوال المريض": "Patient mobile",
+  "السعر": "Price",
+  "المصدر": "Source",
+  "لينك المريض": "Patient link",
+  "يلغي أو يأجل بنفسه": "They cancel or postpone it themselves",
+  "هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.": "This is what the patient got in the confirmation. They open the appointment and can cancel or postpone from that page without signing in.",
+  "ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ": "No public address is set for the platform, so we cannot build a patient link. Set it from ",
+  "صفحة القنوات": "the channels page",
+  "، وبعدها بيوصل اللينك مع كل تأكيد.": ", and from then on the link goes out with every confirmation.",
+  "ما فيه تحديثات مسجّلة على هذا الحجز": "No updates recorded on this booking",
+  "أول تحديث ينكتب هنا لحظة ما يصير، باسم اللي سواه ووقته.": "The first update is written here the moment it happens, with who did it and when.",
+  "حجز": "Booking",
+  "سجل الحجز": "Booking record",
+  "تحديثاً · الأحدث أولاً": "updates · newest first",
+  "كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.": "Every line is written the moment it happens, with who did it, when and why. Nothing is deleted or edited."
+};
+const en_ = (lang) => lang === 'en';
+const L = (lang, text) => (en_(lang) ? (EN_TIMELINE[text] || text) : text);
+
+function labelOf(kind, lang) {
   const k = KINDS[kind];
-  return k ? k.label : 'تحديث على الحجز';
+  return L(lang, k ? k.label : 'تحديث على الحجز');
 }
 
 function toneOf(kind) {
@@ -74,19 +137,21 @@ function knownKind(kind) {
   return Object.prototype.hasOwnProperty.call(KINDS, kind);
 }
 
-function sourceAr(source) {
-  return SOURCE_AR[String(source || '')] || 'غير معروف';
+function sourceAr(source, lang) {
+  return L(lang, SOURCE_AR[String(source || '')] || 'غير معروف');
 }
 
-function statusAr(status) {
-  return STATUS_AR[String(status || '')] || { label: String(status || '—'), chip: 'neu' };
+function statusAr(status, lang) {
+  const found = STATUS_AR[String(status || '')] || { label: String(status || '—'), chip: 'neu' };
+  return { label: L(lang, found.label), chip: found.chip };
 }
 
 // One line of the record. The kind is the headline, the detail is the sentence
 // the person who acted would say, and the name is whose name it is.
-function lineHtml(row, tz) {
+function lineHtml(row, tz, lang) {
   const tone = toneOf(row.kind);
-  const who = row.actor_kind === 'system' || !row.actor ? 'النظام' : row.actor;
+  const auto0 = row.actor_kind === 'system' || !row.actor;
+  const who = auto0 ? L(lang, 'النظام') : row.actor;
   const auto = row.actor_kind === 'system' || !row.actor;
   // A provider code travels with the sentence for the technician, not for the
   // receptionist: it sits after the words, small and quiet.
@@ -98,10 +163,10 @@ function lineHtml(row, tz) {
   return `<li class="brec-item brec-${tone}">
     <span class="brec-dot"></span>
     <div class="brec-main">
-      <div class="brec-top"><b>${e(labelOf(row.kind))}</b>
-        <span class="chip ${TONE_CHIP[tone] || 'neu'}">${e(who)}${auto ? ' · تلقائي' : ''}</span></div>
+      <div class="brec-top"><b>${e(labelOf(row.kind, lang))}</b>
+        <span class="chip ${TONE_CHIP[tone] || 'neu'}">${e(who)}${auto ? ' · ' + e(L(lang, 'تلقائي')) : ''}</span></div>
       ${detail}
-      <div class="brec-meta">${e(whenAr(row.created_at, tz))}</div>
+      <div class="brec-meta">${e(en_(lang) ? i18n.dateEn(String(row.created_at || '').slice(0, 10)) + ' · ' + i18n.timeEn(String(row.created_at || '').slice(11, 16)) : whenAr(row.created_at, tz))}</div>
     </div>
   </li>`;
 }
@@ -112,17 +177,20 @@ function page(opts) {
   const biz = o.biz || {};
   const tz = biz.timezone || 'Asia/Riyadh';
   const events = Array.isArray(o.events) ? o.events : [];
-  const status = statusAr(row.status);
+  const lang = o.lang || 'ar';
+  const status = statusAr(row.status, lang);
   const start = String(row.start_at || '');
-  const when = start ? `${formatDateAr(start.slice(0, 10))} · ${formatTimeAr(start.slice(11, 16))}` : '—';
+  const when = start
+    ? (en_(lang) ? `${i18n.dateEn(start.slice(0, 10))} · ${i18n.timeEn(start.slice(11, 16))}` : `${formatDateAr(start.slice(0, 10))} · ${formatTimeAr(start.slice(11, 16))}`)
+    : '—';
 
   const facts = [
-    ['الخدمة', row.service_name || '—'],
-    ['الطبيب', row.doctor_name || '—'],
-    ['الموعد', when],
-    ['جوال المريض', row.patient_phone || '—'],
-    ['السعر', String(Number(row.price || 0)) + ' ر.س'],
-    ['المصدر', sourceAr(row.source)],
+    [L(lang, 'الخدمة'), row.service_name || '—'],
+    [L(lang, 'الطبيب'), row.doctor_name || '—'],
+    [L(lang, 'الموعد'), when],
+    [L(lang, 'جوال المريض'), row.patient_phone || '—'],
+    [L(lang, 'السعر'), String(Number(row.price || 0)) + ' ' + (en_(lang) ? 'SAR' : 'ر.س')],
+    [L(lang, 'المصدر'), sourceAr(row.source, lang)],
   ];
 
   const factsHtml = `<div class="panel-list">${facts.map(([label, value]) => `<div class="panel-row">
@@ -134,28 +202,28 @@ function page(opts) {
   const manageLink = String(o.manageLink || '');
   const changeable = ['confirmed', 'pending'].includes(String(row.status || ''));
   const linkCard = !changeable ? '' : `<section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>لينك المريض</h3><span class="sub">يلغي أو يأجل بنفسه</span></div>
+    <div class="card-h"><h3>${L(lang, 'لينك المريض')}</h3><span class="sub">${L(lang, 'يلغي أو يأجل بنفسه')}</span></div>
     <div class="card-b">${manageLink
       ? `<input class="in" dir="ltr" readonly value="${e(manageLink)}" onclick="this.select()">
-         <p class="muted tiny" style="margin:8px 0 0">هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.</p>`
-      : `<p class="muted tiny" style="margin:0">ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من <a href="/channels">صفحة القنوات</a>، وبعدها بيوصل اللينك مع كل تأكيد.</p>`}
+         <p class="muted tiny" style="margin:8px 0 0">${L(lang, 'هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.')}</p>`
+      : `<p class="muted tiny" style="margin:0">${L(lang, 'ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ')}<a href="/channels">${L(lang, 'صفحة القنوات')}</a>${L(lang, '، وبعدها بيوصل اللينك مع كل تأكيد.')}</p>`}
     </div>
   </section>`;
 
   const list = events.length
-    ? `<ul class="brec">${events.map((ev) => lineHtml(ev, tz)).join('')}</ul>`
-    : `<div class="empty"><b>ما فيه تحديثات مسجّلة على هذا الحجز</b><p>أول تحديث ينكتب هنا لحظة ما يصير، باسم اللي سواه ووقته.</p></div>`;
+    ? `<ul class="brec">${events.map((ev) => lineHtml(ev, tz, lang)).join('')}</ul>`
+    : `<div class="empty"><b>${L(lang, 'ما فيه تحديثات مسجّلة على هذا الحجز')}</b><p>${L(lang, 'أول تحديث ينكتب هنا لحظة ما يصير، باسم اللي سواه ووقته.')}</p></div>`;
 
   return `<section class="card">
-    <div class="card-h"><h3>${e(row.patient_name || 'حجز')}</h3>
-      <span class="sub"><span class="chip ${status.chip}"><span class="d"></span>${e(status.label)}</span> · حجز #${e(String(row.id || ''))}</span></div>
+    <div class="card-h"><h3>${e(row.patient_name || L(lang, 'حجز'))}</h3>
+      <span class="sub"><span class="chip ${status.chip}"><span class="d"></span>${e(status.label)}</span> · ${en_(lang) ? 'booking' : 'حجز'} #${e(String(row.id || ''))}</span></div>
     <div class="card-b">${factsHtml}</div>
   </section>
 
   <section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>سجل الحجز</h3><span class="sub">${e(String(events.length))} تحديثاً · الأحدث أولاً</span></div>
+    <div class="card-h"><h3>${L(lang, 'سجل الحجز')}</h3><span class="sub">${e(String(events.length))} ${L(lang, 'تحديثاً · الأحدث أولاً')}</span></div>
     <div class="card-b">${list}</div>
-    <div class="card-f">كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.</div>
+    <div class="card-f">${L(lang, 'كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.')}</div>
   </section>
 
   ${linkCard}`;

@@ -49,9 +49,16 @@ function waNumber(phone, biz) {
 // Overlaps that were in the data before the triggers existed. A banner, not a
 // link in a settings page: the clinic cannot miss it, and the banner is on the
 // dashboard and on the bookings screen both.
-function conflictBand(conflicts, href) {
+function conflictBand(conflicts, href, lang) {
   if (!conflicts || !conflicts.open) return '';
   const n = conflicts.open;
+  if (lang === 'en') {
+    return `<a class="overlap-band" href="${e(href)}">
+      <span class="ob-ic">!</span>
+      <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'booking conflict' : 'booking conflicts'}</b> — two bookings for one doctor at the same time, from before the overlap guard went in. They cannot be left without a decision.</span>
+      <span class="ob-go">Review</span>
+    </a>`;
+  }
   return `<a class="overlap-band" href="${e(href)}">
       <span class="ob-ic">!</span>
       <span class="ob-txt"><b>${e(String(n))} ${n === 1 ? 'تعارض في المواعيد' : 'تعارضات في المواعيد'}</b> — حجزان لطبيب واحد في نفس الوقت، موجودان من قبل تحديث حماية المواعيد. ما ينفع نتركهما بدون قرار.</span>
@@ -60,18 +67,25 @@ function conflictBand(conflicts, href) {
 }
 
 // The reason a notice failed, said the way the desk can act on it.
-function noticeErrorAr(err) {
+function noticeErrorAr(err, lang) {
   const k = String(err || '');
-  if (k === 'no_template') return 'ما فيه قالب واتساب معتمد للإشعار';
-  if (/network|ECONN|timeout|fetch/i.test(k)) return 'الاتصال بخدمة واتساب ما استجاب';
-  if (/not open|closed/i.test(k)) return 'المحادثة مسكّرة';
-  return 'تعذّر الإرسال';
+  const en = lang === 'en';
+  if (k === 'no_template') return en ? 'no approved WhatsApp template for the notice' : 'ما فيه قالب واتساب معتمد للإشعار';
+  if (/network|ECONN|timeout|fetch/i.test(k)) return en ? 'the WhatsApp service did not answer' : 'الاتصال بخدمة واتساب ما استجاب';
+  if (/not open|closed/i.test(k)) return en ? 'the chat window is closed' : 'المحادثة مسكّرة';
+  return en ? 'the send failed' : 'تعذّر الإرسال';
 }
 
 // One held booking, as the morning shift needs it: who, what, when, and the
 // three things they will actually do with it.
 function heldRow(db, b, biz, opts) {
-  const L = (text) => i18n.t((opts && opts.lang) || 'ar', text);
+  const lang = (opts && opts.lang) || 'ar';
+  const en = lang === 'en';
+  const T = (ar, text) => (en ? text : ar);
+  const L = (text) => i18n.t(lang, text);
+  const dt = (iso) => (en
+    ? i18n.dateEn(String(iso).slice(0, 10)) + ' ' + i18n.timeEn(String(iso).slice(11, 16))
+    : formatDateAr(String(iso).slice(0, 10)) + ' ' + formatTimeAr(String(iso).slice(11, 16)));
   const perms = (opts && opts.perms) || { edit: true, cancel: true };
   const digits = waNumber(b.patient_phone, biz);
   const session = booking.findSession(db, b.business_id, b.patient_phone);
@@ -80,51 +94,51 @@ function heldRow(db, b, biz, opts) {
   // the row with its reason and a way to try again, not only in the bell.
   const notice = booking.noticeState(b);
   // The card has to answer the receptionist's real question: wait, or act?
-  const noticeWhy = notice.error ? e(noticeErrorAr(notice.error)) : 'تعذّر الإرسال';
+  const noticeWhy = notice.error ? e(noticeErrorAr(notice.error, lang)) : T('تعذّر الإرسال', 'the send failed');
   const noticeWhen = notice.nextAt ? whenAr(new Date(notice.nextAt).toISOString().slice(0, 19).replace('T', ' '), biz.timezone) : '';
   const noticeLine = notice.told || notice.attempts === 0 ? '' : `<div class="held-notice${notice.gaveUp ? ' bad' : ''}">
         <span>${notice.gaveUp
-          ? `<b>ما وصل المريض خبر الحجز</b> · تعذّر الإبلاغ ${e(String(notice.attempts))} مرات · السبب: ${noticeWhy} · <b>يحتاج تدخّل من الاستقبال</b>`
+          ? `<b>${T('ما وصل المريض خبر الحجز', 'The patient never got word of the booking')}</b> · ${T('تعذّر الإبلاغ', 'sending failed')} ${e(String(notice.attempts))} ${T('مرات', 'times')} · ${T('السبب: ', 'reason: ')}${noticeWhy} · <b>${T('يحتاج تدخّل من الاستقبال', 'the desk needs to step in')}</b>`
           : notice.waiting
-            ? `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · المحاولة القادمة ${e(noticeWhen)} (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`
-            : `<b>ما وصل المريض خبر الحجز بعد</b> · السبب: ${noticeWhy} · بنحاول مرة ثانية في الدورة القادمة (محاولة ${e(String(notice.attempts + 1))} من ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}${b.hold_notice_last_by ? ` · آخر إعادة إرسال: ${e(b.hold_notice_last_by)}` : ''}</span>
+            ? `<b>${T('ما وصل المريض خبر الحجز بعد', 'The patient has not got word of the booking yet')}</b> · ${T('السبب: ', 'reason: ')}${noticeWhy} · ${T('المحاولة القادمة ', 'next try ')}${e(noticeWhen)} (${T('محاولة', 'attempt')} ${e(String(notice.attempts + 1))} ${T('من', 'of')} ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`
+            : `<b>${T('ما وصل المريض خبر الحجز بعد', 'The patient has not got word of the booking yet')}</b> · ${T('السبب: ', 'reason: ')}${noticeWhy} · ${T('بنحاول مرة ثانية في الدورة القادمة', 'we try again on the next run')} (${T('محاولة', 'attempt')} ${e(String(notice.attempts + 1))} ${T('من', 'of')} ${e(String(booking.NOTICE_MAX_ATTEMPTS))})`}${b.hold_notice_last_by ? ` · ${T('آخر إعادة إرسال: ', 'last resend: ')}${e(b.hold_notice_last_by)}` : ''}</span>
         ${perms.edit ? `<form method="post" action="/bookings/${b.id}/notice">
           <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
-          <button class="btn btn-sm btn-ghost" type="submit">أرسل التنبيه مرة ثانية</button>
+          <button class="btn btn-sm btn-ghost" type="submit">${T('أرسل التنبيه مرة ثانية', 'Send the notice again')}</button>
         </form>` : ''}
       </div>`;
   return `<article class="held-row">
     <div class="held-main">
-      <div class="held-top"><b>${e(b.patient_name)}</b><span class="chip warn"><span class="d"></span>بحاجة تأكيد</span>${made ? `<small>${e(made)}</small>` : ''}</div>
+      <div class="held-top"><b>${e(b.patient_name)}</b><span class="chip warn"><span class="d"></span>${T('بحاجة تأكيد', 'Needs confirming')}</span>${made ? `<small>${e(made)}</small>` : ''}</div>
       <div class="held-facts">
         <span>${e(b.service_name || '')}</span><span class="sep">·</span>
-        <span>${e(formatDateAr(b.start_at.slice(0, 10)))} ${e(formatTimeAr(b.start_at.slice(11, 16)))}</span><span class="sep">·</span>
+        <span>${e(dt(b.start_at))}</span><span class="sep">·</span>
         <span>${e(b.doctor_name || '')}</span><span class="sep">·</span>
         <span dir="ltr">${e(b.patient_phone)}</span>
       </div>
       ${noticeLine}
     </div>
     <div class="held-acts">
-      <a class="btn btn-sm btn-ghost" href="/bookings/${b.id}">السجل</a>
-      ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">المحادثة</a>` : ''}
-      ${digits ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${e(digits)}" target="_blank" rel="noopener">تواصل</a>` : ''}
-      ${digits ? `<a class="btn btn-sm btn-ghost" href="tel:${e(digits)}">اتصال</a>` : ''}
+      <a class="btn btn-sm btn-ghost" href="/bookings/${b.id}">${T('السجل', 'Record')}</a>
+      ${session ? `<a class="btn btn-sm btn-ghost" href="/inbox?session=${encodeURIComponent(session.id)}">${T('المحادثة', 'Conversation')}</a>` : ''}
+      ${digits ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${e(digits)}" target="_blank" rel="noopener">${T('تواصل', 'Message')}</a>` : ''}
+      ${digits ? `<a class="btn btn-sm btn-ghost" href="tel:${e(digits)}">${T('اتصال', 'Call')}</a>` : ''}
       ${perms.edit ? `<form method="post" action="/bookings/${b.id}/confirm">
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
         <button class="btn btn-sm btn-primary" type="submit">${e(L('تأكيد'))}</button>
       </form>` : ''}
-      ${perms.cancel ? `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+      ${perms.cancel ? `<form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('${T('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.', 'Cancel this booking? The time goes back to the diary and onto the waitlist.')}')">
         <input type="hidden" name="back" value="${e(opts && opts.back ? opts.back : '/bookings')}">
-        <button class="btn btn-sm btn-ghost" type="submit">إلغاء</button>
+        <button class="btn btn-sm btn-ghost" type="submit">${T('إلغاء', 'Cancel')}</button>
       </form>` : ''}
-      ${opts && opts.overdue ? `<form method="post" action="/bookings/${b.id}/release" style="display:flex;gap:6px;align-items:center" onsubmit="return confirm('تحرير الحجز؟ يرجع الموعد للجدول ويوصل المريض خبر أن حجزه ما تأكد.')">
+      ${opts && opts.overdue ? `<form method="post" action="/bookings/${b.id}/release" style="display:flex;gap:6px;align-items:center" onsubmit="return confirm('${T('تحرير الحجز؟ يرجع الموعد للجدول ويوصل المريض خبر أن حجزه ما تأكد.', 'Release this booking? The time goes back to the diary and the patient is told the booking was never confirmed.')}')">
         <input type="hidden" name="back" value="${e(opts.back || '/bookings')}">
-        <select name="reason" class="in" style="max-width:160px" aria-label="سبب التحرير">
-          <option value="ما ردّ المريض على محاولات التأكيد">ما ردّ المريض</option>
-          <option value="الاستقبال ما قدر يغطي الموعد">الاستقبال ما قدر يغطيه</option>
-          <option value="طلب المريض إلغاء الحجز">طلب المريض الإلغاء</option>
+        <select name="reason" class="in" style="max-width:160px" aria-label="${T('سبب التحرير', 'Reason for releasing')}">
+          <option value="ما ردّ المريض على محاولات التأكيد">${T('ما ردّ المريض', 'The patient never answered')}</option>
+          <option value="الاستقبال ما قدر يغطي الموعد">${T('الاستقبال ما قدر يغطيه', 'The desk could not cover it')}</option>
+          <option value="طلب المريض إلغاء الحجز">${T('طلب المريض الإلغاء', 'The patient asked to cancel')}</option>
         </select>
-        <button class="btn btn-sm btn-ghost" type="submit">تحرير</button>
+        <button class="btn btn-sm btn-ghost" type="submit">${T('تحرير', 'Release')}</button>
       </form>` : ''}
     </div>
   </article>`;
@@ -209,6 +223,15 @@ function branchPicker(scope, path, extra) {
       ${list.map((b) => `<option value="${b.id}"${scope.businessId === b.id ? ' selected' : ''}>${e(b.name)}</option>`).join('')}
     </select>
   </form>`;
+}
+
+// English date spans repeat the month twice for nothing: "5 – 11 December".
+function shortSpan(fromIso, toIso) {
+  const from = i18n.dateEn(fromIso, false);
+  const to = i18n.dateEn(toIso, false);
+  const fromMonth = from.split(' ')[1];
+  const toMonth = to.split(' ')[1];
+  return fromMonth && fromMonth === toMonth ? `${from.split(' ')[0]} – ${to}` : `${from} – ${to}`;
 }
 
 function shellFor(req, scope, opts) {
@@ -327,7 +350,7 @@ router.get('/', (req, res) => {
 
   const conflicts = booking.conflictSummary(db, scope.businessId);
   const body = `${band}
-  ${conflictBand(conflicts, '/bookings/conflicts')}
+  ${conflictBand(conflicts, '/bookings/conflicts', lang)}
   ${heldBlock}
   <section class="card fill">
     ${toolbar}
@@ -344,9 +367,9 @@ router.get('/', (req, res) => {
   res.send(shellFor(req, scope, {
     title: L('الحجوزات'),
     subtitle: lang === 'en'
-      ? `${i18n.dateEn(fromShown, false)} – ${i18n.dateEn(toShown, false)} · ${biz.name}`
+      ? `${shortSpan(fromShown, toShown)} · ${biz.name}`
       : `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
-    actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">${e(L('حجز متكرر'))}</a>`,
+    actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">${e(lang === 'en' ? 'Series' : 'حجز متكرر')}</a>`,
     body,
   }));
 });
@@ -361,28 +384,31 @@ router.get('/conflicts', (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  const dt = (iso) => (lang === 'en' ? i18n.dateEn(String(iso).slice(0, 10)) : formatDateAr(String(iso).slice(0, 10)));
   const biz = platform.getBusiness(db, scope.businessId);
   const conflicts = booking.conflictSummary(db, scope.businessId);
 
   const side = (id, name, phone, service, start, end, status, back, pairKey) => `<div class="conflict-side">
-      <div class="cf-top"><b>${e(name || '')}</b>${chipOf(status)}</div>
+      <div class="cf-top"><b>${e(name || '')}</b>${chipOf(status, lang)}</div>
       <div class="cf-facts">
         <span>${e(service || '')}</span><span class="sep">·</span>
         <span dir="ltr">${e(phone || '')}</span>
       </div>
-      <div class="cf-time">${e(formatDateAr(String(start).slice(0, 10)))} · <bdi>${e(formatTimeAr(String(start).slice(11, 16)))} – ${e(formatTimeAr(String(end).slice(11, 16)))}</bdi></div>
+      <div class="cf-time">${e(dt(start))} · <bdi dir="ltr">${e(lang === 'en' ? i18n.timeEn(String(start).slice(11, 16)) : formatTimeAr(String(start).slice(11, 16)))} – ${e(lang === 'en' ? i18n.timeEn(String(end).slice(11, 16)) : formatTimeAr(String(end).slice(11, 16)))}</bdi></div>
       <div class="row-acts">
-        <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')">
+        <form method="post" action="/bookings/${id}/cancel" onsubmit="return confirm('${T('إلغاء هذا الحجز؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.', 'Cancel this booking? The time goes back to the diary and onto the waitlist.')}')">
           <input type="hidden" name="back" value="${e(back)}">
           <input type="hidden" name="pair_key" value="${e(pairKey || '')}">
-          <button class="btn btn-sm btn-ghost" type="submit">ألغِ هذا الحجز</button>
+          <button class="btn btn-sm btn-ghost" type="submit">${T('ألغِ هذا الحجز', 'Cancel this booking')}</button>
         </form>
-        <a class="btn btn-sm btn-ghost" href="/bookings/${id}">السجل</a>
+        <a class="btn btn-sm btn-ghost" href="/bookings/${id}">${T('السجل', 'Record')}</a>
       </div>
     </div>`;
 
   const cards = conflicts.pairs.map((c) => `<section class="card conflict-card">
-      <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? 'اعتُبرت مقصودة' : 'تحتاج قراراً'}</span></div>
+      <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? T('اعتُبرت مقصودة', 'Marked as intended') : T('تحتاج قراراً', 'Needs a decision')}</span></div>
       <div class="card-b">
         <div class="conflict-sides">
           ${side(c.a_id, c.a_patient, c.a_phone, c.a_service, c.a_start, c.a_end, c.a_status, '/bookings/conflicts', c.pair_key)}
@@ -390,23 +416,23 @@ router.get('/conflicts', (req, res) => {
           ${side(c.b_id, c.b_patient, c.b_phone, c.b_service, c.b_start, c.b_end, c.b_status, '/bookings/conflicts', c.pair_key)}
         </div>
         ${c.ack
-          ? `<div class="cf-ack">اعتبرها مقصودة <b>${e(c.ack.ack_by || '')}</b> في ${e(String(c.ack.ack_at || '').slice(0, 16))}${c.ack.note ? ' · ' + e(c.ack.note) : ''}</div>`
+          ? `<div class="cf-ack">${T('اعتبرها مقصودة', 'Marked as intended by')} <b>${e(c.ack.ack_by || '')}</b> ${T('في', 'at')} <bdi dir="ltr">${e(String(c.ack.ack_at || '').slice(0, 16))}</bdi>${c.ack.note ? ' · ' + e(c.ack.note) : ''}</div>`
           : `<form class="conflict-ack" method="post" action="/bookings/conflicts/ack">
               <input type="hidden" name="pair_key" value="${e(c.pair_key)}">
-              <input class="in" name="note" required placeholder="سبب اعتبار الحجزين مقصودين (إلزامي)" style="max-width:320px">
-              <button class="btn btn-sm btn-ghost" type="submit">اعتبرها مقصودة</button>
+              <input class="in" name="note" required placeholder="${T('سبب اعتبار الحجزين مقصودين (إلزامي)', 'Why both bookings were intended (required)')}" style="max-width:320px">
+              <button class="btn btn-sm btn-ghost" type="submit">${T('اعتبرها مقصودة', 'Mark as intended')}</button>
             </form>`}
       </div>
     </section>`).join('');
 
   const body = `${conflicts.total === 0
-      ? `<section class="card"><div class="card-b"><div class="empty"><span class="eic">✓</span><b>ما فيه تعارض في المواعيد</b><p>كل حجوزات الأطباء مرتبة، وما فيه حجزان في نفس الوقت لطبيب واحد.</p></div></div></section>`
-      : `<div class="note-line">هذي حجوزات كانت موجودة قبل ما تصير قاعدة البيانات ترفض التداخل. النظام ما يلغي ولا ينقل شي من عنده: إما تلغي واحد منها، أو تعتبرها مقصودة وتنحفظ باسمك ووقتها.</div>
+      ? `<section class="card"><div class="card-b"><div class="empty"><span class="eic">✓</span><b>${T('ما فيه تعارض في المواعيد', 'No booking conflicts')}</b><p>${T('كل حجوزات الأطباء مرتبة، وما فيه حجزان في نفس الوقت لطبيب واحد.', 'Every doctor\'s bookings are in order, and no two land at the same time for one doctor.')}</p></div></div></section>`
+      : `<div class="note-line">${T('هذي حجوزات كانت موجودة قبل ما تصير قاعدة البيانات ترفض التداخل. النظام ما يلغي ولا ينقل شي من عنده: إما تلغي واحد منها، أو تعتبرها مقصودة وتنحفظ باسمك ووقتها.', 'These bookings were in the data before the database started refusing overlaps. Nothing is cancelled or moved on its own: either cancel one of them, or mark the pair as intended and it is saved with your name and the time.')}</div>
          ${cards}`}`;
 
   res.send(shellFor(req, scope, {
-    title: 'تعارض في المواعيد',
-    subtitle: `${biz.name} · ${conflicts.open} ${conflicts.open === 1 ? 'تعارض يحتاج قراراً' : 'تعارضات تحتاج قراراً'} من ${conflicts.total}`,
+    title: T('تعارض في المواعيد', 'Booking conflicts'),
+    subtitle: `${biz.name} · ${conflicts.open} ${conflicts.open === 1 ? T('تعارض يحتاج قراراً', 'conflict needs a decision') : T('تعارضات تحتاج قراراً', 'conflicts need a decision')} ${T('من', 'of')} ${conflicts.total}`,
     body,
   }));
 });
@@ -415,6 +441,8 @@ router.post('/conflicts/ack', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const out = booking.ackConflict(db, {
     businessId: scope.businessId,
     pairKey: req.body.pair_key,
@@ -422,9 +450,9 @@ router.post('/conflicts/ack', (req, res) => {
     note: req.body.note,
   });
   const said = out.ok
-    ? 'انحفظ قرارك: الحجزان مقصودان، وباسمك ووقتها والسبب.'
-    : out.error === 'note_required' ? 'اكتب سبب اعتبار الحجزين مقصودين قبل الحفظ.'
-      : out.error === 'not_found' ? 'ما لقينا هذا التعارض، يمكن انحل من غيره.' : 'ما قدرنا نحفظ القرار.';
+    ? T('انحفظ قرارك: الحجزان مقصودان، وباسمك ووقتها والسبب.', 'Your decision is saved: both bookings are intended, with your name, the time and the reason.')
+    : out.error === 'note_required' ? T('اكتب سبب اعتبار الحجزين مقصودين قبل الحفظ.', 'Write why the two bookings were intended before saving.')
+      : out.error === 'not_found' ? T('ما لقينا هذا التعارض، يمكن انحل من غيره.', 'We could not find this conflict; it may have been settled elsewhere.') : T('ما قدرنا نحفظ القرار.', 'We could not save the decision.');
   return res.redirect('/bookings/conflicts?' + (out.ok ? 'ok' : 'err') + '=' + encodeURIComponent(said));
 });
 
@@ -528,25 +556,27 @@ router.get('/day', (req, res) => {
 // change, so this page cannot disagree with the data.
 // A booking that came from a series shows its other visits, so the desk can see
 // the whole plan and cancel it in one action instead of six.
-function seriesCard(db, row) {
+function seriesCard(db, row, lang) {
   if (!row || !row.series_id) return '';
+  const en = lang === 'en';
+  const T = (ar, text) => (en ? text : ar);
   const visits = booking.seriesOf(db, row.business_id, row.series_id);
   if (visits.length < 2) return '';
   const open = visits.filter((v) => ['confirmed', 'pending'].includes(v.status));
   const rows = visits.map((v) => `<tr>
-    <td>${e(formatDateAr(String(v.start_at).slice(0, 10)).replace(/ /g, '\u00a0'))} · <span class="mono">${e(formatTimeAr(String(v.start_at).slice(11, 16)))}</span></td>
-    <td>${v.status === 'cancelled' ? '<span class="chip err">ملغي</span>' : v.status === 'pending' ? '<span class="chip warn">معلّق</span>' : '<span class="chip ok">مؤكد</span>'}</td>
-    <td><a href="/bookings/${e(String(v.id))}">فتح</a></td>
+    <td>${e((en ? i18n.dateEn(String(v.start_at).slice(0, 10)) : formatDateAr(String(v.start_at).slice(0, 10))).replace(/ /g, '\u00a0'))} · <span class="mono" dir="ltr">${e(en ? i18n.timeEn(String(v.start_at).slice(11, 16)) : formatTimeAr(String(v.start_at).slice(11, 16)))}</span></td>
+    <td>${v.status === 'cancelled' ? `<span class="chip err">${T('ملغي', 'Cancelled')}</span>` : v.status === 'pending' ? `<span class="chip warn">${T('معلّق', 'Pending')}</span>` : `<span class="chip ok">${T('مؤكد', 'Confirmed')}</span>`}</td>
+    <td><a href="/bookings/${e(String(v.id))}">${T('فتح', 'Open')}</a></td>
   </tr>`).join('');
   return `<section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>سلسلة مواعيد</h3><span class="sub">${e(String(visits.length))} زيارة · ${e(String(open.length))} لسه قايمة</span></div>
+    <div class="card-h"><h3>${T('سلسلة مواعيد', 'Series')}</h3><span class="sub">${e(String(visits.length))} ${T('زيارة', visits.length === 1 ? 'visit' : 'visits')} · ${e(String(open.length))} ${T('لسه قايمة', 'still open')}</span></div>
     <div class="card-b"><div class="table-wrap"><table class="table">
-      <thead><tr><th>الموعد</th><th>الحالة</th><th></th></tr></thead>
+      <thead><tr><th>${T('الموعد', 'Appointment')}</th><th>${T('الحالة', 'Status')}</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div></div>
     ${open.length > 1 ? `<div class="card-f"><form method="post" action="/bookings/series/${e(String(row.series_id))}/cancel" class="inline-form">
       <input type="hidden" name="back" value="/bookings/${e(String(row.id))}">
-      <button class="btn btn-sm btn-danger" type="submit">إلغاء السلسلة (${e(String(open.length))} زيارة)</button>
+      <button class="btn btn-sm btn-danger" type="submit">${T('إلغاء السلسلة', 'Cancel the series')} (${e(String(open.length))} ${T('زيارة', open.length === 1 ? 'visit' : 'visits')})</button>
     </form></div>` : ''}
   </section>`;
 }
@@ -556,28 +586,30 @@ function seriesCard(db, row) {
 // The desk books a series here: the same slot every N days for a set number of
 // visits. It writes through booking.createSeries, so a date the clinic cannot
 // take comes back named instead of disappearing.
-function seriesForm(db, scope) {
+function seriesForm(db, scope, lang) {
+  const en = lang === 'en';
+  const T = (ar, text) => (en ? text : ar);
   const today = nowParts(scope.business ? scope.business.timezone : null).date;
   const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? AND active = 1 ORDER BY name').all(scope.businessId);
   const services = db.prepare('SELECT id, name, duration_minutes FROM services WHERE business_id = ? ORDER BY sort, id').all(scope.businessId);
   if (!doctors.length || !services.length) {
-    return `<section class="card"><div class="card-b"><div class="empty"><b>محتاج طبيب وخدمة أول</b>
-      <p>الحجز المتكرر بيحتاج طبيب شغّال وخدمة مسجلة. أضفهم من <a href="/clinic/hours">ساعات العمل والخدمات</a>.</p></div></div></section>`;
+    return `<section class="card"><div class="card-b"><div class="empty"><b>${T('محتاج طبيب وخدمة أول', 'A doctor and a service come first')}</b>
+      <p>${T('الحجز المتكرر بيحتاج طبيب شغّال وخدمة مسجلة. أضفهم من ', 'A repeating booking needs an active doctor and a saved service. Add them from ')}<a href="/clinic/hours">${T('ساعات العمل والخدمات', 'Hours and services')}</a>.</p></div></div></section>`;
   }
   return `<section class="card">
-    <div class="card-h"><h3>سلسلة مواعيد</h3><span class="sub">نفس الوقت، كل عدد أيام</span></div>
+    <div class="card-h"><h3>${T('سلسلة مواعيد', 'Series')}</h3><span class="sub">${T('نفس الوقت، كل عدد أيام', 'The same time, every N days')}</span></div>
     <div class="card-b"><form method="post" action="/bookings/series" class="form-grid">
-      <label>الطبيب<select name="doctor_id" required>${doctors.map((d) => `<option value="${d.id}">${e(d.name)}</option>`).join('')}</select></label>
-      <label>الخدمة<select name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · ${Number(s.duration_minutes)} دقيقة</option>`).join('')}</select></label>
-      <label>اسم المريض<input class="in" name="patient_name" required maxlength="80"></label>
-      <label>جوال المريض<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required></label>
-      <div class="fld"><label>أول موعد</label>${dateAr('date', today)}</div>
-      <div class="fld"><label>الوقت</label>${timeAr('time', '09:00')}</div>
-      <label>كل كم يوم<input class="in" type="number" name="every" min="1" max="120" value="14" required></label>
-      <label>عدد الزيارات<input class="in" type="number" name="count" min="1" max="24" value="4" required></label>
-      <div class="btn-row"><button class="btn" type="submit">احجز السلسلة</button></div>
+      <label>${T('الطبيب', 'Doctor')}<select name="doctor_id" required>${doctors.map((d) => `<option value="${d.id}">${e(d.name)}</option>`).join('')}</select></label>
+      <label>${T('الخدمة', 'Service')}<select name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · \u2066${Number(s.duration_minutes)} ${T('دقيقة', 'min')}\u2069</option>`).join('')}</select></label>
+      <label>${T('اسم المريض', 'Patient name')}<input class="in" name="patient_name" required maxlength="80"></label>
+      <label>${T('جوال المريض', 'Patient mobile')}<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required></label>
+      <div class="fld"><label>${T('أول موعد', 'First appointment')}</label>${dateAr('date', today, lang)}</div>
+      <div class="fld"><label>${T('الوقت', 'Time')}</label>${timeAr('time', '09:00', lang)}</div>
+      <label>${T('كل كم يوم', 'Every how many days')}<input class="in" type="number" name="every" min="1" max="120" value="14" required></label>
+      <label>${T('عدد الزيارات', 'Number of visits')}<input class="in" type="number" name="count" min="1" max="24" value="4" required></label>
+      <div class="btn-row"><button class="btn" type="submit">${T('احجز السلسلة', 'Book the series')}</button></div>
     </form></div>
-    <div class="card-f">لو يوم واحد مشغول، الزيارة دي بس ما بتتحجز، والباقي بيتحجز ويقولك أنهي يوم اللي ما مشي.</div>
+    <div class="card-f">${T('لو يوم واحد مشغول، الزيارة دي بس ما بتتحجز، والباقي بيتحجز ويقولك أنهي يوم اللي ما مشي.', 'If one day is full, only that visit is skipped: the rest are booked, and the day that did not work is named.')}</div>
   </section>`;
 }
 
@@ -586,11 +618,12 @@ router.get('/series', (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const lang = i18n.langOf(req);
   res.send(shellFor(req, scope, {
-    title: 'حجز متكرر',
+    title: lang === 'en' ? 'Repeating booking' : 'حجز متكرر',
     subtitle: scope.business ? scope.business.name : '',
-    actions: '<a class="btn btn-sm btn-ghost" href="/bookings">رجوع</a>',
-    body: seriesForm(db, scope),
+    actions: `<a class="btn btn-sm btn-ghost" href="/bookings">${lang === 'en' ? 'Back' : 'رجوع'}</a>`,
+    body: seriesForm(db, scope, lang),
   }));
 });
 
@@ -599,13 +632,15 @@ router.post('/series', (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const back = '/bookings/series';
   const fail = (message) => res.redirect(back + '?err=' + encodeURIComponent(message));
   const doctor = Number(req.body.doctor_id);
   const service = Number(req.body.service_id);
-  if (!doctor || !service) return fail('اختر الطبيب والخدمة.');
-  if (!String(req.body.patient_name || '').trim()) return fail('اسم المريض مطلوب.');
-  if (!String(req.body.patient_phone || '').trim()) return fail('جوال المريض مطلوب.');
+  if (!doctor || !service) return fail(T('اختر الطبيب والخدمة.', 'Choose the doctor and the service.'));
+  if (!String(req.body.patient_name || '').trim()) return fail(T('اسم المريض مطلوب.', 'The patient name is required.'));
+  if (!String(req.body.patient_phone || '').trim()) return fail(T('جوال المريض مطلوب.', "The patient's mobile is required."));
   const out = booking.createSeries(db, {
     businessId: scope.businessId,
     doctorId: doctor,
@@ -618,10 +653,10 @@ router.post('/series', (req, res) => {
     count: Number(req.body.count) || 1,
     source: 'staff',
   });
-  if (!out.ok) return fail('ما اتحجز ولا زيارة. جرّب وقت تاني أو راجع ساعات الطبيب.');
-  const bits = ['اتحجز ' + out.created.length + ' زيارة'];
+  if (!out.ok) return fail(T('ما اتحجز ولا زيارة. جرّب وقت تاني أو راجع ساعات الطبيب.', 'No visit was booked. Try another time or check the doctor hours.'));
+  const bits = [T('اتحجز ', 'Booked ') + out.created.length + T(' زيارة', out.created.length === 1 ? ' visit' : ' visits')];
   if (out.skipped.length) {
-    bits.push('وما اتحجزش ' + out.skipped.length + ': ' + out.skipped.map((row) => row.date + ' (' + row.error + ')').join('، '));
+    bits.push(T('وما اتحجزش ', 'and not booked: ') + out.skipped.length + ': ' + out.skipped.map((row) => row.date + ' (' + row.error + ')').join(T('، ', ', ')));
   }
   return res.redirect('/bookings?ok=' + encodeURIComponent(bits.join(' · ')));
 });
@@ -631,13 +666,14 @@ router.post('/series/:seriesId/cancel', (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const lang = i18n.langOf(req);
   const seriesId = String(req.params.seriesId || '');
   const back = String(req.body.back || '/bookings');
   const out = booking.cancelSeries(db, scope.businessId, seriesId, { by: scope.name || 'الاستقبال' });
   const sep = back.includes('?') ? '&' : '?';
   const message = out.count
-    ? 'اتلغت ' + out.count + ' زيارة من السلسلة.'
-    : 'ما فيه زيارات قابلة للإلغاء في السلسلة دي.';
+    ? (lang === 'en' ? 'Cancelled ' + out.count + (out.count === 1 ? ' visit' : ' visits') + ' from the series.' : 'اتلغت ' + out.count + ' زيارة من السلسلة.')
+    : (lang === 'en' ? 'There are no visits left to cancel in this series.' : 'ما فيه زيارات قابلة للإلغاء في السلسلة دي.');
   res.redirect(back + sep + (out.count ? 'ok=' : 'err=') + encodeURIComponent(message));
 });
 
@@ -794,19 +830,21 @@ router.get('/:id', (req, res) => {
   if (!row || row.business_id !== scope.businessId) {
     return res.redirect('/bookings?err=' + encodeURIComponent('ما فيه حجز بهذا الرقم في عيادتك.'));
   }
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const biz = platform.getBusiness(db, scope.businessId) || {};
   const events = booking.eventsFor(db, row.business_id, row.id, 200);
   const back = String(req.query.back || '/bookings');
   res.send(shellFor(req, scope, {
-    title: 'سجل الحجز',
+    title: T('سجل الحجز', 'Booking history'),
     subtitle: `${row.patient_name || ''} · ${biz.name || ''}`,
     actions: `${row.status === 'confirmed'
       ? `<form method="post" action="/bookings/${e(String(row.id))}/no-show" class="inline-form">
           <input type="hidden" name="back" value="${e('/bookings/' + row.id + '?back=' + back)}">
-          <button class="btn btn-sm btn-ghost" type="submit">لم يحضر</button>
+          <button class="btn btn-sm btn-ghost" type="submit">${T('لم يحضر', 'No-show')}</button>
         </form>`
-      : ''}<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
-    body: timeline.page({ row, biz, events, manageLink: manage.link(db, row) }) + seriesCard(db, row),
+      : ''}<a class="btn btn-sm btn-ghost" href="${e(back)}">${T('رجوع', 'Back')}</a>`,
+    body: timeline.page({ row, biz, events, manageLink: manage.link(db, row), lang }) + seriesCard(db, row, lang),
   }));
 });
 

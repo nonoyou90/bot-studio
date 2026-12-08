@@ -28,9 +28,9 @@ function clinic() {
   service('تنظيف الأسنان', 200, 30);
   service('حشو ضرس', 350, 45);
   const docHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-  for (let weekday = 0; weekday < 7; weekday += 1) docHours.run(doc, weekday, '09:00', '21:00');
+  for (let weekday = 0; weekday < 7; weekday += 1) docHours.run(doc, weekday, '09:00', '23:59');
   const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, 1, ?, ?)');
-  for (let weekday = 0; weekday < 7; weekday += 1) bizHours.run(biz, weekday, '09:00', '21:00');
+  for (let weekday = 0; weekday < 7; weekday += 1) bizHours.run(biz, weekday, '09:00', '23:59');
   return { db, biz };
 }
 
