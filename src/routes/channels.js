@@ -14,6 +14,7 @@ const diag = require('../lib/wa-diag');
 const metaHooks = require('../lib/meta-hooks');
 const pages = require('../lib/botpages');
 const { inboundLine } = require('../views/inbound');
+const { BRAND } = require('../lib/brand');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -319,6 +320,22 @@ router.get('/', (req, res) => {
     <div class="btn-row">${statusBadge(row)}</div>
   </div>`).join('');
 
+  // The one line a clinic pastes into its own site. It is the whole setup for the
+  // website channel, so it lives here next to the other channels instead of in a
+  // document nobody opens.
+  const slug = (scope.business && scope.business.slug) || '';
+  const snippet = slug
+    ? `<script src="${BRAND.base}/widget.js" data-clinic="${slug}" defer></script>`
+    : '';
+  const webCard = card({
+    title: 'شات الموقع',
+    desc: 'سطر واحد في موقع العيادة، والمحادثة تفتح بنفس البوت',
+    body: slug
+      ? `<textarea class="in" dir="ltr" rows="3" readonly onclick="this.select()">${e(snippet)}</textarea>
+         <p class="muted tiny" style="margin:8px 0 0">الصفحة نفسها: <span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> — اللينك يشتغل لما يكون فيه عنوان عام مضبوط.</p>`
+      : '<p class="muted tiny" style="margin:0">ما فيه عنوان للعيادة بعد.</p>',
+  });
+
   const eventList = events.map((row) => `<tr>
     <td class="mono">${e(whenAr(row.created_at))}</td>
     <td>${e(row.kind)}</td>
@@ -349,6 +366,7 @@ router.get('/', (req, res) => {
         desc: 'نفس السجل، ونفس البوت — الربط يجي في مرحلة جاية',
         body: otherCards,
       })}
+      ${webCard}
       ${panel({
         key: 'events',
         title: 'آخر أحداث القناة',

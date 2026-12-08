@@ -275,6 +275,11 @@ app.use('/waitlist', require('./src/routes/waitlist'));
 app.use('/notifications', require('./src/routes/notifications'));
 app.use('/webhook/whatsapp', require('./src/routes/webhook'));
 app.use('/portal', require('./src/routes/portal'));
+// The clinic's own website: a public chat page and the one-line embed script.
+const widget = require('./src/routes/widget');
+app.use('/w', widget.router);
+app.get('/widget.js', (req, res) => res.type('application/javascript')
+  .set('Cache-Control', 'public, max-age=300').send(widget.embedScript()));
 // The patient's own appointment page: no login, one signed link per booking.
 app.use('/a', require('./src/routes/manage'));
 app.use('/demo', require('./src/routes/demo'));

@@ -12,7 +12,6 @@ const express = require('express');
 const { getDb } = require('../store');
 const ai = require('../lib/ai');
 const bot = require('../lib/bot');
-const secrets = require('../lib/secrets');
 const security = require('../lib/security');
 const plans = require('../lib/plans');
 
@@ -31,31 +30,20 @@ function clinic(db, slug) {
 
 const sayLimit = security.limiter({ windowMs: 10 * 60 * 1000, max: 60 });
 
-function cookieName(biz) {
-  return 'wchat_' + biz.id;
-}
-
-// The visitor's session for this clinic, created on first use. The id is
-// encrypted before it is handed to the browser, so the cookie cannot be edited
-// into another visitor's conversation.
+// The visitor's thread for this clinic, kept in the session the app already
+// signs: no new cookie, and nothing the browser can edit into another visitor's
+// conversation.
 function visitorSession(db, req, res, biz) {
-  const name = cookieName(biz);
-  const raw = (req.cookies && req.cookies[name]) || '';
-  if (raw) {
-    try {
-      const id = secrets.decrypt(raw);
-      const row = db.prepare('SELECT id FROM chat_sessions WHERE id = ? AND business_id = ?').get(id, biz.id);
-      if (row) return row.id;
-    } catch (err) {
-      // A cookie we cannot read is a cookie we replace.
-    }
+  const bag = (req.session && req.session.widgetSessions) || {};
+  const known = bag[biz.id];
+  if (known) {
+    const row = db.prepare('SELECT id FROM chat_sessions WHERE id = ? AND business_id = ?').get(known, biz.id);
+    if (row) return row.id;
   }
-  const id = bot.createSession(db, biz.id);
-  db.prepare("UPDATE chat_sessions SET channel = 'web' WHERE id = ?").run(id);
-  res.cookie(name, secrets.encrypt(id), {
-    httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 3600 * 1000, path: '/',
-  });
-  return id;
+  const made = bot.createSession(db, biz.id);
+  db.prepare("UPDATE chat_sessions SET channel = 'web' WHERE id = ?").run(made);
+  if (req.session) req.session.widgetSessions = Object.assign({}, bag, { [biz.id]: made });
+  return made;
 }
 
 function page(db, biz) {
@@ -161,4 +149,59 @@ router.post('/:slug/say', sayLimit, express.json({ limit: '8kb' }), async (req, 
   }
 });
 
-module.exports = { router, page };
+
+// The one line a clinic pastes into its own site:
+//   <script src="https://<platform>/widget.js" data-clinic="<slug>" defer></script>
+// It draws a button in the corner and opens the clinic's chat page inside a
+// panel. Nothing about the page changes until the patient taps the button.
+function embedScript() {
+  return `(function () {
+  var tag = document.currentScript || (function () {
+    var all = document.getElementsByTagName('script');
+    return all[all.length - 1];
+  })();
+  var slug = tag && tag.getAttribute('data-clinic');
+  if (!slug) return;
+  var base = String(tag.src || '').replace(/\/widget\.js.*$/, '');
+  var panel = null;
+  var frame = null;
+
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', 'افتح المحادثة');
+  btn.textContent = '💬';
+  btn.style.cssText = 'position:fixed;inset-inline-start:18px;bottom:18px;z-index:2147483000;' +
+    'width:56px;height:56px;border-radius:50%;border:0;background:#0f3d3e;color:#fff;' +
+    'font-size:24px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.22);line-height:1';
+
+  function close() {
+    if (panel) panel.style.display = 'none';
+  }
+  function open() {
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.style.cssText = 'position:fixed;inset-inline-start:18px;bottom:84px;z-index:2147483000;' +
+        'width:min(360px,calc(100vw - 36px));height:min(560px,calc(100vh - 120px));' +
+        'background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.26)';
+      frame = document.createElement('iframe');
+      frame.src = base + '/w/' + encodeURIComponent(slug);
+      frame.title = 'محادثة';
+      frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
+      panel.appendChild(frame);
+      document.body.appendChild(panel);
+    }
+    panel.style.display = 'block';
+  }
+  btn.addEventListener('click', function () {
+    if (panel && panel.style.display !== 'none') close(); else open();
+  });
+  function mount() { document.body.appendChild(btn); }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+})();`;
+}
+
+router.get('/widget.js', (req, res) => {
+  res.type('application/javascript').set('Cache-Control', 'public, max-age=300').send(embedScript());
+});
+
+module.exports = { router, page, embedScript };
