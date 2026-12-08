@@ -634,13 +634,27 @@ function checkbox(name, checked, label) {
   return `<label class="check"><input type="checkbox" name="${e(name)}" value="1"${checked ? ' checked' : ''}><span>${e(label)}</span></label>`;
 }
 
+// Every cell carries its column's header, so a row built as a table can stack
+// into a card on a narrow screen without the screen passing anything extra. The
+// label is only read by the narrow rules; nothing on the page changes because
+// of it. A cell that is already labelled keeps its own.
+function stampCells(rowHtml, headers) {
+  let index = 0;
+  return String(rowHtml).replace(/<td(\s[^>]*)?>/g, (match, attrs) => {
+    const label = headers[index++];
+    if (label === undefined || String(label).trim() === '') return match;
+    if (attrs && /\bdata-label=/.test(attrs)) return match;
+    return '<td' + (attrs || '') + ' data-label="' + e(String(label)) + '">';
+  });
+}
+
 function table(headers, rows, emptyText) {
   const list = Array.isArray(rows) ? rows : (rows ? [rows] : []);
   const clean = list.filter((row) => row && String(row).trim());
   if (!clean.length) return `<div class="empty">${e(emptyText || 'لا يوجد شيء بعد.')}</div>`;
   return `<div class="table-wrap"><table class="table">
     <thead><tr>${headers.map((h) => `<th>${e(h)}</th>`).join('')}</tr></thead>
-    <tbody data-stagger>${clean.join('')}</tbody>
+    <tbody data-stagger>${clean.map((row) => stampCells(row, headers)).join('')}</tbody>
   </table></div>`;
 }
 
