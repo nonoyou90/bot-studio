@@ -9,7 +9,14 @@ const whatsapp = require('../lib/whatsapp');
 const channels = require('../lib/channels');
 const waDiag = require('../lib/wa-diag');
 
+const security = require('../lib/security');
+
 const router = express.Router();
+
+// The webhook is public by design, so it is also the one endpoint an attacker
+// can hammer for free. Meta bursts a retry storm after an outage, so the ceiling
+// is generous: past it, the request is refused before any work is done.
+const hookLimit = security.limiter({ windowMs: 60 * 1000, max: 300 });
 
 // GET: Meta asks us to prove we own the verify token.
 router.get('/', (req, res) => {
@@ -27,7 +34,7 @@ router.get('/', (req, res) => {
   res.type('text/plain').send(result.challenge);
 });
 
-router.post('/', async (req, res) => {
+router.post('/', hookLimit, async (req, res) => {
   const db = getDb();
   const payload = req.body || {};
   // Either shape is accepted on this one endpoint: Meta's own payload, or a
