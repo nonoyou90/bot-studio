@@ -59,6 +59,31 @@ the start, light and dark, installable as a PWA.
 
 Every screen, one line each, in [`docs/SCREENS.md`](docs/SCREENS.md).
 
+## Where the project is
+
+**Working today.** The bot answers, quotes from the clinic's own catalogue and books real slots, over
+WhatsApp payloads and in the web widget. The clinic dashboard runs the day: bookings, the inbox and
+the handoff, patients, the waitlist, hours, the bot editor. The console runs every clinic: plans,
+invoices, serials, tickets, backups. Tenant isolation and the permission table are enforced on every
+route, not only in the navigation.
+
+**Not built yet.** No clinic is on a live WhatsApp number, so sending is simulated and messages stay
+in the app's own store. Meta message templates are not approved, so a notice outside the 24-hour
+window fails and the booking stays held until staff act. Invoices are marked paid by hand, with a
+reference. There is no production host yet. No voice calls, and no Instagram or Messenger. The brand
+name and the logo are placeholders.
+
+**Next, in this order.**
+
+1. The public demo on a free host, with the four links and the demo logins published.
+2. A clinic's own WhatsApp number connected, and the message templates approved.
+3. Online payments, and a managed database behind the app.
+4. Screenshots re-shot against the deployed build, once the visual shell is signed off.
+5. Voice calls.
+
+This block belongs to the pull request that changes it: if a line here stops being true, the same
+commit fixes it. If it outgrows a screen it moves to `docs/STATUS.md` and the README keeps a summary.
+
 ## Architecture
 
 ![Architecture](docs/diagrams/architecture.svg)
@@ -210,34 +235,6 @@ cover the booking rules, the rule engine, the model layer against a stub provide
 the permission table, webhook signatures, plans and limits, mail and calendar, every screen (it
 renders, and it refuses the wrong role), and the acceptance cases for the booking lifecycle. CI runs
 `npm ci` and `npm test` on every push and pull request.
-
-## Status
-
-**Working:** the four surfaces, tenant isolation, the bot with tools and a rule-engine fallback,
-bookings with holds, the waitlist, the inbox and the handoff, the bot editor with versions and
-knowledge, channels with a connection wizard, automations and campaigns with opt-out, reports, plans,
-trials and invoices, the notification centre, the audit log, backups, Arabic plurals, RTL, dark mode,
-PWA install.
-
-**Not built yet, said plainly:**
-
-- **A live WhatsApp number.** The webhook, the signature checks, the send path and the templates are
-  built and tested against Meta's payloads, but no clinic has a number connected, so messages land in
-  the app's own store instead of on a phone.
-- **Approved Meta templates**, so a notice outside the 24-hour window fails and the booking stays
-  held until staff act.
-- **Online payments.** An invoice is marked paid by hand, with a reference.
-- **A production host.** That is the demo deployment in [`docs/DEMO.md`](docs/DEMO.md).
-- **Voice calls**, and Instagram or Messenger.
-- **The brand name and the logo** are placeholders.
-
-## Roadmap
-
-- [ ] connect a live WhatsApp number and get the message templates approved
-- [ ] put the public demo online on a free host
-- [ ] online payments, and a managed database behind the app
-- [ ] re-shoot the screenshots after the design pass
-- [ ] voice calls
 
 ## Docs
 
