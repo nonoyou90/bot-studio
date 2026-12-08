@@ -4,12 +4,13 @@ One set of links the product owner can hand to anyone — a stranger, an investo
 where the whole platform is visible and works: the public site, the platform console, the clinic
 dashboard, and the bot.
 
-**Decision (8 December 2026): Render's free plan, an `onrender.com` address, no domain, and the demo
+**Decision (8 December 2026): a free host, a `*.up.railway.app` address, no domain, and the demo
 credentials published.** It costs nothing, needs no card, and the service re-seeds itself on every
 boot, so anything a visitor changes is wiped.
 
-**Status: not deployed yet.** Everything is ready in the repo (demo seed, per-role logins, the
-blueprint). The only missing piece is the owner's Render account and its API key.
+**Status: live since 8 December 2026 at <https://web-production-783c0ba2.up.railway.app/>.** Render was the first choice and refused: its
+API answers `402 Payment information is required` when a free service is created, so the deploy went
+to Railway's free plan, which asks for no card at signup or at deploy.
 
 ---
 
@@ -17,16 +18,24 @@ blueprint). The only missing piece is the owner's Render account and its API key
 
 One deployment serves all four, as paths on the same host:
 
-| Link | Path | Login |
+| Link | Address | Login |
 | --- | --- | --- |
-| Public site | `/` | none |
-| Platform console | `/admin/login` | `DemoConsole2026` |
-| Clinic dashboard | `/inbox/login` → `/dashboard` | serial `BS-100001` + `DemoOwner2026` |
-| Bot | `/demo` (open demo chat), `/chat` (the clinic's own preview) | none / clinic login |
+| Public site | <https://web-production-783c0ba2.up.railway.app/> | none |
+| Platform console | <https://web-production-783c0ba2.up.railway.app/admin/login> | `DemoConsole2026` |
+| Clinic dashboard | <https://web-production-783c0ba2.up.railway.app/inbox/login> → `/dashboard` | serial `BS-100001` + `DemoOwner2026` (or `DemoReception2026`, `DemoStaff2026`) |
+| Bot | <https://web-production-783c0ba2.up.railway.app/demo> (open demo chat), `/chat` (the clinic's own preview) | none / clinic login |
 
 Those passwords are **demo-only and deliberately public**. They are not any of the owner's own
 credentials, and they only exist on the seeded demo clinic. The client portal takes the serial plus
 the clinic's phone number, `0112345678`.
+
+**It sleeps.** On the free plan the service sleeps after 5 to 10 minutes without traffic and wakes on
+the next request, so the first click after a quiet spell waits a few seconds. Railway's free plan has
+no cron jobs, so the platform cannot keep it warm itself. Two cheap options before sending the link:
+open it once yourself a minute before, or point a free uptime monitor at it for the evening and delete
+the monitor afterwards (UptimeRobot's free plan is 5-minute checks, 10 monitors, no card). Do not
+leave a monitor running for a month: kept awake around the clock, 500 MB of RAM is the whole $5
+monthly credit, and when that is spent the service stops until the next cycle.
 
 The patient-facing bot is a chat inside the page. There is no separate WhatsApp number in the demo,
 because a number needs a Meta app, a verified business and approved templates (see the README).
@@ -62,7 +71,7 @@ DEMO_OWNER_PASSWORD, DEMO_RECEPTION_PASSWORD, DEMO_STAFF_PASSWORD, ADMIN_PASSWOR
 Checked against the vendors' pages on 8 December 2026. Render is the chosen one; the others are
 here so the choice can be re-examined later.
 
-### 1. Render, free web service — chosen
+### 1. Render, free web service — tried first, refused a card
 
 - Free plan, **no card required**; 750 free instance hours per workspace per month.
 - **Spins down after 15 minutes** without traffic and takes **about a minute** to wake. Render shows
@@ -76,7 +85,7 @@ here so the choice can be re-examined later.
 Cost: **$0**. The catch: the first click after a quiet period waits about a minute, and a visitor's
 changes disappear when the service sleeps.
 
-### 2. Railway, free plan — the fallback if Render insists on a card
+### 2. Railway, free plan — chosen
 
 - Free plan, **no card required**: $5 of usage a month, one project, one replica per service,
   **1 vCPU and 0.5 GB RAM**, 1 GB of ephemeral disk and 0.5 GB of volume.
