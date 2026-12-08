@@ -575,17 +575,20 @@ router.post('/whatsapp/reset', (req, res) => {
 
 const connect = require('../lib/connect');
 
-function stepState(state) {
-  if (state === 'ok') return badge('تم', 'ok');
-  if (state === 'fail') return badge('وقف', 'danger');
-  if (state === 'skip') return badge('ما اتعملش', 'muted');
-  return badge('الخطوة الجاية', 'gold');
+// One step is «الخطوة الجاية»: the first one still open. Everything else says
+// what it really is — done, stopped, or not tried yet — because four chips
+// claiming to be the current step tell a person nothing.
+function stepState(step, current) {
+  if (step.state === 'ok') return badge('تم', 'ok');
+  if (step.state === 'fail') return badge('وقف', 'danger');
+  if (step.state === 'skip') return badge('ما اتعملتش', 'muted');
+  return step.key === current ? badge('الخطوة الجاية', 'gold') : badge('ما اتعملتش', 'muted');
 }
 
 function stepBlock(step, index, current) {
   const mark = step.state === 'todo' && current === step.key ? ' is-now' : '';
   return `<div class="diag-block${mark}">
-    <div class="diag-head"><strong>${e(String(index + 1))}) ${e(step.title)}</strong>${stepState(step.state)}</div>
+    <div class="diag-head"><strong>${e(String(index + 1))}) ${e(step.title)}</strong>${stepState(step, current)}</div>
     <div class="muted tiny">${e(step.detail || '')}</div>
   </div>`;
 }

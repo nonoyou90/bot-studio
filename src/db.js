@@ -800,6 +800,14 @@ CREATE INDEX IF NOT EXISTS ix_site_leads ON site_leads(status, created_at);
 -- Which mind answers the patient: the platform's model, the clinic's own key,
 -- or the rules alone. One row per clinic, and the key is stored encrypted
 -- (src/lib/secrets.js) so a copy of the database is not a copy of the keys.
+-- The platform's own identity on an invoice: who is selling, the VAT number a
+-- clinic's accountant will check, and the rate. One row per key so a new field
+-- never needs a migration.
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS bot_models (
   business_id INTEGER PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
   mode TEXT NOT NULL DEFAULT 'platform',
