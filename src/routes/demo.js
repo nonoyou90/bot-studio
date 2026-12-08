@@ -154,6 +154,7 @@ function page(db, req, message) {
 </head>
 <body class="chat-body" style="display:block">
 <div class="demo-wrap">
+  ${require('../lib/demoStrip').strip('ar')}
 
   <header class="demo-head">
     <div>

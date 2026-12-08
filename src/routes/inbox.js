@@ -24,6 +24,7 @@ const router = express.Router();
 
 function loginPage(req) {
   return authShell({
+    demo: true,
     title: 'دخول فريق العيادة',
     subtitle: 'المحادثات والمرضى — كل عيادة تشوف بياناتها بس',
     body: `${flash(req)}

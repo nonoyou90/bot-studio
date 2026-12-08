@@ -721,3 +721,21 @@ html[data-rail="collapsed"] .rail-nav { gap: 14px; }
 .palette-ico svg { width: 18px; height: 18px; }
 .palette-hint { margin-inline-start: auto; font-size: var(--fs-xs); color: var(--muted-2); }
 .palette-empty { margin: 0; padding: 12px 10px; color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---------------- demo strip ----------------
+   Rendered only when DEMO_MODE is set, on /demo and above the two login doors.
+   It has to read as a notice about the whole page, not as part of the form. */
+.demo-strip {
+  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 var(--s5); padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft); color: var(--warn);
+  border: var(--hair) solid transparent;
+  font-size: var(--fs-sm); line-height: 1.85;
+}
+.demo-strip-tag {
+  flex: none; font-weight: 700; font-size: 11px; letter-spacing: .02em;
+  padding: 1px 8px; border-radius: var(--r-pill);
+  background: var(--warn); color: #fff;
+}
+.auth-main > .demo-strip { margin: 0 0 var(--s6); }

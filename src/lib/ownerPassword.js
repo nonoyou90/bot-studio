@@ -36,6 +36,15 @@ function verify(db, password) {
   return security.safeEqual(String(password || ''), process.env.ADMIN_PASSWORD || 'admin123');
 }
 
+// True while nobody has chosen a console password: no hash stored and the
+// environment still holds the built-in default. The login page prints the
+// default only in that state, and stops the moment it stops being true.
+function isDefault(db) {
+  if (stored(db)) return false;
+  const env = String(process.env.ADMIN_PASSWORD || '').trim();
+  return !env || env === 'admin123';
+}
+
 function set(db, password) {
   const value = hash(password);
   db.prepare('INSERT INTO app_keys (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value')
@@ -47,4 +56,4 @@ function isCustom(db) {
   return Boolean(stored(db));
 }
 
-module.exports = { verify, set, isCustom, hash, matches };
+module.exports = { isDefault, verify, set, isCustom, hash, matches };

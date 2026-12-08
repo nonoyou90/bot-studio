@@ -356,7 +356,7 @@ function langSwitch(lang) {
     </form>`;
 }
 
-function authShell({ title, subtitle, body, aside, lang }) {
+function authShell({ title, subtitle, body, aside, lang, demo }) {
   const language = i18n.LANGS.indexOf(lang) !== -1 ? lang : 'ar';
   const a = aside || {};
   const health = a.health || null;
@@ -385,6 +385,9 @@ function authShell({ title, subtitle, body, aside, lang }) {
       ${quote}
     </div>
   </aside>` : '';
+  // Only the two login doors carry the demo strip: a demo notice on a signup or
+  // reset page would be noise, and on a live install the function returns ''.
+  const demoStrip = demo ? require('../lib/demoStrip').strip(language) : '';
   return `<!doctype html>
 <html lang="${language}" dir="${i18n.dirOf(language)}" data-theme="light">
 <head>
@@ -402,6 +405,7 @@ ${THEME_SCRIPT}
 </head>
 <body class="auth-body${panel ? '' : ' auth-plain'}">
   <main class="auth-main">
+    ${demoStrip}
     <a class="brand auth-brand" href="/">
       <span class="brand-mark">BS</span>
       <span class="brand-text"><strong>Bot Studio</strong><small>${language === 'en' ? 'The WhatsApp bot platform' : 'منصة بوت الواتساب'}</small></span>

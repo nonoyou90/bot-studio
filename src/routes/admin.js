@@ -130,7 +130,18 @@ router.get('/login', (req, res) => {
   );
   const channels = one("SELECT COUNT(*) c FROM channels WHERE kind = 'whatsapp' AND status = 'connected'");
 
+  const ownerPassword = require('../lib/ownerPassword');
+  const demoStrip = require('../lib/demoStrip');
+  // On the demo the password is published on purpose, so the line names that
+  // one. On a live install the line appears only while the password is still
+  // admin123, and disappears the moment the owner sets their own.
+  const hint = demoStrip.isDemo()
+    ? `<div class="hint-box">${demoStrip.consoleLine('ar')}</div>`
+    : (ownerPassword.isDefault(getDb())
+      ? '<div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — غيّرها من الإعدادات أو من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>'
+      : '');
   res.send(authShell({
+    demo: true,
     title: 'دخول المالك',
     subtitle: 'لوحة تحكم Bot Studio',
     aside: {
@@ -151,7 +162,7 @@ router.get('/login', (req, res) => {
       ${field('كلمة المرور', input('password', '', { type: 'password', required: true }))}
       <button class="btn" type="submit">دخول</button>
       <p style="text-align:center;margin-top:10px"><a href="/reset" style="color:var(--accent);font-weight:600;font-size:12.5px">نسيت كلمة المرور؟</a></p>
-      <div class="hint-box">كلمة المرور الافتراضية <span class="mono">admin123</span> — غيّرها من الإعدادات أو من ملف <span class="mono">.env</span> قبل الاستخدام الحقيقي.</div>
+      ${hint}
     </form>`,
   }));
 });
