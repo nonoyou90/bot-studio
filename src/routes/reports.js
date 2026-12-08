@@ -306,7 +306,7 @@ function sendDecisions(req, res, db, scope, range) {
     : '';
 
   res.send(shell({
-    title: T('القرارات'),
+    title: T('التقارير'),
     subtitle: biz ? biz.name + ' · ' + model.period : '',
     active: 'reports',
     lang,
