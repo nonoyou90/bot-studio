@@ -4,6 +4,7 @@
 // patient-per-day are enforced in the sender, and quiet hours are respected.
 
 const express = require('express');
+const i18n = require('../lib/i18n');
 const { getDb } = require('../store');
 const { e, shell, card, stat, badge, field, input, textarea, table, flash, stamp, whenAr, band, cols, panel, topTable } = require('../views/layout');
 const staff = require('../lib/staff');
@@ -120,7 +121,7 @@ router.get('/', (req, res) => {
     try { seg = JSON.parse(row.segment || '{}'); } catch (err) { seg = {}; }
     const count = campaigns.segment(db, scope.businessId, seg).count;
     return `<a class="mini-row" href="${e(pages.link('/campaigns/' + row.id, scope))}">
-      <span class="mini-main"><strong>${e(row.name)}</strong><span class="muted">${e(segmentText(seg))} · ${e(String(count))} مريض</span></span>
+      <span class="mini-main"><strong>${e(row.name)}</strong><span class="muted">${e(segmentText(seg))} · ${e(String(count))} ${e(i18n.arNoun(count, 'patient'))}</span></span>
       ${label}
     </a>`;
   }).join('');

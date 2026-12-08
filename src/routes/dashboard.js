@@ -64,7 +64,7 @@ function trialLine(db, scope, lang) {
   const allowance = state.messageAllowance == null
     ? 'والحد ما تحدد بعد'
     : 'من ' + String(state.messageAllowance);
-  return `<div class="flash flash-ok">تجربة — باقي ${e(String(state.trialDaysLeft))} يوم، والرسائل هذا الشهر ${e(String(used))} ${e(allowance)}.</div>`;
+  return `<div class="flash flash-ok">تجربة — باقي ${e(String(state.trialDaysLeft))} ${e(i18n.arNoun(state.trialDaysLeft, 'day'))}، والرسائل هذا الشهر ${e(String(used))} ${e(allowance)}.</div>`;
 }
 
 router.get('/', (req, res) => {

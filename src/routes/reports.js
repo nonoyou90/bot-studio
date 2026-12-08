@@ -141,7 +141,7 @@ function presetLink(scope, range, days) {
   return pages.link('/reports', scope, { from, to });
 }
 
-function numbersBoard(numbers, biz, scope, range, T = (x) => x) {
+function numbersBoard(numbers, biz, scope, range, T = (x) => x, lang) {
   const currency = (biz && biz.currency) || 'SAR';
   const money = (value) => Number(value || 0).toLocaleString('en-US') + ' ' + currency;
   const notes = numbers.notes;
@@ -174,7 +174,7 @@ function numbersBoard(numbers, biz, scope, range, T = (x) => x) {
       <td class="mono" dir="ltr">${e(String(row.bookings))}</td>
       <td class="mono" dir="ltr">${e(String(row.noShows))}</td>
       <td class="mono" dir="ltr">${e(row.noShowRate + '%')}</td>
-      <td class="mono" dir="ltr">${e(row.avgLeadDays == null ? '—' : T('{n} يوم').replace('{n}', String(row.avgLeadDays)))}</td>
+      <td class="mono" dir="ltr">${e(row.avgLeadDays == null ? '—' : i18n.counted(lang, row.avgLeadDays, 'day', ['day', 'days']))}</td>
     </tr>`).join('');
 
   return `<section class="card numbers-board" style="margin-bottom:var(--s4)">
@@ -445,7 +445,7 @@ function lapsedPage(db, scope, query, T = (x) => x, lang) {
   const rows = result.rows.map((row) => `<tr>
       <td>${e(row.name)}</td>
       <td class="mono" dir="ltr">${e(row.lastVisit)}</td>
-      <td class="mono">${e(row.daysAway == null ? '—' : T('{n} يوم').replace('{n}', String(row.daysAway)))}</td>
+      <td class="mono">${e(row.daysAway == null ? '—' : i18n.counted(lang, row.daysAway, 'day', ['day', 'days']))}</td>
       <td class="mono">${e(String(row.visits))}</td>
       <td>${e(row.doctor || '—')}</td>
       <td>${e(row.service || '—')}</td>
@@ -565,11 +565,11 @@ router.get('/', (req, res) => {
           </tr>`), 'ما فيه عيادات.'),
       })}
       <section class="card" style="margin-top:var(--s5)">
-        <div class="card-h"><h3>العيادات الأكثر حجزاً في الفترة</h3><span class="sub">${e(String(totals.bookings))} حجزاً في ${e(String(rows.length))} عيادة</span></div>
+        <div class="card-h"><h3>العيادات الأكثر حجزاً في الفترة</h3><span class="sub">${e(String(totals.bookings))} ${e(i18n.arNoun(totals.bookings, 'booking'))} في ${e(String(rows.length))} ${e(i18n.arNoun(rows.length, 'clinic'))}</span></div>
         <div class="card-b">${busiest.length ? `<div class="panel-list">${busiest.map((row) => `<div class="panel-row">
           <b>${e(row.business.name)}</b>
           <div class="hbar wide"><span class="bar"><i style="width:${Math.round((Number(row.bookings || 0) / busiestMax) * 100)}%"></i></span><span>${e(String(row.bookings || 0))}</span></div>
-          <span class="v">${e(String(row.conversations || 0))} محادثة</span>
+          <span class="v">${e(String(row.conversations || 0))} ${e(i18n.arNoun(row.conversations || 0, 'conversation'))}</span>
         </div>`).join('')}</div>` : '<div class="empty"><b>لا حجوزات في هذه الفترة</b><p>وسّع الفترة من الأعلى، أو ابدأ من صفحة المنشآت.</p></div>'}</div>
       </section>`,
     }));
@@ -584,7 +584,7 @@ router.get('/', (req, res) => {
   const board = reporting.board(db, scope.businessId, range.from, range.to, biz.timezone);
 
   const thinNote = report.thin
-    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', String(report.conversations)).replace('{b}', String(board.kpi.bookings)))}</div>`
+    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c}، {b}). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', i18n.counted(lang, report.conversations, 'conversation', ['conversation', 'conversations'])).replace('{b}', i18n.counted(lang, board.kpi.bookings, 'booking', ['booking', 'bookings'])))}</div>`
     : '';
 
   const shown = metrics.display(report, null, lang);
@@ -644,10 +644,10 @@ router.get('/', (req, res) => {
     body: `<div class="grid-3">
       ${kpiCard('conversations', T('المحادثات'), { hint: report.from + ' → ' + report.to })}
       ${kpiCard('first_reply', T('متوسط أول رد'), { hint: T('{n} دقائق · على {m} محادثة').replace('{n}', String(shown.first_reply)).replace('{m}', String(k.conversations)) })}
-      ${kpiCard('needed_human', T('احتاجت موظف'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.needed_human)).replace('{m}', String(k.conversations)).replace('{p}', pctOf(k.needed_human, k.conversations)) })}
-      ${kpiCard('bot_closed', T('قفلها البوت'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.bot_closed)).replace('{m}', String(k.conversations)).replace('{p}', pctOf(k.bot_closed, k.conversations)) })}
-      ${kpiCard('confirmed', T('حجوزات مؤكدة'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.confirmed)).replace('{m}', String(k.booked)).replace('{p}', pctOf(k.confirmed, k.booked)) })}
-      ${kpiCard('canceled_total', T('ملغاة أو غياب'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.canceled_total)).replace('{m}', String(k.booked)).replace('{p}', pctOf(k.canceled_total, k.booked)) })}
+      ${kpiCard('needed_human', T('احتاجت موظف'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.needed_human)).replace('{m}', String(k.conversations)).replace('{u}', lang === 'en' ? (k.conversations === 1 ? 'conversation' : 'conversations') : i18n.arNoun(k.conversations, 'conversation')).replace('{p}', pctOf(k.needed_human, k.conversations)) })}
+      ${kpiCard('bot_closed', T('قفلها البوت'), { hint: T('{a} من {m} محادثة · {p}').replace('{a}', String(k.bot_closed)).replace('{m}', String(k.conversations)).replace('{u}', lang === 'en' ? (k.conversations === 1 ? 'conversation' : 'conversations') : i18n.arNoun(k.conversations, 'conversation')).replace('{p}', pctOf(k.bot_closed, k.conversations)) })}
+      ${kpiCard('confirmed', T('حجوزات مؤكدة'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.confirmed)).replace('{m}', String(k.booked)).replace('{u}', lang === 'en' ? (k.booked === 1 ? 'booking' : 'bookings') : i18n.arNoun(k.booked, 'booking')).replace('{p}', pctOf(k.confirmed, k.booked)) })}
+      ${kpiCard('canceled_total', T('ملغاة أو غياب'), { hint: T('{a} من {m} حجز · {p}').replace('{a}', String(k.canceled_total)).replace('{m}', String(k.booked)).replace('{u}', lang === 'en' ? (k.booked === 1 ? 'booking' : 'bookings') : i18n.arNoun(k.booked, 'booking')).replace('{p}', pctOf(k.canceled_total, k.booked)) })}
     </div>`,
   });
 
@@ -707,7 +707,7 @@ router.get('/', (req, res) => {
       `${servicesCard}
       ${running}`
     )}`
-      : numbersBoard(board, biz, scope, range, T)}`
+      : numbersBoard(board, biz, scope, range, T, lang)}`
 ,
   }));
 });

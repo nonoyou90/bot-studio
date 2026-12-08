@@ -1096,7 +1096,7 @@ router.get('/revenue', (req, res) => {
     </tr>`).join('');
 
   const daily = `<section class="card fill">
-    <div class="card-h"><h3>الإيراد اليومي</h3><span class="sub">آخر ${e(num(Math.min(14, days.length)))} يوماً</span></div>
+    <div class="card-h"><h3>الإيراد اليومي</h3><span class="sub">آخر ${e(num(Math.min(14, days.length)))} ${e(i18n.arNoun(Math.min(14, days.length), 'day'))}</span></div>
     <div class="fill-body"><table class="tbl"><thead><tr><th>اليوم</th><th>حجوزات</th><th>الإيراد</th></tr></thead><tbody>${dailyRows}</tbody></table></div>
     <div class="pager"><span>${busiest && busiest.value ? 'أفضل يوم: ' + e(formatDateAr(busiest.day)) + ' · ' + e(money(busiest.value, biz)) : 'لا إيراد مسجّل بعد'}</span></div>
   </section>`;
@@ -1147,7 +1147,7 @@ router.get('/support', (req, res) => {
 
   const rows = list.length
     ? `<div class="panel-list">${list.map((row) => `<div class="att-row">
-        <div class="att-tx"><b>${e(row.subject)}</b><span>${e(row.code)} · ${e(row.created_at)} · ${e(num(row.messages))} رسالة</span></div>
+        <div class="att-tx"><b>${e(row.subject)}</b><span>${e(row.code)} · ${e(row.created_at)} · ${e(num(row.messages))} ${e(i18n.arNoun(row.messages, 'message'))}</span></div>
         <span class="chip ${row.status === 'closed' ? 'neu' : row.status === 'open' ? 'acc' : 'warn'}">${e(row.status === 'closed' ? 'مغلق' : row.status === 'open' ? 'مفتوح' : 'قيد المتابعة')}</span>
       </div>`).join('')}</div>`
     : `<div class="panel-list">

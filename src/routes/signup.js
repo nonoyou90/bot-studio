@@ -8,6 +8,7 @@
 // defines; nothing here invents a price or a term.
 
 const express = require('express');
+const i18n = require('../lib/i18n');
 const { getDb } = require('../store');
 const { e } = require('../views/layout');
 const { siteShell } = require('../views/site');
@@ -47,7 +48,7 @@ function page(opts) {
     description: 'افتح حساب عيادتك على بوت ستوديو: تجربة ' + TRIAL_DAYS + ' يوم بدون بطاقة، وتدخل برقم دخول العيادة ورقم الواتساب.',
     body: `
 <section class="mk-page-head">
-  <span class="pill">تجربة ${e(arDigits(TRIAL_DAYS))} يوم · بدون بطاقة</span>
+  <span class="pill">تجربة ${e(arDigits(TRIAL_DAYS))} ${e(i18n.arNoun(TRIAL_DAYS, 'day'))} · بدون بطاقة</span>
   <h1>افتح حساب عيادتك</h1>
   <p class="mk-lead">تسجّل من هنا وتدخل على طول: نجهّز لعيادتك صفحة حجز، وبوت واتساب، ودوام أسبوع كامل. تعبّي الخدمات والأسعار بعدين من داخل اللوحة.</p>
 </section>
@@ -89,7 +90,7 @@ function page(opts) {
     </label>
     <div class="mk-form-foot">
       <button class="btn" type="submit">افتح الحساب</button>
-      <span class="mk-note">التجربة ${e(arDigits(TRIAL_DAYS))} يوم، بدون بطاقة وبدون دفع من الموقع. رقم الواتساب يكون رقم العيادة الفعلي، والدخول بعد كده برقم العيادة وكلمة السر.</span>
+      <span class="mk-note">التجربة ${e(arDigits(TRIAL_DAYS))} ${e(i18n.arNoun(TRIAL_DAYS, 'day'))}، بدون بطاقة وبدون دفع من الموقع. رقم الواتساب يكون رقم العيادة الفعلي، والدخول بعد كده برقم العيادة وكلمة السر.</span>
     </div>
   </form>
   <p class="mk-note" style="margin-top:14px">عندك كود تفعيل من فريقنا؟ <a href="/activate">فعّل حسابك بالكود</a>.</p>

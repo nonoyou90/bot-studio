@@ -8,6 +8,7 @@
 // record, and the sidebar says how the clinic can actually be reached.
 
 const express = require('express');
+const i18n = require('../lib/i18n');
 const { getDb } = require('../store');
 const { e, shell, flash } = require('../views/layout');
 const { ownerNav } = require('../lib/ownerNav');
@@ -63,7 +64,7 @@ router.get('/', (req, res) => {
     <div style="min-width:0;flex:1">
       <b>${e(row.subject)}</b>
       <span>${e(row.business_name)} · ${e(row.opened_by || '')}</span>
-      <span style="margin-top:2px">${e(staff.agoLabel(row.updated_at))} · ${e(String(row.messages))} رسائل</span>
+      <span style="margin-top:2px">${e(staff.agoLabel(row.updated_at))} · ${e(String(row.messages))} ${e(i18n.arNoun(row.messages, 'message'))}</span>
     </div>
     <span class="chip ${STATUS[row.status] ? STATUS[row.status].chip : 'neu'}">${e(STATUS[row.status] ? STATUS[row.status].label : row.status)}</span>
   </a>`).join('');

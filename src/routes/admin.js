@@ -1,5 +1,6 @@
 'use strict';
 const express = require('express');
+const i18n = require('../lib/i18n');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
 const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols, whenAr, dateAr } = require('../views/layout');
@@ -399,7 +400,7 @@ router.get('/', (req, res) => {
   </section>`;
 
   const topCard = `<section class="card">
-    <div class="card-h"><h3>المنشآت الأكثر نشاطاً</h3><span class="sub">آخر ${days} يوم</span></div>
+    <div class="card-h"><h3>المنشآت الأكثر نشاطاً</h3><span class="sub">آخر ${days} ${i18n.arNoun(days, 'day')}</span></div>
     <div class="card-b">${bars(topClinics, { note: true })}</div>
   </section>`;
 
@@ -498,7 +499,7 @@ router.get('/plans', (req, res) => {
       <td>${e(c.business.name)}</td>
       <td>${badge(c.label, c.status === 'active' ? 'ok' : c.status === 'trial' ? 'warn' : 'danger')}</td>
       <td class="mono" dir="ltr">${c.trialEndsAt ? e(String(c.trialEndsAt).slice(0, 10)) : '—'}</td>
-      <td class="mono">${e(String(c.trialDaysLeft))} يوم</td>
+      <td class="mono">${e(String(c.trialDaysLeft))} ${e(i18n.arNoun(c.trialDaysLeft, 'day'))}</td>
       <td class="mono" dir="ltr">${e(String(c.used.messages))}${c.messageAllowance == null ? ' / —' : ' / ' + e(String(c.messageAllowance))}</td>
       <td>
         <form method="post" action="/admin/clinics/${e(String(c.business.id))}/subscription" class="inline-form" style="display:flex;gap:6px;margin:0 0 6px">
@@ -1065,7 +1066,7 @@ router.post('/backup/restore', (req, res) => {
     return res.redirect('/admin/backup?err=' + encodeURIComponent('فشلت الاستعادة: ' + out.error));
   }
   const counts = out.counts || {};
-  const note = 'تمت الاستعادة: ' + (counts.businesses || 0) + ' عيادة و' + (counts.bookings || 0) + ' حجز، والنسخة الاحتياطية للحالة السابقة محفوظة.';
+  const note = 'تمت الاستعادة: ' + (counts.businesses || 0) + ' ' + i18n.arNoun(counts.businesses || 0, 'clinic') + ' و' + (counts.bookings || 0) + ' ' + i18n.arNoun(counts.bookings || 0, 'booking') + '، والنسخة الاحتياطية للحالة السابقة محفوظة.';
   res.redirect('/admin/backup?ok=' + encodeURIComponent(note));
 });
 

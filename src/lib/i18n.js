@@ -663,14 +663,14 @@ const EN = {
   'مرتبة بعدد الحجوزات. الإيراد = سعر الخدمة × الحجوزات اللي تمت (مؤكدة أو مكتملة)، بدون الملغاة واللي ما حضروش.': 'Ordered by number of bookings. Revenue is the service price times the appointments that happened (confirmed or completed), leaving out canceled and no-show.',
   'لكل طبيب: عدد حجوزاته، نسبة عدم الحضور، ومتوسط المدة بين وقت الحجز ووقت الموعد بالأيام.': 'For each doctor: bookings, no-show rate, and the average days between booking and appointment.',
   '{n} دقائق · على {m} محادثة': '{n} min · across {m} conversations',
-  '{a} من {m} محادثة · {p}': '{a} of {m} conversations · {p}',
-  '{a} من {m} حجز · {p}': '{a} of {m} bookings · {p}',
+  '{a} من {m} محادثة · {p}': '{a} of {m} {u} · {p}',
+  '{a} من {m} حجز · {p}': '{a} of {m} {u} · {p}',
   'محادثات {n} · أول رد {m} د': '{n} conversations · first reply {m} min',
   'أعلى ساعة: {t}': 'Peak hour: {t}',
   'أعلى ٥ من {n}': 'Top 5 of {n}',
   '{n} محادثة': '{n} conversations',
   '{n} يوم': '{n} days',
-  'البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.': 'There is little data in this period ({c} conversations, {b} bookings). The numbers below are right but not enough to read a trend, so widen the period.',
+  'البيانات قليلة في هذي الفترة ({c}، {b}). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.': 'There is little data in this period ({c}, {b}). The numbers below are right but not enough to read a trend, so widen the period.',
   'ما زاروا من تاريخ': 'No visit since',
   'كل الخدمات': 'All services',
   '٦ أشهر': '6 months',
@@ -1187,6 +1187,8 @@ const AR_FORMS = {
   message: ['رسالة', 'رسالتين', 'رسائل', 'رسالة'],
   patient: ['مريض', 'مريضين', 'مرضى', 'مريض'],
   entry: ['معلومة', 'معلومتين', 'معلومات', 'معلومة'],
+  clinic: ['عيادة', 'عيادتين', 'عيادات', 'عيادة'],
+  booking: ['حجز', 'حجزين', 'حجوزات', 'حجز'],
 };
 
 function arNoun(count, key) {

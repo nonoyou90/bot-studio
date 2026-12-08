@@ -4,6 +4,7 @@
 // created with its services, prices, hours and doctors.
 
 const express = require('express');
+const i18n = require('../lib/i18n');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
 const { e, shell, card, badge, field, input, select, timeAr, table, flash, navLink, ICON } = require('../views/layout');
@@ -213,7 +214,7 @@ function reviewPage(draft, site) {
     `${draft.services.length} خدمة`,
     priceCount ? `${priceCount} منها بسعر من الموقع` : 'بدون أسعار في الموقع',
     `${draft.doctors.length} دكتور`,
-    draft.hours.length ? `${draft.hours.length} يوم دوام` : 'الدوام غير مذكور',
+    draft.hours.length ? `${draft.hours.length} ${i18n.arNoun(draft.hours.length, 'day')} دوام` : 'الدوام غير مذكور',
   ].join(' · ');
 
   const warnings = draft.warnings.length
