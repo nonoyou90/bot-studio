@@ -128,6 +128,11 @@ test('أول يوم لعيادة جديدة: من إنشائها على لوحة
     `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status)
      VALUES (?, ?, ?, 'هند', '966501110002', datetime('now', '-2 day'), datetime('now', '-2 day'), 'no_show')`
   ).run(clinicId, doctors[0].id, services[0].id);
+  const turned = await form(port, '/automations/no_show', { enabled: '1', delay_minutes: '60' }, owner);
+  assert.ok([302, 200].includes(turned.status), 'the desk turns the no-show offer on');
+  await automations.run(db, { businessId: clinicId });
+  const offer = db.prepare("SELECT body FROM automation_log WHERE business_id = ? AND kind = 'no_show'").all(clinicId);
+  assert.ok(offer.length >= 1, 'the no-show offer went out to ' + 'هند');
 
   // 9. The numbers on the board agree with what just happened.
   const reports = await request(port, '/reports', { headers: { Cookie: owner } });
