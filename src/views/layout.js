@@ -230,7 +230,7 @@ ${THEME_SCRIPT}
       <div class="page-head-main">
         <span class="head-icon">${ICON[key === 'agents' ? 'bot' : (railItems.find((r) => r.key === key) || {}).icon] || ICON.grid}</span>
         <div class="page-head-text">
-          <div class="eyebrow">${e(eyebrow || todayEyebrow())}</div>
+          <div class="eyebrow">${e(eyebrow || (language === 'en' ? i18n.dateEn(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date()), true) : todayEyebrow()))}</div>
           <h1>${e(title)}</h1>
           ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>

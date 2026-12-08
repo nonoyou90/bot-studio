@@ -262,7 +262,7 @@ router.get('/', (req, res) => {
     { label: L(scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع'), value: base.length, count: base.length },
     { label: L('مؤكدة'), value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
     { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: L('تحتاج رداً'), tone: 'bad' } : null },
-    { label: L('الإيراد المتوقع'), value: value, count: value, unit: 'ر.س' },
+    { label: L('الإيراد المتوقع'), value: value, count: value, unit: i18n.moneyUnit(lang) },
   ]);
 
   // Where a row action returns to: the list as it is, filters and all.
@@ -275,7 +275,9 @@ router.get('/', (req, res) => {
       <div><b>${e(b.patient_name)}</b><small><span dir="ltr">${e(b.patient_phone)}</span></small></div></div></td>
     <td>${e(b.service_name)}</td>
     <td>${e(b.doctor_name)}</td>
-    <td>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))}</td>
+    <td>${lang === 'en'
+      ? e(i18n.dateEn(b.start_at.slice(0, 10), true) + ' · ' + i18n.timeEn(b.start_at.slice(11, 16)))
+      : e(formatDateAr(b.start_at.slice(0, 10)) + ' · ' + formatTimeAr(b.start_at.slice(11, 16)))}</td>
     <td class="svc-price">${e(String(b.price || 0))}</td>
     ${showStatus ? `<td>${chipOf(b.status)}</td>` : ''}
     <td>${actsFor(b, backTo, perms)}</td>
@@ -295,7 +297,7 @@ router.get('/', (req, res) => {
       ${doctors.map((d) => `<option value="${d.id}"${doctor === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}
     </select></div>
     <button class="btn btn-sm" type="submit">${e(L('تطبيق'))}</button>
-    <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(formatDateAr(fromShown))} – ${e(formatDateAr(toShown))}</span>
+    <span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${lang === 'en' ? e(i18n.dateEn(fromShown, false) + ' – ' + i18n.dateEn(toShown, false)) : e(formatDateAr(fromShown) + ' – ' + formatDateAr(toShown))}</span>
   </form>`;
 
   // The morning list: what the bot took while the doors were shut, waiting for

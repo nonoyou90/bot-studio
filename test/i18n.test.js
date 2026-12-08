@@ -97,6 +97,11 @@ test('عربي بالافتراضي، وإنجليزي لما الشخص يخت�
   assert.match(en.body, /<html lang="en" dir="ltr"/);
   assert.match(en.body, />Patient</);
   assert.match(en.body, />Bookings</);
+  // التاريخ والوقت والعملة بالإنجليزي، زي ما القارئ الإنجليزي بيقراهم
+  assert.match(en.body, /SAR/);
+  assert.doesNotMatch(en.body, /ر\.س/);
+  assert.match(en.body, /(AM|PM)/);
+  assert.match(en.body, /\d{1,2}:\d{2} (AM|PM)/);
   // بيانات العيادة تفضل زي ما هي
   assert.match(en.body, /محمد سامي/);
   assert.match(en.body, /تنظيف الأسنان/);

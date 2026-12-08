@@ -30,6 +30,8 @@ const EN = {
   'الأتمتة': 'Automations',
   'الحملات': 'Campaigns',
   'الاشتراك': 'Subscription',
+  'ر.س': 'SAR',
+  'السعر': 'Price',
   'التقارير': 'Reports',
   'بحث شامل': 'Search',
   'الإعدادات': 'Settings',
@@ -97,6 +99,32 @@ function cookieValue(req, name) {
   return '';
 }
 
+const EN_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// A clinic date, said the way an English reader says it: Tuesday, 8 December.
+// The weekday only when the sentence needs it, so a range reads 5 – 11 December.
+function dateEn(dateStr, withWeekday) {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (!parts[0] || !parts[1] || !parts[2]) return String(dateStr || '');
+  const at = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  const day = at.getUTCDate();
+  const month = EN_MONTHS[parts[1] - 1];
+  if (!withWeekday) return day + ' ' + month;
+  return EN_WEEKDAYS[at.getUTCDay()] + ', ' + day + ' ' + month;
+}
+
+// 24-hour clock to the same clock a person reads: 10:00 AM.
+function timeEn(hhmm) {
+  const hit = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || '').trim());
+  if (!hit) return String(hhmm || '');
+  const h24 = Number(hit[1]);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return h12 + ':' + hit[2] + ' ' + (h24 < 12 ? 'AM' : 'PM');
+}
+
+function moneyUnit(lang) { return lang === 'en' ? 'SAR' : 'ر.س'; }
+
 function langOf(req) {
   const raw = cookieValue(req, COOKIE) || (req && req.cookies && req.cookies[COOKIE]) || '';
   return LANGS.indexOf(raw) !== -1 ? raw : 'ar';
@@ -120,4 +148,4 @@ function html(lang, markup) {
   return out;
 }
 
-module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html };
+module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, dateEn, timeEn, moneyUnit };
