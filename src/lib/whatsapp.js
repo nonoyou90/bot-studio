@@ -5,6 +5,7 @@
 
 const crypto = require('crypto');
 const bot = require('./bot');
+const crm = require('./crm');
 const ai = require('./ai');
 const channels = require('./channels');
 const optout = require('./optout');
@@ -374,18 +375,26 @@ function verifyChallenge(db, query) {
   return { ok: true, challenge, businessId: row.business_id };
 }
 
-// One WhatsApp conversation per phone number per clinic; reopening it if the
-// customer writes again after it was closed.
+// One conversation per patient per clinic, keyed on the WhatsApp number. The
+// number is compared the way people type it (the last nine digits), so a phone
+// saved as 0551234567 in a booking and the same patient writing from
+// 966551234567 are one thread, not two. The WhatsApp thread wins the number, and
+// any other thread already carrying it is folded in.
 function sessionForPhone(db, businessId, phone, name) {
   const clean = String(phone || '').replace(/[^\d]/g, '');
-  const existing = db.prepare(
-    `SELECT * FROM chat_sessions WHERE business_id = ? AND channel = 'whatsapp'
-       AND REPLACE(REPLACE(customer_phone, '+', ''), ' ', '') = ? ORDER BY updated_at DESC LIMIT 1`
-  ).get(businessId, clean);
+  const key = crm.phoneKey(clean);
+  const mine = key ? db.prepare(
+    `SELECT * FROM chat_sessions
+      WHERE business_id = ? AND status <> 'merged'
+        AND customer_phone IS NOT NULL AND TRIM(customer_phone) <> ''
+      ORDER BY (channel = 'whatsapp') DESC, updated_at DESC`
+  ).all(businessId).filter((row) => crm.phoneKey(row.customer_phone) === key) : [];
+  const existing = mine[0] || null;
   if (existing) {
     db.prepare(
-      "UPDATE chat_sessions SET status = 'open', updated_at = datetime('now'), customer_name = COALESCE(customer_name, ?) WHERE id = ?"
-    ).run(name || null, existing.id);
+      "UPDATE chat_sessions SET status = 'open', channel = 'whatsapp', customer_phone = ?, updated_at = datetime('now'), customer_name = COALESCE(customer_name, ?) WHERE id = ?"
+    ).run(clean, name || null, existing.id);
+    bot.mergeSessions(db, existing.id, mine.slice(1).map((row) => row.id));
     return db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(existing.id);
   }
   const id = bot.createSession(db, businessId);
@@ -498,10 +507,13 @@ async function handleInbound(db, payload, options) {
       'واردة من ' + message.from + ' · الرد: ' + (result.engine || 'rules') + ' · ' + sent.filter((s) => s.ok).length + '/' + sent.length + ' انرسلت'
       + (refused ? ' · ' + describeFailure(refused) : '')
     );
+    // A thread that learned the phone during this turn is the same patient as the
+    // one that number already owns: one conversation, not two.
+    const canonicalId = bot.foldIntoPhoneThread(db, session.id);
     handled.push({
       ok: true,
       businessId: row.business_id,
-      sessionId: session.id,
+      sessionId: canonicalId,
       engine: result.engine,
       replies,
       sent,

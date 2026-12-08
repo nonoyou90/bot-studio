@@ -1238,6 +1238,49 @@ function createSession(db, businessId) {
   return id;
 }
 
+// One conversation per patient. The phone is the identity, whatever shape it was
+// typed in, and the WhatsApp thread is the one that owns the number: a thread
+// that later learns the phone is folded into it. Messages and handoffs move, so
+// nothing is lost, and the empty thread is marked merged instead of deleted, so
+// a link someone already has still resolves.
+function mergeSessions(db, intoId, fromIds) {
+  const ids = (fromIds || []).filter((id) => id && id !== intoId);
+  if (!ids.length) return intoId;
+  const tx = db.transaction(() => {
+    for (const id of ids) {
+      db.prepare('UPDATE chat_messages SET session_id = ? WHERE session_id = ?').run(intoId, id);
+      db.prepare('UPDATE handoffs SET session_id = ? WHERE session_id = ?').run(intoId, id);
+      db.prepare("UPDATE chat_sessions SET status = 'merged', state = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(JSON.stringify({ mergedInto: intoId }), id);
+    }
+    db.prepare("UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?").run(intoId);
+  });
+  tx();
+  return intoId;
+}
+
+// Called once a turn is finished, so a thread that just learned the patient's
+// phone joins the thread that number already owns.
+function foldIntoPhoneThread(db, sessionId) {
+  const session = getSession(db, sessionId);
+  if (!session || !session.customer_phone) return sessionId;
+  const key = crm.phoneKey(session.customer_phone);
+  if (!key) return sessionId;
+  const others = db.prepare(
+    `SELECT * FROM chat_sessions
+      WHERE business_id = ? AND id <> ? AND status <> 'merged'
+        AND customer_phone IS NOT NULL AND TRIM(customer_phone) <> ''
+      ORDER BY (channel = 'whatsapp') DESC, updated_at DESC`
+  ).all(session.business_id, sessionId).filter((row) => crm.phoneKey(row.customer_phone) === key);
+  if (!others.length) return sessionId;
+  if (session.channel === 'whatsapp') {
+    return mergeSessions(db, sessionId, others.filter((row) => row.channel !== 'whatsapp').map((row) => row.id));
+  }
+  const canonical = others.find((row) => row.channel === 'whatsapp');
+  if (!canonical) return sessionId;
+  return mergeSessions(db, canonical.id, [sessionId]);
+}
+
 function getSession(db, sessionId) {
   return db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(sessionId);
 }
@@ -1285,6 +1328,6 @@ function handleMessage(db, sessionId, rawText) {
 }
 
 module.exports = {
-  respond, handleMessage, createSession, getSession, messagesOf, addMessage,
+  respond, handleMessage, createSession, getSession, messagesOf, addMessage, mergeSessions, foldIntoPhoneThread,
   findService, findDoctor, listServicesText, money, hoursText,
 };

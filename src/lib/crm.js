@@ -84,7 +84,7 @@ function conversationsOfPhone(db, businessId, phone) {
   const key = phoneKey(phone);
   if (!businessId || !key) return [];
   return db.prepare(
-    'SELECT id, customer_name, customer_phone, status, updated_at FROM chat_sessions WHERE business_id = ? ORDER BY updated_at DESC'
+    "SELECT id, customer_name, customer_phone, status, updated_at FROM chat_sessions WHERE business_id = ? AND status <> 'merged' ORDER BY updated_at DESC"
   ).all(businessId).filter((row) => phoneKey(row.customer_phone) === key);
 }
 
@@ -171,7 +171,7 @@ function lastMessages(db, businessId) {
        FROM chat_sessions s
        JOIN businesses b ON b.id = s.business_id
        LEFT JOIN chat_messages m ON m.id = (SELECT MAX(c2.id) FROM chat_messages c2 WHERE c2.session_id = s.id)
-      WHERE (? IS NULL OR s.business_id = ?)
+      WHERE (? IS NULL OR s.business_id = ?) AND s.status <> 'merged'
       ORDER BY COALESCE(m.created_at, s.updated_at) DESC`
   ).all(businessId, businessId);
   return rows;

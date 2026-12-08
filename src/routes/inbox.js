@@ -276,6 +276,13 @@ router.get('/c/:id', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   const data = crm.getConversation(db, req.params.id, scope.businessId);
+  // A thread folded into the patient's own conversation points there instead of
+  // showing a second, emptier copy of the same patient.
+  if (data && data.session.status === 'merged') {
+    let into = '';
+    try { into = String(JSON.parse(data.session.state || '{}').mergedInto || ''); } catch (err) { into = ''; }
+    if (into) return res.redirect('/inbox/c/' + into);
+  }
   if (!data) {
     return res.status(404).send(shell({
       title: 'المحادثة غير موجودة',
