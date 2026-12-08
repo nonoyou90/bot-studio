@@ -2,7 +2,7 @@
 const express = require('express');
 const { getDb } = require('../store');
 const { makeSerial, slugify } = require('../db');
-const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols, whenAr } = require('../views/layout');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, statCard, areaChart, attention, activity, bars, cols, whenAr, dateAr } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr } = require('../lib/time');
 const llm = require('../lib/llm');
 const bookingLib = require('../lib/booking');
@@ -729,7 +729,7 @@ router.get('/clinics/:id', (req, res) => {
       <td><form method="post" action="/admin/daysoff/${d.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
     </tr>`), 'ما فيه أيام إجازة مسجلة.')}
     <form method="post" action="/admin/clinics/${biz.id}/daysoff" class="grid grid-4" style="margin-top:14px">
-      ${field('تاريخ الإجازة', input('date', '', { type: 'date', required: true }))}
+      ${field('تاريخ الإجازة', dateAr('date', ''))}
       ${field('الدكتور (اختياري)', select('doctor_id', [{ value: '', label: 'كل العيادة' }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
       ${field('السبب', input('reason', '', { placeholder: 'عيد وطني' }))}
       <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة إجازة</button></div>

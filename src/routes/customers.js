@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable, dateAr } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 
@@ -119,7 +119,7 @@ router.get('/:id', (req, res) => {
           <div class="grid grid-2">
             ${field('الاسم', input('name', c.name || ''))}
             ${field('الجوال', `<input class="input mono" value="${e(c.phone)}" disabled>`)}
-            ${field('تاريخ الميلاد', input('birth_date', c.birth_date || '', { type: 'date' }))}
+            ${field('تاريخ الميلاد', dateAr('birth_date', c.birth_date || ''))}
             ${field('رقم الملف', input('file_number', c.file_number || ''))}
             ${field('التأمين', input('insurance', c.insurance || ''))}
             ${field('الوسوم', input('tags', c.tags || '', { placeholder: 'مثال: تقويم، حساسية بنسلين' }))}

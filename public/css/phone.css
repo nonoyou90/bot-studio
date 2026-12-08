@@ -345,3 +345,9 @@
   textarea,
   .tin-s { font-size: 16px; }
 }
+
+/* the Arabic date and time pickers are touch controls too */
+@media (max-width: 1100px) {
+  .tin-s, .din-s { min-height: 36px; }
+  .tin, .din { display: inline-flex; gap: 4px; align-items: center; }
+}

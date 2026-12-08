@@ -427,7 +427,7 @@ function lapsedPage(db, scope, query) {
   const filters = `<form class="inbox-filters" method="get" action="/reports">
     <input type="hidden" name="tab" value="lapsed">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field('ما زاروا من تاريخ', input('since', opts.since, { type: 'date' }))}
+    ${field('ما زاروا من تاريخ', dateAr('since', opts.since))}
     ${field('الطبيب', `<select class="input" name="doctor"><option value="">كل الأطباء</option>${doctors.map((d) => `<option value="${e(String(d.id))}"${opts.doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}</select>`)}
     ${field('الخدمة', `<select class="input" name="service"><option value="">كل الخدمات</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
     <div style="display:flex;align-items:end;gap:8px">

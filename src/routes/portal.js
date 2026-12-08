@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON } = require('../views/layout');
+const { e, shell, authShell, card, stat, badge, field, input, textarea, select, checkbox, timeAr, table, flash, navLink, ICON, dateAr } = require('../views/layout');
 const { AR_WEEKDAYS, formatDateAr, formatTimeAr, nowParts } = require('../lib/time');
 
 const security = require('../lib/security');
@@ -157,7 +157,7 @@ router.get('/', (req, res) => {
       <td><form method="post" action="/portal/daysoff/${d.id}/delete"><button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
     </tr>`), 'ما فيه أيام إجازة قادمة.')}
     <form method="post" action="/portal/daysoff" class="grid grid-4" style="margin-top:14px">
-      ${field('تاريخ الإجازة', input('date', '', { type: 'date', required: true }))}
+      ${field('تاريخ الإجازة', dateAr('date', ''))}
       ${field('الدكتور', select('doctor_id', [{ value: '', label: 'كل العيادة' }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
       ${field('السبب', input('reason', '', { placeholder: 'إجازة رسمية' }))}
       <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة</button></div>
