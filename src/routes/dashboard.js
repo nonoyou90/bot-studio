@@ -374,7 +374,13 @@ router.get('/', (req, res) => {
     </div>
   </section>` : '';
 
-  const firstName = String(scope.name || '').split(' ')[0];
+  // «أم عبدالله» هو اسم، مش كلمة: التحية بالاسم كامل أحسن من قطعه لكلمة تقرأ غلط.
+  const staffName = String(scope.name || '').trim();
+  const nameParts = staffName.split(/\s+/).filter(Boolean);
+  const kunya = ['أم', 'أبو', 'ابو', 'ابن', 'بنت'];
+  const firstName = kunya.includes(nameParts[0]) && nameParts[1]
+    ? nameParts[0] + ' ' + nameParts[1]
+    : (nameParts[0] || '');
   // The head line carries today's facts in one line, the way the reference
   // shows it: four readings, no boxes, nothing to decode.
   // Each reading keeps its data-live key: the head line is still the same number
