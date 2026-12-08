@@ -151,6 +151,13 @@
   font-size: 12.5px; color: var(--ink);
 }
 .in input, .in select, .in textarea { border: 0; background: transparent; font: inherit; color: inherit; flex: 1; outline: none; width: 100%; }
+/* A textarea wearing the .in box. The box is a 36px flex row built for one line
+   of text, so a multi-line placeholder got cut off at the second line. It grows
+   to its rows instead, and the text sits at the top like a text box should. */
+textarea.in {
+  height: auto; min-height: 76px; display: block; padding: 9px 11px;
+  line-height: 1.7; resize: vertical;
+}
 .in .ltr { font-family: var(--fn); direction: ltr; }
 .in.time { font-family: var(--fn); direction: ltr; height: 32px; width: 96px; justify-content: center; font-size: 12px; font-weight: 500; }
 .in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
