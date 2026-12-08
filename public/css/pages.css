@@ -193,7 +193,7 @@ html[data-theme="dark"] .av-bot { background: var(--accent-soft); color: var(--a
 }
 /* Four time pickers do not fit on one line once the day name and AM/PM are
    spelled out in English, so the two stretches take a line each. */
-html[lang="en"] .hours-head, html[lang="en"] .hours-row { grid-template-columns: 78px repeat(4, minmax(0, 1fr)); }
+html[lang="en"] .hours-head, html[lang="en"] .hours-row { grid-template-columns: 112px repeat(4, minmax(0, 1fr)); }
 html[lang="en"] .hours-row .tin { gap: 0; }
 html[lang="en"] .hours-row .tin-s { padding-inline: 2px; }
 .auth-side .auth-side-brand strong { color: #fff; }
