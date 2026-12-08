@@ -15,6 +15,7 @@ document.documentElement.setAttribute('data-motion', (m==='off'||reduce)?'off':'
 
 
 const ICON = {
+  app: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.6 18.4h2.8"/></svg>',
   grid: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   panel: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>',
@@ -179,7 +180,13 @@ function shell({ title, subtitle, subtitleHtml, body, active, nav, userName, rol
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0E7C86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bot Studio">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <title>${e(title)} · Bot Studio</title>
 <link rel="stylesheet" href="/assets/style.css">
 ${THEME_SCRIPT}
@@ -215,7 +222,9 @@ ${THEME_SCRIPT}
           ${subtitle || subtitleHtml ? `<p class="page-sub">${subtitleHtml || e(subtitle)}</p>` : ''}
         </div>
       </div>
-      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${viewControls()}<button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
+      <div class="page-head-actions">${live ? '<span class="live-stamp" data-live-stamp></span>' : ''}${viewControls()}<button class="bell install-door" type="button" data-install hidden aria-label="أضف التطبيق على جوالك">
+        ${ICON.app}<span class="install-door-text">أضف للتطبيق</span>
+      </button><button class="bell" type="button" data-bell aria-label="الإشعارات" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
         <span class="bell-count" data-bell-count hidden>0</span>
       </button>${actions || ''}</div>
@@ -241,6 +250,7 @@ ${THEME_SCRIPT}
 <script src="/assets/app.js"></script>
 <script src="/assets/chart.js"></script>
 <script src="/assets/notif.js"></script>
+<script src="/assets/install.js"></script>
 <script src="/assets/motion.js"></script>
 ${live ? '<script src="/assets/live.js"></script>' : ''}
 </body>
@@ -283,7 +293,13 @@ function authShell({ title, subtitle, body, aside }) {
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0E7C86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bot Studio">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <title>${e(title)} · Bot Studio</title>
 <link rel="stylesheet" href="/assets/style.css">
 ${THEME_SCRIPT}

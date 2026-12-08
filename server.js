@@ -77,6 +77,7 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 // src/lib/permissions.js, not in each route.
 require('./src/lib/permissions').install(app);
 
+app.use('/', require('./src/routes/app'));
 app.use('/', require('./src/routes/site'));
 
 /* ---------------- chat page: the owner's preview ---------------- */

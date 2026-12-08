@@ -3,8 +3,26 @@
 // closed. It does one job - show what the server pushed, and open the right
 // page when the person taps it.
 
-self.addEventListener('install', () => self.skipWaiting());
+const OFFLINE_URL = '/assets/offline.html';
+const OFFLINE_CACHE = 'bs-offline-v1';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(OFFLINE_CACHE).then((cache) => cache.addAll([OFFLINE_URL])).catch(() => {})
+  );
+  self.skipWaiting();
+});
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+// A phone that opens the app with no network gets the offline page, not the
+// browser's dinosaur. Everything else goes to the network untouched: this app
+// shows live numbers, and a stale page is worse than an honest one.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return;
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(OFFLINE_URL).then((hit) => hit || Response.error()))
+  );
+});
 
 self.addEventListener('push', (event) => {
   let data = {};
