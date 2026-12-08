@@ -432,6 +432,10 @@ router.post('/conflicts/ack', (req, res) => {
 
 router.get('/day', (req, res) => {
   const db = getDb();
+  const lang = i18n.langOf(req);
+  const L = (text) => i18n.t(lang, text);
+  const clock = (hhmm) => (lang === 'en' ? i18n.timeEn(hhmm) : formatTimeAr(hhmm));
+  const dayName = (iso) => (lang === 'en' ? i18n.dateEn(iso, true) : formatDateAr(iso));
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
@@ -447,16 +451,16 @@ router.get('/day', (req, res) => {
   const nowOffset = (Number(now.time.slice(0, 2)) * 60 + Number(now.time.slice(3, 5)) - model.startHour * 60) / 60 * 54;
 
   const strip = `<div class="wkstrip">${week.map((day) => `<a class="wkd${day.isToday ? ' on' : ''}" href="/bookings/day?clinic=${e(String(scope.businessId))}&date=${e(day.date)}">
-    <small>${e(AR_WEEKDAYS[new Date(day.date + 'T00:00:00Z').getUTCDay()])}</small>
+    <small>${e(lang === 'en' ? i18n.dateEn(day.date, true).split(',')[0] : AR_WEEKDAYS[new Date(day.date + 'T00:00:00Z').getUTCDay()])}</small>
     <b>${e(String(Number(day.date.slice(8, 10))))}</b>
-    <span>${day.closed ? 'مغلق' : e(String(day.count)) + ' حجز'}</span>
+    <span>${day.closed ? e(L('مغلق')) : e(L('{n} حجز').replace('{n}', String(day.count)))}</span>
   </a>`).join('')}</div>`;
 
   const head = `<div class="tl-head" style="--cols:${Math.max(1, model.columns.length)}">
     <span></span>${model.columns.map((col) => `<span><span class="ava" style="width:22px;height:22px;font-size:10px">${e((col.doctor.name || '؟').replace('د. ', '').charAt(0))}</span>${e(col.doctor.name)}</span>`).join('')}
   </div>`;
 
-  const grid = model.rows.map((row, index) => `<div class="hr" style="grid-column:1;grid-row:${index + 1}">${e(row.label)}</div>
+  const grid = model.rows.map((row, index) => `<div class="hr" style="grid-column:1;grid-row:${index + 1}">${e(lang === 'en' ? clock(String(model.startHour + index).padStart(2, '0') + ':00') : row.label)}</div>
     ${model.columns.map((col, ci) => `<div class="cellx" style="grid-column:${ci + 2};grid-row:${index + 1}"></div>`).join('')}`).join('');
 
   const apts = model.columns.map((col, ci) => col.items.map((item) => {
@@ -464,7 +468,7 @@ router.get('/day', (req, res) => {
     const height = Math.max(40, (item.durationMinutes / 60) * 54 - 4);
     const tone = item.status === 'confirmed' ? 'o' : item.status === 'pending' ? 'w' : platform.isCanceled(item.status) ? 'x' : 'a';
     return `<div class="apt ${tone}" style="top:${top}px;height:${height}px;inset-inline-start:calc(54px + ${ci} * ((100% - 54px) / ${Math.max(1, model.columns.length)}) + 4px);inset-inline-end:auto;width:calc((100% - 54px) / ${Math.max(1, model.columns.length)} - 8px)">
-      <b>${e(item.patient_name)}</b><span>${e(item.service_name)} · ${e(formatTimeAr(item.timeLabel))}</span></div>`;
+      <b>${e(item.patient_name)}</b><span>${e(item.service_name)} · <bdi dir="ltr">${e(clock(item.timeLabel))}</bdi></span></div>`;
   }).join('')).join('');
 
   const nowLine = date === today && nowOffset >= 0 && nowOffset <= model.rows.length * 54
@@ -472,10 +476,10 @@ router.get('/day', (req, res) => {
 
   const backUrl = req.originalUrl || '/bookings/day';
   const pendingRows = pending.map((b) => `<div class="att-row">
-    <div class="att-tx"><b>${e(b.patient_name)} · ${e(b.service_name)}</b><span>${e(formatDateAr(b.start_at.slice(0, 10)))} · ${e(formatTimeAr(b.start_at.slice(11, 16)))} · ${e(b.doctor_name)}</span></div>
+    <div class="att-tx"><b>${e(b.patient_name)} · ${e(b.service_name)}</b><span>${e(dayName(b.start_at.slice(0, 10)))} · ${e(clock(b.start_at.slice(11, 16)))} · ${e(b.doctor_name)}</span></div>
     <div class="row-acts">
-      <form method="post" action="/bookings/${b.id}/confirm"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-primary" type="submit">تأكيد</button></form>
-      <form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.')"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-ghost" type="submit">إلغاء</button></form>
+      <form method="post" action="/bookings/${b.id}/confirm"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-primary" type="submit">${e(L('تأكيد'))}</button></form>
+      <form method="post" action="/bookings/${b.id}/cancel" onsubmit="return confirm('${lang === 'en' ? 'Cancel this booking? The slot goes back to the diary and to the waitlist.' : 'إلغاء الموعد؟ الموعد يرجع للجدول ويظهر لقائمة الانتظار.'}')"><input type="hidden" name="back" value="${e(backUrl)}"><button class="btn btn-sm btn-ghost" type="submit">${e(L('إلغاء'))}</button></form>
     </div>
   </div>`).join('');
 
@@ -487,31 +491,31 @@ router.get('/day', (req, res) => {
         <div class="tl" style="--cols:${Math.max(1, model.columns.length)};grid-template-rows:repeat(${model.rows.length},54px)">${grid}</div>
         ${apts}${nowLine}
       </div>
-      ${model.columns.length ? '' : '<div class="empty fill"><b>ما فيه أطباء مسجّلين</b><p>أضف طبيباً وخدماته ليبدأ البوت يعرض مواعيده.</p></div>'}
+      ${model.columns.length ? '' : `<div class="empty fill"><b>${e(L('ما فيه أطباء مسجّلين'))}</b><p>${e(L('أضف طبيباً وخدماته ليبدأ البوت يعرض مواعيده.'))}</p></div>`}
     </section>
     <div class="sidecards">
       <section class="card">
-        <div class="card-h"><h3>يحتاج تأكيداً</h3><span class="chip warn">${e(String(pending.length))}</span></div>
-        <div class="card-b tight">${pendingRows || '<div class="empty"><b>لا شيء بانتظار التأكيد</b><p>كل المواعيد مؤكدة. أي حجز جديد معلّق يظهر هنا.</p></div>'}</div>
+        <div class="card-h"><h3>${e(L('يحتاج تأكيداً'))}</h3><span class="chip warn">${e(String(pending.length))}</span></div>
+        <div class="card-b tight">${pendingRows || `<div class="empty"><b>${e(L('لا شيء بانتظار التأكيد'))}</b><p>${e(L('كل المواعيد مؤكدة. أي حجز جديد معلّق يظهر هنا.'))}</p></div>`}</div>
       </section>
       <section class="card fill">
-        <div class="card-h"><h3>ملخص اليوم</h3><span class="sub">${e(model.dateLabel)}</span></div>
+        <div class="card-h"><h3>${e(L('ملخص اليوم'))}</h3><span class="sub">${e(lang === 'en' ? dayName(model.date) : model.dateLabel)}</span></div>
         <div class="card-b tight">
-          <div class="kvl"><span>إجمالي الحجوزات</span><b class="num">${e(String(model.summary.total))}</b></div>
-          <div class="kvl"><span>مؤكدة</span><b class="num">${e(String(model.summary.confirmed))}</b></div>
-          <div class="kvl"><span>معلّقة</span><b class="num">${e(String(model.summary.pending))}</b></div>
-          <div class="kvl"><span>ملغاة</span><b class="num">${e(String(model.summary.cancelled))}</b></div>
-          <div class="kvl"><span>أول موعد</span><b class="num">${e(model.summary.first ? formatTimeAr(model.summary.first) : '—')}</b></div>
-          <div class="kvl"><span>الإيراد المتوقع</span><b class="num">${e(platform.money(model.summary.value, biz.currency))}</b></div>
+          <div class="kvl"><span>${e(L('إجمالي الحجوزات'))}</span><b class="num">${e(String(model.summary.total))}</b></div>
+          <div class="kvl"><span>${e(L('مؤكدة'))}</span><b class="num">${e(String(model.summary.confirmed))}</b></div>
+          <div class="kvl"><span>${e(L('معلّقة'))}</span><b class="num">${e(String(model.summary.pending))}</b></div>
+          <div class="kvl"><span>${e(L('ملغاة'))}</span><b class="num">${e(String(model.summary.cancelled))}</b></div>
+          <div class="kvl"><span>${e(L('أول موعد'))}</span><b class="num">${e(model.summary.first ? clock(model.summary.first) : '—')}</b></div>
+          <div class="kvl"><span>${e(L('الإيراد المتوقع'))}</span><b class="num">${e(lang === 'en' ? String(model.summary.value) + ' ' + (biz.currency || 'SAR') : platform.money(model.summary.value, biz.currency))}</b></div>
         </div>
       </section>
     </div>
   </div>`;
 
   res.send(shellFor(req, scope, {
-    title: 'الحجوزات · عرض اليوم',
-    subtitle: `${model.dateLabel} · ${biz.name}`,
-    actions: `${clinicPicker(scope, '/bookings/day', { date })}<div class="seg"><a href="/bookings?clinic=${e(String(scope.businessId))}">قائمة</a><b class="on">يوم</b></div>`,
+    title: L('الحجوزات · عرض اليوم'),
+    subtitle: lang === 'en' ? `${dayName(model.date)} · ${biz.name}` : `${model.dateLabel} · ${biz.name}`,
+    actions: `${clinicPicker(scope, '/bookings/day', { date })}<div class="seg"><a href="/bookings?clinic=${e(String(scope.businessId))}">${e(L('قائمة'))}</a><b class="on">${e(L('يوم'))}</b></div>`,
     body,
   }));
 });
@@ -656,6 +660,9 @@ router.get('/new', (req, res) => {
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
   const biz = platform.getBusiness(db, scope.businessId);
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  const clock = (hhmm) => (lang === 'en' ? i18n.timeEn(hhmm) : formatTimeAr(hhmm));
   const today = nowParts(biz.timezone || 'Asia/Riyadh').date;
   const services = db.prepare('SELECT id, name, price, duration_minutes FROM services WHERE business_id = ? AND active = 1 ORDER BY sort, id').all(scope.businessId);
   const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? AND active = 1 ORDER BY name').all(scope.businessId);
@@ -671,35 +678,35 @@ router.get('/new', (req, res) => {
     : [];
 
   const slotBlock = !shown
-    ? '<p class="muted">اكتب اسم المريض وجواله، اختر الخدمة والطبيب واليوم، واضغط «اعرض المواعيد المتاحة».</p>'
+    ? `<p class="muted">${T('اكتب اسم المريض وجواله، اختر الخدمة والطبيب واليوم، واضغط «اعرض المواعيد المتاحة».', 'Enter the patient name and mobile, pick the service, doctor and day, then press "Show available times".')}</p>`
     : slots.length
-      ? `<div class="slotgrid">${slots.map((slot) => `<button class="btn btn-sm" type="submit" name="time" value="${e(slot.time)}">${e(formatTimeAr(slot.time))}</button>`).join('')}</div>
-         <p class="muted tiny">اضغط الوقت اللي المريض اختاره، والحجز يتثبت على طول.</p>`
-      : '<p class="chip warn" style="display:inline-block">ما فيه مواعيد متاحة في اليوم ده لهذا الطبيب. جرّب يوم تاني أو طبيب تاني.</p>';
+      ? `<div class="slotgrid">${slots.map((slot) => `<button class="btn btn-sm" type="submit" name="time" value="${e(slot.time)}"><bdi dir="ltr">${e(clock(slot.time))}</bdi></button>`).join('')}</div>
+         <p class="muted tiny">${T('اضغط الوقت اللي المريض اختاره، والحجز يتثبت على طول.', 'Tap the time the patient chose and the booking is saved straight away.')}</p>`
+      : `<p class="chip warn" style="display:inline-block">${T('ما فيه مواعيد متاحة في اليوم ده لهذا الطبيب. جرّب يوم تاني أو طبيب تاني.', 'No free times for this doctor on that day. Try another day or another doctor.')}</p>`;
 
   res.send(shellFor(req, scope, {
-    title: 'حجز جديد',
-    subtitle: 'حجز من الاستقبال: المريض على التليفون أو عند المكتب',
+    title: T('حجز جديد', 'New booking'),
+    subtitle: T('حجز من الاستقبال: المريض على التليفون أو عند المكتب', 'Booked at the desk: the patient is on the phone or at the counter'),
     body: `${card({
-      title: 'بيانات الحجز',
-      desc: 'المواعيد المتاحة بتتقرأ من دوام الطبيب وحجوزاته الحقيقية.',
+      title: T('بيانات الحجز', 'Booking details'),
+      desc: T('المواعيد المتاحة بتتقرأ من دوام الطبيب وحجوزاته الحقيقية.', "Free times come from the doctor's working hours and real bookings."),
       body: `<form class="form" method="post" action="/bookings/new">
         <input type="hidden" name="shown" value="1">
         <div class="form-grid">
-          ${field('اسم المريض', `<input class="input" name="patient_name" required maxlength="120" value="${e(req.query.patient_name || '')}" placeholder="سعد الحربي">`)}
-          ${field('جوال المريض', `<input class="input input-ltr" name="patient_phone" required maxlength="20" inputmode="tel" dir="ltr" value="${e(req.query.patient_phone || '')}" placeholder="+966 55 612 3480">`)}
-          ${field('الخدمة', `<select class="input" name="service_id">${services.map((row) => `<option value="${row.id}"${row.id === serviceId ? ' selected' : ''}>${e(row.name)}${row.price ? ' · ' + e(String(row.price)) + ' ر.س' : ''}</option>`).join('')}</select>`)}
-          ${field('الطبيب', `<select class="input" name="doctor_id">${doctors.map((row) => `<option value="${row.id}"${row.id === doctorId ? ' selected' : ''}>${e(row.name)}</option>`).join('')}</select>`)}
-          ${field('اليوم', dateAr('date', date))}
+          ${field(T('اسم المريض', 'Patient name'), `<input class="input" name="patient_name" required maxlength="120" value="${e(req.query.patient_name || '')}" placeholder="${T('سعد الحربي', 'Saad Alharbi')}">`)}
+          ${field(T('جوال المريض', 'Patient mobile'), `<input class="input input-ltr" name="patient_phone" required maxlength="20" inputmode="tel" dir="ltr" value="${e(req.query.patient_phone || '')}" placeholder="+966 55 612 3480">`)}
+          ${field(T('الخدمة', 'Service'), `<select class="input" name="service_id">${services.map((row) => `<option value="${row.id}"${row.id === serviceId ? ' selected' : ''}>${e(row.name)}${row.price ? ' · ' + '\u2066' + e(String(row.price)) + ' ' + e(T('ر.س', 'SAR')) + '\u2069' : ''}</option>`).join('')}</select>`)}
+          ${field(T('الطبيب', 'Doctor'), `<select class="input" name="doctor_id">${doctors.map((row) => `<option value="${row.id}"${row.id === doctorId ? ' selected' : ''}>${e(row.name)}</option>`).join('')}</select>`)}
+          ${field(T('اليوم', 'Day'), dateAr('date', date, lang))}
         </div>
         <div style="margin-top:10px">
-          ${field('ملاحظات على الحجز (اختياري)', `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="مثال: بتيجي معاها مرافقة">${e(req.query.notes || '')}</textarea>`)}
-          ${waReady ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="notify" value="1" checked><span>ابعت تأكيد الحجز للمريض على الواتساب</span></label>
-            <p class="muted tiny">الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر ٢٤ ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.</p>`
-            : '<p class="muted tiny">قناة واتساب العيادة مش متصلة، فما فيه تأكيد بيتبعت للمريض من هنا.</p>'}
+          ${field(T('ملاحظات على الحجز (اختياري)', 'Notes on the booking (optional)'), `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="${T('مثال: بتيجي معاها مرافقة', 'For example: she comes with a companion')}">${e(req.query.notes || '')}</textarea>`)}
+          ${waReady ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="notify" value="1" checked><span>${T('ابعت تأكيد الحجز للمريض على الواتساب', 'Send the patient the booking confirmation on WhatsApp')}</span></label>
+            <p class="muted tiny">${T('الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر ٢٤ ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.', 'The message only goes through if the patient wrote to the clinic on WhatsApp in the last 24 hours. Otherwise WhatsApp refuses it, and we tell you plainly.')}</p>`
+            : `<p class="muted tiny">${T('قناة واتساب العيادة مش متصلة، فما فيه تأكيد بيتبعت للمريض من هنا.', 'The clinic WhatsApp channel is not connected, so no confirmation is sent to the patient from here.')}</p>`}
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button class="btn btn-ghost" type="submit" formmethod="get" formaction="/bookings/new">اعرض المواعيد المتاحة</button>
+          <button class="btn btn-ghost" type="submit" formmethod="get" formaction="/bookings/new">${T('اعرض المواعيد المتاحة', 'Show available times')}</button>
         </div>
         <div style="margin-top:14px">${slotBlock}</div>
       </form>`,
@@ -712,6 +719,8 @@ router.post('/new', async (req, res) => {
   const scope = viewScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
   if (!scope.businessId) return res.redirect('/admin');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const body = req.body || {};
   const patientName = String(body.patient_name || '').trim();
   const patientPhone = String(body.patient_phone || '').trim();
@@ -729,10 +738,10 @@ router.post('/new', async (req, res) => {
   }).toString();
   const fail = (message) => res.redirect(back + '&err=' + encodeURIComponent(message));
 
-  if (!patientName) return fail('اسم المريض مطلوب.');
-  if (patientPhone.replace(/\D/g, '').length < 9) return fail('جوال المريض ناقص.');
-  if (!serviceId || !doctorId) return fail('اختر الخدمة والطبيب.');
-  if (!time) return fail('اختر وقت من المواعيد المتاحة.');
+  if (!patientName) return fail(T('اسم المريض مطلوب.', 'The patient name is required.'));
+  if (patientPhone.replace(/\D/g, '').length < 9) return fail(T('جوال المريض ناقص.', "The patient's mobile number is incomplete."));
+  if (!serviceId || !doctorId) return fail(T('اختر الخدمة والطبيب.', 'Choose the service and the doctor.'));
+  if (!time) return fail(T('اختر وقت من المواعيد المتاحة.', 'Choose one of the available times.'));
 
   const out = booking.createBooking(db, {
     businessId: scope.businessId,
@@ -746,17 +755,22 @@ router.post('/new', async (req, res) => {
     notes: String(body.notes || '').trim().slice(0, 400) || null,
     actorName: req.session.staffName || 'الاستقبال',
   });
-  if (!out.ok) return fail(NEW_FAIL[out.error] || 'ما اتحجزش. جرّب وقت تاني.');
+  if (!out.ok) return fail(NEW_FAIL[out.error] || T('ما اتحجزش. جرّب وقت تاني.', 'The booking did not go through. Try another time.'));
 
-  const bits = ['اتحجز ' + patientName + ' · ' + formatDateAr(date) + ' ' + formatTimeAr(time) + ' · رقم الحجز ' + out.booking.id];
+  const when = lang === 'en'
+    ? i18n.dateEn(date, false) + ' ' + i18n.timeEn(time)
+    : formatDateAr(date) + ' ' + formatTimeAr(time);
+  const bits = [T('اتحجز ', 'Booked ') + patientName + ' · ' + when + ' · ' + T('رقم الحجز ', 'booking number ') + out.booking.id];
   if (body.notify) {
     // The booking stands either way; the message is the second thing. WhatsApp
     // only carries a message to a patient who wrote in the last 24 hours, and
     // when it refuses, the desk is told plainly instead of assuming it landed.
     const sent = await booking.tellPatient(db, out.booking, booking.confirmMessage(db, out.booking));
     bits.push(sent && sent.ok
-      ? 'والتأكيد اتبعت على الواتساب'
-      : 'والتأكيد ما اتبعتش على الواتساب (' + (sent && sent.error === 'outside_window' ? 'المحادثة مقفولة، المريض ما راسلناش في آخر ٢٤ ساعة' : 'قناة الواتساب رفضت الإرسال') + ')');
+      ? T('والتأكيد اتبعت على الواتساب', 'and the confirmation went out on WhatsApp')
+      : T('والتأكيد ما اتبعتش على الواتساب (', 'but the confirmation did not go out on WhatsApp (') + (sent && sent.error === 'outside_window'
+        ? T('المحادثة مقفولة، المريض ما راسلناش في آخر ٢٤ ساعة', 'the chat window is closed, the patient has not written in the last 24 hours')
+        : T('قناة الواتساب رفضت الإرسال', 'the WhatsApp channel refused the send')) + ')');
   }
   return res.redirect('/bookings?ok=' + encodeURIComponent(bits.join(' · ')));
 });
@@ -800,13 +814,15 @@ router.post('/:id/confirm', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings');
   const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
-  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (!row) return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
   if (scope.businessId && row.business_id !== scope.businessId) {
-    return backTo('err', 'هذا الحجز ليس لعيادتك.');
+    return backTo('err', T('هذا الحجز ليس لعيادتك.', 'That booking is not at your clinic.'));
   }
 
   const out = await booking.confirmBooking(db, {
@@ -816,20 +832,20 @@ router.post('/:id/confirm', async (req, res) => {
     staffId: scope.staffId,
   });
   if (!out.ok) {
-    const why = out.error === 'closed' ? 'هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.'
-      : out.error === 'outside_hours' ? 'وقت الحجز صار خارج ساعات دوام الطبيب. انقله لوقت متاح قبل التأكيد.'
-      : out.error === 'day_off' ? 'هذا اليوم صار إجازة للطبيب. انقل الحجز قبل التأكيد.'
-      : out.error === 'doctor_inactive' ? 'الطبيب موقوف، فما ينفع تأكيد حجوزاته.'
-      : 'ما قدرنا نأكد الحجز.';
+    const why = out.error === 'closed' ? T('هذا الحجز ملغى أو انتهى، ما ينفع تأكيده.', 'This booking is cancelled or finished, so it cannot be confirmed.')
+      : out.error === 'outside_hours' ? T('وقت الحجز صار خارج ساعات دوام الطبيب. انقله لوقت متاح قبل التأكيد.', "The time is now outside the doctor's working hours. Move it to a free time before confirming.")
+      : out.error === 'day_off' ? T('هذا اليوم صار إجازة للطبيب. انقل الحجز قبل التأكيد.', 'That day is now a day off for the doctor. Move the booking before confirming.')
+      : out.error === 'doctor_inactive' ? T('الطبيب موقوف، فما ينفع تأكيد حجوزاته.', 'The doctor is paused, so their bookings cannot be confirmed.')
+      : T('ما قدرنا نأكد الحجز.', 'We could not confirm the booking.');
     return backTo('err', why);
   }
   // The appointment is confirmed at this point whatever the message did. What
   // the shift needs to know is whether the patient heard about it.
-  let said = out.wasHeld ? 'تم تأكيد الحجز.' : 'الحجز مؤكد أصلاً.';
-  if (out.sent.ok) said += ' ووصل المريض التأكيد على الواتساب.';
-  else if (out.sent.error === 'outside_window') said += ' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.';
-  else if (out.sent.error === 'not_connected') said += ' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.';
-  else said += ' لكن ما قدرنا نرسل التأكيد للمريض.';
+  let said = out.wasHeld ? T('تم تأكيد الحجز.', 'Booking confirmed.') : T('الحجز مؤكد أصلاً.', 'The booking was already confirmed.');
+  if (out.sent.ok) said += T(' ووصل المريض التأكيد على الواتساب.', ' The patient got the confirmation on WhatsApp.');
+  else if (out.sent.error === 'outside_window') said += T(' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.', ' But the patient got no confirmation: their last message was over 24 hours ago, so an approved WhatsApp template is needed.');
+  else if (out.sent.error === 'not_connected') said += T(' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.', ' But the patient got no confirmation: the WhatsApp channel is not connected.');
+  else said += T(' لكن ما قدرنا نرسل التأكيد للمريض.', ' But we could not send the patient the confirmation.');
   return backTo('ok', said);
 });
 
@@ -839,32 +855,36 @@ router.post('/:id/notice', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings');
   const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
-  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
-  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', 'هذا الحجز ليس لعيادتك.');
+  if (!row) return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
+  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', T('هذا الحجز ليس لعيادتك.', 'That booking is not at your clinic.'));
   const out = await booking.sendHoldNotice(db, { businessId: row.business_id, bookingId: id, by: scope.name || 'الاستقبال' });
   if (!out.ok) {
-    if (out.error === 'not_pending') return backTo('err', 'هذا الحجز ما هو معلّق، ما ينفع نرسل له تنبيه.');
-    if (out.error === 'not_found' || out.error === 'not_yours') return backTo('err', 'ما فيه حجز بهذا الرقم.');
-    return backTo('err', `ما وصل التنبيه للمريض (محاولة ${out.attempts} من ${booking.NOTICE_MAX_ATTEMPTS}). تحقق من الرقم أو راسله من المحادثة.`);
+    if (out.error === 'not_pending') return backTo('err', T('هذا الحجز ما هو معلّق، ما ينفع نرسل له تنبيه.', 'This booking is not held, so there is no notice to send.'));
+    if (out.error === 'not_found' || out.error === 'not_yours') return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
+    return backTo('err', T(`ما وصل التنبيه للمريض (محاولة ${out.attempts} من ${booking.NOTICE_MAX_ATTEMPTS}). تحقق من الرقم أو راسله من المحادثة.`, `The patient did not get the notice (attempt ${out.attempts} of ${booking.NOTICE_MAX_ATTEMPTS}). Check the number or message them from the conversation.`));
   }
-  return backTo('ok', out.already ? 'المريض وصله خبر الحجز من قبل.' : 'وصل المريض تنبيه الحجز.');
+  return backTo('ok', out.already ? T('المريض وصله خبر الحجز من قبل.', 'The patient already got word of the booking.') : T('وصل المريض تنبيه الحجز.', 'The patient got the booking notice.'));
 });
 
 router.post('/:id/release', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings');
   const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
-  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (!row) return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
   if (scope.businessId && row.business_id !== scope.businessId) {
-    return backTo('err', 'هذا الحجز ليس لعيادتك.');
+    return backTo('err', T('هذا الحجز ليس لعيادتك.', 'That booking is not at your clinic.'));
   }
   const out = await booking.releaseHold(db, {
     businessId: row.business_id,
@@ -874,9 +894,9 @@ router.post('/:id/release', async (req, res) => {
     staffId: scope.staffId,
   });
   if (!out.ok) {
-    const why = out.error === 'reason_required' ? 'اختر سبب التحرير قبل ما تحرر الحجز.'
-      : out.error === 'not_pending' ? 'هذا الحجز ما هو معلّق، ما ينفع تحريره.'
-      : 'ما قدرنا نحرر الحجز.';
+    const why = out.error === 'reason_required' ? T('اختر سبب التحرير قبل ما تحرر الحجز.', 'Choose the reason before releasing the booking.')
+      : out.error === 'not_pending' ? T('هذا الحجز ما هو معلّق، ما ينفع تحريره.', 'This booking is not held, so it cannot be released.')
+      : T('ما قدرنا نحرر الحجز.', 'We could not release the booking.');
     return backTo('err', why);
   }
   const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers) ? out.recovery.offers.length : 0;
@@ -887,9 +907,9 @@ router.post('/:id/release', async (req, res) => {
       console.error('[waitlist] delivery failed:', err.message);
     }
   }
-  let said = 'تم تحرير الحجز، وانحفظ السبب والجهة.';
-  said += out.sent && out.sent.ok ? ' ووصل المريض خبر التحرير.' : ' لكن ما وصل المريض خبر التحرير، راجعه من المحادثة.';
-  if (offers) said += ` والموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
+  let said = T('تم تحرير الحجز، وانحفظ السبب والجهة.', 'Booking released, with the reason and who made the call saved.');
+  said += out.sent && out.sent.ok ? T(' ووصل المريض خبر التحرير.', ' The patient got word of the release.') : T(' لكن ما وصل المريض خبر التحرير، راجعه من المحادثة.', ' But the patient did not get word of the release, so check the conversation.');
+  if (offers) said += lang === 'en' ? ` The time was offered to ${offers === 1 ? 'one patient' : offers + ' patients'} on the waitlist.` : ` والموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
   return backTo('ok', said);
 });
 
@@ -899,13 +919,15 @@ router.post('/:id/cancel', async (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings');
   const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
-  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
+  if (!row) return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
   if (scope.businessId && row.business_id !== scope.businessId) {
-    return backTo('err', 'هذا الحجز ليس لعيادتك.');
+    return backTo('err', T('هذا الحجز ليس لعيادتك.', 'That booking is not at your clinic.'));
   }
 
   const out = booking.cancelBooking(db, id, row.business_id, {
@@ -915,7 +937,7 @@ router.post('/:id/cancel', async (req, res) => {
     reason: req.body.reason || null,
   });
   if (!out.ok) {
-    const why = out.error === 'not_found' ? 'ما فيه حجز بهذا الرقم.' : 'هذا الحجز ملغى أصلاً، ما ينفع إلغاؤه.';
+    const why = out.error === 'not_found' ? T('ما فيه حجز بهذا الرقم.', 'No booking with that number.') : T('هذا الحجز ملغى أصلاً، ما ينفع إلغاؤه.', 'This booking is already cancelled, so it cannot be cancelled again.');
     return backTo('err', why);
   }
   const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers)
@@ -929,10 +951,10 @@ router.post('/:id/cancel', async (req, res) => {
       console.error('[waitlist] delivery failed:', err.message);
     }
   }
-  let said = 'تم إلغاء الحجز.';
-  if (offers) said += ` الموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
-  else if (out.recovery && out.recovery.ok) said += ' الموعد رجع للجدول، وما فيه أحد في قائمة الانتظار يناسبه.';
-  else said += ' الموعد رجع للجدول.';
+  let said = T('تم إلغاء الحجز.', 'Booking cancelled.');
+  if (offers) said += lang === 'en' ? ` The time was offered to ${offers === 1 ? 'one patient' : offers + ' patients'} on the waitlist.` : ` الموعد انعرض على ${offers === 1 ? 'مريض' : offers + ' مرضى'} من قائمة الانتظار.`;
+  else if (out.recovery && out.recovery.ok) said += T(' الموعد رجع للجدول، وما فيه أحد في قائمة الانتظار يناسبه.', ' The time went back to the diary, and nobody on the waitlist fits it.');
+  else said += T(' الموعد رجع للجدول.', ' The time went back to the diary.');
   return backTo('ok', said);
 });
 
@@ -943,13 +965,15 @@ router.post('/:id/no-show', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const back = String(req.body.back || '/bookings/' + id);
   const backTo = (key, message) => res.redirect(back + (back.includes('?') ? '&' : '?') + key + '=' + encodeURIComponent(message));
-  if (!row) return backTo('err', 'ما فيه حجز بهذا الرقم.');
-  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', 'هذا الحجز ليس لعيادتك.');
-  if (row.status !== 'confirmed') return backTo('err', 'ما ينفع نعلّم «لم يحضر» إلا على حجز مؤكد.');
+  if (!row) return backTo('err', T('ما فيه حجز بهذا الرقم.', 'No booking with that number.'));
+  if (scope.businessId && row.business_id !== scope.businessId) return backTo('err', T('هذا الحجز ليس لعيادتك.', 'That booking is not at your clinic.'));
+  if (row.status !== 'confirmed') return backTo('err', T('ما ينفع نعلّم «لم يحضر» إلا على حجز مؤكد.', 'A no-show can only be marked on a confirmed booking.'));
   db.prepare("UPDATE bookings SET status = 'no_show' WHERE id = ?").run(id);
   booking.logEvent(db, {
     businessId: row.business_id,
@@ -959,7 +983,7 @@ router.post('/:id/no-show', (req, res) => {
     actorKind: 'person',
     detail: 'الموعد كان ' + row.start_at,
   });
-  return backTo('ok', 'سجّلنا إن المريض ما حضر. لو أتمتة «لم يحضر» شغالة، تنرسل له رسالة إعادة حجز.');
+  return backTo('ok', T('سجّلنا إن المريض ما حضر. لو أتمتة «لم يحضر» شغالة، تنرسل له رسالة إعادة حجز.', 'We recorded the no-show. If the no-show automation is on, the patient gets a rebooking message.'));
 });
 
 module.exports = router;

@@ -857,6 +857,18 @@ const EN = {
   'لا حجوزات في هذه الفترة': 'No bookings in this period',
   'غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.': 'Change the period or the status, or add a booking by hand. Bookings the bot takes show up here at once.',
   'حجز جديد': 'New booking',
+  'مغلق': 'Closed',
+  '{n} حجز': '{n} bookings',
+  'ما فيه أطباء مسجّلين': 'No doctors yet',
+  'أضف طبيباً وخدماته ليبدأ البوت يعرض مواعيده.': 'Add a doctor and their services so the bot can start offering times.',
+  'يحتاج تأكيداً': 'Needs confirming',
+  'لا شيء بانتظار التأكيد': 'Nothing is waiting for confirmation',
+  'كل المواعيد مؤكدة. أي حجز جديد معلّق يظهر هنا.': 'Every appointment is confirmed. A new held booking shows up here.',
+  'ملخص اليوم': 'Day summary',
+  'إجمالي الحجوزات': 'Total bookings',
+  'معلّقة': 'Pending',
+  'أول موعد': 'First appointment',
+  'الحجوزات · عرض اليوم': 'Bookings · day view',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.
