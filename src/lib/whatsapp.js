@@ -114,7 +114,17 @@ async function check(row, options) {
     '/' + encodeURIComponent(row.phone_number_id) + '?fields=display_phone_number,verified_name,quality_rating,status',
     { row, fetchImpl: options && options.fetchImpl }
   );
-  if (!res.ok) return { ok: false, error: res.error, status: res.status };
+  // Meta's own code rides along: the screen says "خطأ 190" and a person can look
+  // it up, instead of a sentence that hides which failure it was.
+  if (!res.ok) {
+    return {
+      ok: false, error: res.error, status: res.status,
+      code: res.code == null ? null : res.code,
+      subcode: res.subcode == null ? null : res.subcode,
+      userTitle: res.userTitle || '',
+      userMessage: res.userMessage || '',
+    };
+  }
   const data = res.data || {};
   return {
     ok: true,

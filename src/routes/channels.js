@@ -56,6 +56,7 @@ function whatsappCard(db, scope, row, req) {
       </div>
     </form>
     <div class="btn-row" style="margin-top:10px">
+      <a class="btn btn-sm" href="${e(pages.link('/channels/connect', scope))}">اربط الرقم بخطوات</a>
       <form method="post" action="${e(pages.link('/channels/whatsapp/check', scope))}">
         <button class="btn btn-sm" type="submit">افحص الاتصال</button>
       </form>
@@ -562,6 +563,195 @@ router.post('/whatsapp/reset', (req, res) => {
   db.prepare("DELETE FROM channels WHERE business_id = ? AND kind = 'whatsapp'").run(scope.businessId);
   channels.logEvent(db, scope.businessId, 'whatsapp', 'تم حذف بيانات القناة');
   res.redirect(pages.link('/channels', scope, { ok: 'تم حذف بيانات واتساب.' }));
+});
+
+// ---------------------------------------------------------------------------
+// معالج الربط: بيانات مرة وحدة، وبعدها الخطوات ورا بعض.
+//
+// الشاشة التانية (فوق) بتعرض كل مفتاح وكل فحص للي بيفهم. اللي بيبدأ عنده رقم
+// وميتا بس، ومش عارف إن لازم يسجّل الويب هوك قبل ما يفحص، ولا إن التوكن لازم
+// يكون دائم مش مؤقت. هنا الترتيب شغلنا، وكل خطوة بتقول رد ميتا نفسه.
+// ---------------------------------------------------------------------------
+
+const connect = require('../lib/connect');
+
+function stepState(state) {
+  if (state === 'ok') return badge('تم', 'ok');
+  if (state === 'fail') return badge('وقف', 'danger');
+  if (state === 'skip') return badge('ما اتعملش', 'muted');
+  return badge('الخطوة الجاية', 'gold');
+}
+
+function stepBlock(step, index, current) {
+  const mark = step.state === 'todo' && current === step.key ? ' is-now' : '';
+  return `<div class="diag-block${mark}">
+    <div class="diag-head"><strong>${e(String(index + 1))}) ${e(step.title)}</strong>${stepState(step.state)}</div>
+    <div class="muted tiny">${e(step.detail || '')}</div>
+  </div>`;
+}
+
+function connectScreen(db, scope, req) {
+  const st = connect.state(db, scope.businessId);
+  const row = st.row || {};
+  const emb = connect.embedded();
+  const base = connect.baseOf(row, req);
+  const current = (st.steps.find((step) => step.state !== 'ok') || {}).key || '';
+  const next = st.steps.find((step) => step.state !== 'ok');
+
+  const form = `<form method="post" action="${e(pages.link('/channels/connect/run', scope))}">
+    <div class="form-grid">
+      ${field('Phone number ID', `<input class="input input-ltr" dir="ltr" name="phone_number_id" value="${e(row.phone_number_id || '')}" placeholder="123456789012345" autocomplete="off">`, 'من Meta → WhatsApp → API Setup.')}
+      ${field('WABA ID', `<input class="input input-ltr" dir="ltr" name="waba_id" value="${e(row.waba_id || '')}" placeholder="987654321098765" autocomplete="off">`, 'رقم حساب واتساب الأعمال نفسه.')}
+      ${field('التوكن الدائم', `<input class="input input-ltr" dir="ltr" type="password" name="access_token" value="" autocomplete="new-password" placeholder="${row.hasToken ? 'محفوظ — سيبه فاضي' : 'EAAG...'}">`, 'ينحفظ مشفّر وما ينعرض تاني. التوكن المؤقت بتاع ٢٤ ساعة ما ينفعش — لازم System User token دائم.')}
+      ${field('Verify token', `<input class="input input-ltr" dir="ltr" name="verify_token" value="${e(row.verify_token || connect.freshVerifyToken())}">`, 'مفتاح بنتفق عليه إحنا وميتا؛ المنصة بتولّده، وتلزقه في Meta → Configuration.')}
+      ${field('المزوّد', select('provider', [{ value: 'meta', label: connect.PROVIDERS.meta }, { value: 'kapso', label: connect.PROVIDERS.kapso }], row.provider || 'meta'))}
+      ${field('الرابط العام (HTTPS)', `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(row.public_base || '')}" placeholder="${e(base || 'https://your-domain.com')}">`, 'الرابط اللي ميتا هتوصلك عليه. لازم HTTPS عام — localhost ما ينفعش.')}
+      ${field('رقم جوالك للتجربة', `<input class="input input-ltr" dir="ltr" name="test_to" value="" placeholder="9665xxxxxxxx" autocomplete="off">`, 'اختياري. لو كتبته، بنبعت رسالة حقيقية من الرقم بعد الربط.')}
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn" type="submit">اربط الرقم</button>
+      <span class="muted tiny">بنجرّب الخطوات الأربعة ورا بعض، وبنوقف عند أول واحدة ميتا ما قبلتهاش.</span>
+    </div>
+  </form>`;
+
+  const embeddedCard = emb.ready
+    ? card({
+      title: 'ربط بضغطة من فيسبوك',
+      desc: 'تسجل دخول بحساب ميتا، تختار العيادة والرقم، والباقي علينا — مش هتشوف توكن ولا معرّف.',
+      body: `<div class="btn-row"><button class="btn" type="button" id="es-btn">اربط بحساب فيسبوك</button></div>
+        <p class="muted tiny">بيانات الرقم بتوصل من ميتا نفسها بعد ما تختارها، وما بتتخزن عندنا غير مشفّرة.</p>
+        <form method="post" action="${e(pages.link('/channels/connect/embedded', scope))}" id="es-form" style="display:none">
+          <input type="hidden" name="code" id="es-code">
+          <input type="hidden" name="waba_id" id="es-waba">
+          <input type="hidden" name="phone_number_id" id="es-phone">
+        </form>
+        <script>
+          (function () {
+            var appId = ${JSON.stringify(emb.appId)};
+            var configId = ${JSON.stringify(emb.configId)};
+            window.fbAsyncInit = function () {
+              FB.init({ appId: appId, autoLogAppEvents: true, xfbml: false, version: 'v21.0' });
+            };
+            var js = document.createElement('script');
+            js.src = 'https://connect.facebook.net/en_US/sdk.js';
+            js.async = true;
+            document.body.appendChild(js);
+            var picked = {};
+            window.addEventListener('message', function (event) {
+              if (!/facebook\\.com$/.test(new URL(event.origin).hostname)) return;
+              try {
+                var data = JSON.parse(event.data);
+                if (data.type !== 'WA_EMBEDDED_SIGNUP') return;
+                if (data.event === 'FINISH' && data.data) {
+                  picked = { waba: data.data.waba_id || '', phone: data.data.phone_number_id || '' };
+                }
+              } catch (err) {}
+            });
+            document.getElementById('es-btn').addEventListener('click', function () {
+              FB.login(function (response) {
+                if (!response.authResponse || !response.authResponse.code) return;
+                document.getElementById('es-code').value = response.authResponse.code;
+                document.getElementById('es-waba').value = picked.waba || '';
+                document.getElementById('es-phone').value = picked.phone || '';
+                document.getElementById('es-form').submit();
+              }, { config_id: configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding' } });
+            });
+          })();
+        </script>`,
+    })
+    : card({
+      title: 'ربط بضغطة من فيسبوك',
+      desc: 'مش مفعّل على المنصة بعد.',
+      body: `<p class="muted">الربط بضغطة زي بيلفوكس محتاج تطبيق ميتا واحد للمنصة: App ID و App secret و Embedded Signup configuration. لحد ما يتضبطوا في إعدادات السيرفر، العيادة تدخل البيانات تحت بإيدها — نفس النتيجة، بس بخطوات أكتر.</p>`,
+    });
+
+  return `${band([
+    { label: 'الرقم', value: st.connected ? (row.display_phone || 'مربوط') : 'غير مربوط' },
+    { label: 'الخطوة الجاية', value: next ? next.title : 'خلصنا' },
+    { label: 'آخر فحص', value: row.checked_at ? stamp(row.checked_at) : '—' },
+    { label: 'الرابط العام', value: metaHooks.isPublicHttps(metaHooks.callbackOf(base)) ? 'جاهز' : 'ناقص' },
+  ])}
+  ${cols(
+    `${card({
+      title: 'الربط في أربع خطوات',
+      desc: 'الترتيب علينا: بيانات، توكن، ويب هوك، رسالة تجربة. كل خطوة بتتحقق من ميتا نفسها قبل ما تقول «تم».',
+      actions: st.connected ? badge('مربوط', 'ok') : badge('ما كملناش', 'gold'),
+      body: st.steps.map((step, i) => stepBlock(step, i, current)).join('') + '<div style="margin-top:14px">' + form + '</div>',
+    })}`,
+    `${embeddedCard}
+    ${panel({
+      key: 'where',
+      title: 'من وين تجيب كل رقم',
+      summary: 'خطوات ميتا بالترتيب',
+      body: `<ol class="hook-steps">
+        <li>افتح <span class="mono" dir="ltr">business.facebook.com</span> ← الإعدادات ← حسابات ← WhatsApp accounts.</li>
+        <li>افتح حساب واتساب الأعمال بتاع العيادة. الرقم اللي في الرابط أو في «حساب واتساب» هو <strong>WABA ID</strong>.</li>
+        <li>من <span class="mono" dir="ltr">WhatsApp → API Setup</span> خد <strong>Phone number ID</strong> بتاع الرقم.</li>
+        <li>التوكن الدائم من <span class="mono" dir="ltr">Business settings → Users → System users</span>: اعمل System user، وادّيه صلاحية <span class="mono" dir="ltr">whatsapp_business_messaging</span>، وولّد توكن. التوكن المؤقت اللي في API Setup بينتهي بعد ٢٤ ساعة.</li>
+        <li>الرقم لازم يكون متحقق منه في الحساب (Verified) ومستوى الجودة مش «مقيد».</li>
+      </ol>
+      <p class="muted tiny">لو الرقم لسه على حساب ميتا بتاع حد تاني، لازم يتحول للعيادة الأول — المنصة ما تقدرش تعمل ده بالنيابة.</p>`,
+    })}`
+  )}`;
+}
+
+router.get('/connect', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  res.send(shell({
+    title: 'ربط رقم واتساب',
+    subtitle: scope.business ? scope.business.name : '',
+    active: 'channels',
+    nav: pages.nav(scope, 'channels'),
+    userName: scope.name,
+    body: `${flash(req)}${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}${pages.switcher(scope, '/channels')}${connectScreen(db, scope, req)}`,
+  }));
+});
+
+function verdict(result) {
+  const failed = result.steps.find((step) => step.state === 'fail');
+  if (failed) return { err: failed.title + ': ' + failed.detail };
+  const tested = result.steps.find((step) => step.key === 'test');
+  if (tested && tested.state === 'ok') return { ok: 'الرقم اتربط، ورسالة التجربة خرجت من الرقم فعلاً.' };
+  return { ok: 'الرقم اتربط. ما جربناش رسالة — حط رقمك في الخانة واضغط «اربط الرقم» تاني لو تحب تشوفها.' };
+}
+
+router.post('/connect/run', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const body = Object.assign({}, req.body);
+  if (!String(body.verify_token || '').trim()) body.verify_token = connect.freshVerifyToken();
+  // The platform's own Meta app signs the webhook: its secret comes from the
+  // environment, not from a clinic that has never seen it.
+  const envSecret = String(process.env.META_APP_SECRET || '').trim();
+  if (envSecret && String(body.provider || 'meta') === 'meta' && !String(body.app_secret || '').trim()) body.app_secret = envSecret;
+  const result = await connect.run(db, scope.businessId, body, { req });
+  const said = verdict(result);
+  channels.logEvent(db, scope.businessId, 'whatsapp', result.connected ? 'معالج الربط: الرقم اتربط' : 'معالج الربط: ' + (said.err || 'ما كملش'));
+  return res.redirect(pages.link('/channels/connect', scope, said));
+});
+
+router.post('/connect/embedded', async (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const ex = await connect.exchangeCode(req.body.code, {});
+  if (!ex.ok) return res.redirect(pages.link('/channels/connect', scope, { err: 'فيسبوك ما رجعتش توكن: ' + (ex.error || '') }));
+  const body = {
+    waba_id: String(req.body.waba_id || '').trim(),
+    phone_number_id: String(req.body.phone_number_id || '').trim(),
+    access_token: ex.token,
+    verify_token: connect.freshVerifyToken(),
+    provider: 'meta',
+    app_secret: String(process.env.META_APP_SECRET || '').trim() || undefined,
+  };
+  const result = await connect.run(db, scope.businessId, body, { req });
+  const said = verdict(result);
+  channels.logEvent(db, scope.businessId, 'whatsapp', result.connected ? 'ربط من فيسبوك: الرقم اتربط' : 'ربط من فيسبوك: ' + (said.err || 'ما كملش'));
+  return res.redirect(pages.link('/channels/connect', scope, said));
 });
 
 module.exports = router;
