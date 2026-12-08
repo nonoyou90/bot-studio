@@ -85,7 +85,24 @@ test('«النهارده» يوم زي «اليوم»، واللهجة تفضل 
   bot.handleMessage(db, session.id, 'عايز أحجز موعد تنظيف');
   const today = bot.handleMessage(db, session.id, 'النهارده').replies.join('\n');
   assert.doesNotMatch(today, /ما فهمت/, '«النهارده» ما اتفهمت: ' + today);
-  assert.match(today, /المواعيد المتاحة|ما فيه مواعيد/, 'ما تعامل مع اليوم: ' + today);
+  assert.match(today, /المواعيد (المتاحة|الفاضية)|ما فيه مواعيد/, 'ما تعامل مع اليوم: ' + today);
   const picked = bot.handleMessage(db, session.id, '1').replies.join('\n');
   assert.match(picked, /الحجز باسم مين/, 'اللهجة اتبدلت في نص المحادثة: ' + picked);
+});
+
+test('التحويل للاستقبال بلهجة المريض، مش نص خليجي في نص مصري', () => {
+  const { db, biz } = clinic();
+  const { all } = walk(db, biz, '966555555555', ['عايز أعرف، عندكم أشعة بانوراما؟']);
+  assert.match(all, /تمام، وصلتني رسالتك وحوّلتها لفريق الاستقبال وهيكلموك في أقرب وقت/, all);
+  assert.doesNotMatch(all, /أبشر/, 'لفظ خليجي في محادثة مصرية');
+});
+
+test('اللهجة ما بتتقلبش بكلمة واحدة: المصري يفضل مصري', () => {
+  const { db, biz } = clinic();
+  const session = whatsapp.sessionForPhone(db, biz, '966556666666', 'منى');
+  bot.handleMessage(db, session.id, 'السلام عليكم، عايزة أسأل عن حاجة');
+  // «عندكم» بيتقال في مصر كمان، فما يصحش يقلب المحادثة خليجي.
+  const handoff = bot.handleMessage(db, session.id, 'لو سمحت عندكم أشعة بانوراما؟').replies.join('\n');
+  assert.match(handoff, /وهيكلموك/, 'التحويل رجع خليجي: ' + handoff);
+  assert.doesNotMatch(handoff, /أبشر/);
 });

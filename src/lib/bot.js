@@ -117,17 +117,17 @@ const SERVICE_KEYWORDS = [
 const SYMPTOMS = [
   {
     label: 'ألم في الضرس',
-    words: ['وجع', 'الم', 'بيوجعني', 'يوجعني', 'وجعاني', 'يعورني', 'مغص', 'حساسيه', 'حساسية', 'يضرب'],
+    words: ['وجع', 'الم', 'بيوجعني', 'بتوجعني', 'توجعني', 'بوجعني', 'وجعاني', 'يعورني', 'بتعورني', 'مغص', 'حساسيه', 'حساسية', 'يضرب'],
     services: ['كشف', 'حشو', 'خلع', 'علاج'],
   },
   {
     label: 'ورمة أو التهاب في اللثة',
-    words: ['ورمه', 'ورمة', 'تورم', 'انتفاخ', 'خراج', 'التهاب', 'لثه', 'لثة', 'نزيف'],
+    words: ['ورمه', 'ورمة', 'بورمه', 'بورمة', 'ورمت', 'تورم', 'انتفاخ', 'خراج', 'التهاب', 'لثه', 'لثة', 'نزيف', 'نزف', 'بتنزف', 'تنزف', 'ينزف'],
     services: ['كشف', 'تنظيف', 'علاج', 'خلع'],
   },
   {
     label: 'سن مكسور',
-    words: ['مكسور', 'انكسر', 'كسر', 'متكسر', 'تكسير'],
+    words: ['مكسور', 'مكسورة', 'مكسوره', 'انكسر', 'كسر', 'متكسر', 'تكسير'],
     services: ['كشف', 'حشو', 'خلع', 'تلبيس'],
   },
   {
@@ -161,17 +161,26 @@ function readSymptom(services, text) {
 // the facts the clinic is responsible for.
 const DIALECT_WORDS = {
   eg: ['عايز', 'عاوز', 'عايزه', 'عاوزة', 'ايه', 'ازاي', 'دلوقتي', 'كده', 'كدا', 'مش', 'بتاع', 'خالص', 'اوي', 'حضرتك', 'عندكوا', 'معلش', 'بكام', 'فين', 'امتى', 'لسه', 'برضه', 'عشان', 'النهارده', 'النهاردة', 'يعني', 'بقى', 'تحب', 'ايوه', 'دكاترة'],
-  gulf: ['ابغى', 'ابي', 'ابا', 'وش', 'الحين', 'زين', 'تبغى', 'تبون', 'عندكم', 'خلاص', 'يالله', 'وشلون', 'عساك', 'حياك', 'بغيت', 'ابشر'],
+  // «عندكم» is not here on purpose: Egyptians write it too, and one shared word
+  // must not decide which dialect the bot answers in.
+  gulf: ['ابغى', 'ابي', 'ابا', 'وش', 'الحين', 'زين', 'تبغى', 'تبون', 'خلاص', 'يالله', 'وشلون', 'عساك', 'حياك', 'بغيت', 'ابشر'],
 };
 
-function detectDialect(text) {
+function dialectScore(text) {
   const t = normalizeArabic(text);
   let eg = 0;
   let gulf = 0;
   for (const word of DIALECT_WORDS.eg) if (t.includes(normalizeArabic(word))) eg += 1;
   for (const word of DIALECT_WORDS.gulf) if (t.includes(normalizeArabic(word))) gulf += 1;
+  return { eg, gulf };
+}
+
+// One clear word is enough to set the conversation's dialect; a tie says nothing.
+function detectDialect(text) {
+  const { eg, gulf } = dialectScore(text);
   if (!eg && !gulf) return null;
-  return eg >= gulf ? 'eg' : 'gulf';
+  if (eg === gulf) return null;
+  return eg > gulf ? 'eg' : 'gulf';
 }
 
 // The bot's own lines, in Egyptian. Anything not listed is left exactly as it
@@ -190,6 +199,9 @@ const EGYPTIAN = [
   [/(مثلًا: )اليوم/, '$1النهارده'],
   [/\(نعم \/ لا\)/, '(أيوه / لأ)'],
   [/^ما فهمت اليوم\./, 'ما فهمتش اليوم.'],
+  [/^أبشر، وصلتني رسالتك وحولتها لفريق الاستقبال وبيكلمونك في أقرب وقت\./, 'تمام، وصلتني رسالتك وحوّلتها لفريق الاستقبال وهيكلموك في أقرب وقت.'],
+  [/^المواعيد المتاحة /, 'المواعيد الفاضية '],
+  [/^ما فيه مواعيد فاضية /, 'ما فيه مواعيد فاضية '],
 ];
 
 function egyptian(line) {
@@ -312,6 +324,27 @@ function nextOpenDate(db, biz, now) {
   for (let i = 1; i <= 7; i += 1) {
     const wd = (now.weekday + i) % 7;
     if (!rows.find((r) => r.weekday === wd)) continue;
+    return new Date(base + i * 86400000).toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+// A day the clinic does not work at all, by its own hours or a holiday it saved.
+function isShutDay(db, biz, date, doctorId) {
+  const rows = weeklyHoursRows(db, biz.id);
+  if (!rows.length) return false;
+  if (!rows.some((r) => r.weekday === weekdayOf(date))) return true;
+  return booking.isDayOff(db, biz.id, doctorId, date);
+}
+
+// The next day the clinic is open, counted from the day the patient named.
+function nextOpenAfter(db, biz, date) {
+  const rows = weeklyHoursRows(db, biz.id);
+  if (!rows.length) return null;
+  const weekday = weekdayOf(date);
+  const base = new Date(date + 'T00:00:00Z').getTime();
+  for (let i = 1; i <= 7; i += 1) {
+    if (!rows.some((r) => r.weekday === (weekday + i) % 7)) continue;
     return new Date(base + i * 86400000).toISOString().slice(0, 10);
   }
   return null;
@@ -560,6 +593,15 @@ function showSlotsFor(db, biz, state, ctx, date) {
     if (!state.booking.rescheduleOf && open.known && !open.open && date <= open.now.date && nextDate && nextDate !== date) {
       return [`ما فيه مواعيد ${formatDateAr(date)} لأن العيادة مقفلة الحين.`]
         .concat(showSlotsFor(db, biz, state, ctx, nextDate));
+    }
+    // A day the clinic does not work at all: say it in the same words the free
+    // chat uses, and move the patient to the next day it opens, instead of
+    // queueing them for a day that will never have a slot.
+    if (!state.booking.rescheduleOf && isShutDay(db, biz, date, state.booking.doctorId)) {
+      const after = nextOpenAfter(db, biz, date);
+      if (after) {
+        return [`${formatDateAr(date)} إجازة، ما فيه دوام.`].concat(showSlotsFor(db, biz, state, ctx, after));
+      }
     }
     // Moving an existing appointment: the day they named is gone, so ask for
     // another one instead of queueing them behind their own booking.
@@ -1460,7 +1502,14 @@ function respond(db, biz, state, rawText) {
   // The dialect the patient writes in is kept for the conversation, so a reply
   // does not switch style halfway through a booking.
   const said = detectDialect(rawText);
-  if (said) state.dialect = said;
+  if (said) {
+    const score = dialectScore(rawText);
+    const markers = said === 'eg' ? score.eg : score.gulf;
+    // A conversation keeps its dialect: one word from the other style (عندكم is
+    // used in Egypt too) does not flip the bot halfway through a booking. A
+    // patient who really switches says two clear markers.
+    if (!state.dialect || state.dialect === said || markers >= 2) state.dialect = said;
+  }
   const replies = respondInner(db, biz, state, rawText);
   const note = closedNote(db, biz);
   if (note && Array.isArray(replies) && replies.includes(note)) state.closedSaid = true;

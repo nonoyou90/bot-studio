@@ -70,3 +70,28 @@ test('بعد عرض أقرب يوم، كتابة يوم تختار مواعيد�
   assert.doesNotMatch(next.text, /ما فهمت/, 'اليوم اتقرأ غلط: ' + next.text);
   assert.match(next.text, /اختر رقم الموعد|ما فيه مواعيد/, 'ما تعامل مع اليوم: ' + next.text);
 });
+
+test('يوم إجازة في نص الحجز: يقول إن العيادة إجازة ويقترح أقرب يوم فاتح', () => {
+  const db = open(':memory:');
+  const biz = db.prepare(
+    `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name, greeting)
+     VALUES ('عيادة الجمعة', 'fri', 'الرياض', '0112345678', '966501234567', 'Asia/Riyadh', 'SAR', 'BS-950002', 'سارة', 'حياك الله')`
+  ).run().lastInsertRowid;
+  const doc = db.prepare('INSERT INTO doctors (business_id, name) VALUES (?, ?)').run(biz, 'د. نورة').lastInsertRowid;
+  db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
+    .run(biz, 'تنظيف الأسنان', 200, 30);
+  const docHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, ?, ?, ?)');
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    if (weekday === 5) { bizHours.run(biz, weekday, 0, '00:00', '00:00'); continue; } // Friday: shut
+    docHours.run(doc, weekday, '00:00', '23:59');
+    bizHours.run(biz, weekday, 1, '00:00', '23:59');
+  }
+  const session = whatsapp.sessionForPhone(db, biz, '966553333333', 'منى');
+  turn(db, session.id, 'أبغى أحجز تنظيف');
+  turn(db, session.id, 'بكرة');
+  const { text } = turn(db, session.id, 'الجمعة');
+  assert.match(text, /إجازة، ما فيه دوام/, 'ما قالش إن اليوم إجازة: ' + text);
+  assert.doesNotMatch(text, /قائمة الانتظار/, 'عرض قائمة انتظار ليوم مقفول');
+  assert.match(text, /السبت/, 'ما اقترحش أقرب يوم فاتح: ' + text);
+});
