@@ -7,70 +7,77 @@ const { getDb } = require('../store');
 const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable, dateAr } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 
 router.use(staff.requireStaff);
 
-function visitsTable(visits, currency) {
+function visitsTable(visits, currency, T, lang) {
   const rows = visits.map((v) => `<tr>
-    <td class="mono">${e(v.start_at)}</td>
+    <td class="mono">${e(lang === 'en' ? i18n.dateEn(String(v.start_at).slice(0, 10)) + ' ' + i18n.timeEn(String(v.start_at).slice(11, 16)) : v.start_at)}</td>
     <td>${e(v.service_name)}</td>
     <td>${e(v.doctor_name)}</td>
     <td>${e(v.patient_name || '')}</td>
-    <td>${v.status === 'confirmed' ? badge('مؤكد', 'ok') : badge('ملغي', 'muted')}</td>
+    <td>${v.status === 'confirmed' ? badge(T('مؤكد', 'Confirmed'), 'ok') : badge(T('ملغي', 'Cancelled'), 'muted')}</td>
   </tr>`).join('');
-  return table(['الموعد', 'الخدمة', 'الدكتور', 'الاسم في الحجز', 'الحالة'], [rows], 'ما فيه زيارات بعد.');
+  return table([T('الموعد', 'Appointment'), T('الخدمة', 'Service'), T('الدكتور', 'Doctor'), T('الاسم في الحجز', 'Name on the booking'), T('الحالة', 'Status')], [rows], T('ما فيه زيارات بعد.', 'No visits yet.'));
 }
 
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const q = String(req.query.q || '').trim();
   const customers = crm.listCustomers(db, scope.businessId, { q });
   const showAll = String(req.query.all) === '1';
   const withVisits = customers.filter((c) => Number(c.visits_count) > 0).length;
-  const customerHeaders = ['المريض'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['الزيارات', 'آخر زيارة', 'الوسوم', '']);
+  const customerHeaders = [T('المريض', 'Patient')].concat(scope.isAdmin ? [T('العيادة', 'Clinic')] : []).concat([T('الزيارات', 'Visits'), T('آخر زيارة', 'Last visit'), T('الوسوم', 'Tags'), '']);
 
   const rowList = customers.map((c) => `<tr>
-    <td><a class="row-link" href="/customers/${c.id}">${e(c.name || 'بدون اسم')}</a>
+    <td><a class="row-link" href="/customers/${c.id}">${e(c.name || T('بدون اسم', 'No name'))}</a>
       <div class="muted">${e(c.phone)}</div></td>
     ${scope.isAdmin ? `<td>${e(c.clinic_name || '')}</td>` : ''}
     <td>${c.visits_count}</td>
-    <td>${c.last_visit ? `<span class="mono">${e(c.last_visit)}</span>` : '<span class="muted">ما زار بعد</span>'}</td>
+    <td>${c.last_visit ? `<span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(c.last_visit).slice(0, 10)) : c.last_visit)}</span>` : `<span class="muted">${T('ما زار بعد', 'No visits yet')}</span>`}</td>
     <td>${c.tags ? e(c.tags) : ''}</td>
-    <td><a class="btn btn-sm" href="/customers/${c.id}">فتح</a></td>
+    <td><a class="btn btn-sm" href="/customers/${c.id}">${T('فتح', 'Open')}</a></td>
   </tr>`);
 
   res.send(shell({
-    title: 'المرضى',
-    subtitle: scope.business ? `${scope.business.name} · ${customers.length} مريض` : `${customers.length} مريض`,
+    lang,
+    title: T('المرضى', 'Patients'),
+    subtitle: scope.business
+      ? `${scope.business.name} · ${customers.length} ${T('مريض', customers.length === 1 ? 'patient' : 'patients')}`
+      : `${customers.length} ${T('مريض', customers.length === 1 ? 'patient' : 'patients')}`,
     active: 'customers',
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
+    roleLabel: T('فريق العيادة', 'Clinic team'),
     body: `${flash(req)}
     ${band([
-      { label: 'المرضى', value: String(customers.length) },
-      { label: 'عندهم زيارات', value: String(withVisits) },
-      { label: 'بلا زيارة بعد', value: String(customers.length - withVisits) },
+      { label: T('المرضى', 'Patients'), value: String(customers.length) },
+      { label: T('عندهم زيارات', 'With visits'), value: String(withVisits) },
+      { label: T('بلا زيارة بعد', 'No visit yet'), value: String(customers.length - withVisits) },
     ])}
     ${panel({
       key: 'search',
-      title: 'بحث',
-      summary: q ? 'بحث: ' + q : 'بالاسم أو الجوال',
+      title: T('بحث', 'Search'),
+      summary: q ? T('بحث: ', 'Search: ') + q : T('بالاسم أو الجوال', 'By name or mobile'),
       body: `<form class="inbox-filters" method="get" action="/customers">
-      <label class="field" style="min-width:260px"><span class="field-label">بحث بالاسم أو الجوال</span>
-        <input class="input" name="q" value="${e(q)}" placeholder="اسم المريض أو 05xxxxxxxx"></label>
-      <button class="btn btn-sm" type="submit">بحث</button>
-      ${q ? '<a class="btn btn-sm btn-ghost" href="/customers">مسح</a>' : ''}
+      <label class="field" style="min-width:260px"><span class="field-label">${T('بحث بالاسم أو الجوال', 'Search by name or mobile')}</span>
+        <input class="input" name="q" value="${e(q)}" placeholder="${T('اسم المريض أو 05xxxxxxxx', 'Patient name or 05xxxxxxxx')}"></label>
+      <button class="btn btn-sm" type="submit">${T('بحث', 'Search')}</button>
+      ${q ? `<a class="btn btn-sm btn-ghost" href="/customers">${T('مسح', 'Clear')}</a>` : ''}
     </form>`,
     })}
     ${card({
-      title: 'ملفات المرضى',
-      desc: showAll ? 'كل الملفات.' : 'أول ٥ ملفات — تنفتح تلقائيًا من أي حجز أو تحويل.',
+      title: T('ملفات المرضى', 'Patient records'),
+      desc: showAll ? T('كل الملفات.', 'All records.') : T('أول ٥ ملفات — تنفتح تلقائيًا من أي حجز أو تحويل.', 'The first 5 records. Every booking or handoff opens one automatically.'),
       body: showAll
-        ? table(customerHeaders, rowList, 'ما فيه مرضى بعد.')
-        : topTable(customerHeaders, rowList, 'ما فيه مرضى بعد. أي حجز أو تحويل من البوت ينشئ ملف تلقائيًا.', { limit: 5, href: '/customers?all=1' + (q ? '&q=' + encodeURIComponent(q) : ''), label: 'عرض كل المرضى' }),
+        ? table(customerHeaders, rowList, T('ما فيه مرضى بعد.', 'No patients yet.'))
+        : topTable(customerHeaders, rowList, T('ما فيه مرضى بعد. أي حجز أو تحويل من البوت ينشئ ملف تلقائيًا.', 'No patients yet. Any booking or handoff from the bot creates a record automatically.'), { limit: 5, href: '/customers?all=1' + (q ? '&q=' + encodeURIComponent(q) : ''), label: T('عرض كل المرضى', 'Show all patients') }),
     })}`,
   }));
 });
@@ -78,67 +85,73 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const data = crm.getCustomer(db, req.params.id, scope.businessId);
   if (!data) {
     return res.status(404).send(shell({
-      title: 'الملف غير موجود',
-      subtitle: 'أو إنه لعيادة ثانية',
+      lang,
+      title: T('الملف غير موجود', 'Record not found'),
+      subtitle: T('أو إنه لعيادة ثانية', 'Or it belongs to another clinic'),
       active: 'customers',
       nav: staff.staffNav(scope, 'customers'),
       userName: scope.name,
-      body: `<div class="notice notice-warn"><strong>ما نقدر نفتح هذا الملف.</strong>
-        <p>كل عيادة تشوف مرضى عيادتها بس.</p></div>
-        <p><a class="btn" href="/customers">رجوع</a></p>`,
+      roleLabel: T('فريق العيادة', 'Clinic team'),
+      body: `<div class="notice notice-warn"><strong>${T('ما نقدر نفتح هذا الملف.', 'We cannot open this record.')}</strong>
+        <p>${T('كل عيادة تشوف مرضى عيادتها بس.', 'Each clinic only sees its own patients.')}</p></div>
+        <p><a class="btn" href="/customers">${T('رجوع', 'Back')}</a></p>`,
     }));
   }
 
   const c = data.customer;
   const conversations = data.conversations.map((conv) => `<li>
-    <a href="/inbox/c/${e(conv.id)}">محادثة ${e(staff.agoLabel(conv.updated_at))}</a>
-    <span class="muted">· ${conv.status === 'done' ? 'تم' : 'مفتوحة'}</span></li>`).join('');
+    <a href="/inbox/c/${e(conv.id)}">${T('محادثة', 'Conversation')} ${e(staff.agoLabel(conv.updated_at))}</a>
+    <span class="muted">· ${conv.status === 'done' ? T('تم', 'Done') : T('مفتوحة', 'Open')}</span></li>`).join('');
 
   res.send(shell({
+    lang,
     title: c.name || c.phone,
-    subtitle: `${data.business.name} · ملف مريض`,
+    subtitle: `${data.business.name} · ${T('ملف مريض', 'patient record')}`,
     active: 'customers',
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
-    actions: `<a class="btn btn-sm btn-ghost" href="/customers">رجوع</a>`,
+    roleLabel: T('فريق العيادة', 'Clinic team'),
+    actions: `<a class="btn btn-sm btn-ghost" href="/customers">${T('رجوع', 'Back')}</a>`,
     body: `${flash(req)}
     ${band([
-      { label: 'زيارات', value: String(data.visits.length) },
-      { label: 'محادثات', value: String(data.conversations.length) },
-      { label: 'آخر زيارة', value: data.visits[0] ? String(data.visits[0].start_at).slice(0, 10) : '—' },
-      { label: 'الوسوم', value: c.tags || '—' },
+      { label: T('زيارات', 'Visits'), value: String(data.visits.length) },
+      { label: T('محادثات', 'Conversations'), value: String(data.conversations.length) },
+      { label: T('آخر زيارة', 'Last visit'), value: data.visits[0] ? (lang === 'en' ? i18n.dateEn(String(data.visits[0].start_at).slice(0, 10)) : String(data.visits[0].start_at).slice(0, 10)) : '—' },
+      { label: T('الوسوم', 'Tags'), value: c.tags || '—' },
     ])}
     ${cols(
       `${card({
-        title: 'بيانات المريض',
-        desc: 'تنحفظ كلها مع الملف',
+        title: T('بيانات المريض', 'Patient details'),
+        desc: T('تنحفظ كلها مع الملف', 'Saved with the record'),
         body: `<form method="post" action="/customers/${c.id}">
           <div class="grid grid-2">
-            ${field('الاسم', input('name', c.name || ''))}
-            ${field('الجوال', `<input class="input mono" value="${e(c.phone)}" disabled>`)}
-            ${field('تاريخ الميلاد', dateAr('birth_date', c.birth_date || ''))}
-            ${field('رقم الملف', input('file_number', c.file_number || ''))}
-            ${field('التأمين', input('insurance', c.insurance || ''))}
-            ${field('الوسوم', input('tags', c.tags || '', { placeholder: 'مثال: تقويم، حساسية بنسلين' }))}
+            ${field(T('الاسم', 'Name'), input('name', c.name || ''))}
+            ${field(T('الجوال', 'Mobile'), `<input class="input mono" value="${e(c.phone)}" disabled>`)}
+            ${field(T('تاريخ الميلاد', 'Date of birth'), dateAr('birth_date', c.birth_date || '', lang))}
+            ${field(T('رقم الملف', 'File number'), input('file_number', c.file_number || ''))}
+            ${field(T('التأمين', 'Insurance'), input('insurance', c.insurance || ''))}
+            ${field(T('الوسوم', 'Tags'), input('tags', c.tags || '', { placeholder: T('مثال: تقويم، حساسية بنسلين', 'For example: braces, penicillin allergy') }))}
           </div>
-          ${field('ملاحظات', textarea('notes', c.notes || '', { rows: 3 }))}
-          <div class="btn-row" style="margin-top:12px"><button class="btn" type="submit">حفظ</button></div>
+          ${field(T('ملاحظات', 'Notes'), textarea('notes', c.notes || '', { rows: 3 }))}
+          <div class="btn-row" style="margin-top:12px"><button class="btn" type="submit">${T('حفظ', 'Save')}</button></div>
         </form>`,
       })}`,
       `${panel({
         key: 'visits',
-        title: 'سجل الزيارات',
-        summary: data.visits.length + ' موعد في هذي العيادة',
-        body: visitsTable(data.visits, data.business.currency),
+        title: T('سجل الزيارات', 'Visit history'),
+        summary: data.visits.length + ' ' + T('موعد في هذي العيادة', data.visits.length === 1 ? 'appointment at this clinic' : 'appointments at this clinic'),
+        body: visitsTable(data.visits, data.business.currency, T, lang),
       })}
       ${panel({
         key: 'convs',
-        title: 'المحادثات',
-        summary: data.conversations.length ? data.conversations.length + ' محادثة' : 'ما فيه محادثات',
-        body: conversations ? `<ul class="steps">${conversations}</ul>` : '<p class="muted">ما فيه محادثات لهذا المريض.</p>',
+        title: T('المحادثات', 'Conversations'),
+        summary: data.conversations.length ? data.conversations.length + ' ' + T('محادثة', data.conversations.length === 1 ? 'conversation' : 'conversations') : T('ما فيه محادثات', 'No conversations'),
+        body: conversations ? `<ul class="steps">${conversations}</ul>` : `<p class="muted">${T('ما فيه محادثات لهذا المريض.', 'No conversations for this patient.')}</p>`,
       })}`
     )}`,
   }));
@@ -147,9 +160,10 @@ router.get('/:id', (req, res) => {
 router.post('/:id', (req, res) => {
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
+  const lang = i18n.langOf(req);
   const result = crm.updateCustomer(db, req.params.id, scope.businessId, req.body);
-  if (!result) return res.redirect('/customers?err=' + encodeURIComponent('ما قدرنا نحدّث الملف.'));
-  res.redirect(`/customers/${result.id}?ok=` + encodeURIComponent('تم حفظ بيانات المريض.'));
+  if (!result) return res.redirect('/customers?err=' + encodeURIComponent(lang === 'en' ? 'We could not update the record.' : 'ما قدرنا نحدّث الملف.'));
+  res.redirect(`/customers/${result.id}?ok=` + encodeURIComponent(lang === 'en' ? 'Patient details saved.' : 'تم حفظ بيانات المريض.'));
 });
 
 module.exports = router;
