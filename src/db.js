@@ -894,6 +894,9 @@ function migrate(db) {
   // person to call, not a person allowed in.
   add('staff_contacts', 'password_hash', 'password_hash TEXT');
   add('staff_contacts', 'password_set_at', 'password_set_at TEXT');
+  // Bumped when someone signs out everywhere: a session carries the number it
+  // was opened with, so every older session stops matching at once.
+  add('staff_contacts', 'session_epoch', 'session_epoch INTEGER NOT NULL DEFAULT 0');
   // A clinic can be told to move off the serial-and-phone door. Until it sets a
   // password, every staff request lands on the set-password screen.
   add('businesses', 'password_required', 'password_required INTEGER NOT NULL DEFAULT 0');

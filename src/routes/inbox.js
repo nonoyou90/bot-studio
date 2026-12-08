@@ -130,6 +130,7 @@ router.post('/login', loginLimit, (req, res) => {
     req.session.staffId = result.staffId == null ? null : result.staffId;
     req.session.staffOwner = Boolean(result.isOwner);
     req.session.staffRole = result.role;
+    req.session.staffEpoch = Number((db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(result.staffId) || {}).session_epoch || 0);
     return res.redirect('/inbox');
   }
   const result = staff.loginStaff(db, req.body.serial, req.body.phone);
@@ -144,7 +145,27 @@ router.post('/login', loginLimit, (req, res) => {
   req.session.staffId = result.staffId == null ? null : result.staffId;
   req.session.staffOwner = Boolean(result.isOwner);
   req.session.staffRole = result.role;
+  req.session.staffEpoch = Number((db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(result.staffId) || {}).session_epoch || 0);
   res.redirect('/inbox');
+});
+
+// Ends every other session of this person, on every device. Their own session
+// ends too: a sign-out that leaves one door open is not a sign-out.
+router.post('/logout-everywhere', (req, res) => {
+  const db = getDb();
+  const scope = staff.sessionScope(req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (scope.staffId) {
+    db.prepare('UPDATE staff_contacts SET session_epoch = session_epoch + 1 WHERE id = ?').run(scope.staffId);
+  } else if (scope.businessId) {
+    db.prepare('UPDATE staff_contacts SET session_epoch = session_epoch + 1 WHERE business_id = ?').run(scope.businessId);
+  }
+  if (scope.businessId) {
+    db.prepare('INSERT INTO channel_events (business_id, kind, detail) VALUES (?, ?, ?)')
+      .run(scope.businessId, 'sessions_closed', 'signed out of every device · ' + (scope.name || ''));
+  }
+  req.session.destroy(() => {});
+  res.redirect('/inbox/login?ok=' + encodeURIComponent('قفلنا كل الجلسات. ادخل تاني بكلمة السر.'));
 });
 
 router.post('/logout', (req, res) => {
@@ -307,6 +328,7 @@ router.get('/', (req, res) => {
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
+    actions: `<form method="post" action="/inbox/logout-everywhere"><button class="btn btn-sm btn-ghost" type="submit">اخرج من كل الأجهزة</button></form>`,
     tabs: tabItems,
     body: `${flash(req)}
     ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}

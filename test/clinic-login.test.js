@@ -189,3 +189,45 @@ test('صفحات الدخول ما فيها شهادة منسوبة لعميل �
     server.close();
   }
 });
+
+test('«اخرج من كل الأجهزة» بيقفل الجلسات التانية كلها', async () => {
+  const { db, out } = seed();
+  staff.setPassword(db, out.businessId, db.prepare("SELECT id FROM staff_contacts WHERE business_id = ? AND role = 'owner'").get(out.businessId).id, 'Desk-2026-clinic');
+  const server = await listen();
+  const port = server.address().port;
+  const origin = 'http://127.0.0.1:' + port;
+  const login = () => request(port, '/inbox/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+    body: form({ serial: out.serial, password: 'Desk-2026-clinic' }),
+  });
+  try {
+    const first = await login();
+    const cookieA = String(first.headers['set-cookie'] || '').split(';')[0];
+    const second = await login();
+    const cookieB = String(second.headers['set-cookie'] || '').split(';')[0];
+    assert.equal((await request(port, '/inbox', { headers: { cookie: cookieA } })).status, 200);
+    assert.equal((await request(port, '/inbox', { headers: { cookie: cookieB } })).status, 200);
+
+    const out1 = await request(port, '/inbox/logout-everywhere', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin, cookie: cookieB },
+    });
+    assert.equal(out1.status, 302);
+    assert.match(String(out1.headers.location), /^\/inbox\/login/);
+
+    // The other device is out too, and the one that pressed the button is out.
+    const stale = await request(port, '/inbox', { headers: { cookie: cookieA } });
+    assert.equal(stale.status, 302);
+    assert.match(String(stale.headers.location), /^\/inbox\/login/);
+    const self = await request(port, '/inbox', { headers: { cookie: cookieB } });
+    assert.equal(self.status, 302);
+
+    // And a fresh sign-in still works.
+    const again = await login();
+    assert.equal(again.status, 302);
+    assert.equal(again.headers.location, '/inbox');
+  } finally {
+    server.close();
+  }
+});

@@ -690,7 +690,7 @@ router.get('/new', (req, res) => {
           ${field('اليوم', dateAr('date', date))}
         </div>
         <div style="margin-top:10px">
-          ${field('ملاحظات على الحجز (اختياري)', `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="مثال: يجي معاها مرافقة، أو يفضل العصر">${e(req.query.notes || '')}</textarea>`)}
+          ${field('ملاحظات على الحجز (اختياري)', `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="مثال: بتيجي معاها مرافقة">${e(req.query.notes || '')}</textarea>`)}
           ${waReady ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="notify" value="1" checked><span>ابعت تأكيد الحجز للمريض على الواتساب</span></label>
             <p class="muted tiny">الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر ٢٤ ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.</p>`
             : '<p class="muted tiny">قناة واتساب العيادة مش متصلة، فما فيه تأكيد بيتبعت للمريض من هنا.</p>'}

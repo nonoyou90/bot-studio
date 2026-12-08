@@ -88,6 +88,15 @@ function requireStaff(req, res, next) {
   // sets a password. The screen that sets it sits before this gate.
   if (scope.businessId) {
     const db = require('../store').getDb();
+    // "Sign out everywhere": a session carries the epoch it was opened with, and
+    // a mismatch means this session was ended from another device.
+    if (scope.staffId) {
+      const person = db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(scope.staffId);
+      if (person && Number(person.session_epoch || 0) !== Number(req.session.staffEpoch || 0)) {
+        req.session.destroy(() => {});
+        return res.redirect('/inbox/login?err=' + encodeURIComponent('الجلسة دي اتقفلت. ادخل تاني بكلمة السر.'));
+      }
+    }
     const row = db.prepare('SELECT password_required FROM businesses WHERE id = ?').get(scope.businessId);
     if (row && row.password_required && !clinicHasPassword(db, scope.businessId)) {
       return res.redirect('/inbox/set-password?serial=' + encodeURIComponent((db.prepare('SELECT serial FROM businesses WHERE id = ?').get(scope.businessId) || {}).serial || ''));

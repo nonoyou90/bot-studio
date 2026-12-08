@@ -51,3 +51,6 @@
 .toast-ok { background: #0f766e; color: #fff; }
 .toast-err { background: #b91c1c; color: #fff; }
 @keyframes toastFade { to { opacity: 0; visibility: hidden; } }
+
+/* A notes box is typed into, not just clicked: the text needs room from the edge. */
+textarea.input { padding: 10px 12px; }

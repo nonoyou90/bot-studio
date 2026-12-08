@@ -38,6 +38,9 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'bot-studio-dev-secret',
   resave: false,
   saveUninitialized: false,
+  // A session lasts twelve hours and renews while the clinic keeps working, so a
+  // long day at the desk does not throw anyone out mid-shift.
+  rolling: true,
   proxy: true,
   cookie: { httpOnly: true, maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax', secure: 'auto' },
 }));
