@@ -15,6 +15,8 @@ const decisions = require('../lib/decisions');
 const metrics = require('../lib/metrics');
 const automations = require('../lib/automations');
 const campaigns = require('../lib/campaigns');
+const lapsed = require('../lib/lapsed');
+const exporter = require('../lib/exporter');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -88,6 +90,7 @@ function reportTabs(scope, range, active) {
     { label: 'الأرقام', href: url(''), active: active === 'reports' },
     { label: 'المحادثات', href: url('chats'), active: active === 'chats' },
     { label: 'القرارات', href: url('decisions'), active: active === 'decisions' },
+    { label: 'المنقطعين', href: pages.link('/reports', scope, { tab: 'lapsed' }), active: active === 'lapsed' },
   ];
 }
 
@@ -397,6 +400,106 @@ function sendOwnerDecisions(req, res, db, scope, range) {
   }));
 }
 
+/* ---------------- the lapsed tab ---------------- */
+// Who the clinic has not seen in a while, so reception can pick up the phone.
+// The number on top is the list itself, not a separate count that can disagree
+// with it, and the sentence under it says what it leaves out.
+
+function lapsedOptions(query) {
+  return {
+    since: /^\d{4}-\d{2}-\d{2}$/.test(String(query.since || '')) ? String(query.since) : lapsed.monthsAgo(6),
+    doctorId: Number(query.doctor || 0) || null,
+    serviceId: Number(query.service || 0) || null,
+  };
+}
+
+function lapsedPage(db, scope, query) {
+  const opts = lapsedOptions(query);
+  const result = lapsed.list(db, scope.businessId, opts);
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
+  const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? ORDER BY name').all(scope.businessId);
+  const services = db.prepare('SELECT id, name FROM services WHERE business_id = ? ORDER BY name').all(scope.businessId);
+  const url = (extra) => pages.link('/reports', scope, Object.assign({ tab: 'lapsed', since: opts.since }, extra || {}));
+  const exportUrl = pages.link('/reports/lapsed.csv', scope, {
+    since: opts.since, doctor: opts.doctorId || '', service: opts.serviceId || '',
+  });
+
+  const filters = `<form class="inbox-filters" method="get" action="/reports">
+    <input type="hidden" name="tab" value="lapsed">
+    ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
+    ${field('ما زاروا من تاريخ', input('since', opts.since, { type: 'date' }))}
+    ${field('الطبيب', `<select class="input" name="doctor"><option value="">كل الأطباء</option>${doctors.map((d) => `<option value="${e(String(d.id))}"${opts.doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}</select>`)}
+    ${field('الخدمة', `<select class="input" name="service"><option value="">كل الخدمات</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
+    <div style="display:flex;align-items:end;gap:8px">
+      <button class="btn btn-sm" type="submit">اعرض</button>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">٦ أشهر</a>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(12) }))}">سنة</a>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(24) }))}">سنتين</a>
+    </div>
+  </form>`;
+
+  const rows = result.rows.map((row) => `<tr>
+      <td>${e(row.name)}</td>
+      <td class="mono" dir="ltr">${e(row.lastVisit)}</td>
+      <td class="mono">${e(String(row.daysAway == null ? '—' : row.daysAway))} يوم</td>
+      <td class="mono">${e(String(row.visits))}</td>
+      <td>${e(row.doctor || '—')}</td>
+      <td>${e(row.service || '—')}</td>
+      <td class="mono" dir="ltr">${e(row.phone)}
+        <button class="btn btn-sm btn-ghost" type="button" data-copy="${e(row.phone)}">انسخ</button></td>
+    </tr>`).join('');
+
+  // The date inside the sentence and the card title is a number: wrapped so an
+  // RTL line does not read it backwards.
+  // A date inside an Arabic sentence reads backwards if it stays numeric, so it
+  // is written the way the clinic says it out loud.
+  const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const dateAr = (iso) => {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    return y && m && d ? d + ' ' + MONTHS[m - 1] + ' ' + y : iso;
+  };
+  const hint = e(lapsed.sentence(result).replace(result.since, dateAr(result.since)));
+
+  const body = `${filters}
+    <div class="stat kpi">
+      <div class="stat-label">مرضى منقطعين</div>
+      <div class="stat-value" data-live="lapsed">${e(String(result.rows.length))}</div>
+      <div class="stat-hint">${hint}</div>
+    </div>
+    ${card({
+      title: 'اللي ما زاروا من ' + dateAr(result.since),
+      desc: 'الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.',
+      actions: `<a class="btn btn-sm" href="${e(exportUrl)}">نزّل القائمة</a>`,
+      body: `${table(['الاسم', 'آخر زيارة', 'غايب من', 'الزيارات', 'الطبيب المعتاد', 'الخدمة المعتادة', 'الجوال'], rows, 'ما فيه أحد منقطع بالفلتر ده.')}
+      <script>
+        document.querySelectorAll('[data-copy]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            navigator.clipboard.writeText(b.getAttribute('data-copy'));
+            b.textContent = 'تم';
+            setTimeout(function () { b.textContent = 'انسخ'; }, 1200);
+          });
+        });
+      </script>`,
+    })}`;
+
+  return { body, result, biz, opts };
+}
+
+function sendLapsed(req, res, db, scope) {
+  const { body, biz } = lapsedPage(db, scope, req.query);
+  res.send(shell({
+    title: 'التقارير',
+    subtitle: biz ? biz.name : '',
+    active: 'reports',
+    nav: pages.nav(scope, 'reports'),
+    tabs: reportTabs(scope, { from: '', to: '' }, 'lapsed'),
+    userName: scope.name,
+    body: `${flash(req)}
+    ${pages.switcher(scope, '/reports')}
+    ${body}`,
+  }));
+}
+
 router.get('/', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
@@ -464,6 +567,7 @@ router.get('/', (req, res) => {
 
   if (!scope.businessId) return res.redirect('/admin');
   if (tab === 'decisions') return sendDecisions(req, res, db, scope, range);
+  if (tab === 'lapsed') return sendLapsed(req, res, db, scope);
   const report = reports.collect(db, scope.businessId, range.from, range.to);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
 
@@ -591,6 +695,30 @@ router.get('/', (req, res) => {
       : numbersBoard(reporting.board(db, scope.businessId, range.from, range.to, biz.timezone), biz, scope, range)}`
 ,
   }));
+});
+
+// The lapsed list on its own, because a clinic hands it to reception to call
+// people: same Arabic header line as the full export, then one row per patient.
+router.get('/lapsed.csv', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const biz = db.prepare('SELECT name, serial FROM businesses WHERE id = ?').get(scope.businessId);
+  const { result } = lapsedPage(db, scope, req.query);
+  const date = lapsed.today();
+  const lines = [
+    exporter.cell('قائمة المرضى المنقطعين من Bot Studio لعيادة ' + biz.name + '، اتاخدت بتاريخ ' + date + '.'),
+    exporter.cell(lapsed.sentence(result)),
+    '',
+    ['الاسم', 'الجوال', 'آخر زيارة', 'غايب من (يوم)', 'عدد الزيارات', 'الطبيب المعتاد', 'الخدمة المعتادة'].map(exporter.cell).join(','),
+  ];
+  for (const row of result.rows) {
+    lines.push([row.name, row.phone, row.lastVisit, row.daysAway == null ? '' : row.daysAway, row.visits, row.doctor || '', row.service || ''].map(exporter.cell).join(','));
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="lapsed-${biz.serial}-${date}.csv"`);
+  res.send('\ufeff' + lines.join('\r\n'));
 });
 
 router.get('/export.csv', (req, res) => {

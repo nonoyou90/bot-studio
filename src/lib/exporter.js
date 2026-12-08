@@ -1,5 +1,6 @@
 'use strict';
 const timeline = require('./timeline');
+const automations = require('./automations');
 // Everything the clinic owns, in one file Excel opens: one section at a time,
 // each with its own header row, and a plain Arabic line at the top saying what
 // the file is and when it was taken.
@@ -43,9 +44,16 @@ const SECTIONS = [
     key: 'automation_log',
     title: 'سجل الأتمتة',
     headers: ['الوقت', 'النوع', 'المستلم', 'المرجع', 'الحالة', 'الخطأ', 'النص'],
-    rows: (db, b) => db.prepare(`SELECT created_at, kind, target, ref, status, error, body FROM automation_log WHERE business_id = ? ORDER BY id`).all(b),
+    rows: (db, b) => db.prepare(`SELECT created_at, kind, target, ref, status, error, body FROM automation_log WHERE business_id = ? ORDER BY id`).all(b)
+      .map((r) => [r.created_at, LOG_KIND[r.kind] || r.kind, r.target, r.ref, LOG_STATUS[r.status] || r.status, r.error, r.body]),
   },
 ];
+
+
+// What the log's own two code columns say, in the words the clinic reads on the
+// automations screen.
+const LOG_STATUS = { pending: 'معلّقة', sent: 'أُرسلت', failed: 'فشلت' };
+const LOG_KIND = automations.KINDS.reduce((out, kind) => Object.assign(out, { [kind.key]: kind.label }), {});
 
 // One cell: quoted only when it has to be, quotes doubled inside.
 function cell(value) {
