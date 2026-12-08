@@ -14,6 +14,7 @@ const notifications = require('../lib/notifications');
 const security = require('../lib/security');
 const { inboundLine } = require('../views/inbound');
 const avatar = require('../lib/avatar');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 
@@ -199,6 +200,8 @@ function channelBadge(channel) {
 }
 
 router.get('/', (req, res) => {
+  const lang = i18n.langOf(req);
+  const L = (text) => i18n.t(lang, text);
   const db = getDb();
   const scope = staff.effectiveScope(db, req);
   // The list opens where the work is: the waiting queue when someone is waiting,
@@ -257,7 +260,7 @@ router.get('/', (req, res) => {
     return `<a class="conv${waiting ? ' is-waiting' : ''}" href="/inbox/c/${e(row.session_id)}">
       ${av}
       <span class="conv-main">
-        <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at) || staff.agoLabel(row.created_at))}</span></span>
+        <span class="conv-top"><span class="conv-name">${e(who)}</span><span class="conv-time">${e(staff.agoLabel(row.last_at, lang) || staff.agoLabel(row.created_at, lang))}</span></span>
         <span class="conv-prev">${clinic}${speaker}${e(preview)}</span>
       </span>
       ${state}
@@ -305,47 +308,48 @@ router.get('/', (req, res) => {
   };
   const showAll = String(req.query.all) === '1';
   const openHandoffs = rows.filter((row) => row.open_handoff_id).length;
-  const headers = ['المريض', 'آخر رسالة'].concat(scope.isAdmin ? ['العيادة'] : []).concat(['القناة', 'الحالة', '']);
+  const headers = [L('المريض'), L('آخر رسالة')].concat(scope.isAdmin ? ['العيادة'] : []).concat(['القناة', 'الحالة', '']);
   const filterBits = [];
-  if (q) filterBits.push('بحث: ' + q);
-  if (channel) filterBits.push(channel === 'whatsapp' ? 'واتساب' : 'محادثة الموقع');
-  if (doctorId) filterBits.push('دكتور محدد');
-  if (serviceId) filterBits.push('خدمة محددة');
-  const filterSummary = filterBits.length ? filterBits.join(' · ') : 'ما فيه فلتر — تعرض الكل';
+  if (q) filterBits.push(L('بحث') + ': ' + q);
+  if (channel) filterBits.push(channel === 'whatsapp' ? L('واتساب') : L('محادثة الموقع'));
+  if (doctorId) filterBits.push(L('دكتور محدد'));
+  if (serviceId) filterBits.push(L('خدمة محددة'));
+  const filterSummary = filterBits.length ? filterBits.join(' · ') : L('ما فيه فلتر — تعرض الكل');
   const showAllHref = '/inbox?' + new URLSearchParams(Object.assign({ tab, all: '1' },
     q ? { q } : {}, channel ? { channel } : {}, doctorId ? { doctor: String(doctorId) } : {},
     serviceId ? { service: String(serviceId) } : {}, scope.isAdmin && req.query.clinic ? { clinic: String(req.query.clinic) } : {})).toString();
 
   const tabItems = [
-    { key: 'needs', label: 'يحتاج تدخلك', count: counts.needs },
-    { key: 'done', label: 'تم', count: counts.done },
-    { key: 'all', label: 'الكل', count: counts.all },
+    { key: 'needs', label: L('يحتاج تدخلك'), count: counts.needs },
+    { key: 'done', label: L('تم'), count: counts.done },
+    { key: 'all', label: L('الكل'), count: counts.all },
   ].map((item) => ({ label: item.label, count: item.count, active: item.key === tab, href: tabHref(item.key) }));
 
   res.send(shell({
-    title: 'المحادثات',
-    subtitle: scope.business ? scope.business.name : (scope.isAdmin ? 'كل العيادات' : ''),
+    lang,
+    title: L('المحادثات'),
+    subtitle: scope.business ? scope.business.name : (scope.isAdmin ? L('كل العيادات') : ''),
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
-    actions: `<form method="post" action="/inbox/logout-everywhere"><button class="btn btn-sm btn-ghost" type="submit">اخرج من كل الأجهزة</button></form>`,
+    actions: `<form method="post" action="/inbox/logout-everywhere"><button class="btn btn-sm btn-ghost" type="submit">${e(L('اخرج من كل الأجهزة'))}</button></form>`,
     tabs: tabItems,
     body: `${flash(req)}
-    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null)}
+    ${inboundLine(db, scope.businessId, scope.business ? scope.business.timezone : null, lang)}
     ${filterBits.length || String(req.query.filters) === '1'
       ? panel({
         key: 'filters',
-        title: 'فلترة',
+        title: L('فلترة'),
         summary: filterSummary,
         body: filters,
       })
-      : `<div class="conv-filterline"><a href="/inbox?tab=${e(tab)}&filters=1">فلترة وبحث</a></div>`}
+      : `<div class="conv-filterline"><a href="/inbox?tab=${e(tab)}&filters=1">${e(L('فلترة وبحث'))}</a></div>`}
     ${card({
-      title: 'المحادثات',
+      title: L('المحادثات'),
       desc: '',
       className: 'fill',
-      body: `<div class="conv-list">${rowList || '<div class="empty"><b>ما فيه محادثات في هذا التاب</b><p>جرّب تاب ثاني، أو امسح الفلاتر فوق.</p></div>'}</div>`
-        + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">عرض كل المحادثات (${rows.length})</a>` : ''),
+      body: `<div class="conv-list">${rowList || `<div class="empty"><b>${e(L('ما فيه محادثات في هذا التاب'))}</b><p>${e(L('جرّب تاب ثاني، أو امسح الفلاتر فوق.'))}</p></div>`}</div>`
+        + (!showAll && rows.length > 9 ? `<a class="conv-more" href="${showAllHref}">${e(L('عرض كل المحادثات'))} (${rows.length})</a>` : ''),
     })}`,
   }));
 });

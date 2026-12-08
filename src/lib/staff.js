@@ -255,18 +255,19 @@ function sessionInScope(db, scope, sessionId) {
   return row;
 }
 
-function agoLabel(value) {
+function agoLabel(value, lang) {
   const text = String(value || '').trim();
   if (!text) return '';
   const stamp = Date.parse(text.replace(' ', 'T') + (text.includes('Z') ? '' : 'Z'));
   if (!stamp) return '';
   const minutes = Math.round((Date.now() - stamp) / 60000);
-  if (minutes < 1) return 'الآن';
-  if (minutes < 60) return `قبل ${minutes} دقيقة`;
+  const en = lang === 'en';
+  if (minutes < 1) return en ? 'now' : 'الآن';
+  if (minutes < 60) return en ? minutes + 'm ago' : `قبل ${minutes} دقيقة`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `قبل ${hours} ساعة`;
+  if (hours < 24) return en ? hours + 'h ago' : `قبل ${hours} ساعة`;
   const days = Math.round(hours / 24);
-  return `قبل ${days} يوم`;
+  return en ? days + 'd ago' : `قبل ${days} يوم`;
 }
 
 module.exports = { sessionScope, viewerOf, requireStaff, effectiveScope, sessionInScope, staffNav, loginStaff, loginWithPassword, setPassword, clinicHasPassword, agoLabel };
