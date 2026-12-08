@@ -671,6 +671,22 @@ const EN = {
   '{n} محادثة': '{n} conversations',
   '{n} يوم': '{n} days',
   'البيانات قليلة في هذي الفترة ({c} محادثة، {b} حجز). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.': 'There is little data in this period ({c} conversations, {b} bookings). The numbers below are right but not enough to read a trend, so widen the period.',
+  'ما زاروا من تاريخ': 'No visit since',
+  'كل الخدمات': 'All services',
+  '٦ أشهر': '6 months',
+  'سنة': '1 year',
+  'سنتين': '2 years',
+  'مرضى منقطعين': 'Lapsed patients',
+  'اللي ما زاروا من {d}': 'No visit since {d}',
+  'الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.': 'Furthest first. The phone number is ready to copy so reception can call.',
+  'نزّل القائمة': 'Download the list',
+  'انسخ': 'Copy',
+  'آخر زيارة': 'Last visit',
+  'غايب من': 'Away for',
+  'الزيارات': 'Visits',
+  'الطبيب المعتاد': 'Usual doctor',
+  'الخدمة المعتادة': 'Usual service',
+  'ما فيه أحد منقطع بالفلتر ده.': 'Nobody has lapsed with this filter.',
 };
 
 // No cookie middleware in this app: the one cookie that matters is read here.

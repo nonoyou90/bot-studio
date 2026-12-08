@@ -85,7 +85,7 @@ function list(db, businessId, opts = {}) {
     if (serviceId && usualId(db, businessId, row.id, 'service') !== serviceId) continue;
     rows.push({
       id: row.id,
-      name: row.name || 'بدون اسم',
+      name: row.name || (lang === 'en' ? 'No name' : 'بدون اسم'),
       phone: row.phone,
       lastVisit: lastDate,
       visits: row.visits,
@@ -111,7 +111,11 @@ function usualId(db, businessId, customerId, column) {
 }
 
 // The sentence under the number: what it counts, and what it leaves out.
-function sentence(result) {
+function sentence(result, lang) {
+  if (lang === 'en') {
+    return 'Patients whose last recorded visit was before ' + result.since
+      + ', with no appointment coming up at the clinic. Not counted: anyone whose visits were all canceled or no-show, anyone who has never visited, and anyone with an upcoming appointment.';
+  }
   return 'مرضى آخر زيارة مسجّلة لهم كانت قبل ' + result.since
     + '، وما عندهم موعد جاي في العيادة. ما ينحسبوش: اللي كل زياراتهم ملغاة أو ما حضروش، واللي لسه ما زاروا ولا مرة، واللي عنده موعد قادم.';
 }

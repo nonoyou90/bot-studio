@@ -414,7 +414,7 @@ function lapsedOptions(query) {
   };
 }
 
-function lapsedPage(db, scope, query) {
+function lapsedPage(db, scope, query, T = (x) => x, lang) {
   const opts = lapsedOptions(query);
   const result = lapsed.list(db, scope.businessId, opts);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(scope.businessId);
@@ -428,56 +428,58 @@ function lapsedPage(db, scope, query) {
   const filters = `<form class="inbox-filters" method="get" action="/reports">
     <input type="hidden" name="tab" value="lapsed">
     ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${e(scope.businessId)}">` : ''}
-    ${field('ما زاروا من تاريخ', dateAr('since', opts.since))}
-    ${field('الطبيب', `<select class="input" name="doctor"><option value="">كل الأطباء</option>${doctors.map((d) => `<option value="${e(String(d.id))}"${opts.doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}</select>`)}
-    ${field('الخدمة', `<select class="input" name="service"><option value="">كل الخدمات</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
+    ${field(T('ما زاروا من تاريخ'), dateAr('since', opts.since, lang))}
+    ${field(T('الطبيب'), `<select class="input" name="doctor"><option value="">${e(T('كل الأطباء'))}</option>${doctors.map((d) => `<option value="${e(String(d.id))}"${opts.doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}</select>`)}
+    ${field(T('الخدمة'), `<select class="input" name="service"><option value="">${e(T('كل الخدمات'))}</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
     <div class="filter-actions">
-      <button class="btn btn-sm" type="submit">اعرض</button>
-      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">٦ أشهر</a>
-      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(12) }))}">سنة</a>
-      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(24) }))}">سنتين</a>
+      <button class="btn btn-sm" type="submit">${e(T('اعرض'))}</button>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">${e(T('٦ أشهر'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(12) }))}">${e(T('سنة'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(24) }))}">${e(T('سنتين'))}</a>
     </div>
   </form>`;
 
   const rows = result.rows.map((row) => `<tr>
       <td>${e(row.name)}</td>
       <td class="mono" dir="ltr">${e(row.lastVisit)}</td>
-      <td class="mono">${e(String(row.daysAway == null ? '—' : row.daysAway))} يوم</td>
+      <td class="mono">${e(row.daysAway == null ? '—' : T('{n} يوم').replace('{n}', String(row.daysAway)))}</td>
       <td class="mono">${e(String(row.visits))}</td>
       <td>${e(row.doctor || '—')}</td>
       <td>${e(row.service || '—')}</td>
       <td class="mono" dir="ltr">${e(row.phone)}
-        <button class="btn btn-sm btn-ghost" type="button" data-copy="${e(row.phone)}">انسخ</button></td>
+        <button class="btn btn-sm btn-ghost" type="button" data-copy="${e(row.phone)}" data-copied="${e(T('تم'))}" data-idle="${e(T('انسخ'))}">${e(T('انسخ'))}</button></td>
     </tr>`).join('');
 
   // The date inside the sentence and the card title is a number: wrapped so an
   // RTL line does not read it backwards.
   // A date inside an Arabic sentence reads backwards if it stays numeric, so it
   // is written the way the clinic says it out loud.
-  const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const MONTHS = lang === 'en'
+    ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    : ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const dateArText = (iso) => {
     const [y, m, d] = String(iso).split('-').map(Number);
     return y && m && d ? d + ' ' + MONTHS[m - 1] + ' ' + y : iso;
   };
-  const hint = e(lapsed.sentence(result).replace(result.since, dateArText(result.since)));
+  const hint = e(lapsed.sentence(result, lang).replace(result.since, dateArText(result.since)));
 
   const body = `${filters}
     <div class="stat kpi">
-      <div class="stat-label">مرضى منقطعين</div>
+      <div class="stat-label">${e(T('مرضى منقطعين'))}</div>
       <div class="stat-value" data-live="lapsed">${e(String(result.rows.length))}</div>
       <div class="stat-hint">${hint}</div>
     </div>
     ${card({
-      title: 'اللي ما زاروا من ' + dateArText(result.since),
-      desc: 'الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.',
-      actions: `<a class="btn btn-sm" href="${e(exportUrl)}">نزّل القائمة</a>`,
-      body: `${table(['الاسم', 'آخر زيارة', 'غايب من', 'الزيارات', 'الطبيب المعتاد', 'الخدمة المعتادة', 'الجوال'], rows, 'ما فيه أحد منقطع بالفلتر ده.')}
+      title: T('اللي ما زاروا من {d}').replace('{d}', dateArText(result.since)),
+      desc: T('الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.'),
+      actions: `<a class="btn btn-sm" href="${e(exportUrl)}">${e(T('نزّل القائمة'))}</a>`,
+      body: `${table([T('الاسم'), T('آخر زيارة'), T('غايب من'), T('الزيارات'), T('الطبيب المعتاد'), T('الخدمة المعتادة'), T('الجوال')], rows, T('ما فيه أحد منقطع بالفلتر ده.'))}
       <script>
         document.querySelectorAll('[data-copy]').forEach(function (b) {
           b.addEventListener('click', function () {
             navigator.clipboard.writeText(b.getAttribute('data-copy'));
-            b.textContent = 'تم';
-            setTimeout(function () { b.textContent = 'انسخ'; }, 1200);
+            b.textContent = b.getAttribute('data-copied');
+            setTimeout(function () { b.textContent = b.getAttribute('data-idle'); }, 1200);
           });
         });
       </script>`,
@@ -487,13 +489,16 @@ function lapsedPage(db, scope, query) {
 }
 
 function sendLapsed(req, res, db, scope) {
-  const { body, biz } = lapsedPage(db, scope, req.query);
+  const lang = i18n.langOf(req);
+  const T = (text) => i18n.t(lang, text);
+  const { body, biz } = lapsedPage(db, scope, req.query, T, lang);
   res.send(shell({
-    title: 'التقارير',
+    title: T('التقارير'),
     subtitle: biz ? biz.name : '',
     active: 'reports',
+    lang,
     nav: pages.nav(scope, 'reports'),
-    tabs: reportTabs(scope, { from: '', to: '' }, 'lapsed'),
+    tabs: reportTabs(scope, { from: '', to: '' }, 'lapsed', T),
     userName: scope.name,
     body: `${flash(req)}
     ${pages.switcher(scope, '/reports')}
