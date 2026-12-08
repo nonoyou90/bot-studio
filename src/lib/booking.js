@@ -562,7 +562,7 @@ async function sendHoldNotice(db, opts) {
   const attempts = Number(row.hold_notice_attempts || 0) + 1;
   const sent = await sendPatientNotice(db, row.business_id, row.patient_phone, holdNoticeText(db, row, hours),
     [row.patient_name || '', clinicName(db, row.business_id), String(row.start_at).slice(0, 10), String(row.start_at).slice(11, 16)], o);
-  const slot = `${String(row.start_at).slice(0, 10)} ${String(row.start_at).slice(11, 16)}`;
+  const slot = stampAr(row.start_at);
   const byPerson = o.by ? String(o.by).slice(0, 80) : null;
   if (sent && sent.ok) {
     db.prepare(`UPDATE bookings SET hold_notice_at = datetime('now'), hold_notice_attempts = ?,
@@ -591,8 +591,8 @@ async function sendHoldNotice(db, opts) {
     kind: 'booking',
     title: gaveUp ? 'ما قدرنا نبلّغ المريض — يحتاج تدخّل' : 'ما قدرنا نبلّغ المريض عن حجزه المعلّق',
     body: gaveUp
-      ? `${row.patient_name} — ${slot} · تعذّر الإبلاغ ${attempts} مرات (آخر سبب: ${why}) · الحجز باقٍ وما ينفك، ويلزم اتصال من الاستقبال`
-      : `${row.patient_name} — ${slot} · السبب: ${why} · بنحاول مرة ثانية بعد ${delay} دقيقة، والحجز باقٍ لين يوصل للمريض خبر`,
+      ? `${row.patient_name} — ${slot} · تعذّر الإبلاغ ${attempts} مرات (آخر سبب: ${sendErrAr(why)}) · الحجز باقٍ وما ينفك، ويلزم اتصال من الاستقبال`
+      : `${row.patient_name} — ${slot} · السبب: ${sendErrAr(why)} · بنحاول مرة ثانية بعد ${delay} دقيقة، والحجز باقٍ لين يوصل للمريض خبر`,
     entityType: 'booking',
     entityId: row.id,
     href: '/bookings?status=pending',

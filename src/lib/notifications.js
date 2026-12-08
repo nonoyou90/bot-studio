@@ -13,6 +13,9 @@ const KINDS = [
   { key: 'unanswered', label: 'سؤال ما عرف يجاوبه البوت', hint: 'سؤال يستاهل يضاف لقاعدة المعرفة' },
   { key: 'limit', label: 'قربت من حد الخطة', hint: 'المحادثات وصلت ٨٠٪ أو الحد كامل' },
   { key: 'automation', label: 'تذكير ما انرسل', hint: 'واتساب ما يقبل نص حر بعد ٢٤ ساعة، وما فيه قالب تذكيرات معتمد' },
+  { key: 'send_failure', label: 'فشل إرسال', hint: 'رسالة ما وصلت، ويحتاج إعادة إرسال أو رقم ثاني' },
+  { key: 'system', label: 'خطأ في النظام', hint: 'شي في المنصة تعطّل ويحتاج نظرة' },
+  { key: 'backup_failure', label: 'فشل النسخ الاحتياطي', hint: 'ما أُخذت نسخة، أو النسخة ما نجحت في الفحص' },
 ];
 const KIND_KEYS = KINDS.map((k) => k.key);
 const CHANNELS = ['inapp', 'whatsapp', 'email', 'push'];
@@ -521,6 +524,113 @@ function escalations(db, businessId, limit) {
 
 /* ---------------- the feed ---------------- */
 
+// The centre's tabs. Phase-one alerts keep their place in front of everything
+// that came after them, so a nightly hold notice is never buried under a
+// technical failure a technician is already looking at.
+const PHASE_ONE_KINDS = ['booking', 'cancellation', 'waitlist', 'handoff', 'unanswered', 'automation', 'limit'];
+const TABS = [
+  { key: 'all', label: 'الكل', kinds: null },
+  { key: 'bookings', label: 'الحجوزات', kinds: ['booking', 'cancellation', 'waitlist'] },
+  { key: 'chats', label: 'المحادثات', kinds: ['handoff', 'unanswered', 'automation'] },
+  { key: 'send', label: 'الإرسال', kinds: ['send_failure'] },
+  { key: 'system', label: 'النظام', kinds: ['system', 'limit'] },
+  { key: 'backup', label: 'النسخ الاحتياطي', kinds: ['backup_failure'] },
+];
+
+function tabOf(key) {
+  const wanted = String(key || 'all');
+  return TABS.find((tab) => tab.key === wanted) || TABS[0];
+}
+
+// Every tab with its counts, so the screen can say how much is waiting behind
+// each one without querying per tab.
+function tabCounts(db, businessId, viewer) {
+  const scope = viewerClause(viewer);
+  const rows = db.prepare(
+    'SELECT kind, COUNT(*) AS c, SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS u FROM notifications' +
+    ' WHERE business_id = ? AND inapp = 1' + scope.sql + ' GROUP BY kind'
+  ).all(businessId, ...scope.params);
+  const byKind = new Map(rows.map((row) => [row.kind, { c: Number(row.c) || 0, u: Number(row.u) || 0 }]));
+  const out = {};
+  for (const tab of TABS) {
+    const keys = tab.kinds || [...byKind.keys()];
+    out[tab.key] = keys.reduce((sum, key) => {
+      const hit = byKind.get(key) || { c: 0, u: 0 };
+      return { c: sum.c + hit.c, u: sum.u + hit.u };
+    }, { c: 0, u: 0 });
+  }
+  return out;
+}
+
+function feed(db, businessId, options) {
+  const o = options || {};
+  const tab = tabOf(o.tab);
+  const limit = Math.min(200, Number(o.limit) || 60);
+  const viewer = viewerClause(o.viewer);
+  const params = [businessId, ...viewer.params];
+  let where = 'business_id = ? AND inapp = 1' + viewer.sql;
+  if (tab.kinds) {
+    where += ' AND kind IN (' + tab.kinds.map(() => '?').join(',') + ')';
+    params.push(...tab.kinds);
+  }
+  const rows = db.prepare('SELECT * FROM notifications WHERE ' + where + ' ORDER BY id DESC LIMIT ?')
+    .all(...params, limit);
+  if (!tab.kinds) {
+    const rank = (row) => (PHASE_ONE_KINDS.includes(row.kind) ? 0 : 1);
+    rows.sort((a, b) => (rank(a) - rank(b)) || (b.id - a.id));
+  }
+  return { tab: tab.key, rows, counts: tabCounts(db, businessId, o.viewer) };
+}
+
+// Why a message did not go out, in the words the desk can act on. The provider's
+// own code stays after it, for whoever debugs the channel.
+const SEND_WHY_AR = {
+  no_template: 'ما فيه قالب واتساب معتمد',
+  not_connected: 'قناة الواتساب مو مربوطة',
+  outside_window: 'آخر رسالة من المريض أقدم من ٢٤ ساعة',
+  no_channel: 'ما فيه قناة توصل للمريض',
+  skipped: 'الإرسال ما تم',
+};
+
+function whyAr(key) {
+  const code = String(key || '');
+  if (SEND_WHY_AR[code]) return SEND_WHY_AR[code];
+  if (/network|ECONN|timeout|fetch/i.test(code)) return 'الاتصال بخدمة واتساب ما استجاب';
+  if (/131030|not in allowed/i.test(code)) return 'الرقم مو مسموح في حساب واتساب';
+  if (/131047|re-?engagement/i.test(code)) return 'المحادثة مسكّرة ويحتاج قالب';
+  return 'تعذّر الإرسال';
+}
+
+// A message that did not go out is a system fact, not a booking line. One row
+// per clinic per hour per reason, however many attempts failed inside it.
+function noticeSendFailure(db, businessId, info) {
+  const i = info || {};
+  const hour = new Date().toISOString().slice(0, 13);
+  const why = String(i.error || 'unknown').slice(0, 120);
+  return emit(db, businessId, {
+    kind: 'send_failure',
+    title: 'رسالة ما وصلت' + (i.what ? ' — ' + i.what : ''),
+    body: (i.phone ? 'الرقم ' + i.phone + ' · ' : '') + 'السبب: ' + whyAr(why) + ' (' + why + ')' + (i.detail ? ' · ' + i.detail : ''),
+    entityType: i.entityType || null,
+    entityId: i.entityId == null ? null : String(i.entityId),
+    href: '/notifications/inbox?tab=send',
+  }, { dedupeKey: 'send-failure:' + businessId + ':' + why + ':' + hour });
+}
+
+// A backup that failed is the clinic's data too, not only the platform's
+// problem, so each clinic hears about it once a day and nobody hears it twice.
+function noticeBackupFailure(db, businessId, info) {
+  const i = info || {};
+  const day = new Date().toISOString().slice(0, 10);
+  return emit(db, businessId, {
+    kind: 'backup_failure',
+    title: 'ما أخذنا نسخة احتياطية اليوم',
+    body: 'نسخة قاعدة البيانات ما نجحت · السبب: ' + String(i.reason || 'تعذّر أخذ النسخة').slice(0, 160)
+      + ' · آخر نسخة سليمة تبقى مكانها، والفريق التقني يحتاج يتدخل.',
+    href: '/notifications/inbox?tab=backup',
+  }, { dedupeKey: 'backup-failure:' + businessId + ':' + day });
+}
+
 // One viewer's feed: the whole clinic's broadcasts, plus what is assigned to
 // them, minus what they did themselves.
 function viewerClause(viewer) {
@@ -693,7 +803,7 @@ function tick(db, businessId, options) {
 module.exports = {
   KINDS, KIND_KEYS, CHANNELS,
   settings, saveSettings, saveTemplates, prefs, savePrefs,
-  emit, list, groups, unread, markRead, markAllRead,
+  emit, list, groups, feed, TABS, tabOf, tabCounts, PHASE_ONE_KINDS, noticeSendFailure, noticeBackupFailure, unread, markRead, markAllRead,
   maybeDigest, checkLimits, tick, inQuietHours, outboundToday, log, local, timezoneOf, digestText,
   defaultTransport, linkFor, linkLabel, messageText,
   recipientFor, assign, ownerOf, staffRow,

@@ -97,6 +97,18 @@ function prune(dir, keep) {
   return extra;
 }
 
+// A copy that failed is the clinics' data, not only the platform's problem, so
+// every clinic hears about it once a day through the notification centre.
+function failureNotice(db, error) {
+  try {
+    const notifications = require('./notifications');
+    const rows = db.prepare('SELECT id FROM businesses ORDER BY id').all();
+    for (const row of rows) notifications.noticeBackupFailure(db, row.id, { error, reason: reasonAr(error) });
+  } catch (err) {
+    console.error('[backup] failure notice failed: ' + err.message);
+  }
+}
+
 function run(db, opts) {
   const o = opts || {};
   const target = o.dbPath || dbPathOf(db);
@@ -113,6 +125,7 @@ function run(db, opts) {
     if (!check.ok) {
       try { fs.rmSync(file); } catch (err) { /* nothing to clean */ }
       console.error('[backup] failed the check: ' + check.error);
+      failureNotice(db, check.error);
       return { ok: false, error: check.error, file: null };
     }
     prune(dir, o.keep);
@@ -121,6 +134,7 @@ function run(db, opts) {
     try { if (fs.existsSync(file)) fs.rmSync(file); } catch (e) { /* nothing to clean */ }
     record(db, { started, status: 'failed', path: null, error: err.message, trigger: o.trigger });
     console.error('[backup] failed: ' + err.message);
+    failureNotice(db, err.message);
     return { ok: false, error: err.message, file: null };
   }
 }

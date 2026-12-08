@@ -538,11 +538,26 @@ function simulatePayload(phoneNumberId, from, name, text) {
 
 // Outbound for staff replies and automations. The credentials are the gate; a
 // Graph refusal comes back as Meta's own code and text.
+// A message that did not go out belongs on the notification centre, not only in
+// the channel log: the desk can resend it or reach the patient another way.
+function noticeFailure(db, businessId, phone, out) {
+  try {
+    require('./notifications').noticeSendFailure(db, businessId, {
+      what: 'رسالة واتساب',
+      phone,
+      error: (out && (out.codeText || out.error)) || 'unknown',
+    });
+  } catch (err) {
+    console.error('[whatsapp] failure notice failed: ' + err.message);
+  }
+}
+
 async function sendToCustomer(db, businessId, phone, text, options) {
   const row = channels.get(db, businessId, 'whatsapp');
   if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const out = await sendText(row, phone, text, options);
   if (out.ok) channels.markWorking(db, row.id);
+  else noticeFailure(db, businessId, phone, out);
   return out;
 }
 
@@ -565,6 +580,12 @@ function templates(db, businessId) {
 }
 
 async function sendTemplate(db, businessId, phone, name, params, options) {
+  const out = await sendTemplateNow(db, businessId, phone, name, params, options);
+  if (!out || !out.ok) noticeFailure(db, businessId, phone, out);
+  return out;
+}
+
+async function sendTemplateNow(db, businessId, phone, name, params, options) {
   const row = channels.get(db, businessId, 'whatsapp');
   if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const opts = options || {};

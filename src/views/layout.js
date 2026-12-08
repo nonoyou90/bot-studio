@@ -191,6 +191,7 @@ ${THEME_SCRIPT}
     </header>
     <div class="sheet-tools">
       <button class="btn btn-sm btn-ghost" type="button" data-notif-readall>تحديد الكل كمقروء</button>
+      <a class="btn btn-sm btn-ghost" href="/notifications/inbox">كل الإشعارات</a>
       <a class="btn btn-sm btn-ghost" href="/notifications">الإعدادات</a>
     </div>
     <div class="sheet-body" data-notif-body><p class="muted">افتح الإشعارات لعرضها.</p></div>

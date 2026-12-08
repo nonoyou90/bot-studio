@@ -132,7 +132,23 @@ async function runDue(db, options) {
       sent = { ok: false, error: String(err.message || err) };
     }
     if (sent && sent.ok) row('sent');
-    else row('failed', (sent && (sent.userMessage || sent.error)) || 'unknown');
+    else {
+      const why = (sent && (sent.userMessage || sent.error)) || 'unknown';
+      row('failed', why);
+      // The digest did not go out: the numbers are still inside the platform,
+      // and the clinic should hear that the morning message failed.
+      try {
+        require('./notifications').emit(db, biz.id, {
+          kind: 'system',
+          title: 'الملخص الصباحي ما انرسل',
+          body: 'ملخص ' + parts.date + ' ما وصل · السبب: ' + String(why).slice(0, 120)
+            + ' · الأرقام محفوظة وتنعرض داخل المنصة.',
+          href: '/notifications/inbox?tab=system',
+        }, { dedupeKey: 'nightly-failed:' + biz.id + ':' + parts.date });
+      } catch (err) {
+        console.error('[nightly] notice failed: ' + err.message);
+      }
+    }
   }
   return out;
 }

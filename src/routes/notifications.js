@@ -279,7 +279,8 @@ router.get('/', (req, res) => {
     active: 'notifications',
     nav: pages.nav(scope, 'notifications'),
     userName: scope.name,
-    actions: `<form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إشعار تجريبي</button></form>`,
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications/inbox', scope))}">مركز الإشعارات</a>
+      <form method="post" action="${e(pages.link('/notifications/test', scope))}"><button class="btn btn-sm btn-ghost" type="submit">إشعار تجريبي</button></form>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/notifications')}
     <div class="head-facts">
@@ -298,6 +299,77 @@ router.get('/', (req, res) => {
       ${pushCard}
       ${logPanel}`
     )}`,
+  }));
+});
+
+/* ---------------------------- the centre -------------------------------- */
+// Every alert in one place, with a tab for each kind. In the "all" tab the
+// booking and patient alerts come first, so the nightly work is never buried
+// under a technical failure somebody is already looking at.
+const KIND_ICON = {
+  booking: '\u2713', cancellation: '\u00d7', waitlist: '\u25f7', handoff: '!',
+  unanswered: '?', limit: '\u25b2', automation: '\u25f7', send_failure: '!',
+  system: '!', backup_failure: '!',
+};
+
+router.get('/inbox', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const bid = scope.businessId;
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(bid);
+  const viewer = staff.viewerOf(scope);
+  const out = notifications.feed(db, bid, { tab: req.query.tab, viewer, limit: 100 });
+  const tz = notifications.timezoneOf(db, bid);
+  const labels = new Map(notifications.KINDS.map((kind) => [kind.key, kind.label]));
+  const here = '/notifications/inbox?tab=' + out.tab;
+
+  const tabs = notifications.TABS.map((tab) => {
+    const count = out.counts[tab.key] || { c: 0, u: 0 };
+    return `<a class="inbox-tab${tab.key === out.tab ? ' is-active' : ''}" href="${e(pages.link('/notifications/inbox', scope, { tab: tab.key }))}">${e(tab.label)}${count.u ? ` <span class="count">${e(String(count.u))}</span>` : ''}</a>`;
+  }).join('');
+
+  const rowHtml = (row) => `<div class="notif-row">
+      <span class="notif-ico">${e(KIND_ICON[row.kind] || '\u2022')}</span>
+      <div class="notif-main">
+        <div><b>${e(row.title || '')}</b>${row.read_at ? '' : ' <span class="notif-flag" aria-label="غير مقروء"></span>'}
+          <span class="chip neu">${e(labels.get(row.kind) || 'إشعار')}</span></div>
+        ${row.body ? `<div class="muted">${e(row.body)}</div>` : ''}
+        <div class="notif-meta">${e(whenAr(row.created_at, tz))}${row.assignee_name ? ' · ' + e(row.assignee_name) : ''}${row.muted ? ' · مكتوم' : ''}</div>
+      </div>
+      <div class="row-acts">
+        ${row.href ? `<a class="btn btn-sm btn-ghost" href="${e(row.href)}">افتح</a>` : ''}
+        ${row.read_at ? '' : `<form method="post" action="${e(pages.link('/notifications/read', scope))}">
+          <input type="hidden" name="id" value="${e(String(row.id))}">
+          <input type="hidden" name="back" value="${e(here)}">
+          <button class="btn btn-sm btn-ghost" type="submit">تم</button></form>`}
+      </div>
+    </div>`;
+
+  const total = out.counts[out.tab] || { c: 0, u: 0 };
+  const body = `<section class="card">
+    <div class="card-h"><h3>${e((notifications.TABS.find((t) => t.key === out.tab) || {}).label || 'الكل')}</h3>
+      <span class="sub">${e(String(out.rows.length))} من ${e(String(total.c))}${total.u ? ' · ' + e(String(total.u)) + ' غير مقروء' : ''}</span></div>
+    <div class="card-b">
+      ${out.rows.length ? out.rows.map(rowHtml).join('')
+        : `<div class="notif-empty">ما فيه إشعارات في هذا التبويب.</div>`}
+    </div>
+    ${total.u ? `<div class="card-f"><form method="post" action="${e(pages.link('/notifications/read', scope))}">
+      <input type="hidden" name="all" value="1"><input type="hidden" name="back" value="${e(here)}">
+      <button class="btn btn-sm btn-ghost" type="submit">تحديد الكل كمقروء</button></form></div>` : ''}
+  </section>`;
+
+  res.send(shell({
+    title: 'مركز الإشعارات',
+    subtitle: biz ? biz.name : '',
+    active: 'notifications',
+    nav: pages.nav(scope, 'notifications'),
+    userName: scope.name,
+    actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/notifications', scope))}">إعدادات الإشعارات</a>`,
+    body: `${flash(req)}${pages.switcher(scope, '/notifications')}
+      <div class="inbox-tabs" style="width:max-content;max-width:100%">${tabs}</div>
+      ${body}`,
   }));
 });
 
@@ -399,7 +471,8 @@ router.post('/read', (req, res) => {
   else if (req.body.id) notifications.markRead(db, scope.businessId, Number(req.body.id), by);
   const count = notifications.unread(db, scope.businessId, viewer);
   if (String(req.get('accept') || '').includes('json') || req.xhr) return res.json({ ok: true, count });
-  res.redirect(pages.link('/notifications', scope));
+  const back = String(req.body.back || '');
+  res.redirect(back.startsWith('/notifications') ? back : pages.link('/notifications', scope));
 });
 
 router.post('/test', (req, res) => {
