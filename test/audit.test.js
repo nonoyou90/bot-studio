@@ -49,3 +49,21 @@ test('قيمة طويلة أو فاضية ما تكسرش السجل', () => {
   assert.equal(row.new_value.length, 500, 'a long value is cut, not lost');
   assert.equal(row.actor, 'الفريق', 'a change with no name is still attributed to the team');
 });
+
+test('تغيير في محرر البوت ينزل في السجل باسم اللي غيّره، والقديم جنب الجديد', () => {
+  const botconfig = require('../src/lib/botconfig');
+  const { db, id } = clinic();
+  const before = botconfig.getConfig(db, id);
+  const saved = botconfig.saveConfig(db, id, { bot_name: 'نورة', greeting: 'هلا والله، نورت العيادة' }, 'ريم');
+  assert.ok(saved, 'the save went through');
+  const rows = audit.recent(db, id, { area: 'bot' });
+  const name = rows.find((row) => row.field === 'اسم البوت');
+  assert.ok(name, 'the bot name change is in the record');
+  assert.equal(name.old_value, before.botName);
+  assert.equal(name.new_value, 'نورة');
+  assert.equal(name.actor, 'ريم', 'with the name of the person who made it');
+  const greeting = rows.find((row) => row.field === 'رسالة الترحيب');
+  assert.ok(greeting, 'and the greeting change too');
+  assert.equal(greeting.new_value, 'هلا والله، نورت العيادة');
+  assert.equal(rows.length, 2, 'only the two fields that changed are recorded');
+});

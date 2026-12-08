@@ -191,7 +191,28 @@ const TEXT_FIELDS = {
   dialect: 'dialect', reply_length: 'replyLength', after_hours: 'afterHours',
 };
 
+
+// What the bot editor's own fields are called in the audit trail.
+const BOT_LABELS = {
+  botName: 'اسم البوت', greeting: 'رسالة الترحيب', notes: 'ملاحظات البوت', abilities: 'القدرات',
+  tone: 'الأسلوب', dialect: 'اللهجة', replyLength: 'طول الرد', useEmoji: 'الإيموجي',
+  afterHours: 'خارج الدوام', silenceMinutes: 'مدة الصمت', handoffAfter: 'التحويل بعد',
+  personaId: 'الشخصية', botEnabled: 'تشغيل البوت',
+};
+
+// Every save goes through here, so every change to the bot's settings is
+// recorded with who made it, field by field, old next to new.
 function saveConfig(db, businessId, body, createdBy) {
+  const audit = require('./audit');
+  const before = getConfig(db, businessId);
+  const result = saveConfigInner(db, businessId, body, createdBy);
+  if (!result || !before) return result;
+  const after = getConfig(db, businessId);
+  audit.record(db, businessId, 'bot', audit.diff(snapshotOf(before), snapshotOf(after), BOT_LABELS), createdBy || 'الفريق');
+  return result;
+}
+
+function saveConfigInner(db, businessId, body, createdBy) {
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
   if (!biz) return null;
   const before = getConfig(db, businessId);
