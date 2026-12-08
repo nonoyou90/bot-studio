@@ -316,7 +316,7 @@ router.get('/', (req, res) => {
   res.send(shellFor(req, scope, {
     title: 'الحجوزات',
     subtitle: `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
-    actions: `${clinicPicker(scope, '/bookings', { status, q })}${seg}`,
+    actions: `${clinicPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">حجز متكرر</a>`,
     body,
   }));
 });
@@ -492,6 +492,120 @@ router.get('/day', (req, res) => {
 // Everything that happened to one appointment, in the order it happened, with
 // the name of whoever did it. The lines are written by the code that makes the
 // change, so this page cannot disagree with the data.
+// A booking that came from a series shows its other visits, so the desk can see
+// the whole plan and cancel it in one action instead of six.
+function seriesCard(db, row) {
+  if (!row || !row.series_id) return '';
+  const visits = booking.seriesOf(db, row.business_id, row.series_id);
+  if (visits.length < 2) return '';
+  const open = visits.filter((v) => ['confirmed', 'pending'].includes(v.status));
+  const rows = visits.map((v) => `<tr>
+    <td class="mono" dir="ltr">${e(String(v.start_at).slice(0, 16))}</td>
+    <td>${v.status === 'cancelled' ? '<span class="chip err">ملغي</span>' : v.status === 'pending' ? '<span class="chip warn">معلّق</span>' : '<span class="chip ok">مؤكد</span>'}</td>
+    <td><a href="/bookings/${e(String(v.id))}">فتح</a></td>
+  </tr>`).join('');
+  return `<section class="card" style="margin-top:var(--s5)">
+    <div class="card-h"><h3>سلسلة مواعيد</h3><span class="sub">${e(String(visits.length))} زيارة · ${e(String(open.length))} لسه قايمة</span></div>
+    <div class="card-b"><div class="table-wrap"><table class="table">
+      <thead><tr><th>الموعد</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div>
+    ${open.length > 1 ? `<div class="card-f"><form method="post" action="/bookings/series/${e(String(row.series_id))}/cancel" class="inline-form">
+      <input type="hidden" name="back" value="/bookings/${e(String(row.id))}">
+      <button class="btn btn-sm btn-danger" type="submit">إلغاء السلسلة (${e(String(open.length))} زيارة)</button>
+    </form></div>` : ''}
+  </section>`;
+}
+
+/* ------------------------- a repeating appointment ----------------------- */
+
+// The desk books a series here: the same slot every N days for a set number of
+// visits. It writes through booking.createSeries, so a date the clinic cannot
+// take comes back named instead of disappearing.
+function seriesForm(db, scope) {
+  const doctors = db.prepare('SELECT id, name FROM doctors WHERE business_id = ? AND active = 1 ORDER BY name').all(scope.businessId);
+  const services = db.prepare('SELECT id, name, duration_minutes FROM services WHERE business_id = ? ORDER BY sort, id').all(scope.businessId);
+  if (!doctors.length || !services.length) {
+    return `<section class="card"><div class="card-b"><div class="empty"><b>محتاج طبيب وخدمة أول</b>
+      <p>الحجز المتكرر بيحتاج طبيب شغّال وخدمة مسجلة. أضفهم من <a href="/clinic/hours">ساعات العمل والخدمات</a>.</p></div></div></section>`;
+  }
+  return `<section class="card">
+    <div class="card-h"><h3>سلسلة مواعيد</h3><span class="sub">نفس الوقت، كل عدد أيام</span></div>
+    <div class="card-b"><form method="post" action="/bookings/series" class="form-grid">
+      <label>الطبيب<select name="doctor_id" required>${doctors.map((d) => `<option value="${d.id}">${e(d.name)}</option>`).join('')}</select></label>
+      <label>الخدمة<select name="service_id" required>${services.map((s) => `<option value="${s.id}">${e(s.name)} · ${Number(s.duration_minutes)} دقيقة</option>`).join('')}</select></label>
+      <label>اسم المريض<input class="in" name="patient_name" required maxlength="80"></label>
+      <label>جوال المريض<input class="in" name="patient_phone" dir="ltr" inputmode="tel" required></label>
+      <label>أول موعد<input class="in" type="date" name="date" required></label>
+      <label>الوقت<input class="in" type="time" name="time" required></label>
+      <label>كل كم يوم<input class="in" type="number" name="every" min="1" max="120" value="14" required></label>
+      <label>عدد الزيارات<input class="in" type="number" name="count" min="1" max="24" value="4" required></label>
+      <div class="btn-row"><button class="btn" type="submit">احجز السلسلة</button></div>
+    </form></div>
+    <div class="card-f">لو يوم واحد مشغول، الزيارة دي بس ما بتتحجز، والباقي بيتحجز ويقولك أنهي يوم اللي ما مشي.</div>
+  </section>`;
+}
+
+router.get('/series', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  res.send(shellFor(req, scope, {
+    title: 'حجز متكرر',
+    subtitle: scope.business ? scope.business.name : '',
+    actions: '<a class="btn btn-sm btn-ghost" href="/bookings">رجوع</a>',
+    body: seriesForm(db, scope),
+  }));
+});
+
+router.post('/series', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const back = '/bookings/series';
+  const fail = (message) => res.redirect(back + '?err=' + encodeURIComponent(message));
+  const doctor = Number(req.body.doctor_id);
+  const service = Number(req.body.service_id);
+  if (!doctor || !service) return fail('اختر الطبيب والخدمة.');
+  if (!String(req.body.patient_name || '').trim()) return fail('اسم المريض مطلوب.');
+  if (!String(req.body.patient_phone || '').trim()) return fail('جوال المريض مطلوب.');
+  const out = booking.createSeries(db, {
+    businessId: scope.businessId,
+    doctorId: doctor,
+    serviceId: service,
+    patientName: String(req.body.patient_name).trim(),
+    patientPhone: String(req.body.patient_phone).trim(),
+    date: String(req.body.date || ''),
+    time: String(req.body.time || ''),
+    everyDays: Number(req.body.every) || 14,
+    count: Number(req.body.count) || 1,
+    source: 'staff',
+  });
+  if (!out.ok) return fail('ما اتحجز ولا زيارة. جرّب وقت تاني أو راجع ساعات الطبيب.');
+  const bits = ['اتحجز ' + out.created.length + ' زيارة'];
+  if (out.skipped.length) {
+    bits.push('وما اتحجزش ' + out.skipped.length + ': ' + out.skipped.map((row) => row.date + ' (' + row.error + ')').join('، '));
+  }
+  return res.redirect('/bookings?ok=' + encodeURIComponent(bits.join(' · ')));
+});
+
+router.post('/series/:seriesId/cancel', (req, res) => {
+  const db = getDb();
+  const scope = viewScope(db, req);
+  if (!scope) return res.redirect('/inbox/login');
+  if (!scope.businessId) return res.redirect('/admin');
+  const seriesId = String(req.params.seriesId || '');
+  const back = String(req.body.back || '/bookings');
+  const out = booking.cancelSeries(db, scope.businessId, seriesId, { by: scope.name || 'الاستقبال' });
+  const sep = back.includes('?') ? '&' : '?';
+  const message = out.count
+    ? 'اتلغت ' + out.count + ' زيارة من السلسلة.'
+    : 'ما فيه زيارات قابلة للإلغاء في السلسلة دي.';
+  res.redirect(back + sep + (out.count ? 'ok=' : 'err=') + encodeURIComponent(message));
+});
+
 router.get('/:id', (req, res) => {
   const db = getDb();
   const scope = viewScope(db, req);
@@ -523,7 +637,7 @@ router.get('/:id', (req, res) => {
           <button class="btn btn-sm btn-ghost" type="submit">لم يحضر</button>
         </form>`
       : ''}<a class="btn btn-sm btn-ghost" href="${e(back)}">رجوع</a>`,
-    body: timeline.page({ row, biz, events, manageLink: manage.link(db, row) }),
+    body: timeline.page({ row, biz, events, manageLink: manage.link(db, row) }) + seriesCard(db, row),
   }));
 });
 

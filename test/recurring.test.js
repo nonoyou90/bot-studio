@@ -102,3 +102,67 @@ test('الحجز العادي ما له سلسلة', () => {
   assert.ok(!one.booking.series_id, 'ما فيه سلسلة');
   db.close();
 });
+
+// الشاشة نفسها: الاستقبال يفتح «حجز متكرر» ويحجز سلسلة من الفورم.
+const http = require('node:http');
+const path = require('node:path');
+const DB = path.join('/tmp', 'bot-studio-series-' + process.pid + '.db');
+process.env.DB_PATH = DB;
+const app = require('../server');
+const { open: openFile } = require('../src/db');
+
+test('شاشة الحجز المتكرر: بتفتح، والفورم بيعمل السلسلة', async () => {
+  const db = openFile(DB);
+  db.prepare('DELETE FROM businesses').run();
+  const biz = db.prepare(
+    `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
+     VALUES ('عيادة الشاشة', 'screen', 'الرياض', '0112345678', '966501234567', 'Asia/Riyadh', 'SAR', 'BS-980101', 'سارة')`
+  ).run().lastInsertRowid;
+  const service = db.prepare('INSERT INTO services (business_id, name, price, duration_minutes) VALUES (?, ?, ?, ?)')
+    .run(biz, 'تنظيف الأسنان', 200, 30).lastInsertRowid;
+  const doctor = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
+    .run(biz, 'د. نورة', 'أسنان').lastInsertRowid;
+  const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+  for (let wd = 0; wd < 7; wd++) hours.run(doctor, wd, '09:00', '17:00');
+  db.close();
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const login = await fetch(base + '/inbox/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base },
+      body: 'serial=BS-980101&phone=' + encodeURIComponent('0112345678'),
+      redirect: 'manual',
+    });
+    const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(cookie, 'دخلنا');
+
+    const page = await fetch(base + '/bookings/series', { headers: { Cookie: cookie } });
+    const html = await page.text();
+    assert.strictEqual(page.status, 200);
+    assert.match(html, /سلسلة مواعيد/);
+    assert.match(html, /name="every"/, 'في خانة كل كم يوم');
+    assert.match(html, /name="count"/, 'وخانة عدد الزيارات');
+
+    const date = addDays(nowParts(TZ).date, 2);
+    const post = await fetch(base + '/bookings/series', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base, Cookie: cookie },
+      body: 'doctor_id=' + doctor + '&service_id=' + service
+        + '&patient_name=' + encodeURIComponent('محمد') + '&patient_phone=0551234567'
+        + '&date=' + date + '&time=10%3A00&every=7&count=2',
+      redirect: 'manual',
+    });
+    assert.strictEqual(post.status, 302);
+    assert.match(decodeURIComponent(post.headers.get('location') || ''), /اتحجز 2 زيارة/);
+
+    const after = openFile(DB);
+    const rows = after.prepare('SELECT * FROM bookings WHERE business_id = ? AND series_id IS NOT NULL').all(biz);
+    assert.strictEqual(rows.length, 2, 'زيارتين اتحجزوا من الشاشة');
+    after.close();
+  } finally {
+    server.close();
+  }
+});
