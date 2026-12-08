@@ -11,6 +11,8 @@ const channels = require('./channels');
 const optout = require('./optout');
 const kapsoEvents = require('./kapso-events');
 const dedupe = require('./dedupe');
+const notifications = require('./notifications');
+const transcribe = require('./transcribe');
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
@@ -292,6 +294,11 @@ function parseWebhook(body) {
           messageId: m.id || null,
           timestamp: m.timestamp || null,
         };
+        // A voice note carries a media id, not text. The bytes are fetched later,
+        // and only when a transcription key is set.
+        if (m.type === 'audio' && m.audio) {
+          record.audio = { id: m.audio.id || null, mimeType: m.audio.mime_type || '', voice: !!m.audio.voice };
+        }
         messages.push(record);
         events.push({ kind: 'message', value: record });
       }
@@ -422,6 +429,99 @@ function lastMessageId(db, sessionId) {
 
 // A webhook payload in: answer every message with the same pipeline the web
 // chat uses, then send the replies back through the Graph API.
+// The audio bytes behind a media id: Meta hands a short-lived URL first, then the
+// bytes from that URL with the same token.
+async function downloadMedia(row, mediaId, options) {
+  const opts = options || {};
+  if (!mediaId) return { ok: false, error: 'no_media_id' };
+  const info = await graph('/' + encodeURIComponent(mediaId), { row, fetchImpl: opts.fetchImpl });
+  if (!info.ok) return { ok: false, error: info.error || 'graph', http: info.status };
+  const url = info.data && info.data.url;
+  if (!url) return { ok: false, error: 'no_url' };
+  const fetchImpl = opts.fetchImpl || global.fetch;
+  if (!fetchImpl) return { ok: false, error: 'no_network' };
+  const res = await fetchImpl(url, { headers: Object.assign({}, authOf(row)) });
+  if (!res.ok) return { ok: false, error: 'HTTP ' + res.status, http: res.status };
+  const buffer = Buffer.from(await res.arrayBuffer());
+  return { ok: true, buffer, mimeType: (info.data && info.data.mime_type) || '', bytes: buffer.length };
+}
+
+// What the bot says when it cannot hear the note. Short, and it asks for the one
+// thing that works: the same request, written.
+const VOICE_REPLY = 'وصلت رسالتك الصوتية، بس ما أقدر أسمعها. اكتب لي اللي تحتاجه وأنا أساعدك — تحجز، تسأل عن الأسعار، أو تغيّر موعدك.';
+
+// A voice note is not silence: the patient said something and expects an answer.
+// With a transcription key the words go through the same brain as typed text;
+// without one the patient is told plainly and the desk is asked to listen.
+async function hearVoiceNote(db, row, message, thread, options) {
+  const opts = options || {};
+  const cfg = transcribe.config();
+  const watermark = lastMessageId(db, thread.id);
+  let text = '';
+  let why = cfg.ready ? 'no_media_id' : 'not_configured';
+  let provider = cfg.provider;
+
+  if (cfg.ready && message.audio && message.audio.id) {
+    const media = await downloadMedia(row, message.audio.id, { fetchImpl: opts.fetchImpl });
+    if (media.ok) {
+      const out = await transcribe.transcribe(
+        { buffer: media.buffer, mimeType: media.mimeType || (message.audio && message.audio.mimeType) || '' },
+        { fetchImpl: opts.transcribeFetchImpl || opts.fetchImpl }
+      );
+      if (out.ok) { text = out.text; provider = out.provider || provider; }
+      else why = out.error;
+    } else {
+      why = media.error;
+    }
+  }
+
+  if (text) {
+    const result = await ai.handleMessageWithAI(db, thread.id, text, Object.assign({}, opts.deps, { messageId: message.messageId }));
+    // The thread keeps where the words came from: staff reading it see a voice
+    // note, not a typed message.
+    db.prepare(
+      "UPDATE chat_messages SET body = '[رسالة صوتية] ' || body WHERE id = (SELECT MAX(id) FROM chat_messages WHERE session_id = ? AND role = 'user')"
+    ).run(thread.id);
+    const replies = result.replies || result.messages || [];
+    const created = db.prepare(
+      "SELECT id FROM chat_messages WHERE session_id = ? AND role = 'bot' AND id > ? ORDER BY id"
+    ).all(thread.id, watermark);
+    const sent = [];
+    for (let i = 0; i < replies.length; i++) {
+      const out = await sendText(row, message.from, replies[i], opts);
+      sent.push(out);
+      if (created[i]) applyOutcome(db, created[i].id, out);
+    }
+    if (sent.some((entry) => entry.ok)) channels.markWorking(db, row.id);
+    channels.logEvent(db, row.business_id, 'whatsapp',
+      'رسالة صوتية من ' + message.from + ' · اتفهمت (' + provider + ') · ' + sent.filter((x) => x.ok).length + '/' + sent.length + ' انرسلت');
+    return { engine: 'voice-text', replies, sent };
+  }
+
+  bot.addMessage(db, thread.id, 'user', '[رسالة صوتية]');
+  const replyId = bot.addMessage(db, thread.id, 'bot', VOICE_REPLY);
+  const sent = await sendText(row, message.from, VOICE_REPLY, opts);
+  applyOutcome(db, replyId, sent);
+  if (sent.ok) channels.markWorking(db, row.id);
+  // The desk is asked to listen, once per note: the patient took the trouble to
+  // say it out loud, and a text-only reply may not be enough for them.
+  try {
+    notifications.emit(db, row.business_id, {
+      kind: 'handoff',
+      title: 'رسالة صوتية تحتاج موظف',
+      body: `${message.name || 'مريض'} ${message.from} بعت رسالة صوتية، والبوت ما قدر يسمعها.`,
+      entityType: 'session',
+      entityId: thread.id,
+      href: '/inbox',
+      patientName: message.name || '',
+    }, { dedupeKey: 'voice:' + (message.messageId || '') });
+  } catch (err) {
+    console.error('[whatsapp] voice handoff notice failed:', err.message);
+  }
+  channels.logEvent(db, row.business_id, 'whatsapp', 'رسالة صوتية من ' + message.from + ' — محوّلة للاستقبال (' + why + ')');
+  return { engine: 'voice', replies: [VOICE_REPLY], sent: [sent] };
+}
+
 async function handleInbound(db, payload, options) {
   const opts = options || {};
   const parsed = parseAny(payload, opts.headers);
@@ -472,6 +572,15 @@ async function handleInbound(db, payload, options) {
       continue;
     }
     if (keys.length) dedupe.remember(db, row.business_id, keys, 'message', message.messageId);
+    if (message.type === 'audio') {
+      const thread = sessionForPhone(db, row.business_id, message.from, message.name);
+      const heard = await hearVoiceNote(db, row, message, thread, opts);
+      handled.push({
+        ok: true, businessId: row.business_id, sessionId: thread.id,
+        engine: heard.engine, replies: heard.replies, sent: heard.sent,
+      });
+      continue;
+    }
     if (!message.text) {
       channels.logEvent(db, row.business_id, 'whatsapp', 'رسالة من نوع ' + message.type + ' — ما نقرأها بعد');
       handled.push({ ok: false, error: 'unsupported_type', from: message.from });
@@ -672,5 +781,8 @@ module.exports = {
   sessionForPhone,
   simulatePayload,
   handleInbound,
+  downloadMedia,
+  hearVoiceNote,
+  VOICE_REPLY,
   sendToCustomer,
 };
