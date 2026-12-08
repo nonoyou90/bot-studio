@@ -1,4 +1,8 @@
 'use strict';
+// The clock is pinned to Wednesday 10:00 in Riyadh, with the clinic open: a
+// suite that reads the wall is red every night after the clinic closes, and a
+// red suite hides the next real break.
+process.env.BOT_CLOCK = '2026-12-09T10:00:00+03:00';
 // When the window the patient named is full.
 //
 // "بكرة الصبح" answered with an afternoon list and no explanation reads as if

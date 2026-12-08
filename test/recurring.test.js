@@ -1,4 +1,8 @@
 'use strict';
+// The clock is pinned to Wednesday 10:00 in Riyadh, with the clinic open: a
+// suite that reads the wall is red every night after the clinic closes, and a
+// red suite hides the next real break.
+process.env.BOT_CLOCK = '2026-12-09T10:00:00+03:00';
 // المواعيد المتكررة: نفس الوقت كل عدد أيام، وكل زيارة حجز حقيقي.
 //
 // اللي بيتأكد منه: الأيام بتتحسب صح، والتعارض في يوم واحد ما بيوقفش الباقي
@@ -113,6 +117,14 @@ const { open: openFile } = require('../src/db');
 
 test('شاشة الحجز المتكرر: بتفتح، والفورم بيعمل السلسلة', async () => {
   const db = openFile(DB);
+  // Deleting a clinic leaves its hours and bookings behind, and the next clinic
+  // takes the free id: without this, a Friday-closed week from an earlier test
+  // becomes this clinic's week and the series has nowhere to land.
+  db.prepare('DELETE FROM bookings').run();
+  db.prepare('DELETE FROM business_hours').run();
+  db.prepare('DELETE FROM doctor_hours').run();
+  db.prepare('DELETE FROM services').run();
+  db.prepare('DELETE FROM doctors').run();
   db.prepare('DELETE FROM businesses').run();
   const biz = db.prepare(
     `INSERT INTO businesses (name, slug, city, phone, whatsapp, timezone, currency, serial, bot_name)
@@ -123,7 +135,11 @@ test('شاشة الحجز المتكرر: بتفتح، والفورم بيعمل
   const doctor = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
     .run(biz, 'د. نورة', 'أسنان').lastInsertRowid;
   const hours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
-  for (let wd = 0; wd < 7; wd++) hours.run(doctor, wd, '09:00', '17:00');
+  const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, ?, ?, ?)');
+  for (let wd = 0; wd < 7; wd++) {
+    hours.run(doctor, wd, '09:00', '17:00');
+    bizHours.run(biz, wd, 1, '09:00', '17:00');
+  }
   db.close();
 
   const server = http.createServer(app);

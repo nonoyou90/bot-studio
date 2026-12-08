@@ -13,12 +13,22 @@ function normalizeDigits(input) {
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
+// A test that pins the clock pins every reading of it: BOT_CLOCK holds an
+// instant, and the suite sets it so a run at 02:00 and a run at 10:00 test the
+// same product. Nothing sets it outside a test, so the product reads the wall.
+function pinnedNow() {
+  const raw = process.env.BOT_CLOCK;
+  if (!raw) return null;
+  const at = new Date(raw);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
 // Current wall-clock date/time inside a clinic timezone.
 function nowParts(timezone, at) {
   const tz = timezone || 'Asia/Riyadh';
   // A sweep that was handed a clock must read that clock here too, or its
   // quiet hours come from the wall while its candidates come from the argument.
-  const moment = at == null ? new Date() : new Date(at);
+  const moment = at == null ? (pinnedNow() || new Date()) : new Date(at);
   let parts;
   try {
     parts = new Intl.DateTimeFormat('en-CA', {

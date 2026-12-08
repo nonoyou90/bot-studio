@@ -1,4 +1,8 @@
 'use strict';
+// The clock is pinned to Wednesday 10:00 in Riyadh, with the clinic open: a
+// suite that reads the wall is red every night after the clinic closes, and a
+// red suite hides the next real break.
+process.env.BOT_CLOCK = '2026-12-09T10:00:00+03:00';
 // The patient's dialect is the bot's dialect.
 //
 // An Egyptian patient and a Gulf patient walk through the same booking. The
@@ -19,7 +23,7 @@ const whatsapp = require('../src/lib/whatsapp');
 // mid-morning right now, so "today" always has room and the dialect is what the
 // test is actually about.
 function midMorningZone() {
-  const utcHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const utcHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', hour12: false }).format(new Date(process.env.BOT_CLOCK))) % 24;
   const ahead = ((10 - utcHour) % 24 + 24) % 24;
   if (ahead === 0) return 'Etc/GMT';
   // Etc/GMT signs run backwards: Etc/GMT-3 is three hours ahead of UTC.
@@ -85,7 +89,8 @@ test('الحقائق واحدة في اللهجتين: نفس الخدمة وا�
     assert.match(text, /تنظيف الأسنان/);
     assert.match(text, /200 ريال/);
     assert.match(text, /د\. نورة/);
-    assert.match(text, /الأربعاء 9 ديسمبر/);
+    // The clock is pinned to Wednesday 9 December, so «بكرة» is the 10th.
+    assert.match(text, /الخميس 10 ديسمبر/);
   }
   const slotOf = (text) => (/الموعد: ([^\n]+)/.exec(text) || [])[1];
   assert.ok(slotOf(eg), 'ما فيه سطر موعد في المصري');

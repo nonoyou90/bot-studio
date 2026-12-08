@@ -1,4 +1,9 @@
 'use strict';
+// The clock is pinned to 21:30 on Wednesday 9 December in Riyadh. This file is
+// about a clinic that has shut, so the pinned hour is after closing time and the
+// clinic's day ends at 21:00: the test no longer depends on when the suite runs.
+process.env.BOT_CLOCK = '2026-12-09T21:30:00+03:00';
+const NOW = 'الساعة 9:30 م الأربعاء 9 ديسمبر';
 // The clinic is shut right now.
 //
 // Two things a patient needs, in this order: that the clinic is closed, and that
@@ -14,11 +19,8 @@ const bot = require('../src/lib/bot');
 const whatsapp = require('../src/lib/whatsapp');
 const { nowParts } = require('../src/lib/time');
 
-// A window that cannot contain the current time, whatever hour the suite runs at.
-function closedWindow() {
-  const now = nowParts('Asia/Riyadh');
-  return now.time >= '12:00' ? ['09:00', '10:00'] : ['14:00', '15:00'];
-}
+// The clinic's day: 09:00 to 21:00, and the pinned clock is 21:30.
+const CLOSED_WINDOW = ['09:00', '21:00'];
 
 function clinic() {
   const db = open(':memory:');
@@ -31,7 +33,7 @@ function clinic() {
     .run(biz, 'تنظيف الأسنان', 200, 30);
   const docHours = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
   for (let weekday = 0; weekday < 7; weekday += 1) docHours.run(doc, weekday, '09:00', '21:00');
-  const [from, to] = closedWindow();
+  const [from, to] = CLOSED_WINDOW;
   const bizHours = db.prepare('INSERT INTO business_hours (business_id, weekday, is_open, start_time, end_time) VALUES (?, ?, 1, ?, ?)');
   for (let weekday = 0; weekday < 7; weekday += 1) bizHours.run(biz, weekday, from, to);
   const session = whatsapp.sessionForPhone(db, biz, '966551234567', 'منى');
@@ -46,7 +48,7 @@ function turn(db, sessionId, text) {
 test('مقفولين: السطر الأول، مرة واحدة، والحجز يكمل', () => {
   const { db, session } = clinic();
   const asked = turn(db, session.id, 'أبغى موعد تنظيف');
-  assert.match(asked.replies[0], /مقفول|مقفلة/,  'سطر الإغلاق مش أول رد: ' + asked.text);
+  assert.match(asked.replies[0], /مقفول|مقفلة/,  'سطر الإغلاق مش أول رد (' + NOW + '): ' + asked.text);
   assert.equal(asked.replies.filter((line) => /مقفول|مقفلة/.test(line)).length, 1, 'سطر الإغلاق اتكرر');
   assert.match(asked.text, /أي يوم يناسبك/, 'الحجز ما كمل بعد سطر الإغلاق: ' + asked.text);
 });
@@ -55,7 +57,7 @@ test('مقفولين وطلب «اليوم»: يقول مقفلة، ويوري �
   const { db, session } = clinic();
   turn(db, session.id, 'أبغى موعد تنظيف');
   const today = turn(db, session.id, 'اليوم');
-  assert.match(today.text, /مقفول|مقفلة/, 'ما قال إن العيادة مقفلة: ' + today.text);
+  assert.match(today.text, /مقفول|مقفلة/, 'ما قال إن العيادة مقفلة (' + NOW + '): ' + today.text);
   assert.doesNotMatch(today.text, /قائمة الانتظار/, 'حوّلها لقائمة الانتظار بدل أقرب يوم: ' + today.text);
   assert.match(today.text, /اختر رقم الموعد|اكتب الوقت/, 'ما عرض مواعيد أقرب يوم: ' + today.text);
   const picked = turn(db, session.id, '1');

@@ -1,4 +1,8 @@
 'use strict';
+// The clock is pinned to Wednesday 10:00 in Riyadh, with the clinic open: a
+// suite that reads the wall is red every night after the clinic closes, and a
+// red suite hides the next real break.
+process.env.BOT_CLOCK = '2026-12-09T10:00:00+03:00';
 // Two things the first screen in the product gets wrong if nobody looks: a
 // count whose noun does not agree with it, and a rail foot that draws the same
 // person twice on the console.

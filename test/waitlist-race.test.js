@@ -1,4 +1,8 @@
 'use strict';
+// The clock is pinned to 18:00 on Wednesday 9 December in Riyadh. These clinics
+// work 09:00 to 12:00, so the pinned hour is after today's hours: the soonest
+// free slot is tomorrow at 09:00, which is what the offers below are about.
+process.env.BOT_CLOCK = '2026-12-09T18:00:00+03:00';
 // A yes that arrives after the slot is gone.
 //
 // The patient read the offer, decided, and by the time the yes came back
