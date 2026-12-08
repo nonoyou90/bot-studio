@@ -151,9 +151,11 @@ function usage(db, businessId) {
   const knowledgeCount = db.prepare('SELECT COUNT(*) c FROM knowledge_bases WHERE business_id = ?').get(businessId).c;
   const automations = db.prepare('SELECT COUNT(*) c FROM automations WHERE business_id = ? AND enabled = 1').get(businessId).c;
   // Messages, not conversations: what goes out on WhatsApp this calendar month.
+  // What actually went out to patients this calendar month: every message the
+  // bot or a person sent on the clinic's behalf, not only the automations.
   const messages = db.prepare(
-    `SELECT COUNT(*) c FROM automation_log
-     WHERE business_id = ? AND status = 'sent' AND created_at >= date('now', 'start of month')`
+    `SELECT COUNT(*) c FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id
+      WHERE s.business_id = ? AND m.role <> 'user' AND m.created_at >= date('now', 'start of month')`
   ).get(businessId).c;
   return {
     messages,

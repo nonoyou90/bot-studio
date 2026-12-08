@@ -99,10 +99,10 @@ router.get('/', (req, res) => {
   const usedPct = allowance == null ? 0 : Math.min(100, Math.round((state.used.messages / Math.max(1, allowance)) * 100));
 
   const setupSteps = [
-    { label: T('البوت جاهز', 'Bot ready'), done: Boolean(biz.bot_enabled) },
-    { label: T('قناة واتساب', 'WhatsApp channel'), done: Boolean(connected) },
-    { label: T('قاعدة معرفة', 'Knowledge base'), done: state.used.knowledge > 0 },
-    { label: T('خطة مفعّلة', 'Active plan'), done: state.status === 'active' },
+    { label: T('البوت جاهز', 'Bot ready'), done: Boolean(biz.bot_enabled), href: '/bot', action: T('افتح محرر البوت', 'Open the bot editor') },
+    { label: T('قناة واتساب', 'WhatsApp channel'), done: Boolean(connected), href: '/channels', action: T('اربط واتساب', 'Connect WhatsApp') },
+    { label: T('قاعدة معرفة', 'Knowledge base'), done: state.used.knowledge > 0, href: '/knowledge', action: T('أضف معلومة', 'Add an entry') },
+    { label: T('خطة مفعّلة', 'Active plan'), done: state.status === 'active', href: '/billing', action: T('اختر خطة', 'Choose a plan') },
   ];
   const left = setupSteps.filter((step) => !step.done);
 
@@ -326,11 +326,11 @@ router.get('/', (req, res) => {
     body: `<div class="usage-line">
       <div class="usage-bar"><span style="width:${usedPct}%"></span></div>
       <div class="usage-text">${allowance == null
-        ? e(String(state.used.messages)) + T(' رسالة هذا الشهر — الحد ما تحدد', ' messages this month — no limit set')
+        ? e(String(state.used.messages)) + T(' رسالة هذا الشهر — الحد ما تحدد', ' messages this month — no monthly limit on your plan')
         : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + T(' رسالة هذا الشهر', ' messages this month')}</div>
     </div>
     <div class="usage-line">
-      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? T(' — الحد ما تحدد', ' — no limit set') : T(' من ', ' of ') + e(String(convLimit))}</div>
+      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? T(' — الحد ما تحدد', ' — no monthly limit on your plan') : T(' من ', ' of ') + e(String(convLimit))}</div>
     </div>
     <p class="muted">${state.status === 'trial'
       ? T('باقي ', '') + e(String(state.trialDaysLeft)) + T(' يوم في التجربة، بدون بطاقة.', state.trialDaysLeft === 1 ? ' day left in the trial, no card needed.' : ' days left in the trial, no card needed.')
@@ -338,11 +338,19 @@ router.get('/', (req, res) => {
     actions: `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/billing', scope))}">${T('الاشتراك', 'Subscription')}</a>`,
   });
 
-  const setupPanel = panel({
-    key: 'setup',
+  // Every step with its own state, and the door to walk through for the one
+  // that is missing: a header that says "3 of 4" and lists nothing is a riddle.
+  const setupList = setupSteps.map((step) => `<li class="setup-step${step.done ? ' is-done' : ''}">
+      <span class="setup-state">${step.done ? '✓' : '○'}</span>
+      <span class="setup-name">${e(step.label)}</span>
+      ${step.done
+        ? `<span class="muted">${T('جاهز', 'done')}</span>`
+        : `<a class="btn btn-sm btn-ghost" href="${e(pages.link(step.href, scope))}">${e(step.action)}</a>`}
+    </li>`).join('');
+  const setupPanel = card({
     title: T('خطوات التشغيل', 'Setup steps'),
-    summary: `${doneCount} ${T('من', 'of')} ${setupSteps.length} ${T('جاهزة', 'done')}`,
-    body: hero,
+    desc: `${doneCount} ${T('من', 'of')} ${setupSteps.length} ${T('جاهزة', 'done')}`,
+    body: `${hero}<ul class="setup-list">${setupList}</ul>`,
   });
 
   // The seven days ahead, from the clinic's own calendar: what is booked, and

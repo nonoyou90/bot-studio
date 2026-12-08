@@ -9,6 +9,7 @@ const { e, shell, card, badge, field, input, textarea, select, table, flash, sta
 const staff = require('../lib/staff');
 const knowledge = require('../lib/knowledge');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 
 const router = express.Router();
 router.use(staff.requireStaff);
@@ -21,16 +22,17 @@ const KINDS = [
 ];
 
 const KIND_LABEL = { note: 'ملاحظة', qa: 'سؤال وجواب', text: 'نص', file: 'ملف' };
+const KIND_EN = { note: 'Note', qa: 'Question and answer', text: 'Text', file: 'File' };
 
-function entryRow(entry, withBase, tz) {
-  const title = entry.kind === 'qa' ? entry.question : (entry.title || 'بدون عنوان');
+function entryRow(entry, withBase, tz, T, lang) {
+  const title = entry.kind === 'qa' ? entry.question : (entry.title || T('بدون عنوان', 'No title'));
   const preview = entry.kind === 'qa' ? entry.answer : entry.body;
   return `<tr>
-    <td>${badge(KIND_LABEL[entry.kind] || entry.kind, entry.kind === 'qa' ? 'ok' : 'muted')}</td>
+    <td>${badge(T(KIND_LABEL[entry.kind] || entry.kind, (KIND_EN[entry.kind] || entry.kind)), entry.kind === 'qa' ? 'ok' : 'muted')}</td>
     ${withBase ? `<td>${e(entry.base_name || '')}</td>` : ''}
     <td><strong>${e(title || '')}</strong>
       <div class="muted">${e(String(preview || '').slice(0, 110))}${String(preview || '').length > 110 ? '…' : ''}</div></td>
-    <td class="mono">${e(whenAr(entry.created_at, tz))}</td>
+    <td class="mono">${e(lang === 'en' ? i18n.dateEn(String(entry.created_at || '').slice(0, 10)) : whenAr(entry.created_at, tz))}</td>
   </tr>`;
 }
 
@@ -40,6 +42,8 @@ router.get('/', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const q = String(req.query.q || '').trim();
   const tz = scope.businessId ? (db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {}).timezone : null;
   const bases = scope.businessId ? knowledge.listBases(db, scope.businessId) : [];
@@ -47,69 +51,71 @@ router.get('/', (req, res) => {
 
   const cards = bases.map((b) => `<a class="kb-card" href="${e(pages.link('/knowledge/' + b.id, scope))}">
     <div class="kb-card-head"><strong>${e(b.name)}</strong>
-      ${b.linked ? badge('مربوطة بالبوت', 'ok') : badge('غير مربوطة', 'muted')}</div>
-    <p class="muted">${e(b.description || 'بدون وصف')}</p>
-    <div class="kb-card-foot"><span>${b.entries} معلومة</span><span>فتح ←</span></div>
+      ${b.linked ? badge(T('مربوطة بالبوت', 'Linked to the bot'), 'ok') : badge(T('غير مربوطة', 'Not linked'), 'muted')}</div>
+    <p class="muted">${e(b.description || T('بدون وصف', 'No description'))}</p>
+    <div class="kb-card-foot"><span>${b.entries} ${T('معلومة', b.entries === 1 ? 'entry' : 'entries')}</span><span>${T('فتح ←', 'Open →')}</span></div>
   </a>`).join('');
 
   const recent = scope.businessId ? knowledge.recentEntries(db, scope.businessId, 6) : [];
   const recentRows = recent.map((entry) => ({
     icon: entry.kind === 'qa' ? 'chat' : 'book',
-    title: entry.kind === 'qa' ? (entry.question || 'سؤال') : (entry.title || 'معلومة'),
-    sub: (entry.base_name || '') + ' · ' + (KIND_LABEL[entry.kind] || entry.kind),
+    title: entry.kind === 'qa' ? (entry.question || T('سؤال', 'Question')) : (entry.title || T('معلومة', 'Entry')),
+    sub: (entry.base_name || '') + ' · ' + (lang === 'en' ? (KIND_EN[entry.kind] || entry.kind) : (KIND_LABEL[entry.kind] || entry.kind)),
     href: pages.link('/knowledge/' + entry.base_id, scope),
-    time: whenAr(entry.created_at, tz),
+    time: lang === 'en' ? i18n.dateEn(String(entry.created_at || '').slice(0, 10)) : whenAr(entry.created_at, tz),
   }));
 
   const resultTable = q
-    ? table(['النوع', 'القاعدة', 'المعلومة', 'أُضيفت'],
-      [results.map((r) => entryRow(r, true, tz)).join('')],
-      'ما فيه نتيجة في قواعد المعرفة لهذا البحث.')
+    ? table([T('النوع', 'Kind'), T('القاعدة', 'Base'), T('المعلومة', 'Entry'), T('أُضيفت', 'Added')],
+      [results.map((r) => entryRow(r, true, tz, T, lang)).join('')],
+      T('ما فيه نتيجة في قواعد المعرفة لهذا البحث.', 'No knowledge base entry matches this search.'))
     : '';
 
   res.send(shell({
-    title: 'قواعد المعرفة',
+    lang,
+    title: T('قواعد المعرفة', 'Knowledge bases'),
     subtitle: scope.business ? scope.business.name : '',
     active: 'knowledge',
     nav: pages.nav(scope, 'knowledge'),
     tabs: pages.agentTabs(scope, 'knowledge'),
     userName: scope.name,
-    actions: `<button class="btn btn-sm" type="button" data-modal-open="kb-new">قاعدة جديدة</button>`,
+    roleLabel: T('فريق العيادة', 'Clinic team'),
+    actions: `<button class="btn btn-sm" type="button" data-modal-open="kb-new">${T('قاعدة جديدة', 'New base')}</button>`,
     body: `${flash(req)}
     ${pages.switcher(scope, '/knowledge')}
     <form class="inbox-filters" method="get" action="/knowledge">
-      <label class="field" style="min-width:300px"><span class="field-label">بحث داخل كل القواعد</span>
-        <input class="input" name="q" value="${e(q)}" placeholder="مثال: تأمين، دوام رمضان، سن التقويم"></label>
-      <button class="btn btn-sm" type="submit">بحث</button>
-      ${q ? `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">مسح</a>` : ''}
+      <label class="field" style="min-width:300px"><span class="field-label">${T('بحث داخل كل القواعد', 'Search every base')}</span>
+        <input class="input" name="q" value="${e(q)}" placeholder="${T('مثال: تأمين، دوام رمضان، سن التقويم', 'For example: insurance, Ramadan hours, braces age')}"></label>
+      <button class="btn btn-sm" type="submit">${T('بحث', 'Search')}</button>
+      ${q ? `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">${T('مسح', 'Clear')}</a>` : ''}
     </form>
-    ${q ? card({ title: 'نتائج البحث', desc: `${results.length} نتيجة عن «${q}»`, body: resultTable }) : ''}
+    ${q ? card({ title: T('نتائج البحث', 'Search results'), desc: `${results.length} ${T('نتيجة عن', results.length === 1 ? 'result for' : 'results for')} «${q}»`, body: resultTable }) : ''}
     ${card({
-      title: 'قواعد العيادة',
-      desc: 'كل قاعدة تجمع معلومات البوت. اربطها بالبوت من هنا أو من محرر البوت.',
-      body: `${cards ? `<div class="kb-grid">${cards}</div>` : '<div class="empty">ما فيه قواعد بعد. أنشئ أول قاعدة من تحت.</div>'}`,
+      title: T('قواعد العيادة', 'Clinic bases'),
+      desc: T('كل قاعدة تجمع معلومات البوت. اربطها بالبوت من هنا أو من محرر البوت.', 'Each base gathers what the bot knows. Link it to the bot here or from the bot editor.'),
+      body: `${cards ? `<div class="kb-grid">${cards}</div>` : `<div class="empty">${T('ما فيه قواعد بعد. أنشئ أول قاعدة من تحت.', 'No bases yet. Create the first one below.')}</div>`}`,
     })}
     ${recentRows.length ? card({
-      title: 'أحدث المعلومات',
-      desc: 'آخر ما دخل القواعد، من أي قاعدة',
+      title: T('أحدث المعلومات', 'Latest entries'),
+      desc: T('آخر ما دخل القواعد، من أي قاعدة', 'The most recent entries, from any base'),
       body: activity(recentRows),
     }) : ''}
     <div class="modal-overlay scrim" id="kb-new" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kb-new-title">
         <form method="post" action="${e(pages.link('/knowledge/create', scope))}">
           <div class="modal-head">
-            <h3 id="kb-new-title">قاعدة معرفة جديدة</h3>
-            <p>اسم واضح يساعدك تلاقيها بعدين.</p>
+            <h3 id="kb-new-title">${T('قاعدة معرفة جديدة', 'New knowledge base')}</h3>
+            <p>${T('اسم واضح يساعدك تلاقيها بعدين.', 'A clear name so you can find it later.')}</p>
           </div>
           <div class="modal-body">
             <div class="form-grid">
-              ${field('الاسم', input('name', '', { placeholder: 'سياسات العيادة', required: true }))}
-              ${field('الوصف', input('description', '', { placeholder: 'تعليمات وتعريفات عامة' }))}
+              ${field(T('الاسم', 'Name'), input('name', '', { placeholder: T('سياسات العيادة', 'Clinic policies'), required: true }))}
+              ${field(T('الوصف', 'Description'), input('description', '', { placeholder: T('تعليمات وتعريفات عامة', 'General instructions and definitions') }))}
             </div>
           </div>
           <div class="modal-foot">
-            <button class="btn" type="submit">إنشاء القاعدة</button>
-            <button class="btn btn-ghost" type="button" data-modal-close>إلغاء</button>
+            <button class="btn" type="submit">${T('إنشاء القاعدة', 'Create the base')}</button>
+            <button class="btn btn-ghost" type="button" data-modal-close>${T('إلغاء', 'Cancel')}</button>
           </div>
         </form>
       </div>
@@ -123,18 +129,22 @@ router.get('/:id', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope) return res.redirect('/inbox/login');
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
   const base = scope.businessId ? knowledge.getBase(db, Number(req.params.id), scope.businessId) : null;
   if (!base) {
     return res.status(404).send(shell({
-      title: 'القاعدة غير موجودة',
-      subtitle: 'أو إنها لعيادة ثانية',
+      lang,
+      title: T('القاعدة غير موجودة', 'Base not found'),
+      subtitle: T('أو إنها لعيادة ثانية', 'Or it belongs to another clinic'),
       active: 'knowledge',
       nav: pages.nav(scope, 'knowledge'),
     tabs: pages.agentTabs(scope, 'knowledge'),
       userName: scope.name,
-      body: `<div class="notice notice-warn"><strong>ما نقدر نفتح هذي القاعدة.</strong>
-        <p>إما إنها محذوفة، أو إنها لعيادة ثانية — كل عيادة تشوف قواعدها بس.</p></div>
-        <p><a class="btn" href="${e(pages.link('/knowledge', scope))}">رجوع للقواعد</a></p>`,
+      roleLabel: T('فريق العيادة', 'Clinic team'),
+      body: `<div class="notice notice-warn"><strong>${T('ما نقدر نفتح هذي القاعدة.', 'We cannot open this base.')}</strong>
+        <p>${T('إما إنها محذوفة، أو إنها لعيادة ثانية — كل عيادة تشوف قواعدها بس.', 'Either it was deleted or it belongs to another clinic: each clinic only sees its own bases.')}</p></div>
+        <p><a class="btn" href="${e(pages.link('/knowledge', scope))}">${T('رجوع للقواعد', 'Back to the bases')}</a></p>`,
     }));
   }
 
@@ -143,70 +153,72 @@ router.get('/:id', (req, res) => {
   const entries = knowledge.entriesOf(db, base.id, scope.businessId, q);
   const linked = knowledge.isLinked(db, base.id, scope.businessId);
   const rows = entries.map((entry) => `<tr>
-    <td>${badge(KIND_LABEL[entry.kind] || entry.kind, entry.kind === 'qa' ? 'ok' : 'muted')}</td>
-    <td><strong>${e(entry.kind === 'qa' ? entry.question : (entry.title || 'بدون عنوان'))}</strong>
+    <td>${badge(lang === 'en' ? (KIND_EN[entry.kind] || entry.kind) : (KIND_LABEL[entry.kind] || entry.kind), entry.kind === 'qa' ? 'ok' : 'muted')}</td>
+    <td><strong>${e(entry.kind === 'qa' ? entry.question : (entry.title || T('بدون عنوان', 'No title')))}</strong>
       <div class="muted">${e(String(entry.kind === 'qa' ? entry.answer : entry.body || '').slice(0, 200))}</div>
-      ${entry.source ? `<div class="muted">المصدر: ${e(entry.source)}</div>` : ''}</td>
-    <td class="mono">${e(whenAr(entry.created_at, tz))}</td>
+      ${entry.source ? `<div class="muted">${T('المصدر: ', 'Source: ')}${e(entry.source)}</div>` : ''}</td>
+    <td class="mono">${e(lang === 'en' ? i18n.dateEn(String(entry.created_at || '').slice(0, 10)) : whenAr(entry.created_at, tz))}</td>
     <td><form method="post" action="${e(pages.link('/knowledge/' + base.id + '/entry/' + entry.id + '/delete', scope))}">
-      <button class="btn btn-sm btn-danger" type="submit">حذف</button></form></td>
+      <button class="btn btn-sm btn-danger" type="submit">${T('حذف', 'Delete')}</button></form></td>
   </tr>`).join('');
 
   res.send(shell({
+    lang,
     title: base.name,
-    subtitle: `${entries.length} معلومة · ${linked ? 'مربوطة بالبوت' : 'غير مربوطة بالبوت'}`,
+    subtitle: `${entries.length} ${T('معلومة', entries.length === 1 ? 'entry' : 'entries')} · ${linked ? T('مربوطة بالبوت', 'linked to the bot') : T('غير مربوطة بالبوت', 'not linked to the bot')}`,
     active: 'knowledge',
     nav: pages.nav(scope, 'knowledge'),
     tabs: pages.agentTabs(scope, 'knowledge'),
     userName: scope.name,
+    roleLabel: T('فريق العيادة', 'Clinic team'),
     body: `${flash(req)}
     ${pages.switcher(scope, '/knowledge/' + base.id)}
     <div class="btn-row" style="margin-bottom:14px">
-      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">كل القواعد</a>
+      <a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge', scope))}">${T('كل القواعد', 'All bases')}</a>
       <form method="post" action="${e(pages.link('/knowledge/' + base.id + '/link', scope))}">
         <input type="hidden" name="on" value="${linked ? '0' : '1'}">
-        <button class="btn btn-sm" type="submit">${linked ? 'فك الربط عن البوت' : 'ربطها بالبوت'}</button>
+        <button class="btn btn-sm" type="submit">${linked ? T('فك الربط عن البوت', 'Unlink from the bot') : T('ربطها بالبوت', 'Link it to the bot')}</button>
       </form>
       <form method="post" action="${e(pages.link('/knowledge/' + base.id + '/delete', scope))}">
-        <button class="btn btn-sm btn-danger" type="submit">حذف القاعدة</button>
+        <button class="btn btn-sm btn-danger" type="submit">${T('حذف القاعدة', 'Delete the base')}</button>
       </form>
     </div>
     <form class="inbox-filters" method="get" action="/knowledge/${base.id}">
       ${scope.isAdmin && scope.businessId ? `<input type="hidden" name="clinic" value="${scope.businessId}">` : ''}
-      <label class="field" style="min-width:280px"><span class="field-label">بحث داخل القاعدة</span>
-        <input class="input" name="q" value="${e(q)}" placeholder="كلمة من المعلومة"></label>
-      <button class="btn btn-sm" type="submit">بحث</button>
-      ${q ? `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge/' + base.id, scope))}">مسح</a>` : ''}
+      <label class="field" style="min-width:280px"><span class="field-label">${T('بحث داخل القاعدة', 'Search this base')}</span>
+        <input class="input" name="q" value="${e(q)}" placeholder="${T('كلمة من المعلومة', 'A word from the entry')}"></label>
+      <button class="btn btn-sm" type="submit">${T('بحث', 'Search')}</button>
+      ${q ? `<a class="btn btn-sm btn-ghost" href="${e(pages.link('/knowledge/' + base.id, scope))}">${T('مسح', 'Clear')}</a>` : ''}
     </form>
     ${card({
-      title: 'المعلومات',
-      desc: q ? `${entries.length} نتيجة عن «${q}»` : 'كل اللي البوت بيقراه من هذي القاعدة',
-      body: table(['النوع', 'المعلومة', 'أُضيفت', ''], [rows], 'ما فيه معلومات بعد. أضف أول معلومة من تحت.'),
+      title: T('المعلومات', 'Entries'),
+      desc: q ? `${entries.length} ${T('نتيجة عن', entries.length === 1 ? 'result for' : 'results for')} «${q}»` : T('كل اللي البوت بيقراه من هذي القاعدة', 'Everything the bot reads from this base'),
+      body: table([T('النوع', 'Kind'), T('المعلومة', 'Entry'), T('أُضيفت', 'Added'), ''], [rows], T('ما فيه معلومات بعد. أضف أول معلومة من تحت.', 'No entries yet. Add the first one below.')),
     })}
     ${card({
-      title: 'إضافة معلومة',
-      desc: 'الصق نص، أو اكتب سؤال وجواب، أو ارفع ملف .txt أو .md',
+      title: T('إضافة معلومة', 'Add an entry'),
+      desc: T('الصق نص، أو اكتب سؤال وجواب، أو ارفع ملف .txt أو .md', 'Paste text, write a question and answer, or upload a .txt or .md file'),
       body: `<form method="post" action="${e(pages.link('/knowledge/' + base.id + '/entry', scope))}" id="entry-form">
         <div class="form-grid">
-          ${field('النوع', select('kind', KINDS, 'note'))}
-          ${field('العنوان (اختياري)', input('title', '', { placeholder: 'سياسة التأمين' }))}
+          ${field(T('النوع', 'Kind'), select('kind', lang === 'en' ? KINDS.map((k) => ({ value: k.value, label: KIND_EN[k.value] || k.label })) : KINDS, 'note'))}
+          ${field(T('العنوان (اختياري)', 'Title (optional)'), input('title', '', { placeholder: T('سياسة التأمين', 'Insurance policy') }))}
         </div>
-        ${field('النص', textarea('body', '', { rows: 6, placeholder: 'الصق هنا كل اللي لازم البوت يعرفه.' }))}
+        ${field(T('النص', 'Text'), textarea('body', '', { rows: 6, placeholder: T('الصق هنا كل اللي لازم البوت يعرفه.', 'Paste everything the bot needs to know here.') }))}
         <div class="form-grid">
-          ${field('السؤال (لنوع سؤال وجواب)', input('question', String(req.query.newq || ''), { placeholder: 'هل تقبلون تأمين بوبا؟' }))}
-          ${field('الجواب', textarea('answer', '', { rows: 2, placeholder: 'نعم، نقبل بوبا وفروعها.' }))}
+          ${field(T('السؤال (لنوع سؤال وجواب)', 'Question (for question and answer)'), input('question', String(req.query.newq || ''), { placeholder: T('هل تقبلون تأمين بوبا؟', 'Do you accept Bupa insurance?') }))}
+          ${field(T('الجواب', 'Answer'), textarea('answer', '', { rows: 2, placeholder: T('نعم، نقبل بوبا وفروعها.', 'Yes, we accept Bupa and its branches.') }))}
         </div>
         <div class="field">
-          <span class="field-label">أو ارفع ملف نصي</span>
+          <span class="field-label">${T('أو ارفع ملف نصي', 'Or upload a text file')}</span>
           <label class="file-pick">
             <input class="file-pick-input" type="file" id="kb-file" accept=".txt,.md,text/plain,text/markdown">
-            <span class="file-pick-btn">اختر ملف نصي</span>
-            <span class="file-pick-name" data-file-name>ما اخترت ملف بعد</span>
+            <span class="file-pick-btn">${T('اختر ملف نصي', 'Choose a text file')}</span>
+            <span class="file-pick-name" data-file-name>${T('ما اخترت ملف بعد', 'No file chosen yet')}</span>
           </label>
           <input type="hidden" name="source" id="kb-source">
-          <span class="field-hint">نقرأ الملف في المتصفح ونحطه في خانة النص. ما ينرفع أي شي على الإنترنت.</span>
+          <span class="field-hint">${T('نقرأ الملف في المتصفح ونحطه في خانة النص. ما ينرفع أي شي على الإنترنت.', 'The file is read in the browser and put in the text box. Nothing is uploaded.')}</span>
         </div>
-        <button class="btn" type="submit">إضافة</button>
+        <button class="btn" type="submit">${T('إضافة', 'Add')}</button>
       </form>
       <script>
       (function(){
@@ -237,9 +249,10 @@ router.post('/create', (req, res) => {
   const db = getDb();
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const en = i18n.langOf(req) === 'en';
   const base = knowledge.createBase(db, scope.businessId, req.body);
-  if (!base) return res.redirect(pages.link('/knowledge', scope, { err: 'اكتب اسم القاعدة.' }));
-  res.redirect(pages.link('/knowledge/' + base.id, scope, { ok: 'تم إنشاء القاعدة.' }));
+  if (!base) return res.redirect(pages.link('/knowledge', scope, { err: en ? 'Write the name of the base.' : 'اكتب اسم القاعدة.' }));
+  res.redirect(pages.link('/knowledge/' + base.id, scope, { ok: en ? 'Base created.' : 'تم إنشاء القاعدة.' }));
 });
 
 router.post('/:id/entry', (req, res) => {
@@ -249,9 +262,9 @@ router.post('/:id/entry', (req, res) => {
   const id = Number(req.params.id);
   const entry = knowledge.addEntry(db, id, scope.businessId, req.body);
   if (!entry) {
-    return res.redirect(pages.link('/knowledge/' + id, scope, { err: 'المعلومة فاضية: اكتب نص أو سؤال وجواب.' }));
+    return res.redirect(pages.link('/knowledge/' + id, scope, { err: i18n.langOf(req) === 'en' ? 'The entry is empty: write text or a question and answer.' : 'المعلومة فاضية: اكتب نص أو سؤال وجواب.' }));
   }
-  res.redirect(pages.link('/knowledge/' + id, scope, { ok: 'تمت إضافة المعلومة.' }));
+  res.redirect(pages.link('/knowledge/' + id, scope, { ok: i18n.langOf(req) === 'en' ? 'Entry added.' : 'تمت إضافة المعلومة.' }));
 });
 
 router.post('/:id/entry/:entryId/delete', (req, res) => {
@@ -259,7 +272,8 @@ router.post('/:id/entry/:entryId/delete', (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const done = knowledge.deleteEntry(db, Number(req.params.entryId), scope.businessId);
-  res.redirect(pages.link('/knowledge/' + Number(req.params.id), scope, { ok: done ? 'تم حذف المعلومة.' : 'ما لقينا المعلومة.' }));
+  const en = i18n.langOf(req) === 'en';
+  res.redirect(pages.link('/knowledge/' + Number(req.params.id), scope, { ok: done ? (en ? 'Entry deleted.' : 'تم حذف المعلومة.') : (en ? 'We could not find that entry.' : 'ما لقينا المعلومة.') }));
 });
 
 router.post('/:id/link', (req, res) => {
@@ -273,7 +287,8 @@ router.post('/:id/link', (req, res) => {
     const botconfig = require('../lib/botconfig');
     botconfig.addVersion(db, scope.businessId, (on ? 'ربط قاعدة معرفة: ' : 'فك ربط قاعدة معرفة: ') + (knowledge.getBase(db, id, scope.businessId) || {}).name, scope.name);
   }
-  res.redirect(pages.link('/knowledge/' + id, scope, { ok: done ? (on ? 'تم ربط القاعدة بالبوت.' : 'تم فك الربط.') : 'ما قدرنا نغيّر الربط.' }));
+  const en = i18n.langOf(req) === 'en';
+  res.redirect(pages.link('/knowledge/' + id, scope, { ok: done ? (on ? (en ? 'The base is linked to the bot.' : 'تم ربط القاعدة بالبوت.') : (en ? 'The link was removed.' : 'تم فك الربط.')) : (en ? 'We could not change the link.' : 'ما قدرنا نغيّر الربط.') }));
 });
 
 router.post('/:id/delete', (req, res) => {
@@ -281,7 +296,8 @@ router.post('/:id/delete', (req, res) => {
   const scope = pages.resolveScope(db, req);
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   const done = knowledge.deleteBase(db, Number(req.params.id), scope.businessId);
-  res.redirect(pages.link('/knowledge', scope, { ok: done ? 'تم حذف القاعدة.' : 'ما لقينا القاعدة.' }));
+  const en = i18n.langOf(req) === 'en';
+  res.redirect(pages.link('/knowledge', scope, { ok: done ? (en ? 'Base deleted.' : 'تم حذف القاعدة.') : (en ? 'We could not find that base.' : 'ما لقينا القاعدة.') }));
 });
 
 module.exports = router;

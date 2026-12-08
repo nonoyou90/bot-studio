@@ -1103,3 +1103,11 @@ body.chat-body .chips { flex: 0 0 auto; }
   border: 1px solid var(--line-soft); border-radius: var(--r-pill);
 }
 .lang-switch button:hover { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-line); }
+
+/* Setup steps: each step, its state, and the door for the one still missing. */
+.setup-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.setup-step { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.setup-state { width: 14px; color: var(--muted-2); }
+.setup-step.is-done .setup-state { color: var(--ok); }
+.setup-name { font-weight: 600; color: var(--ink); }
+.setup-step .btn { margin-inline-start: auto; }

@@ -149,7 +149,8 @@ a:hover { text-decoration: underline; }
 .page-sub { color: var(--muted); font-size: var(--fs-body); margin-top: 1px; }
 /* the head line's readings: label and number, separated by a dot, no boxes */
 .reading b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.reading + .reading::before { content: "·"; margin: 0 7px; color: var(--muted-2); }
+.reading { white-space: nowrap; }
+.reading:not(:last-child)::after { content: "·"; margin: 0 7px; color: var(--muted-2); }
 .page-head-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 /* the one search field the owner's header carries, sized so it reads as a
    field and not as a second button */
