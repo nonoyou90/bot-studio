@@ -37,6 +37,7 @@ const KINDS = {
 const TONE_CHIP = { ok: 'ok', warn: 'warn', dgr: 'dgr', neu: 'neu' };
 
 const SOURCE_AR = {
+  api: 'من نظام خارجي',
   chat: 'محادثة واتساب',
   whatsapp: 'محادثة واتساب',
   manual: 'إدخال يدوي من العيادة',

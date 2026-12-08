@@ -78,6 +78,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_slot
   ON bookings(doctor_id, start_at) WHERE status = 'confirmed';
 CREATE INDEX IF NOT EXISTS ix_bookings_business ON bookings(business_id, start_at);
 
+CREATE TABLE IF NOT EXISTS api_keys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT,
+  revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_api_keys_business ON api_keys(business_id);
+
 CREATE TABLE IF NOT EXISTS staff_contacts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

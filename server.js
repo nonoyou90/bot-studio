@@ -243,6 +243,7 @@ app.post('/api/sessions/:id/messages', async (req, res) => {
 
 /* ---------------- admin & portal ---------------- */
 
+app.use('/api/v1', require('./src/routes/publicapi'));
 app.use('/api', require('./src/routes/api'));
 app.use('/admin', require('./src/routes/admin'));
 app.use('/dashboard', require('./src/routes/dashboard'));
@@ -256,6 +257,7 @@ app.use('/analytics', require('./src/routes/analytics'));
 app.use('/serials', require('./src/routes/serials'));
 app.use('/activate', require('./src/routes/activate'));
 app.use('/settings', require('./src/routes/settings'));
+app.use('/api-keys', require('./src/routes/apikeys'));
 app.use('/clinic', require('./src/routes/clinic'));
 app.use('/reset', require('./src/routes/reset'));
 app.use('/bookings', require('./src/routes/bookings'));

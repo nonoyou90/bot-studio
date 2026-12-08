@@ -261,7 +261,7 @@ router.get('/', (req, res) => {
   const band = readings([
     { label: L(scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع'), value: base.length, count: base.length },
     { label: L('مؤكدة'), value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
-    { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: 'تحتاج رداً', tone: 'bad' } : { text: 'صفر', tone: 'good' } },
+    { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: L('تحتاج رداً'), tone: 'bad' } : null },
     { label: L('الإيراد المتوقع'), value: value, count: value, unit: 'ر.س' },
   ]);
 

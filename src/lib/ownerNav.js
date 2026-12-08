@@ -25,6 +25,7 @@ function ownerNav(active, extra) {
     navLink('/search', 'بحث شامل', active === 'search', ICON.search),
     navLink('/settings', 'الإعدادات', active === 'settings', ICON.bolt),
     navLink('/app', 'التطبيق', active === 'app', ICON.app),
+    navLink('/api-keys', 'المفتاح البرمجي', active === 'apikeys', ICON.plug),
     navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
     navLink('/portal', 'بوابة العميل', false, ICON.panel),
   ];

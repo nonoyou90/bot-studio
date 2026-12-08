@@ -127,6 +127,7 @@ function staffNav(scope, active) {
     { href: '/reports' + cq, label: 'التقارير', key: 'reports', icon: ICON.chart, area: 'bookings' },
     { href: '/assistant' + cq, label: 'المساعد', key: 'assistant', icon: ICON.spark, area: 'bot' },
     { href: '/app', label: 'التطبيق', key: 'app', icon: ICON.app, area: 'settings' },
+    { href: '/api-keys', label: 'المفتاح البرمجي', key: 'apikeys', icon: ICON.plug, area: 'settings' },
   ];
   // A level only sees the doors it may walk through, so nobody opens a page to
   // be told no.
