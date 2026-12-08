@@ -1119,3 +1119,11 @@ body.chat-body .chips { flex: 0 0 auto; }
 .setup-step.is-done .setup-state { color: var(--ok); }
 .setup-name { font-weight: 600; color: var(--ink); }
 .setup-step .btn { margin-inline-start: auto; }
+
+/* ---- a code sample stays code -------------------------------------------- */
+/* The API page prints three curl lines and a JSON body. A sample keeps its own
+   line breaks and its own direction, and a narrow card scrolls it sideways
+   rather than cutting a line in half; the key itself gets the same treatment,
+   because a key is one long word. */
+.codeblock { overflow-x: auto; max-inline-size: 100%; }
+.keyline { overflow-x: auto; max-inline-size: 100%; }

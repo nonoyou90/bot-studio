@@ -99,6 +99,9 @@
   }
   .tbl-scroll > table { min-width: 100%; }
 
+  /* --- a code sample wraps instead of hiding its end -------------------- */
+  .codeblock { white-space: pre-wrap; overflow-wrap: anywhere; }
+
   /* --- the file picker, in Arabic --------------------------------------- */
   .file-pick {
     display: flex;
