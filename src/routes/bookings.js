@@ -331,12 +331,16 @@ router.get('/', (req, res) => {
         ? `<table class="tbl"><thead><tr><th>${e(L('المريض'))}</th><th>${e(L('الخدمة'))}</th><th>${e(L('الطبيب'))}</th><th>${e(L('الموعد'))}</th><th>${e(L('السعر (ر.س)'))}</th>${showStatus ? `<th>${e(L('الحالة'))}</th>` : ''}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table>`
         : `<div class="empty fill"><span class="eic">⌁</span><b>لا حجوزات في هذه الفترة</b><p>غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.</p></div>`}
     </div>
-    <div class="pager"><span>عرض ${e(String(rows.length))} ${rows.length === 1 ? 'حجز' : 'حجوزات'}</span><div class="pg"><b class="on">1</b></div></div>
+    <div class="pager"><span>${lang === 'en'
+      ? e('Showing ' + rows.length + (rows.length === 1 ? ' booking' : ' bookings'))
+      : 'عرض ' + e(String(rows.length)) + ' ' + (rows.length === 1 ? 'حجز' : 'حجوزات')}</span><div class="pg"><b class="on">1</b></div></div>
   </section>`;
 
   res.send(shellFor(req, scope, {
     title: 'الحجوزات',
-    subtitle: `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
+    subtitle: lang === 'en'
+      ? `${biz.name} · ${i18n.dateEn(fromShown, false)} – ${i18n.dateEn(toShown, false)}`
+      : `${biz.name} · ${formatDateAr(fromShown)} – ${formatDateAr(toShown)}`,
     actions: `${clinicPicker(scope, '/bookings', { status, q })}${branchPicker(scope, '/bookings', { status, q })}${seg}<a class="btn btn-sm" href="/bookings/series">${e(L('حجز متكرر'))}</a>`,
     body,
   }));
