@@ -49,8 +49,8 @@ router.get('/', (req, res) => {
     lang,
     title: T('المرضى', 'Patients'),
     subtitle: scope.business
-      ? `${scope.business.name} · ${customers.length} ${T('مريض', customers.length === 1 ? 'patient' : 'patients')}`
-      : `${customers.length} ${T('مريض', customers.length === 1 ? 'patient' : 'patients')}`,
+      ? `${scope.business.name} · ${i18n.counted(lang, customers.length, 'patient', ['patient', 'patients'])}`
+      : `${i18n.counted(lang, customers.length, 'patient', ['patient', 'patients'])}`,
     active: 'customers',
     nav: staff.staffNav(scope, 'customers'),
     userName: scope.name,
@@ -150,7 +150,7 @@ router.get('/:id', (req, res) => {
       ${panel({
         key: 'convs',
         title: T('المحادثات', 'Conversations'),
-        summary: data.conversations.length ? data.conversations.length + ' ' + T('محادثة', data.conversations.length === 1 ? 'conversation' : 'conversations') : T('ما فيه محادثات', 'No conversations'),
+        summary: data.conversations.length ? i18n.counted(lang, data.conversations.length, 'conversation', ['conversation', 'conversations']) : T('ما فيه محادثات', 'No conversations'),
         body: conversations ? `<ul class="steps">${conversations}</ul>` : `<p class="muted">${T('ما فيه محادثات لهذا المريض.', 'No conversations for this patient.')}</p>`,
       })}`
     )}`,

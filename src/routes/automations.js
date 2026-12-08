@@ -10,6 +10,7 @@ const { e, shell, card, badge, field, input, textarea, table, flash, stamp, when
 const staff = require('../lib/staff');
 const automations = require('../lib/automations');
 const pages = require('../lib/botpages');
+const i18n = require('../lib/i18n');
 const time = require('../lib/time');
 
 // Sample data for the preview: the same shapes the real message gets, so the
@@ -191,7 +192,7 @@ router.post('/run', async (req, res) => {
   const quiet = results.filter((r) => r.status === 'skipped_quiet').length;
   const message = quiet && !sent && !failed
     ? 'الحين ساعات هدوء، ما أرسلنا شي.'
-    : 'أُرسلت ' + sent + ' رسالة' + (failed ? '، فشلت ' + failed : '') + (quiet ? '، وساعات هدوء متجاهلة' : '');
+    : 'أُرسلت ' + sent + ' ' + i18n.arNoun(sent, 'message') + (failed ? '، وفشلت ' + failed + ' ' + i18n.arNoun(failed, 'message') : '') + (quiet ? '، وساعات هدوء متجاهلة' : '');
   res.redirect(pages.link('/automations', scope, sent || failed ? { ok: message } : { err: message }));
 });
 

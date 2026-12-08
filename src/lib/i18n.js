@@ -1175,6 +1175,38 @@ function whenEn(value, timezone) {
   return date + ' ' + EN_MONTHS[month - 1] + (sameYear ? '' : ' ' + year) + ', ' + at;
 }
 
+// Arabic counts are not "number + noun". Three to ten take a plural, eleven and
+// up go back to the singular, and two has its own dual form. One table, one
+// helper, so no screen has to guess its own noun.
+const AR_FORMS = {
+  hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'],
+  minute: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'],
+  day: ['يوم', 'يومين', 'أيام', 'يوم'],
+  appointment: ['موعد', 'موعدين', 'مواعيد', 'موعد'],
+  conversation: ['محادثة', 'محادثتين', 'محادثات', 'محادثة'],
+  message: ['رسالة', 'رسالتين', 'رسائل', 'رسالة'],
+  patient: ['مريض', 'مريضين', 'مرضى', 'مريض'],
+  entry: ['معلومة', 'معلومتين', 'معلومات', 'معلومة'],
+};
+
+function arNoun(count, key) {
+  const forms = AR_FORMS[key];
+  if (!forms) return '';
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return forms[0];
+  if (n === 2) return forms[1];
+  if (n >= 3 && n <= 10) return forms[2];
+  return forms[3];
+}
+
+// "3 appointments" / "3 مواعيد" from the same call, so a count can never be
+// right in one language and wrong in the other.
+function counted(lang, count, key, en) {
+  const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n + ' ' + (n === 1 ? en[0] : en[1]);
+  return n + ' ' + arNoun(n, key);
+}
+
 function langOf(req) {
   const raw = cookieValue(req, COOKIE) || (req && req.cookies && req.cookies[COOKIE]) || '';
   return LANGS.indexOf(raw) !== -1 ? raw : 'ar';
@@ -1220,4 +1252,4 @@ function isolateArabic(text) {
   return String(text).replace(/[\u0600-\u06FF][\u0600-\u06FF\s\u060C\u061B\u061F.\-()]*/g, (run) => FSI + run.replace(/\s+$/, '') + PDI + (/\s+$/.test(run) ? ' ' : ''));
 }
 
-module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, whenEn, moneyUnit };
+module.exports = { LANGS, COOKIE, EN, langOf, dirOf, t, html, isolateArabic, dateEn, timeEn, whenEn, moneyUnit, arNoun, counted, AR_FORMS };

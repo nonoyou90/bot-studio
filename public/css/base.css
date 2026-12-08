@@ -150,7 +150,7 @@ a:hover { text-decoration: underline; }
 /* the head line's readings: label and number, separated by a dot, no boxes */
 .reading b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .reading { white-space: nowrap; }
-.reading:not(:first-child)::before { content: "·"; margin-inline: 7px; color: var(--muted-2); }
+.readings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; }
 .page-head-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 /* the one search field the owner's header carries, sized so it reads as a
    field and not as a second button */

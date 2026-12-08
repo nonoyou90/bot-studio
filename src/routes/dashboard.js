@@ -235,7 +235,7 @@ router.get('/', (req, res) => {
     n === chartDays ? `<b class="on">${label}</b>` : `<a href="${e(pages.link('/dashboard', scope, { days: n }))}">${label}</a>`
   )).join('')}</div>`;
   const chartCard = `<section class="card">
-    <div class="card-h"><h3>${T('الحجوزات اليومية', 'Daily bookings')}</h3><span class="sub">${T('آخر ', 'last ')}${chartDays}${T(' يوم', ' days')}</span>
+    <div class="card-h"><h3>${T('الحجوزات اليومية', 'Daily bookings')}</h3><span class="sub">${T('آخر ', 'last ')}${e(i18n.counted(lang, chartDays, 'day', ['day', 'days']))}</span>
       <div class="r">${chartSeg}<a class="btn btn-sm btn-ghost" href="${e(pages.link('/analytics', scope))}">${T('التحليلات', 'Analytics')}</a></div></div>
     <div class="card-b">${areaChart(bookSeries, { label: T('عدد الحجوزات في اليوم', 'Bookings per day'), lang })}</div>
   </section>`;
@@ -270,7 +270,7 @@ router.get('/', (req, res) => {
     href: '/clinic/bookings',
   }));
   const upcomingCard = `<section class="card">
-    <div class="card-h"><h3>${T('الحجوزات القادمة', 'Upcoming bookings')}</h3><span class="sub">${e(String(upcoming.length))} ${T('موعد', upcoming.length === 1 ? 'appointment' : 'appointments')}</span>
+    <div class="card-h"><h3>${T('الحجوزات القادمة', 'Upcoming bookings')}</h3><span class="sub">${e(i18n.counted(lang, upcoming.length, 'appointment', ['appointment', 'appointments']))}</span>
       <div class="r"><a class="btn btn-sm btn-ghost" href="/clinic/bookings">${T('كل الحجوزات', 'All bookings')}</a></div></div>
     <div class="card-b">${upcoming.length
       ? activity(upcomingRows)
@@ -309,11 +309,11 @@ router.get('/', (req, res) => {
     body: `<div class="usage-line">
       ${allowance == null ? '<div class="usage-rule"></div>' : `<div class="usage-bar"><span style="width:${usedPct}%"></span></div>`}
       <div class="usage-text">${allowance == null
-        ? e(String(state.used.messages)) + T(' رسالة هذا الشهر — الحد ما تحدد', ' messages this month — no monthly limit on your plan')
-        : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + T(' رسالة هذا الشهر', ' messages this month')}</div>
+        ? e(String(state.used.messages)) + ' ' + (lang === 'en' ? 'messages this month — no monthly limit on your plan' : i18n.arNoun(state.used.messages, 'message') + ' هذا الشهر — الحد ما تحدد')
+        : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + ' ' + (lang === 'en' ? 'messages this month' : i18n.arNoun(allowance, 'message') + ' هذا الشهر')}</div>
     </div>
     <div class="usage-line">
-      <div class="usage-text">${e(String(state.used.conversations))} ${T('محادثة', 'conversations')}${convLimit == null ? '' : T(' من ', ' of ') + e(String(convLimit))}</div>
+      <div class="usage-text">${e(i18n.counted(lang, state.used.conversations, 'conversation', ['conversation', 'conversations']))}${convLimit == null ? '' : T(' من ', ' of ') + e(String(convLimit))}</div>
     </div>
     <p class="muted">${state.status === 'trial'
       ? T('باقي ', '') + e(String(state.trialDaysLeft)) + T(' يوم في التجربة، بدون بطاقة.', state.trialDaysLeft === 1 ? ' day left in the trial, no card needed.' : ' days left in the trial, no card needed.')
@@ -350,7 +350,7 @@ router.get('/', (req, res) => {
   }
   const aheadRows = ahead.map((row) => `<a class="day-row" href="${e(pages.link('/bookings/day', scope, { date: row.day }))}">
     <span class="day-when"><b>${e(dayName(row.day))}</b><small dir="ltr">${e(lang === 'en' ? shortDate(row.day) : row.day.slice(8, 10) + '/' + row.day.slice(5, 7))}</small></span>
-    <span class="day-state${row.closed ? ' is-closed' : ''}">${row.closed ? T('إجازة', 'Closed') : e(String(row.count)) + T(' موعد', row.count === 1 ? ' appointment' : ' appointments')}</span>
+    <span class="day-state${row.closed ? ' is-closed' : ''}">${row.closed ? T('إجازة', 'Closed') : e(i18n.counted(lang, row.count, 'appointment', ['appointment', 'appointments']))}</span>
   </a>`).join('');
   const aheadCard = `<section class="card">
     <div class="card-h"><h3>${T('الأيام السبعة القادمة', 'The next seven days')}</h3><span class="sub">${T('من اليوم', 'from today')}</span></div>
@@ -372,7 +372,7 @@ router.get('/', (req, res) => {
   ).get(scope.businessId, shut.start, shut.end).c : 0;
   const hoursOf = shut ? Math.max(1, Math.round((Date.parse(shut.end.replace(' ', 'T') + 'Z') - Date.parse(shut.start.replace(' ', 'T') + 'Z')) / 3600000)) : 0;
   const windowText = shut
-    ? T('من ', 'from ') + clock(shut.startWall.time) + T(' إلى ', ' to ') + (shut.openNow ? clock(shut.endWall.time) : T('الآن', 'now')) + ' · ' + String(hoursOf) + T(' ساعة', hoursOf === 1 ? ' hour' : ' hours')
+    ? T('من ', 'from ') + clock(shut.startWall.time) + T(' إلى ', ' to ') + (shut.openNow ? clock(shut.endWall.time) : T('الآن', 'now')) + ' · ' + i18n.counted(lang, hoursOf, 'hour', ['hour', 'hours'])
     : '';
   const overnightBlock = night ? `<section class="card overnight-card">
     <div class="card-h"><h3>${shut.openNow ? T('الليلة', 'Tonight') : T('بعد ما قفلت', 'Since the clinic closed')}</h3><span class="sub">${e(windowText)}</span>

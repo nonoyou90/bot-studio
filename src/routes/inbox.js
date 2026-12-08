@@ -455,7 +455,7 @@ router.get('/c/:id', (req, res) => {
     return {};
   });
   // "1 message" and "2 messages", so the English subtitle never reads like a machine.
-  const msgWord = threadLang === 'en' ? (data.messages.length === 1 ? 'message' : 'messages') : T('رسالة');
+  const msgWord = threadLang === 'en' ? (data.messages.length === 1 ? 'message' : 'messages') : i18n.arNoun(data.messages.length, 'message');
   const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i], threadLang)).join('')
     || '<p class="muted">ما فيه رسائل.</p>';
 

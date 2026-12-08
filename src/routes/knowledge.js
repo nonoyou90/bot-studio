@@ -53,7 +53,7 @@ router.get('/', (req, res) => {
     <div class="kb-card-head"><strong>${e(b.name)}</strong>
       ${b.linked ? badge(T('مربوطة بالبوت', 'Linked to the bot'), 'ok') : badge(T('غير مربوطة', 'Not linked'), 'muted')}</div>
     <p class="muted">${e(b.description || T('بدون وصف', 'No description'))}</p>
-    <div class="kb-card-foot"><span>${b.entries} ${T('معلومة', b.entries === 1 ? 'entry' : 'entries')}</span><span>${T('فتح ←', 'Open →')}</span></div>
+    <div class="kb-card-foot"><span>${e(i18n.counted(lang, b.entries, 'entry', ['entry', 'entries']))}</span><span>${T('فتح ←', 'Open →')}</span></div>
   </a>`).join('');
 
   const recent = scope.businessId ? knowledge.recentEntries(db, scope.businessId, 6) : [];
@@ -165,7 +165,7 @@ router.get('/:id', (req, res) => {
   res.send(shell({
     lang,
     title: base.name,
-    subtitle: `${entries.length} ${T('معلومة', entries.length === 1 ? 'entry' : 'entries')} · ${linked ? T('مربوطة بالبوت', 'linked to the bot') : T('غير مربوطة بالبوت', 'not linked to the bot')}`,
+    subtitle: `${i18n.counted(lang, entries.length, 'entry', ['entry', 'entries'])} · ${linked ? T('مربوطة بالبوت', 'linked to the bot') : T('غير مربوطة بالبوت', 'not linked to the bot')}`,
     active: 'knowledge',
     nav: pages.nav(scope, 'knowledge'),
     tabs: pages.agentTabs(scope, 'knowledge'),
