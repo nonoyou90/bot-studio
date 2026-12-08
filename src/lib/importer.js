@@ -90,11 +90,39 @@ function mapColumns(kind, headerCells) {
   return { found, used };
 }
 
-// Digits only, no plus, no spaces: the form the rest of the system stores and
-// matches on. A number that cannot be a phone is refused rather than guessed.
-function normalisePhone(value) {
-  const digits = String(value || '').replace(/[^\d]/g, '').replace(/^00/, '');
+// The calling code of the clinic's own country. A number typed in local form is
+// converted with it before it is stored, so a reminder dials something that
+// works and the same patient cannot exist twice under two forms.
+const COUNTRIES = {
+  SA: { code: '966', label: 'السعودية' },
+  EG: { code: '20', label: 'مصر' },
+  AE: { code: '971', label: 'الإمارات' },
+  KW: { code: '965', label: 'الكويت' },
+  QA: { code: '974', label: 'قطر' },
+  BH: { code: '973', label: 'البحرين' },
+  OM: { code: '968', label: 'عمان' },
+  JO: { code: '962', label: 'الأردن' },
+};
+
+// What a local number of a known country looks like: length and first digits.
+const NATIONAL = { SA: { length: 10, prefix: '05' }, EG: { length: 11, prefix: '01' } };
+
+// Digits only, no plus, no spaces, with the country code in front. A number
+// that cannot be a phone is refused rather than guessed.
+function normalisePhone(value, country) {
+  let digits = String(value || '').replace(/[^\d]/g, '').replace(/^00/, '');
   if (digits.length < 8 || digits.length > 15) return null;
+  const key = String(country || '').toUpperCase();
+  const cc = COUNTRIES[key] ? COUNTRIES[key].code : '';
+  if (cc && !digits.startsWith(cc)) {
+    if (digits.startsWith('0')) {
+      // A local form that cannot be a number of this country is refused rather
+      // than given the wrong country code.
+      const rule = NATIONAL[key];
+      if (rule && (digits.length !== rule.length || !digits.startsWith(rule.prefix))) return null;
+      digits = cc + digits.slice(1);
+    } else if (digits.length <= 10) digits = cc + digits;
+  }
   return digits;
 }
 
@@ -111,7 +139,8 @@ function normaliseDate(value) {
   return null;
 }
 
-function plan(db, businessId, kind, text) {
+function plan(db, businessId, kind, text, options) {
+  const country = (options && options.country) || null;
   const spec = FIELDS[kind];
   if (!spec) return { ok: false, error: 'unknown_kind' };
   const table = parse(text);
@@ -140,7 +169,7 @@ function plan(db, businessId, kind, text) {
     if (!name) { rows.push(Object.assign(base, { status: 'bad', reason: 'الاسم فاضي' })); continue; }
 
     if (kind === 'patients') {
-      const phone = normalisePhone(value('phone'));
+      const phone = normalisePhone(value('phone'), country);
       if (!phone) { rows.push(Object.assign(base, { status: 'bad', reason: 'رقم الجوال مش صحيح: «' + value('phone') + '»' })); continue; }
       const key = crm.phoneKey(phone);
       const birth = normaliseDate(value('birth_date'));
@@ -204,4 +233,4 @@ function apply(db, businessId, kind, planned) {
   return result;
 }
 
-module.exports = { parse, plan, apply, sniff, normalisePhone, normaliseDate, FIELDS, mapColumns };
+module.exports = { parse, plan, apply, sniff, normalisePhone, normaliseDate, FIELDS, COUNTRIES, mapColumns };

@@ -112,3 +112,18 @@ test('العزل: استيراد عيادة ما بيكتب في عيادة تا
   assert.equal(db.prepare('SELECT COUNT(*) c FROM customers WHERE business_id = ?').get(a).c, 1);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM customers WHERE business_id = ?').get(b).c, 1);
 });
+
+test('الرقم المحلي بيتحول لكود الدولة قبل الحفظ وقبل فحص التكرار', () => {
+  const { db, a } = clinics();
+  const text = 'الاسم,الجوال\nسعودي محلي,0501112233\nسعودي دولي,+966501112233\nسعودي بصفرين,00966501112233\nمصري محلي,01011122233\n';
+  const sa = importer.plan(db, a, 'patients', text, { country: 'SA' });
+  assert.equal(sa.rows[0].phone, '966501112233', 'local saudi form gets the code');
+  assert.equal(sa.rows[1].phone, '966501112233', 'international form is left alone');
+  assert.equal(sa.rows[2].phone, '966501112233', '00 prefix is dropped, not doubled');
+  assert.equal(sa.rows[0].status, 'add');
+  assert.equal(sa.rows[1].status, 'duplicate', 'the second form is the same patient');
+  assert.equal(sa.rows[2].status, 'duplicate');
+  assert.equal(sa.rows[3].status, 'bad', 'a local number that cannot be saudi is refused, not given the wrong code');
+  const eg = importer.plan(db, a, 'patients', 'الاسم,الجوال\nمصري,01011122233\n', { country: 'EG' });
+  assert.equal(eg.rows[0].phone, '201011122233');
+});

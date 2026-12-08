@@ -35,6 +35,12 @@ function picker(kind, scope, meta) {
         <input class="input" type="file" accept=".csv,text/csv" data-import-file>
         <span class="field-hint">الأعمدة المطلوبة: ${e(meta.columns.filter((c) => c.required).map((c) => c.label).join('، '))}. الباقي اختياري.</span>
       </div>
+      ${kind === 'patients'
+    ? `<label class="field"><span class="field-label">دولة أرقام المرضى</span>
+        <select class="input" name="country">${Object.keys(importer.COUNTRIES).map((code) => `<option value="${e(code)}">${e(importer.COUNTRIES[code].label)} (+${e(importer.COUNTRIES[code].code)})</option>`).join('')}</select>
+        <span class="field-hint">الرقم المحلي (05… أو 01…) يتحول لكود الدولة قبل الحفظ، فالتذكير يوصل والرقم ما يتكررش مرتين.</span>
+      </label>`
+    : ''}
       ${field('أو الصق الصفوف', textarea('text', '', { rows: 6, placeholder: meta.columns.map((c) => c.label).join(',') + '\n' }), 'أول سطر هو أسماء الأعمدة. العربي والإنجليزي مقبولين.')}
       <button class="btn btn-sm" type="submit">معاينة قبل الإضافة</button>
     </form>
@@ -53,7 +59,7 @@ function picker(kind, scope, meta) {
   });
 }
 
-function planPage(scope, kind, planned, text) {
+function planPage(scope, kind, planned, text, country) {
   const meta = importer.FIELDS[kind];
   const counts = planned.counts;
   const rows = planned.rows.map((row) => {
@@ -83,6 +89,7 @@ function planPage(scope, kind, planned, text) {
       actions: counts.add
         ? `<form method="post" action="${e(pages.link('/import/apply', scope))}">
             <input type="hidden" name="kind" value="${e(kind)}">
+            <input type="hidden" name="country" value="${e(country || '')}">
             <textarea name="text" hidden>${e(text || '')}</textarea>
             <button class="btn btn-sm" type="submit">أضف ${e(String(counts.add))} ${e(kind === 'patients' ? 'مريض' : 'خدمة')}</button>
           </form>`
@@ -132,14 +139,14 @@ router.post('/preview', (req, res) => {
   if (!scope || !scope.businessId) return res.redirect('/inbox/login');
   if (!ownerOnly(scope)) return res.redirect(pages.link('/import', scope, { err: 'الاستيراد للمالك بس.' }));
   const kind = String(req.body.kind || '');
-  const planned = importer.plan(db, scope.businessId, kind, req.body.text);
+  const planned = importer.plan(db, scope.businessId, kind, req.body.text, { country: req.body.country });
   if (!planned.ok) {
     const why = planned.error === 'missing_columns'
       ? 'الملف ناقص عمود مطلوب: ' + planned.missing.join('، ')
       : planned.error === 'empty' ? 'الملف فاضي.' : 'ما قدرنا نقرا الملف.';
     return res.redirect(pages.link('/import', scope, { err: why }));
   }
-  res.send(planPage(scope, kind, planned, String(req.body.text || '')));
+  res.send(planPage(scope, kind, planned, String(req.body.text || ''), req.body.country));
 });
 
 router.post('/apply', (req, res) => {
@@ -150,7 +157,7 @@ router.post('/apply', (req, res) => {
   const kind = String(req.body.kind || '');
   // The plan is rebuilt from the same text server-side; the browser cannot post
   // a plan of its own making.
-  const planned = importer.plan(db, scope.businessId, kind, req.body.text);
+  const planned = importer.plan(db, scope.businessId, kind, req.body.text, { country: req.body.country });
   if (!planned.ok) return res.redirect(pages.link('/import', scope, { err: 'ما قدرنا نقرا الملف.' }));
   const result = importer.apply(db, scope.businessId, kind, planned);
   const said = 'أضفنا ' + result.added + ' ' + (kind === 'patients' ? 'مريض' : 'خدمة')
