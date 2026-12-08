@@ -365,7 +365,7 @@ router.get('/', (req, res) => {
   });
 
   const eventList = events.map((row) => `<tr>
-    <td class="mono">${e(whenAr(row.created_at))}</td>
+    <td class="mono">${e(lang === 'en' ? i18n.whenEn(row.created_at, scope.business ? scope.business.timezone : null) : whenAr(row.created_at))}</td>
     <td>${e(row.kind)}</td>
     <td>${e(row.detail || '')}</td>
   </tr>`);

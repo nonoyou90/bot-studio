@@ -227,6 +227,7 @@ const EN = {
   'سجل الاشتراك': 'Subscription history',
   '{n} حركة · آخرها {t}': '{n} events · last {t}',
   'ما فيه حركات بعد': 'No events yet',
+  'ما فيه حركات بعد.': 'No events yet.',
   'الوقت': 'Time',
   'الحدث': 'Event',
   'التفاصيل': 'Details',

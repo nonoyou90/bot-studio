@@ -4,6 +4,7 @@
 // about the POST is taken, so a rejected hit still shows here.
 
 const { e, stamp, whenAr } = require('./layout');
+const i18n = require('../lib/i18n');
 const diag = require('../lib/wa-diag');
 
 const OUTCOME = {
@@ -16,7 +17,8 @@ const OUTCOME = {
 function describe(hit, timezone, lang) {
   const kind = OUTCOME[hit.outcome] || OUTCOME.received;
   const en = lang === 'en';
-  const bits = [`<span class="mono">${e(whenAr(hit.created_at, timezone))}</span>`];
+  const when = en ? i18n.whenEn(hit.created_at, timezone) : whenAr(hit.created_at, timezone);
+  const bits = [`<span class="mono">${e(when)}</span>`];
   if (hit.from_handle) bits.push((en ? 'from ' : 'من ') + '<span class="mono" dir="ltr">' + e(hit.from_handle) + '</span>');
   if (hit.sender_name) bits.push(e(hit.sender_name));
   if (hit.body) bits.push('<span class="muted">«' + e(String(hit.body).slice(0, 70)) + '»</span>');
@@ -49,10 +51,11 @@ function inboundLine(db, businessId, timezone, lang) {
       </div>`;
 
   const orphanNewer = orphan && (!hit || orphan.id > hit.id);
+  const orphanWhen = en ? i18n.whenEn(orphan ? orphan.created_at : '', timezone) : whenAr(orphan ? orphan.created_at : '', timezone);
   const warn = orphanNewer
-    ? `<div class="inbound-warn">وصلت رسالة لرقم <span class="mono" dir="ltr">${e(orphan.phone_number_id || '—')}</span>
-        مش مسجّل عندنا (<span class="mono">${e(whenAr(orphan.created_at, timezone))}</span>) —
-        يعني الرسائل بتوصل، بس الرقم المحفوظ في الإعدادات مختلف.</div>`
+    ? `<div class="inbound-warn">${en ? 'A message reached the number' : 'وصلت رسالة لرقم'} <span class="mono" dir="ltr">${e(orphan.phone_number_id || '—')}</span>
+        ${en ? 'which is not one of ours' : 'مش مسجّل عندنا'} (<span class="mono">${e(orphanWhen)}</span>) —
+        ${en ? 'messages are arriving, but the number saved in the settings is a different one.' : 'يعني الرسائل بتوصل، بس الرقم المحفوظ في الإعدادات مختلف.'}</div>`
     : '';
 
   return `<div class="inbound-wrap">${main}${warn}</div>`;
