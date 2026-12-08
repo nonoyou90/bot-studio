@@ -28,6 +28,9 @@ anything with the code, and open an issue before starting a large change.
 - Add a file per area under `test/`. Screens are tested by rendering them, and by checking that the
   wrong role is refused.
 - For a bug, the test that fails first is the one to add.
+- Continuous integration runs the same suite on every push and pull request. The workflow lives in
+  `docs/ci-workflow.yml` and is added to `.github/workflows/` by the owner on the repository settings
+  side, so do not add it yourself.
 
 ## Screens and docs
 
