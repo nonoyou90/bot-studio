@@ -359,12 +359,12 @@ router.get('/', (req, res) => {
 // The avatar opens a run and comes back when the sender changes; the rule
 // lives in src/lib/avatar.js. The bubble keeps its own speaker label, so the
 // avatar is the face only and never repeats the name.
-function bubbleFor(message, avatarHtml) {
+function bubbleFor(message, avatarHtml, lang) {
   const role = message.role === 'user' ? 'user' : message.role === 'staff' ? 'staff' : message.role === 'system' ? 'system' : 'bot';
   if (role === 'system') return `<div class="msg-system sysline">${e(message.body)}</div>`;
-  const who = role === 'user' ? 'المريض' : role === 'staff' ? 'الاستقبال' : 'البوت';
+  const who = role === 'user' ? i18n.t(lang, 'المريض') : role === 'staff' ? i18n.t(lang, 'الاستقبال') : i18n.t(lang, 'البوت');
   const cls = role === 'user' ? 'msg-user' : role === 'staff' ? 'msg-staff' : 'msg-bot';
-  return `<div class="msg ${cls}">${avatarHtml || ''}<span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at))}${deliveryNote(message)}</span></div>`;
+  return `<div class="msg ${cls}">${avatarHtml || ''}<span class="msg-who">${e(who)}</span>${e(message.body)}<span class="msg-time">${e(staff.agoLabel(message.created_at, lang))}${deliveryNote(message, lang)}</span></div>`;
 }
 
 // What actually happened to a message that had to leave the platform. The web
@@ -377,13 +377,13 @@ const DELIVERY = {
   failed: { label: 'ما انرسلت', tone: 'danger' },
 };
 
-function deliveryNote(message) {
+function deliveryNote(message, lang) {
   if (message.channel !== 'whatsapp') return '';
   const info = DELIVERY[message.status];
   if (!info) return '';
-  const why = message.status === 'failed' && message.error_code ? ' · خطأ ' + message.error_code : '';
+  const why = message.status === 'failed' && message.error_code ? (lang === 'en' ? ' · error ' : ' · خطأ ') + message.error_code : '';
   const title = message.error_text ? ` title="${e(message.error_text)}"` : '';
-  return `<span class="msg-state is-${info.tone}"${title}>${e(info.label)}${e(why)}</span>`;
+  return `<span class="msg-state is-${info.tone}"${title}>${e(i18n.t(lang, info.label))}${e(why)}</span>`;
 }
 
 router.get('/c/:id', (req, res) => {
@@ -449,7 +449,9 @@ router.get('/c/:id', (req, res) => {
     }
     return {};
   });
-  const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i])).join('')
+  const threadLang = i18n.langOf(req);
+  const T = (text) => i18n.t(threadLang, text);
+  const threadHtml = data.messages.map((message, i) => bubbleFor(message, threadAvatars[i], threadLang)).join('')
     || '<p class="muted">ما فيه رسائل.</p>';
 
   const patientPhone = data.session.customer_phone || '';
@@ -502,13 +504,14 @@ router.get('/c/:id', (req, res) => {
   const actions = `<div class="btn-row">
     ${data.customer ? `<a class="btn btn-sm btn-ghost" href="/customers/${data.customer.id}">ملف المريض</a>` : ''}
     ${patientPhone ? `<form method="post" action="/inbox/c/${e(data.session.id)}/waitlist"><button class="btn btn-sm btn-ghost" type="submit">أضف لقائمة الانتظار</button></form>` : ''}
-    ${patientPhone ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${crm.digits(patientPhone)}" target="_blank" rel="noopener">واتساب المريض</a>` : ''}
-    <a class="btn btn-sm btn-ghost" href="/inbox">رجوع</a>
+    ${patientPhone ? `<a class="btn btn-sm btn-ghost" href="https://wa.me/${crm.digits(patientPhone)}" target="_blank" rel="noopener">${e(i18n.t(i18n.langOf(req), 'واتساب المريض'))}</a>` : ''}
+    <a class="btn btn-sm btn-ghost" href="/inbox">${e(i18n.t(i18n.langOf(req), 'رجوع'))}</a>
   </div>`;
 
   res.send(shell({
-    title: data.session.customer_name || patientPhone || 'محادثة',
-    subtitle: `${data.session.clinic_name} · ${data.needs ? 'يحتاج تدخلك' : data.failedCount ? data.failedCount + ' رد ما انرسل' : 'تم'} · ${data.messages.length} رسالة`,
+    lang: threadLang,
+    title: data.session.customer_name || patientPhone || T('محادثة'),
+    subtitle: `${data.session.clinic_name} · ${data.needs ? T('يحتاج تدخلك') : data.failedCount ? data.failedCount + ' ' + T('رد ما انرسل') : T('تم')} · ${data.messages.length} ${T('رسالة')}`,
     active: 'inbox',
     nav: staff.staffNav(scope, 'inbox'),
     userName: scope.name,
@@ -517,31 +520,31 @@ router.get('/c/:id', (req, res) => {
     ${convFlags}
     ${cols(
       `${card({
-        title: 'المحادثة',
+        title: T('المحادثة'),
         desc: '',
         body: `${data.failedCount ? `<div class="notice notice-warn"><strong>${data.failedCount} رد ما انرسل على واتساب.</strong>
           <p>الرسالة محفوظة في المحادثة، لكن Meta ما قبلها. السبب ورمزه تحت كل رسالة، من رد Meta نفسه.</p></div>` : ''}
           <div class="thread has-av">${threadHtml}</div>`,
       })}`,
       `${card({
-      title: 'ردّك على المريض',
-      desc: 'الرد ينزل في نفس محادثة المريض على الموقع، ويتقفل طلب التحويل.',
+      title: T('ردّك على المريض'),
+      desc: T('الرد ينزل في نفس محادثة المريض على الموقع، ويتقفل طلب التحويل.'),
       body: `<form method="post" action="/inbox/c/${e(data.session.id)}/reply">
-        <textarea class="input" name="text" rows="3" placeholder="اكتب ردك للمريض..." required></textarea>
+        <textarea class="input" name="text" rows="3" placeholder="${e(T('اكتب ردك للمريض...'))}" required></textarea>
         <div class="btn-row" style="margin-top:12px">
-          <button class="btn" type="submit">أرسل الرد</button>
+          <button class="btn" type="submit">${e(T('أرسل الرد'))}</button>
         </div>
       </form>
       <div class="btn-row" style="margin-top:10px">
-        <form method="post" action="/inbox/c/${e(data.session.id)}/done"><button class="btn btn-sm btn-ghost" type="submit">تم (بدون رد)</button></form>
-        <form method="post" action="/inbox/c/${e(data.session.id)}/bot"><button class="btn btn-sm btn-ghost" type="submit">إعادة للبوت</button></form>
+        <form method="post" action="/inbox/c/${e(data.session.id)}/done"><button class="btn btn-sm btn-ghost" type="submit">${e(T('تم (بدون رد)'))}</button></form>
+        <form method="post" action="/inbox/c/${e(data.session.id)}/bot"><button class="btn btn-sm btn-ghost" type="submit">${e(T('إعادة للبوت'))}</button></form>
       </div>`,
     })}
     ${bookingsCard}
     ${latestHandoff ? panel({
       key: 'handoff',
-      title: 'ملخص التحويل',
-      summary: openHandoff ? 'مفتوح · ' + staff.agoLabel(latestHandoff.created_at) : 'مقفول · ' + staff.agoLabel(latestHandoff.created_at),
+      title: T('ملخص التحويل'),
+      summary: openHandoff ? T('مفتوح') + ' · ' + staff.agoLabel(latestHandoff.created_at, threadLang) : T('مقفول') + ' · ' + staff.agoLabel(latestHandoff.created_at, threadLang),
       body: handoffCard,
     }) : ''}`
     )}`,
