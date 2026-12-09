@@ -615,7 +615,7 @@ const EN = {
   'المريض': 'Patient',
   'الخدمة': 'Service',
   'الموعد': 'Appointment',
-  'السعر (ر.س)': 'Price (SAR)',
+  'السعر (ريال)': 'Price (SAR)',
   'الحالة': 'Status',
   'حجوزات هذا الأسبوع': 'This week',
   'حجوزات الفلتر': 'Filtered bookings',
@@ -1343,7 +1343,7 @@ function timeEn(hhmm) {
   return h12 + ':' + hit[2] + ' ' + (h24 < 12 ? 'AM' : 'PM');
 }
 
-function moneyUnit(lang) { return lang === 'en' ? 'SAR' : 'ر.س'; }
+function moneyUnit(lang) { return require('./money').unit('SAR', lang); }
 
 // The same reading a person gets in Arabic (today, yesterday, six days ago),
 // written the way an English line reads.

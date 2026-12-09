@@ -1,5 +1,6 @@
 'use strict';
 const i18n = require('./i18n');
+const moneyLib = require('./money');
 // One booking's own record.
 //
 // Every change that touched an appointment is written by the code that made the
@@ -189,12 +190,12 @@ function page(opts) {
     [L(lang, 'الطبيب'), row.doctor_name || '—'],
     [L(lang, 'الموعد'), when],
     [L(lang, 'جوال المريض'), row.patient_phone || '—'],
-    [L(lang, 'السعر'), String(Number(row.price || 0)) + ' ' + (en_(lang) ? 'SAR' : 'ر.س')],
+    [L(lang, 'السعر'), moneyLib.unset(row.price) ? (en_(lang) ? 'Not set' : 'ما تحدد') : moneyLib.fmt(row.price, biz.currency, lang)],
     [L(lang, 'المصدر'), sourceAr(row.source, lang)],
   ];
 
   const factsHtml = `<div class="panel-list">${facts.map(([label, value]) => `<div class="panel-row">
-      <b>${e(label)}</b><span class="v"${/^[0-9+]/.test(String(value)) ? ' dir="ltr"' : ''}>${e(value)}</span>
+      <b>${e(label)}</b><span class="v"${/^[0-9+][0-9+\-\s]*$/.test(String(value)) ? ' dir="ltr"' : ''}>${e(value)}</span>
     </div>`).join('')}</div>`;
 
   // The link the patient holds. Shown to the desk so a lost message can be

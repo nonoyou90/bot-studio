@@ -126,10 +126,10 @@ function eachDay(from, to) {
   return out;
 }
 
+const moneyLib = require('./money');
+
 function money(amount, currency, lang) {
-  const labels = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
-  const unit = lang === 'en' ? (currency || 'SAR') : (labels[currency] || currency || 'ريال');
-  return Number(Math.round(Number(amount) || 0)).toLocaleString('en-US') + ' ' + unit;
+  return moneyLib.fmt(amount, currency, lang);
 }
 
 function pct(value) {

@@ -47,10 +47,10 @@ function hourLabel(hour, lang) {
   return lang === 'en' ? i18n.timeEn(hhmm) : formatTimeAr(hhmm);
 }
 
+const moneyLib = require('./money');
+
 function money(amount, currency, lang) {
-  const labels = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
-  const unit = lang === 'en' ? (currency || 'SAR') : (labels[currency] || currency || 'ريال');
-  return Number(Math.round(amount || 0)).toLocaleString('en-US') + ' ' + unit;
+  return moneyLib.fmt(amount, currency, lang);
 }
 
 // One sentence from the language map, with its numbers dropped in.

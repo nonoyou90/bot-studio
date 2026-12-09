@@ -27,7 +27,7 @@ function factsFor(db, biz) {
     today,
     todayLabel: formatDateAr(today),
     weekday: AR_WEEKDAYS[nowParts(biz.timezone).weekday],
-    services: services.map((s) => `${s.name} — ${s.price} ${biz.currency} — ${s.duration_minutes} دقيقة`),
+    services: services.map((s) => `${s.name} — ${require('./money').fmt(s.price, biz.currency, 'ar')} — ${s.duration_minutes} دقيقة`),
     doctors: doctors.map((d) => `${d.name}${d.specialty ? ' (' + d.specialty + ')' : ''}`),
     hours: hours.map((h) => `${h.day} ${formatTimeAr(h.open)} - ${formatTimeAr(h.close)}`),
     daysOff: daysOff.map((d) => `${d.date}${d.doctor_id ? ' (' + doctorName(d.doctor_id) + ')' : ' (العيادة)'}`),

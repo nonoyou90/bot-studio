@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, AR_WEEKDAYS } = require('../lib/time');
 const platform = require('../lib/platform');
+const moneyLib = require('../lib/money');
 const plans = require('../lib/plans');
 const { saveHours } = require('../lib/hours');
 const branches = require('../lib/branches');
@@ -183,7 +184,7 @@ router.get('/:id', (req, res) => {
   const serviceRows = services.map((svc) => `<tr>
     <td>${e(svc.name)}</td>
     <td class="num">${e(String(svc.duration_minutes))} د</td>
-    <td class="svc-price">${svc.price ? e(String(svc.price)) + ' ر.س' : 'مجانية'}</td>
+    <td class="svc-price">${svc.price ? e(moneyLib.fmt(svc.price, biz.currency, 'ar')) : 'مجانية'}</td>
     <td><form method="post" action="/businesses/${id}/services/${svc.id}">
       <input type="hidden" name="active" value="${svc.active ? '0' : '1'}">
       <button class="tog${svc.active ? ' on' : ''}" type="submit" aria-label="${svc.active ? 'إيقاف' : 'تفعيل'} ${e(svc.name)}"></button>
@@ -377,7 +378,7 @@ router.get('/:id/services/new', (req, res) => {
       body: `<form method="post" action="/businesses/${id}/services">
         <div class="grid grid-2">
           ${field('اسم الخدمة', input('name', '', { placeholder: 'تنظيف وتلميع', required: true }))}
-          ${field('السعر (ر.س)', input('price', '', { type: 'number', min: 0, step: '1' }))}
+          ${field(T('السعر (ريال)', 'Price (SAR)'), input('price', '', { type: 'number', min: 0, step: '1' }))}
           ${field('المدة (دقيقة)', input('duration_minutes', '30', { type: 'number', min: 5, step: 5 }))}
           ${field('وصف قصير', input('description', ''))}
         </div>

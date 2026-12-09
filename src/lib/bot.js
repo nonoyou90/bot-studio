@@ -220,12 +220,10 @@ function speak(lines, dialect) {
   return lines.map(egyptian);
 }
 
-const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
+const moneyLib = require('./money');
 
 function money(biz, amount) {
-  const n = Number(amount || 0);
-  const label = CUR[biz.currency] || biz.currency || 'ريال';
-  return `${n.toLocaleString('en-US')} ${label}`;
+  return moneyLib.fmt(amount, biz.currency, 'ar');
 }
 
 // A zero price is a free consultation, not "0 ريال".

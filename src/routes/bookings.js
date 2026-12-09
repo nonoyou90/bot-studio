@@ -13,6 +13,7 @@ const { ownerNav } = require('../lib/ownerNav');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const platform = require('../lib/platform');
+const moneyLib = require('../lib/money');
 const booking = require('../lib/booking');
 const manage = require('../lib/manage');
 const timeline = require('../lib/timeline');
@@ -311,7 +312,7 @@ router.get('/', (req, res) => {
   const showStatus = rows.some((b) => b.status !== 'confirmed');
   // The column names are written once and read twice: in the header on a wide
   // screen, and above each value when the row becomes a card on a phone.
-  const cols = [L('المريض'), L('الخدمة'), L('الطبيب'), L('الموعد'), L('السعر (ر.س)')];
+  const cols = [L('المريض'), L('الخدمة'), L('الطبيب'), L('الموعد'), L('السعر (ريال)')];
   if (showStatus) cols.push(L('الحالة'));
   const lab = (i) => ` data-label="${e(cols[i])}"`;
   const tableRows = rows.map((b) => `<tr>
@@ -748,7 +749,7 @@ router.get('/new', (req, res) => {
         <div class="form-grid">
           ${field(T('اسم المريض', 'Patient name'), `<input class="input" name="patient_name" required maxlength="120" value="${e(req.query.patient_name || '')}" placeholder="${T('سعد الحربي', 'Saad Alharbi')}">`)}
           ${field(T('جوال المريض', 'Patient mobile'), `<input class="input input-ltr" name="patient_phone" required maxlength="20" inputmode="tel" dir="ltr" value="${e(req.query.patient_phone || '')}" placeholder="+966 55 612 3480">`)}
-          ${field(T('الخدمة', 'Service'), `<select class="input" name="service_id">${services.map((row) => `<option value="${row.id}"${row.id === serviceId ? ' selected' : ''}>${e(row.name)}${row.price ? ' · ' + '\u2066' + e(String(row.price)) + ' ' + e(T('ر.س', 'SAR')) + '\u2069' : ''}</option>`).join('')}</select>`)}
+          ${field(T('الخدمة', 'Service'), `<select class="input" name="service_id">${services.map((row) => `<option value="${row.id}"${row.id === serviceId ? ' selected' : ''}>${e(row.name)}${row.price ? ' · ' + '\u2066' + e(moneyLib.fmt(row.price, biz.currency, lang)) + '\u2069' : ''}</option>`).join('')}</select>`)}
           ${field(T('الطبيب', 'Doctor'), `<select class="input" name="doctor_id">${doctors.map((row) => `<option value="${row.id}"${row.id === doctorId ? ' selected' : ''}>${e(row.name)}</option>`).join('')}</select>`)}
           ${field(T('اليوم', 'Day'), dateAr('date', date, lang))}
         </div>

@@ -71,7 +71,7 @@ function shape(db, businessId, booking) {
   return Object.assign({}, booking, {
     service_name: svc.name || '',
     doctor_name: doc.name || '',
-    price_label: svc.price ? String(svc.price) + ' ' + (business.currency || 'SAR') : '',
+    price_label: svc.price ? require('../money').fmt(svc.price, business.currency, 'ar') : '',
     business,
   });
 }

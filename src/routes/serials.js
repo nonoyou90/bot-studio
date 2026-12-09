@@ -74,7 +74,7 @@ router.get('/', (req, res) => {
           <form method="post" action="/serials">
             <div class="fld"><label>الخطة</label>
               <div class="in"><select name="plan_key">
-                ${plans.PLANS.map((plan) => `<option value="${e(plan.key)}"${plan.key === 'starter' ? ' selected' : ''}>${e(plan.name)} · ${e(String(plan.price))} ر.س</option>`).join('')}
+                ${plans.PLANS.map((plan) => `<option value="${e(plan.key)}"${plan.key === 'starter' ? ' selected' : ''}>${e(plan.name)} · ${e(String(plan.price))} ريال</option>`).join('')}
               </select></div></div>
             <div class="fld"><label>الكمية</label>
               <div class="in"><input name="count" type="number" min="1" max="20" value="1"></div>

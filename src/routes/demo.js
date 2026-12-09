@@ -19,10 +19,10 @@ function n(value) {
   return Number(value || 0).toLocaleString('en-US');
 }
 
-const CURRENCY_LABEL = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
+const moneyLib = require('../lib/money');
 
 function money(value, currency) {
-  const label = CURRENCY_LABEL[currency] || currency || 'ريال';
+  const label = moneyLib.unit(currency, 'ar');
   return n(Math.round(Number(value || 0))) + ' ' + label;
 }
 

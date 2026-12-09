@@ -71,7 +71,7 @@ function shape(db, businessId, booking) {
       service_name: svc.name || '',
       doctor_name: doc.name || '',
       when_label: label(booking),
-      price_label: svc.price ? String(svc.price) + ' ' + (biz.currency || 'SAR') : '',
+      price_label: svc.price ? require('../money').fmt(svc.price, biz.currency, 'ar') : '',
       source: booking.source,
       source_label: sourceLabels[booking.source] || booking.source || '',
     },

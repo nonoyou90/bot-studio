@@ -401,7 +401,7 @@ router.get('/', (req, res) => {
       icon: 'book',
       liveKey: 'confirmed',
       delta: deltaOf(bookWeek),
-      note: 'إيراد متوقع ' + money(revenueToday) + ' ر.س',
+      note: 'إيراد متوقع ' + money(revenueToday) + ' ريال',
       series: bookWeek,
     })}
     ${statCard({

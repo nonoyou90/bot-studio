@@ -7,6 +7,7 @@ const { getDb } = require('../store');
 const { e, shell, card, stat, badge, field, input, textarea, select, table, flash, band, cols, panel, topTable } = require('../views/layout');
 const pages = require('../lib/botpages');
 const waitlist = require('../lib/waitlist');
+const moneyLib = require('../lib/money');
 const staff = require('../lib/staff');
 const i18n = require('../lib/i18n');
 
@@ -151,7 +152,7 @@ router.get('/', (req, res) => {
       { label: T(lang, 'على القائمة', 'On the list'), value: String(numbers.onList) },
       { label: T(lang, 'عروض مفتوحة', 'Open offers'), value: String(numbers.liveOffers) },
       { label: T(lang, 'مواعيد رجعت', 'Slots recovered'), value: String(numbers.recovered) },
-      { label: T(lang, 'قيمتها التقديرية', 'Estimated value'), value: numbers.recoveredValue.toLocaleString('en-US') + ' ' + (biz.currency === 'SAR' ? T(lang, 'ريال', 'SAR') : biz.currency) },
+      { label: T(lang, 'قيمتها التقديرية', 'Estimated value'), value: moneyLib.fmt(numbers.recoveredValue, biz.currency, lang) },
     ])}
     ${cols(
       `${card({

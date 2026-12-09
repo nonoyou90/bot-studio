@@ -108,7 +108,7 @@ function page(c, o) {
 /* ------------------------------- helpers -------------------------------- */
 
 const num = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
-const curLabel = (biz) => (biz.currency === 'SAR' ? 'ر.س' : biz.currency || 'ر.س');
+const curLabel = (biz) => require('../lib/money').unit(biz.currency, 'ar');
 const money = (v, biz) => num(v) + ' ' + curLabel(biz);
 
 function bookingsBetween(db, bizId, from, to) {

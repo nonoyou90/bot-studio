@@ -17,7 +17,7 @@ function monthStart(today) {
 
 function money(value, currency) {
   const n = Number(value || 0);
-  return n.toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ' + (currency === 'SAR' ? 'ر.س' : currency || 'ر.س');
+  return require('./money').fmt(n, currency, 'ar');
 }
 
 // The bot's health for one clinic: of the conversations that started in the

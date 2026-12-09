@@ -10,7 +10,7 @@ const bookingLib = require('../lib/booking');
 
 const router = express.Router();
 
-const CUR = { SAR: 'ريال', AED: 'درهم', KWD: 'دينار', QAR: 'ريال', BHD: 'دينار', OMR: 'ريال' };
+const moneyLib = require('../lib/money');
 
 function digits(v) { return String(v || '').replace(/\D/g, ''); }
 
@@ -216,7 +216,7 @@ router.get('/', (req, res) => {
     <div class="stats">
       ${stat(T('حجوزات اليوم'), todayCount)}
       ${stat(T('حجوزات قادمة'), upcoming.length)}
-      ${stat(T('الإيراد المتوقع'), `${expected.toLocaleString('en-US')} ${lang === 'en' ? (biz.currency || 'SAR') : (CUR[biz.currency] || biz.currency)}`)}
+      ${stat(T('الإيراد المتوقع'), `${moneyLib.fmt(expected, biz.currency, lang)}`)}
       ${stat(T('حالة البوت'), biz.bot_enabled ? T('يعمل') : T('متوقف'))}
     </div>
     ${card({ title: T('الحجوزات'), desc: T('تقدر تلغي أي حجز'), body: bookingsBody })}

@@ -143,7 +143,7 @@ router.get('/', (req, res) => {
     { label: 'محادثات', value: totalSessions, count: totalSessions },
     { label: 'نسبة التحويل إلى حجز', value: conversion, unit: '%', count: conversion },
     { label: 'ردود دون تدخل بشري', value: botShare, unit: '%', count: botShare },
-    { label: 'إيراد الحجوزات', value: model.revenue, unit: 'ر.س', count: model.revenue },
+    { label: 'إيراد الحجوزات', value: model.revenue, unit: 'ريال', count: model.revenue },
   ]);
 
   const chartCard = `<section class="card">
