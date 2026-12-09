@@ -18,7 +18,7 @@ router.use(staff.requireStaff);
 
 function visitsTable(visits, currency, T, lang) {
   const rows = visits.map((v) => `<tr>
-    <td class="mono">${e(lang === 'en' ? i18n.dateEn(String(v.start_at).slice(0, 10)) + ' ' + i18n.timeEn(String(v.start_at).slice(11, 16)) : v.start_at)}</td>
+    <td>${e(lang === 'en' ? i18n.dateEn(String(v.start_at).slice(0, 10)) + ' ' + i18n.timeEn(String(v.start_at).slice(11, 16)) : whenAr(v.start_at))}</td>
     <td>${e(v.service_name)}</td>
     <td>${e(v.doctor_name)}</td>
     <td>${e(v.patient_name || '')}</td>
@@ -62,7 +62,7 @@ router.get('/', (req, res) => {
     ${scope.isAdmin ? `<td>${e(c.clinic_name || '')}</td>` : ''}
     <td>${c.visits_count}</td>
     <td>${consentCell(c)}</td>
-    <td>${c.last_visit ? `<span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(c.last_visit).slice(0, 10)) : c.last_visit)}</span>` : `<span class="muted">${T('ما زار بعد', 'No visits yet')}</span>`}</td>
+    <td>${c.last_visit ? `<span>${e(lang === 'en' ? i18n.dateEn(String(c.last_visit).slice(0, 10)) : whenAr(c.last_visit))}</span>` : `<span class="muted">${T('ما زار بعد', 'No visits yet')}</span>`}</td>
     <td>${c.tags ? e(c.tags) : ''}</td>
     <td><a class="btn btn-sm" href="/customers/${c.id}">${T('فتح', 'Open')}</a></td>
   </tr>`);
@@ -180,7 +180,7 @@ router.get('/:id', (req, res) => {
     ${band([
       { label: T('زيارات', 'Visits'), value: String(data.visits.length) },
       { label: T('محادثات', 'Conversations'), value: String(data.conversations.length) },
-      { label: T('آخر زيارة', 'Last visit'), value: data.visits[0] ? (lang === 'en' ? i18n.dateEn(String(data.visits[0].start_at).slice(0, 10)) : String(data.visits[0].start_at).slice(0, 10)) : '—' },
+      { label: T('آخر زيارة', 'Last visit'), value: data.visits[0] ? (lang === 'en' ? i18n.dateEn(String(data.visits[0].start_at).slice(0, 10)) : whenAr(data.visits[0].start_at)) : '—' },
       { label: T('الوسوم', 'Tags'), value: c.tags || '—' },
     ])}
     ${cols(

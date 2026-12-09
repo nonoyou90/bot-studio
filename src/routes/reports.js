@@ -9,7 +9,7 @@ const { e, shell, card, stat, kpi, badge, field, input, table, flash, band, cols
 const staff = require('../lib/staff');
 const reports = require('../lib/reports');
 const reporting = require('../lib/reporting');
-const { addDays } = require('../lib/time');
+const { addDays, formatDateAr } = require('../lib/time');
 const pages = require('../lib/botpages');
 const i18n = require('../lib/i18n');
 const decisions = require('../lib/decisions');
@@ -180,7 +180,7 @@ function numbersBoard(numbers, biz, scope, range, T = (x) => x, lang) {
   return `<section class="card numbers-board" style="margin-bottom:var(--s4)">
     <div class="card-h">
       <h3>${e(T('أرقام الفترة'))}</h3>
-      <span class="sub"><bdi dir="ltr">${e(range.from)}</bdi> ${e(T('إلى'))} <bdi dir="ltr">${e(range.to)}</bdi> · ${e(T('بتوقيت العيادة'))}</span>
+      <span class="sub">${e(formatDateAr(range.from))} ${e(T('إلى'))} ${e(formatDateAr(range.to))} · ${e(T('بتوقيت العيادة'))}</span>
       <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">
         <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'week'))}">${e(T('هذا الأسبوع'))}</a>
         <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'month'))}">${e(T('هذا الشهر'))}</a>

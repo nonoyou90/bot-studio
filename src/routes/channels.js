@@ -48,7 +48,7 @@ function statusBadge(row, lang) {
 function whatsappCard(db, scope, row, req, lang) {
   const T = (ar, en) => (lang === 'en' ? en : ar);
   const check = row.checked_at
-    ? `<p class="muted">${T('آخر فحص: ', 'Last check: ')}<span class="mono">${e(stamp(row.checked_at))}</span>${
+    ? `<p class="muted">${T('آخر فحص: ', 'Last check: ')}<span>${e(lang === 'en' ? stamp(row.checked_at) : whenAr(row.checked_at))}</span>${
       row.display_name ? ' · ' + e(row.display_name) : ''
     }${row.display_phone ? ' · <span class="mono">' + e(row.display_phone) + '</span>' : ''}${
       row.quality ? ' · ' + T('الجودة: ', 'Quality: ') + e(row.quality) : ''
@@ -108,7 +108,7 @@ function kapsoCard(db, scope, row, req, lang) {
   const regBlock = !lastReg
     ? `<p class="muted">${T('التسجيل من هنا: ما جرّبناه بعد.', 'Registering from here has not been tried yet.')}</p>`
     : `<div class="hook-result ${bad ? 'is-danger' : 'is-ok'}">
-      <div class="mono" dir="ltr">${e(stamp(lastReg.created_at))}${lastReg.http_status ? ' · HTTP ' + e(String(lastReg.http_status)) : ''}${lastReg.error_code ? ' · ' + e(String(lastReg.error_code)) : ''}</div>
+      <div>${e(lang === 'en' ? stamp(lastReg.created_at) : whenAr(lastReg.created_at))}${lastReg.http_status ? ' · HTTP ' + e(String(lastReg.http_status)) : ''}${lastReg.error_code ? ' · ' + e(String(lastReg.error_code)) : ''}</div>
       <div>${e(lastReg.detail || '')}</div>
     </div>`;
   const ready = Boolean(row && row.hasToken && row.hasSecret && row.phone_number_id && metaHooks.isPublicHttps(callback));
@@ -400,7 +400,7 @@ router.get('/', (req, res) => {
       ${panel({
         key: 'events',
         title: T('آخر أحداث القناة', 'The latest channel events'),
-        summary: events.length ? (lang === 'en' ? String(events.length) + (events.length === 1 ? ' event · last ' : ' events · last ') : String(events.length) + ' حدث · آخرها ') + stamp(events[0].created_at) : T('ما فيه أحداث بعد', 'No events yet'),
+        summary: events.length ? (lang === 'en' ? String(events.length) + (events.length === 1 ? ' event · last ' : ' events · last ') : String(events.length) + ' حدث · آخرها ') + (lang === 'en' ? stamp(events[0].created_at) : whenAr(events[0].created_at)) : T('ما فيه أحداث بعد', 'No events yet'),
         body: table([T('الوقت', 'Time'), T('القناة', 'Channel'), T('الحدث', 'Event')], eventList, T('ما فيه أحداث بعد. جرّب المحاكي أو افحص الاتصال.', 'No events yet. Try the simulator or check the connection.')),
       })}`
     )}`,
