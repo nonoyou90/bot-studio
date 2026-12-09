@@ -7,6 +7,7 @@
 // the reason in words the clinic can act on.
 
 const crm = require('./crm');
+const consent = require('./consent');
 
 // A comma file is what Excel writes, but the same export can come out with
 // semicolons or tabs depending on the machine's locale, so the delimiter is
@@ -58,6 +59,7 @@ const FIELDS = {
       { key: 'phone', label: 'الجوال', en: 'Mobile', required: true, aliases: ['phone', 'mobile', 'phone number', 'الجوال', 'رقم الجوال', 'الهاتف', 'الموبايل', 'تليفون'] },
       { key: 'birth_date', label: 'تاريخ الميلاد (اختياري)', en: 'Birth date (optional)', aliases: ['birth_date', 'birthdate', 'dob', 'date of birth', 'تاريخ الميلاد', 'الميلاد'] },
       { key: 'notes', label: 'ملاحظات (اختياري)', en: 'Notes (optional)', aliases: ['notes', 'note', 'comment', 'ملاحظات', 'ملاحظة', 'تعليق'] },
+      { key: 'consent', label: 'موافق على الرسائل التسويقية (اختياري)', en: 'Marketing consent (optional)', aliases: ['marketing consent', 'consent', 'marketing', 'opt in', 'optin', 'opted in', 'الموافقة على الرسائل التسويقية', 'موافقة تسويقية', 'الموافقة', 'موافقة'] },
     ],
   },
   services: {
@@ -103,6 +105,19 @@ const COUNTRIES = {
   OM: { code: '968', label: 'عمان', en: 'Oman' },
   JO: { code: '962', label: 'الأردن', en: 'Jordan' },
 };
+
+// A clinic's old system writes a yes in whatever shape its maker liked. The only
+// thing this can return is a yes it can actually read: a blank cell, a typo, a
+// question mark and a word nobody recognises are all not a yes, because silence
+// is not consent and guessing one on a patient's behalf is worse than asking.
+const YES = ['y', 'yes', 'true', '1', 'نعم', 'ايوه', 'ايوة', 'ايه', 'اكيد', 'موافق', 'نعم موافق', 'تم'];
+
+function consentYes(value) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase()
+    .replace(/[أإآ]/g, 'ا').replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[.،,!?؟\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  return YES.includes(raw);
+}
 
 // What a local number of a known country looks like: length and first digits.
 const NATIONAL = { SA: { length: 10, prefix: '05' }, EG: { length: 11, prefix: '01' } };
@@ -173,7 +188,7 @@ function plan(db, businessId, kind, text, options) {
       if (!phone) { rows.push(Object.assign(base, { status: 'bad', reason: 'رقم الجوال مش صحيح: «' + value('phone') + '»' })); continue; }
       const key = crm.phoneKey(phone);
       const birth = normaliseDate(value('birth_date'));
-      const row = Object.assign(base, { phone, phone_key: key, birth_date: birth, notes: value('notes') || null });
+      const row = Object.assign(base, { phone, phone_key: key, birth_date: birth, notes: value('notes') || null, marketing: consentYes(value('consent')) });
       if (seen.has(key)) { rows.push(Object.assign(row, { status: 'duplicate', reason: 'الرقم متكرر في نفس الملف' })); continue; }
       seen.add(key);
       if (existing.has(key)) { rows.push(Object.assign(row, { status: 'duplicate', reason: 'الرقم موجود عند العيادة' })); continue; }
@@ -202,6 +217,10 @@ function plan(db, businessId, kind, text, options) {
     add: rows.filter((row) => row.status === 'add').length,
     duplicate: rows.filter((row) => row.status === 'duplicate').length,
     bad: rows.filter((row) => row.status === 'bad').length,
+    // What the file is about to assert: the lines that will be added carrying a
+    // marketing yes. Read off the same plan the write uses, so the number on the
+    // preview is the number of rows that will carry it.
+    marketing: kind === 'patients' ? rows.filter((row) => row.status === 'add' && row.marketing).length : 0,
   };
   return { ok: true, kind, label: spec.label, header, mapped: found, columns: spec.columns, rows, counts };
 }
@@ -209,7 +228,7 @@ function plan(db, businessId, kind, text, options) {
 // The only place that writes. It takes the plan the person just looked at, and
 // every row is inserted under the clinic that asked for the import.
 function apply(db, businessId, kind, planned) {
-  const result = { added: 0, skipped: 0 };
+  const result = { added: 0, skipped: 0, granted: 0, held: 0 };
   if (!planned || !planned.ok) return result;
   const insertPatient = db.prepare(
     `INSERT INTO customers (business_id, name, phone, phone_key, birth_date, notes)
@@ -221,7 +240,24 @@ function apply(db, businessId, kind, planned) {
   for (const row of planned.rows) {
     if (row.status !== 'add') { result.skipped += 1; continue; }
     try {
-      if (kind === 'patients') insertPatient.run(businessId, row.name, row.phone, row.phone_key, row.birth_date, row.notes);
+      if (kind === 'patients') {
+        insertPatient.run(businessId, row.name, row.phone, row.phone_key, row.birth_date, row.notes);
+        if (row.marketing) {
+          // The file the clinic made is the evidence, and the line it came from is
+          // where the yes can be pointed at. A patient who withdrew earlier is not
+          // overwritten by a stale export: the withdrawal stands and the row is
+          // counted so the clinic is told.
+          const before = consent.state(db, businessId, row.phone);
+          if (before.state === consent.WITHDRAWN) result.held += 1;
+          else {
+            consent.grant(db, {
+              businessId, phone: row.phone, scope: consent.SCOPE.marketing, source: 'import',
+              note: 'استيراد: سطر ' + row.line,
+            });
+            result.granted += 1;
+          }
+        }
+      }
       else insertService.run(businessId, row.name, row.price, row.duration_minutes);
       result.added += 1;
     } catch (err) {
@@ -233,4 +269,4 @@ function apply(db, businessId, kind, planned) {
   return result;
 }
 
-module.exports = { parse, plan, apply, sniff, normalisePhone, normaliseDate, FIELDS, COUNTRIES, mapColumns };
+module.exports = { parse, plan, apply, sniff, normalisePhone, normaliseDate, consentYes, FIELDS, COUNTRIES, mapColumns };

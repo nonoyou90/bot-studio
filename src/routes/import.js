@@ -111,7 +111,8 @@ function planPage(scope, kind, planned, text, country, lang) {
   const rows = planned.rows.map((row) => {
     const state = STATUS[row.status] || ['—', '—', 'muted'];
     const cells = kind === 'patients'
-      ? [row.name, row.phone || '—', row.birth_date || '—', row.notes || '—']
+      ? [row.name, row.phone || '—', row.birth_date || '—', row.notes || '—',
+        row.status === 'add' ? T(lang, row.marketing ? 'نعم' : 'لا', row.marketing ? 'Yes' : 'No') : '—']
       : [row.name, row.price == null ? '—' : String(row.price), row.duration_minutes == null ? '—' : String(row.duration_minutes)];
     return `<tr>
       <td class="mono" dir="ltr">${e(String(row.line))}</td>
@@ -121,7 +122,8 @@ function planPage(scope, kind, planned, text, country, lang) {
   }).join('');
   const headers = kind === 'patients'
     ? [T(lang, 'السطر', 'Line'), T(lang, 'الاسم', 'Name'), T(lang, 'الجوال', 'Mobile'),
-      T(lang, 'تاريخ الميلاد', 'Birth date'), T(lang, 'ملاحظات', 'Notes'), T(lang, 'النتيجة', 'Result')]
+      T(lang, 'تاريخ الميلاد', 'Birth date'), T(lang, 'ملاحظات', 'Notes'),
+      T(lang, 'رسائل تسويقية', 'Marketing'), T(lang, 'النتيجة', 'Result')]
     : [T(lang, 'السطر', 'Line'), T(lang, 'الخدمة', 'Service'), T(lang, 'السعر', 'Price'),
       T(lang, 'المدة (دقيقة)', 'Duration (min)'), T(lang, 'النتيجة', 'Result')];
   const noun = kind === 'patients'
@@ -151,11 +153,17 @@ function planPage(scope, kind, planned, text, country, lang) {
       body: `<div class="num-grid">
           ${[[T(lang, 'كل السطور', 'All lines'), counts.total], [T(lang, 'تنضاف', 'To add'), counts.add],
     [T(lang, 'متخطّية', 'Skipped'), counts.duplicate], [T(lang, 'مرفوضة', 'Rejected'), counts.bad]]
+      .concat(kind === 'patients'
+        ? [[T(lang, 'عليهم موافقة تسويقية', 'With a marketing yes'), counts.marketing || 0]]
+        : [])
     .map((pair) => `<div class="num-tile"><div class="num-label">${e(pair[0])}</div><div class="num-value mono" dir="ltr">${e(String(pair[1]))}</div></div>`).join('')}
         </div>
         ${table(headers, rows ? [rows] : [], T(lang, 'ما فيه سطور في الملف.', 'The file has no lines.'))}
         <p class="num-note">${T(lang, 'المتخطّي رقمه موجود عند العيادة أصلاً أو متكرر في نفس الملف. المرفوض مكتوب جنبه السبب.',
     'A skipped line is a number the clinic already has, or one that appears twice in the same file. A rejected line says why beside it.')}</p>
+        ${kind === 'patients' ? `<p class="num-note">${T(lang,
+    'عمود الموافقة التسويقية بيقبل نعم/لا أو y/n أو ١/٠. الخانة الفاضية أو أي كلمة مش مفهومة بتنحسب «لا»، لأن السكوت مش موافقة. اللي مكتوب عليه «نعم» بس هو اللي بينكتب معاه موافقة، والسطر بيبقى دليلها. رقم سحب موافقته قبل كده ما بترجع له موافقة من ملف قديم.',
+    'The marketing column takes yes/no, y/n or 1/0. A blank cell, or anything we cannot read, counts as no, because silence is not consent. Only the lines marked Yes get a consent row written, and the line is its evidence. A number that withdrew earlier is not granted again by an old file.')}</p>` : ''}
         <a class="btn btn-sm btn-ghost" href="${e(pages.link('/import', scope))}">${T(lang, 'ملف تاني', 'Another file')}</a>`,
     })}`,
   });
@@ -268,6 +276,12 @@ router.post('/apply', (req, res) => {
   const said = T(lang, 'أضفنا ' + result.added + ' ' + noun, 'Added ' + result.added + ' ' + noun)
     + (result.skipped
       ? T(lang, '، وتخطّينا ' + result.skipped, ', skipped ' + result.skipped)
+      : '')
+    + (result.granted
+      ? T(lang, '، وسجّلنا ' + result.granted + ' موافقة تسويقية', ', recorded ' + result.granted + ' marketing consent')
+      : '')
+    + (result.held
+      ? T(lang, '، و' + result.held + ' رقم ساحب موافقته قبل كده فما رجّعناهاش', ', and ' + result.held + ' had withdrawn before, so no consent was written back')
       : '') + '.';
   res.redirect(pages.link('/import', scope, { ok: said }));
 });

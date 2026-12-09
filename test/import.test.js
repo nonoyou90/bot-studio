@@ -64,7 +64,7 @@ test('الصفوف: الجديد والمكرر والغلط، وكل واحد �
   assert.match(byLine.get(6).reason, /الاسم/);
   assert.equal(byLine.get(7).status, 'bad');
   assert.match(byLine.get(7).reason, /مش صحيح/);
-  assert.deepEqual(out.counts, { total: 6, add: 1, duplicate: 2, bad: 3 });
+  assert.deepEqual(out.counts, { total: 6, add: 1, duplicate: 2, bad: 3, marketing: 0 });
 });
 
 test('الأرقام بتتوحد بنفس الشكل اللي النظام بيستخدمه', () => {
@@ -79,11 +79,11 @@ test('الكتابة: بيكتب اللي في الخطة بس، ومرة واح
   const { db, a } = clinics();
   const planned = importer.plan(db, a, 'patients', 'الاسم,الجوال\nهند,0501112223\nهند,0501112223\nسعد,0500000777\n');
   const first = importer.apply(db, a, 'patients', planned);
-  assert.deepEqual(first, { added: 2, skipped: 1 });
+  assert.deepEqual(first, { added: 2, skipped: 1, granted: 0, held: 0 });
   assert.equal(db.prepare('SELECT COUNT(*) c FROM customers WHERE business_id = ?').get(a).c, 2);
   const again = importer.plan(db, a, 'patients', 'الاسم,الجوال\nهند,0501112223\n');
   assert.equal(again.counts.add, 0);
-  assert.deepEqual(importer.apply(db, a, 'patients', again), { added: 0, skipped: 1 });
+  assert.deepEqual(importer.apply(db, a, 'patients', again), { added: 0, skipped: 1, granted: 0, held: 0 });
 });
 
 test('الخدمات: الاسم والسعر والمدة', () => {

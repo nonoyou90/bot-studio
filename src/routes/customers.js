@@ -143,6 +143,7 @@ router.get('/:id', (req, res) => {
     stop: T('طلب إيقاف الرسائل', 'The patient asked us to stop'),
     staff: T('سجّله الاستقبال', 'Recorded by the front desk'),
     import: T('استيراد ملفات', 'Imported from a file'),
+    appointment_link: T('سجّلها المريض من صفحة موعده', 'The patient recorded it on their appointment page'),
   };
   const SCOPE_LABEL = {
     service: T('رسائل الخدمة', 'Service messages'),

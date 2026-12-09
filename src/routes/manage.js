@@ -10,6 +10,7 @@ const express = require('express');
 const { getDb } = require('../store');
 const bookingLib = require('../lib/booking');
 const manage = require('../lib/manage');
+const consent = require('../lib/consent');
 const security = require('../lib/security');
 const { formatDateAr, formatTimeAr, AR_WEEKDAYS, AR_MONTHS, weekdayOf } = require('../lib/time');
 
@@ -57,6 +58,10 @@ const CSS = `
   .note.ok{background:#eaf7f0;color:#0a6b3d}
   .note.warn{background:#fdf4e7;color:#8a5a12}
   .actions{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .consent{margin-top:18px;padding-top:16px;border-top:1px solid #eef1f4}
+  .consent .ask{font-size:14px;font-weight:600;margin:0 0 6px}
+  .consent .small{font-size:12px;color:#6b7280;line-height:1.8;margin:0 0 12px}
+  .consent .note{margin:0 0 10px}
   .btn{display:block;text-align:center;border:0;border-radius:12px;background:#0f3d3e;color:#fff;
     padding:14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none}
   .btn.ghost{background:#eef2f3;color:#0f3d3e}
@@ -128,6 +133,33 @@ function notFound(res) {
 
 // The appointment as the patient reads it, plus whatever it is still possible to
 // do with it right now.
+// The patient's own yes. It is a button, not a box that comes already ticked:
+// the page asks, the patient presses, and the appointment is the evidence. The
+// same page takes the yes back, because a withdrawal that needs a phone call is
+// a withdrawal the clinic can quietly not hear.
+function consentBlock(db, biz, row, token) {
+  const st = consent.state(db, biz.id, row.patient_phone);
+  const covering = st.state === consent.GRANTED && (st.scope === 'marketing' || st.scope === 'both');
+  const base = '/a/' + token + '/consent';
+  if (covering) {
+    return `<div class="consent">
+      <div class="note ok">موافق إن ${e(biz.name || 'العيادة')} تبعتلك عروضها ورسائلها التسويقية على واتساب.</div>
+      <form method="post" action="${e(base)}">
+        <input type="hidden" name="marketing" value="no">
+        <button class="btn ghost" type="submit">ما أبي الرسائل التسويقية</button>
+      </form>
+    </div>`;
+  }
+  return `<div class="consent">
+    <p class="ask">تحب توصلك عروض ${e(biz.name || 'العيادة')} ورسائلها التسويقية على واتساب؟</p>
+    <p class="small">هذي غير رسائل الموعد والتذكير، وهي اختيارية. تقدر توقفها في أي وقت من نفس الصفحة.</p>
+    <form method="post" action="${e(base)}">
+      <input type="hidden" name="marketing" value="yes">
+      <button class="btn ghost" type="submit">أيوه، ابعتوا لي</button>
+    </form>
+  </div>`;
+}
+
 function appointmentPage(db, biz, row, token, flash) {
   const window = manage.changeWindow(biz, row);
   const base = '/a/' + token;
@@ -137,6 +169,12 @@ function appointmentPage(db, biz, row, token, flash) {
     bits.push('<div class="note ok">تم تغيير موعدك ✓ — هذا هو الموعد الجديد.</div>');
   } else if (flash === 'cancelled') {
     bits.push('<div class="note ok">تم إلغاء موعدك.</div>');
+  }
+
+  if (flash === 'marketing_yes') {
+    bits.push('<div class="note ok">سجّلنا موافقتك على الرسائل التسويقية ✓</div>');
+  } else if (flash === 'marketing_no') {
+    bits.push('<div class="note ok">أوقفنا الرسائل التسويقية، وما بتوصلك بعد اليوم.</div>');
   }
 
   if (row.status === 'pending') {
@@ -174,6 +212,7 @@ function appointmentPage(db, biz, row, token, flash) {
       </ul>
       ${bits.join('')}
       ${actions.length ? `<div class="actions">${actions.join('')}</div>` : contactLine(biz)}
+      ${consentBlock(db, biz, row, token)}
     </div>
     <div class="foot">${e(biz.name || '')}</div>`);
 }
@@ -242,7 +281,8 @@ router.get('/:token', (req, res) => {
   if (!row) return notFound(res);
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(row.business_id);
   if (!biz) return notFound(res);
-  const flash = ['moved', 'cancelled'].includes(String(req.query.done || '')) ? String(req.query.done) : '';
+  const flash = ['moved', 'cancelled', 'marketing_yes', 'marketing_no'].includes(String(req.query.done || ''))
+    ? String(req.query.done) : '';
   res.send(appointmentPage(db, biz, row, req.params.token, flash));
 });
 
@@ -280,6 +320,24 @@ router.post('/:token/cancel', async (req, res) => {
     console.error('[manage] cancel message failed:', err.message);
   }
   res.redirect(303, '/a/' + req.params.token + '?done=cancelled');
+});
+
+// Consent is not an appointment change, so the change window does not apply: a
+// patient can say yes or take it back the moment they open the link, before the
+// appointment or after it.
+router.post('/:token/consent', (req, res) => {
+  const db = getDb();
+  const row = manage.find(db, req.params.token);
+  if (!row) return notFound(res);
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(row.business_id);
+  if (!biz) return notFound(res);
+  const wanted = String(req.body.marketing || '');
+  const evidence = { businessId: row.business_id, phone: row.patient_phone, scope: consent.SCOPE.marketing,
+    source: 'appointment_link', note: 'صفحة الموعد ' + row.id };
+  if (wanted === 'yes') consent.grant(db, evidence);
+  else if (wanted === 'no') consent.withdraw(db, evidence);
+  else return res.redirect(303, '/a/' + req.params.token);
+  res.redirect(303, '/a/' + req.params.token + '?done=' + (wanted === 'yes' ? 'marketing_yes' : 'marketing_no'));
 });
 
 router.get('/:token/move', (req, res) => {
