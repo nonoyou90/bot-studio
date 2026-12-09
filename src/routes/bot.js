@@ -461,7 +461,7 @@ function modelTab(db, scope, cfg, T) {
     body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
       <div class="panel-row"><b>${e(T('محادثات'))}</b><span class="v"><bdi>${e(T('{a} من {b}').replace('{a}', String(planState.used.conversations)).replace('{b}', String(planState.limits.conversations)))}</bdi></span></div>
       <div class="panel-row"><b>${e(T('تنبيه عند'))}</b><span class="v">${e(T('٨٠٪ · يوصلك في الإشعارات'))}</span></div>
-      <p class="muted">${e(T('التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.'))}</p>`,
+      <p class="muted">${e(T('هذا السقف على المحادثات. والتوكنات لها حدّها اليومي في الكارت اللي جنبه.'))}</p>`,
   });
 
   // The day's allowance, in the unit the provider bills. The figure is the

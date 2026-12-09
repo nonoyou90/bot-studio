@@ -429,7 +429,7 @@ const EN = {
   '{a} من {b}': '{a} of {b}',
   'تنبيه عند': 'Warning at',
   '٨٠٪ · يوصلك في الإشعارات': '80% · arrives in your notifications',
-  'التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.': 'Tokens are not counted here: the provider bills for them, and its invoice comes from its own account.',
+  'هذا السقف على المحادثات. والتوكنات لها حدّها اليومي في الكارت اللي جنبه.': 'This ceiling is on conversations. Tokens have their own daily limit in the card beside it.',
   'لو توقف الموديل': 'If the model stops',
   'ما يصير مريض بدون رد.': 'No patient goes unanswered.',
   'ما يوقف المحادثة': 'It does not stop the conversation',
