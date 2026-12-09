@@ -168,7 +168,7 @@ function consentBlock(db, biz, row, token) {
   </div>`;
 }
 
-function appointmentPage(db, biz, row, token, flash) {
+function appointmentPage(db, biz, row, token, flash, quiet) {
   const window = manage.changeWindow(biz, row);
   const base = '/a/' + token;
   const bits = [];
@@ -176,7 +176,9 @@ function appointmentPage(db, biz, row, token, flash) {
   if (flash === 'moved') {
     bits.push('<div class="note ok">تم تغيير موعدك ✓ — هذا هو الموعد الجديد.</div>');
   } else if (flash === 'cancelled') {
-    bits.push('<div class="note ok">تم إلغاء موعدك.</div>');
+    bits.push(quiet
+      ? '<div class="note ok">ألغينا موعدك ✓ — والعيادة بتأكد لك الإلغاء معك.</div>'
+      : '<div class="note ok">تم إلغاء موعدك ✓ — ووصلك تأكيد الإلغاء على واتساب.</div>');
   }
 
   if (flash === 'marketing_yes') {
@@ -291,7 +293,8 @@ router.get('/:token', (req, res) => {
   if (!biz) return notFound(res);
   const flash = ['moved', 'cancelled', 'marketing_yes', 'marketing_no'].includes(String(req.query.done || ''))
     ? String(req.query.done) : '';
-  res.send(appointmentPage(db, biz, row, req.params.token, flash));
+  const quiet = String(req.query.quiet || '') === '1';
+  res.send(appointmentPage(db, biz, row, req.params.token, flash, quiet));
 });
 
 router.get('/:token/cancel', (req, res) => {
@@ -322,12 +325,18 @@ router.post('/:token/cancel', async (req, res) => {
   if (!out.ok) return res.redirect(303, '/a/' + req.params.token);
   // The page already says it. The WhatsApp message is the copy the patient keeps,
   // and it only goes out while the 24-hour window is open.
+  let reached = false;
   try {
-    await bookingLib.tellPatient(db, row, bookingLib.changeMessage(db, row, 'cancelled'));
+    const told = await bookingLib.tellPatient(db, row, bookingLib.changeMessage(db, row, 'cancelled'));
+    reached = Boolean(told && told.ok);
+    if (!reached) console.error('[manage] cancel message did not reach the phone:', told && told.error);
   } catch (err) {
     console.error('[manage] cancel message failed:', err.message);
   }
-  res.redirect(303, '/a/' + req.params.token + '?done=cancelled');
+  // The patient must always be told something. When WhatsApp will not take the
+  // line (no approved template, or the 24-hour window closed), the page says
+  // the clinic will confirm, so a silent cancel never happens.
+  res.redirect(303, '/a/' + req.params.token + '?done=cancelled' + (reached ? '' : '&quiet=1'));
 });
 
 // Consent is not an appointment change, so the change window does not apply: a

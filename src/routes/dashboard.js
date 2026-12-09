@@ -98,10 +98,12 @@ router.get('/', (req, res) => {
   const convLimit = allowance == null ? null : state.limits.conversations;
   const usedPct = allowance == null ? 0 : Math.min(100, Math.round((state.used.messages / Math.max(1, allowance)) * 100));
 
+  const automationsOn = require('../lib/automations').list(db, scope.businessId).some((a) => a.enabled);
   const setupSteps = [
     { label: T('البوت جاهز', 'Bot ready'), done: Boolean(biz.bot_enabled), href: '/bot', action: T('افتح محرر البوت', 'Open the bot editor') },
     { label: T('قناة واتساب', 'WhatsApp channel'), done: Boolean(connected), href: '/channels', action: T('اربط واتساب', 'Connect WhatsApp') },
     { label: T('قاعدة معرفة', 'Knowledge base'), done: state.used.knowledge > 0, href: '/knowledge', action: T('أضف معلومة', 'Add an entry') },
+    { label: T('تذكير وإعادة حجز', 'Reminders and rebooking'), done: automationsOn, href: '/automations', action: T('شغّل الأتمتة', 'Turn them on') },
     { label: T('خطة مفعّلة', 'Active plan'), done: state.status === 'active', href: '/billing', action: T('اختر خطة', 'Choose a plan') },
   ];
   const left = setupSteps.filter((step) => !step.done);

@@ -409,7 +409,15 @@ async function deliver(db, biz, automation, candidate, text, options) {
   const win = thread ? booking.freeTextWindow(db, thread.id) : { inside: false };
   if (!win.inside) {
     const name = whatsapp.templates(db, biz.id).reminder;
-    if (!name) return { ok: false, channel: 'thread', error: 'no_template' };
+    if (!name) {
+      // Say it where the clinic reads it: the message is in the thread, and it
+      // did not go to the phone because there is no approved template.
+      if (thread) {
+        bot.addMessage(db, thread.id, 'bot',
+          '⚠️ هذي الرسالة ما وصلت للجوال: تحتاج قالب معتمد من ميتا في صفحة القنوات، أو إن المريض يكتب لنا خلال 24 ساعة.');
+      }
+      return { ok: false, channel: 'thread', error: 'no_template' };
+    }
     const sent = await whatsapp.sendTemplate(db, biz.id, candidate.phone, name, templateParams(candidate), opts);
     if (sent && sent.ok) return { ok: true, channel: 'template', error: null };
     return { ok: false, channel: 'thread', error: (sent && sent.error) || 'unknown' };

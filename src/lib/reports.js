@@ -15,10 +15,15 @@ function hourIn(ts, timezone) {
   return metrics.hourOf(ts, timezone);
 }
 
+// The window the report opens on: the last span days, and the coming week.
+// A report that stops at today reads as empty on the first day a clinic uses
+// it, because every booking it has taken is still ahead of it.
+const AHEAD_DAYS = 7;
 function defaultRange(days) {
   const span = days || 30;
-  const to = new Date();
-  const from = new Date(to.getTime() - (span - 1) * 86400000);
+  const now = new Date();
+  const from = new Date(now.getTime() - (span - 1) * 86400000);
+  const to = new Date(now.getTime() + AHEAD_DAYS * 86400000);
   return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
 }
 
