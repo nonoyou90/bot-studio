@@ -81,13 +81,13 @@ test('الصفحة بتسأل المريض، ومفيش خانة متعلمة م
   });
 });
 
-test('التاريخ والوقت في كارت الموعد بنفس نظام الأرقام', async () => {
+test('التاريخ والوقت في كارت الموعد بنفس نظام الأرقام اللي في رسالة التأكيد', async () => {
   await serve(async ({ base, f }) => {
     const token = manage.token({ id: f.bookingId, business_id: f.biz });
     const html = await (await fetch(base + '/a/' + token)).text();
     const card = String(html).split('class="when"')[1].split('</div>\n      </div>')[0];
-    assert.doesNotMatch(card, /[0-9]/, 'ما فيه رقم لاتيني في كارت الموعد');
-    assert.match(card, /[٠-٩]/, 'والأرقام عربية');
+    assert.doesNotMatch(card, /[٠-٩]/, 'ما فيه أرقام عربية في كارت الموعد');
+    assert.match(card, /[0-9]/, 'والأرقام هي اللي في الرسالة');
   });
 });
 

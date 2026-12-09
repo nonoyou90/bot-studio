@@ -221,7 +221,7 @@ test('التأجيل: المريض يختار وقت فاضي، والموعد �
 
     const shown = await fetch(base + '/a/' + token);
     const shownHtml = await shown.text();
-    assert.match(shownHtml, /١١:٠٠/, 'الصفحة بتعرض الوقت الجديد، بأرقام عربية');
+    assert.match(shownHtml, /11:00/, 'الصفحة بتعرض الوقت الجديد');
     const flash = await (await fetch(base + '/a/' + token + '?done=moved')).text();
     assert.match(flash, /تم تغيير موعدك/, 'اللي رجع من التأجيل بيشوف تأكيد');
   });

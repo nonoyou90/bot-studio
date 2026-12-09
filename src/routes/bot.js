@@ -329,6 +329,9 @@ function noteLabel(note) {
 }
 
 function modelTab(db, scope, cfg, T) {
+  // A figure on a screen is read, not parsed: 750000 is a string, 750,000 is a
+  // number.
+  const num = (value) => Number(value || 0).toLocaleString('en-US');
   const st = model.state(db, scope.businessId);
   const planState = plans.state(db, scope.businessId);
   const biz = db.prepare('SELECT timezone FROM businesses WHERE id = ?').get(scope.businessId) || {};
@@ -402,10 +405,14 @@ function modelTab(db, scope, cfg, T) {
         ${modeCard({
           value: 'platform',
           title: 'موديل المنصة',
-          chip: st.platform.configured ? 'جاهز' : 'غير مهيّأ',
+          // A card can be the chosen one and still not be in force. Saying only
+          // "not set up" beside a selected card reads as a contradiction, so the
+          // chip carries both facts.
+          chip: st.platform.configured ? 'جاهز'
+            : (st.mode === 'platform' ? 'مختار · غير مهيّأ' : 'غير مهيّأ'),
           chipKind: st.platform.configured ? 'ok' : 'warn',
           on: st.mode === 'platform',
-          line: 'الموديل على حسابنا، وما تحتاج مفتاح.',
+          line: 'الموديل يشتغل على حساب المنصة، وما تحتاج مفتاح.',
           points: [
             'ردود طبيعية على الأسئلة المفتوحة',
             'لو فشل، نفس الرسالة تنرد من القواعد',
@@ -419,7 +426,7 @@ function modelTab(db, scope, cfg, T) {
           chipKind: !st.hasKey ? 'muted' : st.checkStatus === 'bad' ? 'danger' : st.checkStatus === 'ok' ? 'ok' : 'warn',
           on: st.mode === 'own',
           down: st.hasKey && st.checkStatus === 'bad',
-          line: 'عيادتك تدفع على حسابها، ونحن نستخدم مفتاحها.',
+          line: 'عيادتك تدفع فاتورة الموديل من حسابها، والمفتاح مفتاحها.',
           points: [
             'OpenAI أو Gemini أو Groq',
             'ينحفظ مشفّر وما ينعرض كامل',
@@ -444,7 +451,7 @@ function modelTab(db, scope, cfg, T) {
         ${field(T('المزوّد'), select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
         ${field(T('الموديل'), select('model', st.models.map((m) => ({ value: m.value, label: T(m.label) })), st.model))}
       </div>
-      ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('ألصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا على السيرفر.'))}
+      ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('الصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا على السيرفر.'))}
       <button class="btn" type="submit">${e(T('حفظ المفتاح'))}</button>
     </form>
     <form method="post" action="${e(pages.link('/bot/model/check', scope))}" class="btn-row" style="margin-top:10px">
@@ -460,7 +467,7 @@ function modelTab(db, scope, cfg, T) {
     desc: T('سقف الخطة الشهري على المحادثات.'),
     body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
       <div class="panel-row"><b>${e(T('محادثات'))}</b><span class="v"><bdi>${e(T('{a} من {b}').replace('{a}', String(planState.used.conversations)).replace('{b}', String(planState.limits.conversations)))}</bdi></span></div>
-      <div class="panel-row"><b>${e(T('تنبيه عند'))}</b><span class="v">${e(T('٨٠٪ · يوصلك في الإشعارات'))}</span></div>
+      <div class="panel-row"><b>${e(T('التنبيه'))}</b><span class="v">${e(T('يوصلك إشعار عند ٨٠ بالمئة من الحد'))}</span></div>
       <p class="muted">${e(T('هذا السقف على المحادثات. والتوكنات لها حدّها اليومي في الكارت اللي جنبه.'))}</p>`,
   });
 
@@ -472,9 +479,12 @@ function modelTab(db, scope, cfg, T) {
     title: T('حد الموديل اليومي'),
     desc: T('كم توكن يستهلك البوت في اليوم على موديل المنصة، ومتى يرجع للقواعد.'),
     body: `<div class="meter"><span style="width:${tokenPct}%"></span></div>
-      <div class="panel-row"><b>${e(T('اليوم'))}</b><span class="v"><bdi>${e(T('{a} من {b} توكن').replace('{a}', String(cap.tokens)).replace('{b}', String(cap.cap)))}</bdi></span></div>
-      <div class="panel-row"><b>${e(T('النداءات اليوم'))}</b><span class="v">${e(String(cap.calls))}</span></div>
-      <div class="panel-row"><b>${e(T('مصدر الرقم'))}</b><span class="v">${e(cap.own ? T('رقم عيادتك') : T('افتراضي المنصة'))}</span></div>
+      <div class="panel-row"><b>${e(T('استهلكت اليوم'))}</b><span class="v"><bdi>${e(num(cap.tokens) + ' ' + T('من') + ' ' + num(cap.cap) + ' ' + T('توكن'))}</bdi></span></div>
+      <div class="panel-row"><b>${e(T('الباقي لك اليوم'))}</b><span class="v"><bdi>${e(num(cap.left) + ' ' + T('توكن'))}</bdi></span></div>
+      <div class="panel-row"><b>${e(T('عدد نداءات الموديل اليوم'))}</b><span class="v">${e(num(cap.calls))}</span></div>
+      <div class="panel-row"><b>${e(T('الحد المعمول به'))}</b><span class="v">${e(cap.own
+        ? T('رقم عيادتك: ') + num(cap.cap) + ' ' + T('توكن')
+        : T('افتراضي المنصة: ') + num(cap.cap) + ' ' + T('توكن') + T('، لأن عيادتك ما حددت رقمًا بعد'))}</span></div>
       <form method="post" action="${e(pages.link('/bot/model/cap', scope))}">
         <label class="field"><span class="field-label">${e(T('رقم عيادتك اليومي (توكن)'))}</span>
           <input class="input" type="number" name="ai_daily_tokens" min="0" step="1000"
