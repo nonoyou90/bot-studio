@@ -354,7 +354,21 @@ a:hover { text-decoration: underline; }
 .input-code { font-family: var(--font-mono); letter-spacing: 0.08em; text-align: center; direction: ltr; }
 .input-sm { padding: 6px 9px; font-size: var(--fs-xs); }
 textarea.input { resize: vertical; min-height: 70px; line-height: 1.6; }
-select.input { appearance: none; background-image: none; padding-inline-end: 28px; }
+select.input {
+  appearance: none;
+  padding-inline-end: 32px;
+  padding-inline-start: 12px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236B7F82' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+}
+/* The chevron sits on the side the text ends, so it flips with the page. */
+[dir="rtl"] select.input { background-position: left 12px center; }
+select.input:disabled { opacity: .55; }
+details.ref { margin-top: 6px; font-size: var(--fs-xs); color: var(--muted-2); }
+details.ref summary { cursor: pointer; }
+details.ref .mono { display: block; margin-top: 4px; word-break: break-all; }
 
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); cursor: pointer; }
 .check input { width: 15px; height: 15px; accent-color: var(--brand); }
