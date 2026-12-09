@@ -7,6 +7,7 @@ const webhooks = require('./webhooks');
 const crypto = require('crypto');
 const { nowParts, weekdayOf, toMinutes, fromMinutes, formatDateAr, formatTimeAr, addDays } = require('./time');
 const manage = require('./manage');
+const consent = require('./consent');
 
 function getBusiness(db, businessId) {
   return db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
@@ -201,6 +202,18 @@ function createBooking(db, opts) {
     // of them fails, the patient still has an appointment: the row is already
     // saved, and telling him it failed would send him looking for a second one.
     const warnings = [];
+    // A booking is the patient asking to be contacted about that appointment, and
+    // the booking row is the evidence for it. It covers service messages only.
+    try {
+      if (consent.state(db, businessId, patientPhone).state !== consent.GRANTED) {
+        consent.grantFromBooking(db, {
+          businessId, phone: patientPhone, channel: source,
+          messageId: opts.messageId || null, bookingId: booking.id,
+        });
+      }
+    } catch (err) {
+      warnings.push('consent:' + err.message);
+    }
     let customer = null;
     try {
       customer = crm.ensureCustomer(db, businessId, { name: patientName, phone: patientPhone });

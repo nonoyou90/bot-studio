@@ -9,6 +9,7 @@ const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
 const i18n = require('../lib/i18n');
+const consent = require('../lib/consent');
 
 const router = express.Router();
 
@@ -34,13 +35,32 @@ router.get('/', (req, res) => {
   const customers = crm.listCustomers(db, scope.businessId, { q });
   const showAll = String(req.query.all) === '1';
   const withVisits = customers.filter((c) => Number(c.visits_count) > 0).length;
-  const customerHeaders = [T('المريض', 'Patient')].concat(scope.isAdmin ? [T('العيادة', 'Clinic')] : []).concat([T('الزيارات', 'Visits'), T('آخر زيارة', 'Last visit'), T('الوسوم', 'Tags'), '']);
+  const customerHeaders = [T('المريض', 'Patient')].concat(scope.isAdmin ? [T('العيادة', 'Clinic')] : []).concat([T('الزيارات', 'Visits'), T('الموافقة', 'Consent'), T('آخر زيارة', 'Last visit'), T('الوسوم', 'Tags'), '']);
+  // One read per clinic for the whole page, so the list can say which numbers have
+  // a consent on record and which have none, without a query per row.
+  const consentOf = new Map();
+  const phonesByBusiness = new Map();
+  for (const row of customers) {
+    const bid = Number(row.business_id || scope.businessId);
+    if (!phonesByBusiness.has(bid)) phonesByBusiness.set(bid, []);
+    phonesByBusiness.get(bid).push(row.phone);
+  }
+  for (const [bid, phones] of phonesByBusiness) {
+    for (const [k, v] of consent.statesFor(db, bid, phones)) consentOf.set(bid + ':' + k, v);
+  }
+  const consentCell = (row) => {
+    const st = consentOf.get(Number(row.business_id || scope.businessId) + ':' + consent.key(row.phone)) || consent.MISSING;
+    if (st === consent.GRANTED) return T('مسجّلة', 'On record');
+    if (st === consent.WITHDRAWN) return T('مسحوبة', 'Withdrawn');
+    return `<span class="muted">${T('ما فيه', 'None on record')}</span>`;
+  };
 
   const rowList = customers.map((c) => `<tr>
     <td><a class="row-link" href="/customers/${c.id}">${e(c.name || T('بدون اسم', 'No name'))}</a>
       <div class="muted">${e(c.phone)}</div></td>
     ${scope.isAdmin ? `<td>${e(c.clinic_name || '')}</td>` : ''}
     <td>${c.visits_count}</td>
+    <td>${consentCell(c)}</td>
     <td>${c.last_visit ? `<span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(c.last_visit).slice(0, 10)) : c.last_visit)}</span>` : `<span class="muted">${T('ما زار بعد', 'No visits yet')}</span>`}</td>
     <td>${c.tags ? e(c.tags) : ''}</td>
     <td><a class="btn btn-sm" href="/customers/${c.id}">${T('فتح', 'Open')}</a></td>
@@ -111,6 +131,35 @@ router.get('/:id', (req, res) => {
     <a href="/inbox/c/${e(conv.id)}">${T('محادثة', 'Conversation')} ${e(staff.agoLabel(conv.updated_at))}</a>
     <span class="muted">· ${conv.status === 'done' ? T('تم', 'Done') : T('مفتوحة', 'Open')}</span></li>`).join('');
 
+  const consentBizId = Number(c.business_id || data.business.id);
+  const consentState = consent.state(db, consentBizId, c.phone);
+  const consentRows = consent.history(db, consentBizId, c.phone).slice().reverse();
+  const SOURCE_LABEL = {
+    inbound: T('رسالة منه على واتساب', 'A message from him on WhatsApp'),
+    booking: T('حجز موعد', 'A booking'),
+    stop: T('طلب إيقاف', 'He asked us to stop'),
+    staff: T('سجّله الاستقبال', 'Recorded by the front desk'),
+    import: T('استيراد ملفات', 'Imported from a file'),
+  };
+  const SCOPE_LABEL = {
+    service: T('رسائل الخدمة', 'Service messages'),
+    marketing: T('الرسائل التسويقية', 'Marketing messages'),
+    both: T('الاثنين', 'Both'),
+  };
+  const consentTable = consentRows.length
+    ? table(
+      [T('الحالة', 'State'), T('يغطي', 'Covers'), T('من وين', 'Where from'), T('التاريخ', 'When'), T('الأثر', 'Evidence')],
+      [consentRows.map((row) => `<tr>
+        <td>${row.state === consent.WITHDRAWN ? T('سحب', 'Withdrawn') : T('موافقة', 'Granted')}</td>
+        <td>${e(SCOPE_LABEL[row.scope] || row.scope)}</td>
+        <td>${e(SOURCE_LABEL[row.source] || row.source)}${row.channel ? `<div class="muted">${e(row.channel)}</div>` : ''}</td>
+        <td><span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(row.at).slice(0, 10)) : String(row.at).slice(0, 10))}</span></td>
+        <td>${row.conversation_id ? `<a class="row-link" href="/inbox/c/${e(row.conversation_id)}">${T('المحادثة', 'The conversation')}</a>` : ''}${row.message_id ? `<div class="muted mono" dir="ltr">${e(String(row.message_id).slice(0, 24))}</div>` : ''}${row.note ? `<div class="muted">${e(row.note)}</div>` : ''}</td>
+      </tr>`)],
+      T('ما فيه موافقة مسجّلة لهذا الرقم.', 'No consent is on record for this number.')
+    )
+    : `<p class="muted">${T('ما فيه موافقة مسجّلة لهذا الرقم. يعني ما نقدر نبيّن إنه وافق على شيء، وما نفترض إنه وافق.', 'No consent is on record for this number. That means we cannot show that he agreed to anything, and we do not assume he did.')}</p>`;
+
   res.send(shell({
     lang,
     title: c.name || c.phone,
@@ -156,6 +205,16 @@ router.get('/:id', (req, res) => {
         title: T('المحادثات', 'Conversations'),
         summary: data.conversations.length ? i18n.counted(lang, data.conversations.length, 'conversation', ['conversation', 'conversations']) : T('ما فيه محادثات', 'No conversations'),
         body: conversations ? `<ul class="steps">${conversations}</ul>` : `<p class="muted">${T('ما فيه محادثات لهذا المريض.', 'No conversations for this patient.')}</p>`,
+      })}
+      ${panel({
+        key: 'consent',
+        title: T('الموافقة', 'Consent'),
+        summary: consentState.state === consent.GRANTED
+          ? T('مسجّلة', 'On record')
+          : consentState.state === consent.WITHDRAWN
+            ? T('مسحوبة', 'Withdrawn')
+            : T('ما فيه موافقة مسجّلة', 'No consent on record'),
+        body: consentTable,
       })}`
     )}`,
   }));

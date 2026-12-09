@@ -9,6 +9,7 @@ const crm = require('./crm');
 const ai = require('./ai');
 const channels = require('./channels');
 const optout = require('./optout');
+const consent = require('./consent');
 const kapsoEvents = require('./kapso-events');
 const dedupe = require('./dedupe');
 const notifications = require('./notifications');
@@ -597,11 +598,28 @@ async function handleInbound(db, payload, options) {
       const ackId = bot.addMessage(db, thread.id, 'bot', ack);
       const sent = await sendText(row, message.from, ack, opts);
       applyOutcome(db, ackId, sent);
+      // The withdrawal is a record of its own, with the message it came from and
+      // the reply that acknowledged it.
+      if (consent.state(db, row.business_id, message.from).state !== consent.WITHDRAWN) {
+        consent.withdraw(db, {
+          businessId: row.business_id, phone: message.from, source: 'stop', channel: 'whatsapp',
+          conversationId: thread.id, messageId: message.messageId, note: 'ack ' + ackId,
+        });
+      }
       channels.logEvent(db, row.business_id, 'whatsapp', 'العميل طلب إيقاف الرسائل: ' + message.from);
       handled.push({ ok: true, businessId: row.business_id, sessionId: thread.id, engine: 'optout', replies: [ack], sent: [sent] });
       continue;
     }
     const session = sessionForPhone(db, row.business_id, message.from, message.name);
+    // A patient who writes in has agreed to be answered. Recorded once, at the
+    // first message after silence or after a withdrawal, with that message as the
+    // evidence, instead of on every line of the conversation.
+    if (consent.state(db, row.business_id, message.from).state !== consent.GRANTED) {
+      consent.grant(db, {
+        businessId: row.business_id, phone: message.from, source: 'inbound', channel: 'whatsapp',
+        conversationId: session.id, messageId: message.messageId,
+      });
+    }
     // Everything the brain writes during this turn lands above this watermark,
     // so each reply keeps the outcome of its own send instead of a guess.
     const watermark = lastMessageId(db, session.id);
