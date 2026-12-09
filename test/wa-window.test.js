@@ -11,6 +11,7 @@ const waWindow = require('../src/lib/waWindow');
 const notifications = require('../src/lib/notifications');
 const providers = require('../src/lib/providers');
 const box = require('../src/lib/crypto');
+const consent = require('../src/lib/consent');
 
 function clinic(db, name, slug, serial) {
   return db.prepare(
@@ -63,6 +64,11 @@ test('حملة: من فاتت نافذته يُستثنى برقم السبب، 
   patient(db, biz, 'سارة', '0550000011', 'أطفال');
   patient(db, biz, 'نورة', '0550000012', 'أطفال');
   patient(db, biz, 'عبدالله', '0550000013', 'أطفال');
+  // Each has a yes that covers marketing, so the only thing being measured here
+  // is the 24-hour window.
+  for (const phone of ['0550000011', '0550000012', '0550000013']) {
+    consent.grant(db, { businessId: biz, phone, scope: 'both', source: 'staff', channel: 'console' });
+  }
   inbound(db, biz, '0550000011', 2, 'cs_a');   // inside
   inbound(db, biz, '0550000012', 40, 'cs_b');  // closed
   // 0550000013 has never written: closed too.
@@ -100,4 +106,18 @@ test('تنبيه المزود: النص الحر ما يطلع خارج النا
     .run(biz, box.encrypt('tok'));
   const closed = await providers.send(db, biz, 'whatsapp', '0550000031', 'تنبيه', { kind: 'text' });
   assert.equal(closed.error, 'outside_window');
+});
+
+test('حملة: موافقة الخدمة ما تكفي لرسالة تسويقية', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة التسويق', 'mkt-consent', 'BS-930005');
+  patient(db, biz, 'سارة', '0550000041', 'أطفال');
+  consent.grant(db, { businessId: biz, phone: '0550000041', scope: 'service', source: 'booking' });
+  inbound(db, biz, '0550000041', 1, 'cs_m1');
+  const campaign = campaigns.create(db, biz, { name: 'عرض', message: 'هلا {{name}}', tag: 'أطفال' }, 'المالك');
+  const summary = await campaigns.send(db, biz, campaign.id, {});
+  const target = db.prepare('SELECT status, error FROM campaign_targets WHERE campaign_id = ?').get(campaign.id);
+  assert.equal(target.error, 'no_consent');
+  assert.equal(target.status, 'skipped');
+  assert.equal(summary.sent, 0);
 });

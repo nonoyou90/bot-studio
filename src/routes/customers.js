@@ -132,6 +132,8 @@ router.get('/:id', (req, res) => {
     <a href="/inbox/c/${e(conv.id)}">${T('محادثة', 'Conversation')} ${e(staff.agoLabel(conv.updated_at))}</a>
     <span class="muted">· ${conv.status === 'done' ? T('تم', 'Done') : T('مفتوحة', 'Open')}</span></li>`).join('');
 
+  // One numeral system on one line: Arabic-Indic for both the date and the time.
+  const arDigits = (text) => String(text).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   const consentBizId = Number(c.business_id || data.business.id);
   const consentState = consent.state(db, consentBizId, c.phone);
   const consentRows = consent.history(db, consentBizId, c.phone).slice().reverse();
@@ -154,9 +156,9 @@ router.get('/:id', (req, res) => {
         <td>${row.state === consent.WITHDRAWN ? T('سحب', 'Withdrawn') : T('موافقة', 'Granted')}</td>
         <td>${e(SCOPE_LABEL[row.scope] || row.scope)}</td>
         <td>${e(SOURCE_LABEL[row.source] || row.source)}</td>
-        <td><span class="mono" dir="ltr">${e(lang === 'en'
-          ? i18n.dateEn(String(row.at).slice(0, 10)) + ' · ' + String(row.at).slice(11, 16)
-          : time.formatDateAr(String(row.at).slice(0, 10)) + ' · ' + time.formatTimeAr(String(row.at).slice(11, 16)))}</span></td>
+        <td>${lang === 'en'
+          ? `<span class="mono" dir="ltr">${e(i18n.dateEn(String(row.at).slice(0, 10)) + ' · ' + String(row.at).slice(11, 16))}</span>`
+          : `<span>${e(arDigits(time.formatDateAr(String(row.at).slice(0, 10))) + ' · ' + arDigits(time.formatTimeAr(String(row.at).slice(11, 16))))}</span>`}</td>
         <td>${row.conversation_id ? `<a class="row-link" href="/inbox/c/${e(row.conversation_id)}">${T('المحادثة', 'The conversation')}</a>` : ''}${row.note ? `<div class="muted">${e(row.note)}</div>` : ''}${row.message_id ? `<details class="ref"><summary>${T('عرض المرجع', 'Show the reference')}</summary><span class="mono" dir="ltr">${e(row.message_id)}</span></details>` : ''}</td>
       </tr>`)],
       T('ما فيه موافقة مسجّلة لهذا الرقم.', 'No consent is on record for this number.')

@@ -6,6 +6,7 @@ const assert = require('node:assert');
 const { open } = require('../src/db');
 const campaigns = require('../src/lib/campaigns');
 const optout = require('../src/lib/optout');
+const consent = require('../src/lib/consent');
 
 function clinic(db, name, slug, serial, quiet) {
   const q = quiet || ['03:00', '03:01'];
@@ -31,6 +32,8 @@ function patient(db, businessId, name, phone, tags) {
   // Stamped an hour back so it opens the window without reading as a reply to a
   // campaign that has not been sent yet.
   db.prepare("INSERT INTO chat_messages (session_id, role, body, created_at) VALUES (?, 'user', 'أبغى موعد', datetime('now', '-1 hour'))").run('cs_' + id);
+  // A marketing campaign needs a yes that covers marketing, so the fixture has one.
+  consent.grant(db, { businessId, phone, scope: 'both', source: 'staff', channel: 'console', note: 'fixture' });
   return id;
 }
 

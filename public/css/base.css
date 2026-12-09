@@ -367,7 +367,7 @@ select.input {
 [dir="rtl"] select.input { background-position: left 12px center; }
 select.input:disabled { opacity: .55; }
 details.ref { margin-top: 6px; font-size: var(--fs-xs); color: var(--muted-2); }
-details.ref summary { cursor: pointer; }
+details.ref summary { cursor: pointer; color: var(--brand-strong); font-weight: 500; }
 details.ref .mono { display: block; margin-top: 4px; word-break: break-all; }
 
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); cursor: pointer; }

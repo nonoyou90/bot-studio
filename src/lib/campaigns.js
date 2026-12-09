@@ -10,6 +10,7 @@ const automations = require('./automations');
 const { nowParts } = require('./time');
 const optout = require('./optout');
 const waWindow = require('./waWindow');
+const consent = require('./consent');
 
 const STOP_WORDS = optout.STOP_WORDS;
 const isStopMessage = optout.isStopMessage;
@@ -185,6 +186,17 @@ async function send(db, businessId, id, options) {
     if (isOptedOut(db, businessId, row.phone)) {
       db.prepare('INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(campaign.id, businessId, row.phone, phoneKey(row.phone), row.name, 'skipped', 'opted_out');
+      summary.skipped += 1;
+      continue;
+    }
+    // A marketing message needs a yes on record that covers marketing. Silence is
+    // not a yes, and neither is a booking: that one covers service messages only.
+    const agreed = consent.state(db, businessId, row.phone);
+    const coversMarketing = agreed.state === consent.GRANTED
+      && (agreed.scope === consent.SCOPE.marketing || agreed.scope === consent.SCOPE.both);
+    if (!coversMarketing) {
+      db.prepare('INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(campaign.id, businessId, row.phone, phoneKey(row.phone), row.name, 'skipped', 'no_consent');
       summary.skipped += 1;
       continue;
     }
