@@ -62,6 +62,7 @@ const CSS = `
   .consent .ask{font-size:14px;font-weight:600;margin:0 0 6px}
   .consent .small{font-size:12px;color:#6b7280;line-height:1.8;margin:0 0 12px}
   .consent .note{margin:0 0 10px}
+  .consent .btn{width:100%}
   .btn{display:block;text-align:center;border:0;border-radius:12px;background:#0f3d3e;color:#fff;
     padding:14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none}
   .btn.ghost{background:#eef2f3;color:#0f3d3e}
