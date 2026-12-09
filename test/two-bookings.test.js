@@ -63,7 +63,7 @@ function walk(db, sessionId, first, plan) {
     else if (/رقم جوالك/.test(asked)) answer = steps.phone;
     // WhatsApp offers the number the thread came from; this patient answers
     // with the number the test gave, which the bot takes as the answer.
-    else if (/هحجز على الرقم ده/.test(asked)) answer = steps.phone;
+    else if (/بسجّل على الرقم هذا/.test(asked)) answer = steps.phone;
     else if (/أحجز لك/.test(asked)) answer = 'نعم';
     if (!answer) break;
     turn(answer);

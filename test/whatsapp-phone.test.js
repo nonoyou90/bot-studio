@@ -56,7 +56,7 @@ test('على واتساب: سطر واحد يعرض رقم المحادثة بد
   const { turns, session } = whatsappWalk(db, biz, '966551234567', TO_NAME.concat(['منى']));
   const ask = turns[turns.length - 1];
   assert.strictEqual(ask.length, 1, 'سطر واحد بس');
-  assert.match(ask[0], /هحجز على الرقم ده، تمام؟/);
+  assert.match(ask[0], /بسجّل على الرقم هذا، تمام؟/);
   assert.ok(!/موبايلك|جوالك/.test(ask[0]), 'ما يسألش عن الرقم وهو عنده');
 
   const after = bot.handleMessage(db, session.id, 'نعم').replies.join('\n');
@@ -70,7 +70,7 @@ test('على واتساب: سطر واحد يعرض رقم المحادثة بد
 test('على واتساب: «لا» ترجع للسؤال العادي وياخد الرقم اللي يكتبه', () => {
   const { db, biz } = clinic();
   const { turns, session } = whatsappWalk(db, biz, '966552345678', TO_NAME.concat(['منى']));
-  assert.match(turns[turns.length - 1][0], /هحجز على الرقم ده/);
+  assert.match(turns[turns.length - 1][0], /بسجّل على الرقم هذا/);
 
   const asked = bot.handleMessage(db, session.id, 'لا').replies.join('\n');
   assert.match(asked, /اكتب رقم جوالك للتأكيد/);
@@ -84,5 +84,5 @@ test('على الموقع: السؤال زي ما هو، لأن مفيش رقم 
   const { turns } = webWalk(db, biz, TO_NAME.concat(['منى']));
   const ask = turns[turns.length - 1].join('\n');
   assert.match(ask, /جوالك للتأكيد/);
-  assert.ok(!/هحجز على الرقم ده/.test(ask));
+  assert.ok(!/بسجّل على الرقم هذا/.test(ask));
 });
