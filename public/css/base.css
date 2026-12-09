@@ -486,9 +486,9 @@ select.input { appearance: none; background-image: none; padding-inline-end: 28p
    with a purpose — nothing the form needs lives on it, and it drops out below
    980px rather than squeezing the form. */
 .auth-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.78fr); min-height: 100vh; background: var(--surface); }
-.auth-main { display: flex; flex-direction: column; padding: var(--s8) var(--s9); min-height: 100vh; }
+.auth-main { display: flex; flex-direction: column; padding: var(--s8) var(--s9); min-height: 100vh; min-width: 0; overflow-x: clip; }
 .auth-brand { align-self: flex-start; }
-.auth-inner { width: min(392px, 100%); margin: auto; padding: var(--s6) 0; }
+.auth-inner { width: 100%; max-width: 392px; margin: auto; padding: var(--s6) 0; box-sizing: border-box; }
 .auth-title { font-size: 25px; font-weight: 700; letter-spacing: -.01em; }
 .auth-sub { color: var(--muted); font-size: var(--fs-sm); margin-top: var(--s2); }
 .auth-form { display: flex; flex-direction: column; gap: var(--s4); margin-top: var(--s6); }
@@ -617,7 +617,7 @@ select.input { appearance: none; background-image: none; padding-inline-end: 28p
 }
 .live-stamp { font-size: var(--fs-xs); color: var(--muted-2); }
 
-.auth-foot { position: fixed; inset-block-end: var(--s4); inset-inline-start: 50%; transform: translateX(-50%); display: flex; gap: var(--s2); }
+.auth-foot { position: fixed; inset-block-end: var(--s4); inset-inline: 0; width: max-content; max-width: calc(100% - 2 * var(--s4)); margin-inline: auto; display: flex; justify-content: center; gap: var(--s2); }
 .ts-label { font-size: var(--fs-xs); }
 
 /* ---------------------------------------------------------------------------
