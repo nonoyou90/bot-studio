@@ -392,6 +392,14 @@ if (require.main === module) {
         if (out.ok) console.log('[backup] wrote ' + out.file + ' (' + out.bytes + ' bytes)');
         else console.error('[backup] FAILED: ' + out.error);
       }
+      // Raw webhook payloads are kept to diagnose a delivery problem, not
+      // forever: one sweep a day drops what is older than the retention window,
+      // and reports how many rows went, never what was in them.
+      const retention = require('./src/lib/retention');
+      if (retention.due()) {
+        const out = retention.sweep(getDb());
+        if (out.removed) console.log('[retention] removed ' + out.removed + ' raw webhook payload(s) older than ' + out.keepDays + ' days');
+      }
       const sent = await automations.run(getDb());
       const ok = sent.filter((row) => row.status === 'sent');
       if (ok.length) console.log('[automations] sent ' + ok.length + ' message(s)');
