@@ -157,6 +157,12 @@ instead. Environment: `ADMIN_PASSWORD` (`DemoConsole2026`, public on purpose), `
 long random string, kept out of the repo), `PUBLIC_BASE` (the service's own https URL), `DEMO_MODE=1`.
 No model key, so the demo bot answers with the rule engine and costs nothing to run.
 
+**`CHANNEL_KEY` is not set on the demo, on purpose.** It is the key that encrypts each clinic's own
+channel tokens. Without it the app derives one from `SESSION_SECRET`, which is fine on a demo with no
+real channel, and the app says so at boot. A real deployment should set it before any clinic's
+WhatsApp tokens exist: `src/lib/crypto.js` falls back to `SESSION_SECRET`, so changing that secret
+later would leave every stored channel token unreadable.
+
 ## Before sending the link to a lot of people
 
 - Open all four links from a fresh browser profile and confirm each one loads, signs in and shows

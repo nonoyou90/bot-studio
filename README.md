@@ -5,7 +5,7 @@
 **Arabic-first WhatsApp booking for Gulf clinics.** A bot that answers patients, quotes the clinic's
 own prices and books real appointments, and the dashboard the clinic runs it from.
 
-[![tests](https://img.shields.io/badge/tests-705%20passing-brightgreen)](#tests)
+[![tests](https://img.shields.io/badge/tests-node%3Atest-brightgreen)](#tests)
 [![node](https://img.shields.io/badge/node-22.x-339933)](#run-it-locally)
 [![license](https://img.shields.io/badge/license-source--available-blue)](LICENSE)
 [![release](https://img.shields.io/badge/release-v0.1.0-informational)](https://github.com/nonoyou90/bot-studio/releases)
@@ -242,8 +242,8 @@ confirm it in the morning.
 npm test
 ```
 
-705 tests across 100 files with `node:test`, no framework and no network, in about a minute. They
-cover the booking rules, the rule engine, the model layer against a stub provider, tenant isolation,
+The whole suite runs with `node:test`, no framework and no network, in about a minute: one file per
+area under `test/`. They cover the booking rules, the rule engine, the model layer against a stub provider, tenant isolation,
 the permission table, webhook signatures, plans and limits, mail and calendar, every screen (it
 renders, and it refuses the wrong role), and the acceptance cases for the booking lifecycle. The workflow that runs them on every push and pull
 request is written and parked at `docs/ci-workflow.yml`: it moves to `.github/workflows/` when the
