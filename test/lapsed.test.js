@@ -78,7 +78,7 @@ test('المنقطعين: الفلتر بالطبيب والخدمة، والج�
   const result = lapsed.list(db, biz, { since: '2026-06-01' });
   const said = lapsed.sentence(result);
   assert.ok(said.includes('2026-06-01'), 'the sentence names the date the clinic picked');
-  assert.ok(said.includes('ملغاة') && said.includes('ما حضروش'), 'the sentence says what it leaves out');
+  assert.ok(said.includes('ملغاة') && said.includes('ما حضروا'), 'the sentence says what it leaves out');
   assert.equal(result.rows.length, 2, 'the number on the screen is the list itself');
 });
 

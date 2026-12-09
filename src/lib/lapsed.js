@@ -117,7 +117,7 @@ function sentence(result, lang) {
       + ', with no appointment coming up at the clinic. Not counted: anyone whose visits were all canceled or no-show, anyone who has never visited, and anyone with an upcoming appointment.';
   }
   return 'مرضى آخر زيارة مسجّلة لهم كانت قبل ' + result.since
-    + '، وما عندهم موعد جاي في العيادة. ما ينحسبوش: اللي كل زياراتهم ملغاة أو ما حضروش، واللي لسه ما زاروا ولا مرة، واللي عنده موعد قادم.';
+    + '، وما عندهم موعد جاي في العيادة. ما ينحسبون: اللي كل زياراتهم ملغاة أو ما حضروا، واللي ما زاروا ولا مرة، واللي عنده موعد قادم.';
 }
 
 module.exports = { list, sentence, monthsAgo, today, ATTENDED, NOT_A_VISIT };
