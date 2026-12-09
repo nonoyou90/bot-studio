@@ -8,6 +8,9 @@ const assert = require('node:assert');
 const { open } = require('../src/db');
 const campaigns = require('../src/lib/campaigns');
 const waWindow = require('../src/lib/waWindow');
+const notifications = require('../src/lib/notifications');
+const providers = require('../src/lib/providers');
+const box = require('../src/lib/crypto');
 
 function clinic(db, name, slug, serial) {
   return db.prepare(
@@ -76,4 +79,25 @@ test('حملة: من فاتت نافذته يُستثنى برقم السبب، 
   assert.equal(byPhone.get('550000013').error, 'outside_window');
   assert.equal(summary.skipped, 2);
   assert.equal(summary.sent, 1);
+});
+
+test('إشعار على واتساب: ما ينرسل خارج النافذة، وينرسل داخل النافذة', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة الإشعار', 'notif-window', 'BS-930003');
+  const closed = await notifications.defaultTransport.whatsapp(db, biz, '0550000021', 'مرحبا');
+  assert.equal(closed.ok, false);
+  assert.equal(closed.error, 'outside_window');
+
+  inbound(db, biz, '0550000022', 1, 'cs_n1');
+  const inside = await notifications.defaultTransport.whatsapp(db, biz, '0550000022', 'مرحبا');
+  assert.notEqual(inside.error, 'outside_window', 'inside the window the guard lets it through');
+});
+
+test('تنبيه المزود: النص الحر ما يطلع خارج النافذة', async () => {
+  const db = open(':memory:');
+  const biz = clinic(db, 'عيادة التنبيه', 'prov-window', 'BS-930004');
+  db.prepare("INSERT INTO channels (business_id, kind, status, phone_number_id, token_enc) VALUES (?, 'whatsapp', 'connected', '123456', ?)")
+    .run(biz, box.encrypt('tok'));
+  const closed = await providers.send(db, biz, 'whatsapp', '0550000031', 'تنبيه', { kind: 'text' });
+  assert.equal(closed.error, 'outside_window');
 });

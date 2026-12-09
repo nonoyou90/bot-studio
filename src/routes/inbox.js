@@ -187,6 +187,14 @@ function mfaPage(req) {
     ${recovery
       ? `<p class="muted" style="margin-top:14px"><a href="/inbox/mfa">رجوع للكود العادي</a></p>`
       : `<p class="muted" style="margin-top:14px">الجوال مو معاك أو التطبيق ما يفتح؟ <a href="/inbox/mfa?recovery=1">استخدم كود استرجاع</a>.</p>`}`,
+    aside: {
+      headline: 'خطوة ثانية، وبعدها تدخل.',
+      lead: 'كلمة السر صح. باقي كود من تطبيق المصادقة على جوالك.',
+      version: 'دخول العيادة',
+      quote: {
+        text: 'لو الجوال ضاع، كود الاسترجاع اللي حفظته يوم التفعيل هو طريقك.',
+      },
+    },
   });
 }
 

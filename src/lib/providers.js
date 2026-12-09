@@ -136,6 +136,9 @@ async function send(db, businessId, channel, to, text, options) {
       const out = await whatsapp.sendTemplate(db, businessId, to, opts.template, opts.params || [], { kind: opts.kind, fetchImpl: opts.fetchImpl });
       return out && out.ok ? { ok: true } : { ok: false, error: (out && out.error) || 'whatsapp_failed' };
     }
+    // The last resort: free text, which only goes out inside the 24-hour window.
+    const win = require('./waWindow').state(db, businessId, to);
+    if (!win.open) return { ok: false, error: 'outside_window' };
     const out = await whatsapp.sendToCustomer(db, businessId, to, text);
     return out && out.ok ? { ok: true } : { ok: false, error: (out && out.error) || 'whatsapp_failed' };
   }

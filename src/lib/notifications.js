@@ -275,6 +275,10 @@ function log(db, businessId, notificationId, channel, status, reason, detail, da
 const defaultTransport = {
   whatsapp(db, businessId, phone, text) {
     const whatsapp = require('./whatsapp');
+    // Free text only inside the 24-hour window. Outside it a notification is
+    // recorded as not sent, with the reason, instead of being refused by Meta.
+    const win = require('./waWindow').state(db, businessId, phone);
+    if (!win.open) return Promise.resolve({ ok: false, error: 'outside_window' });
     return whatsapp.sendToCustomer(db, businessId, phone, text)
       .then((out) => ({ ok: Boolean(out && out.ok), error: out && out.error }))
       .catch((err) => ({ ok: false, error: err.message }));
