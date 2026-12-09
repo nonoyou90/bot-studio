@@ -16,6 +16,7 @@ const security = require('../lib/security');
 const { inboundLine } = require('../views/inbound');
 const avatar = require('../lib/avatar');
 const i18n = require('../lib/i18n');
+const mfa = require('../lib/mfa');
 // What an action says when it comes back follows the language the person is
 // reading, so a saved reply never answers in the other language.
 const say = (req, text) => i18n.t(i18n.langOf(req), text);
@@ -120,6 +121,18 @@ router.post('/set-password', setPasswordLimit, (req, res) => {
   res.redirect('/inbox?ok=' + encodeURIComponent(say(req, 'تم. الدخول بعد كده بكلمة السر مع الرقم التسلسلي.')));
 });
 
+// One door for "this person is now signed in", so the password path and the code
+// path cannot drift apart.
+function completeLogin(req, db, result) {
+  req.session.staffBusinessId = result.business.id;
+  req.session.staffName = result.staffName;
+  req.session.staffId = result.staffId == null ? null : result.staffId;
+  req.session.staffOwner = Boolean(result.isOwner);
+  req.session.staffRole = result.role;
+  req.session.staffEpoch = Number((db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(result.staffId) || {}).session_epoch || 0);
+  delete req.session.mfaPending;
+}
+
 router.post('/login', loginLimit, (req, res) => {
   const db = getDb();
   const given = String(req.body.password || '');
@@ -131,12 +144,19 @@ router.post('/login', loginLimit, (req, res) => {
       }
       return res.redirect('/inbox/login?err=' + encodeURIComponent(result.error) + '&serial=' + encodeURIComponent(req.body.serial || ''));
     }
-    req.session.staffBusinessId = result.business.id;
-    req.session.staffName = result.staffName;
-    req.session.staffId = result.staffId == null ? null : result.staffId;
-    req.session.staffOwner = Boolean(result.isOwner);
-    req.session.staffRole = result.role;
-    req.session.staffEpoch = Number((db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(result.staffId) || {}).session_epoch || 0);
+    // The password was right. If this account carries a second step, the password
+    // only gets you to the question, never into the console.
+    if (result.staffId && mfa.status(db, result.staffId).enrolled) {
+      req.session.mfaPending = {
+        businessId: result.business.id,
+        staffId: result.staffId,
+        staffName: result.staffName,
+        isOwner: Boolean(result.isOwner),
+        role: result.role,
+      };
+      return res.redirect('/inbox/mfa');
+    }
+    completeLogin(req, db, result);
     return res.redirect('/inbox');
   }
   const result = staff.loginStaff(db, req.body.serial, req.body.phone);
@@ -146,13 +166,57 @@ router.post('/login', loginLimit, (req, res) => {
       : result.error;
     return res.redirect('/inbox/login?err=' + encodeURIComponent(message) + '&serial=' + encodeURIComponent(req.body.serial || ''));
   }
-  req.session.staffBusinessId = result.business.id;
-  req.session.staffName = result.staffName;
-  req.session.staffId = result.staffId == null ? null : result.staffId;
-  req.session.staffOwner = Boolean(result.isOwner);
-  req.session.staffRole = result.role;
-  req.session.staffEpoch = Number((db.prepare('SELECT session_epoch FROM staff_contacts WHERE id = ?').get(result.staffId) || {}).session_epoch || 0);
+  completeLogin(req, db, result);
   res.redirect('/inbox');
+});
+
+// The second step. One field for the code, and under it one quiet line for the
+// person whose phone is gone: a bad day should not also be a hunt.
+function mfaPage(req) {
+  const recovery = String(req.query.recovery || '') === '1';
+  return authShell({
+    demo: true,
+    title: 'خطوة ثانية',
+    subtitle: 'كود من تطبيق المصادقة على جوالك',
+    body: `${flash(req)}
+    <form class="auth-form" method="post" action="/inbox/mfa">
+      ${field('الكود المكوّن من ٦ أرقام', input('code', '', { placeholder: '123456', autocomplete: 'one-time-code', inputmode: 'numeric', required: true, autofocus: true }))}
+      ${recovery ? field('كود استرجاع', input('recovery', '', { placeholder: 'ABCDE-12345' }), 'كل كود استرجاع ينفع مرة وحدة بس، وبعدها ينشال.') : ''}
+      <button class="btn" type="submit">دخول</button>
+    </form>
+    ${recovery
+      ? `<p class="muted" style="margin-top:14px"><a href="/inbox/mfa">رجوع للكود العادي</a></p>`
+      : `<p class="muted" style="margin-top:14px">الجوال مو معاك أو التطبيق ما يفتح؟ <a href="/inbox/mfa?recovery=1">استخدم كود استرجاع</a>.</p>`}`,
+  });
+}
+
+router.get('/mfa', (req, res) => {
+  if (!req.session || !req.session.mfaPending) return res.redirect('/inbox/login');
+  res.send(mfaPage(req));
+});
+
+const codeLimit = security.limiter({ windowMs: 15 * 60 * 1000, max: 10 });
+router.post('/mfa', codeLimit, (req, res) => {
+  const db = getDb();
+  const pending = req.session && req.session.mfaPending;
+  if (!pending) return res.redirect('/inbox/login');
+  const given = String(req.body.code || '').trim() || String(req.body.recovery || '').trim();
+  if (!given) return res.redirect('/inbox/mfa?err=' + encodeURIComponent(say(req, 'اكتب الكود أول.')));
+  const check = mfa.verify(db, pending.staffId, given);
+  if (!check.ok) {
+    return res.redirect('/inbox/mfa?err=' + encodeURIComponent(say(req, 'الكود ما طابق. جرّب الكود اللي يظهر الحين في التطبيق.')));
+  }
+  const row = db.prepare('SELECT id, business_id FROM staff_contacts WHERE id = ?').get(pending.staffId);
+  const business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(row ? row.business_id : pending.businessId);
+  if (!business) return res.redirect('/inbox/login');
+  completeLogin(req, db, {
+    business, staffName: pending.staffName, staffId: pending.staffId,
+    isOwner: pending.isOwner, role: pending.role,
+  });
+  const note = check.kind === 'recovery'
+    ? say(req, 'دخلت بكود استرجاع. بقى لك ' + check.recoveryLeft + ' كود. ولّد أكواد جديدة من إعدادات العيادة.')
+    : '';
+  return res.redirect('/inbox' + (note ? '?ok=' + encodeURIComponent(note) : ''));
 });
 
 // Ends every other session of this person, on every device. Their own session

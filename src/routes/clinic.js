@@ -19,6 +19,8 @@ const calendar = require('../lib/calendar');
 const mailEvents = require('../lib/mail/events');
 const { nowParts, weekdayOf, addDays, formatDateAr, formatTimeAr, toMinutes, fromMinutes, AR_WEEKDAYS } = require('../lib/time');
 const i18n = require('../lib/i18n');
+const mfa = require('../lib/mfa');
+const qr = require('../lib/qr');
 // The clinic panel speaks the language the person is reading; the clinic's own
 // data never changes with it.
 const say = (req, text) => i18n.t(i18n.langOf(req), text);
@@ -1330,6 +1332,9 @@ router.get('/settings', (req, res) => {
         <div class="panel-row"><b>${e(T('آخر تحويل'))}</b><span class="v">${lastHandoff ? e(lastHandoff.reason || T('طلب موظف')) : '—'}</span></div>
         <div class="panel-row"><b>${e(T('المحادثات'))}</b><a href="/inbox">${e(T('افتح صندوق المحادثات'))}</a></div>
       </div></div></section>
+      <section class="card"><div class="card-h"><h3>${e(T('الأمان'))}</h3></div><div class="card-b"><div class="panel-list">
+        <div class="panel-row"><b>${e(T('الخطوة الثانية عند الدخول'))}</b><span class="v">${e(c.scope.staffId && mfa.status(db, c.scope.staffId).enrolled ? T('مفعّلة') : T('غير مفعّلة'))}</span></div>
+      </div></div><div class="card-f"><a href="/clinic/security">${e(T('إعدادات الأمان'))}</a></div></section>
       <section class="card"><div class="card-h"><h3>${e(T('الاشتراك'))}</h3></div><div class="card-b"><div class="panel-list">
         <div class="panel-row"><b>${e(T('الخطة'))}</b><span class="v">${e(subscription ? planIn(subscription.plan_key, lang) : '—')}</span></div>
         <div class="panel-row"><b>${e(T('الحالة'))}</b><span class="v">${e(subscription ? subStatusIn(subscription.status, lang) : '—')}</span></div>
@@ -1360,6 +1365,128 @@ router.post('/settings', (req, res) => {
   }, scope.name);
   const message = result ? 'تم الحفظ: ' + result.summary : 'ما قدرنا نحفظ';
   res.redirect('/clinic/settings?ok=' + encodeURIComponent(message));
+});
+
+/* --------------------------- two-step sign-in --------------------------- */
+// Offered, never forced: a clinic that never turns it on signs in exactly as
+// before. The owner turns it on here, and the way out (ten recovery codes) is
+// printed once, on its own step, before anything else on the screen.
+
+const SECURITY_T = (c) => (text) => i18n.t(c.lang || 'ar', text);
+
+function securityShell(c, req, body) {
+  const T = SECURITY_T(c);
+  return page(c, {
+    active: 'settings',
+    title: 'الأمان',
+    subtitle: 'الدخول بحساب العيادة',
+    body: flash(req) + body,
+  });
+}
+
+router.get('/security', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, scope } = c;
+  if (!scope.isOwner) return res.redirect('/clinic');
+  const T = SECURITY_T(c);
+  const st = scope.staffId ? mfa.status(db, scope.staffId) : { enrolled: false, pending: false, recoveryLeft: 0, enrolledAt: null };
+  const body = `<section class="card">
+    <div class="card-h"><h3>${e(T('الخطوة الثانية عند الدخول'))}</h3><span class="sub">${e(st.enrolled ? T('مفعّلة') : T('غير مفعّلة'))}</span></div>
+    <div class="card-b">
+      <p class="hint">${e(T('كود من تطبيق المصادقة على جوالك، بعد كلمة السر. اختيارية: لو ما فعّلتها، الدخول زي ما هو.'))}</p>
+      ${st.enrolled
+        ? `<div class="panel-list">
+             <div class="panel-row"><b>${e(T('أكواد الاسترجاع الباقية'))}</b><span class="v mono">${st.recoveryLeft}</span></div>
+           </div>
+           <form method="post" action="/clinic/security/disable" style="margin-top:12px">
+             <div class="fld"><label>${e(T('كلمة السر'))}</label><input class="in" type="password" name="password" autocomplete="current-password" required></div>
+             <div class="fld" style="margin-top:8px"><label>${e(T('كود من التطبيق الحين'))}</label><input class="in mono" name="code" inputmode="numeric" placeholder="123456" required></div>
+             <p class="hint">${e(T('الإيقاف يحتاج كلمة السر وكود حالي، عشان جلسة مسروقة ما تقدر تقفّل عليك حسابك.'))}</p>
+             <div class="pager"><button class="btn btn-sm btn-ghost" type="submit">${e(T('إيقاف الخطوة الثانية'))}</button></div>
+           </form>`
+        : `<form method="post" action="/clinic/security/enrol"><div class="pager"><button class="btn" type="submit">${e(T('تفعيل الخطوة الثانية'))}</button></div></form>`}
+    </div>
+  </section>`;
+  res.send(securityShell(c, req, body));
+});
+
+// Step one: the QR, and under it the text secret for a phone that cannot scan.
+router.post('/security/enrol', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  if (!scope.isOwner || !scope.staffId) return res.redirect('/clinic');
+  const T = SECURITY_T(c);
+  const start = mfa.begin(db, scope.staffId, biz.serial);
+  if (!start) return res.redirect('/clinic/security?err=' + encodeURIComponent(T('ما قدرنا نبدأ التفعيل.')));
+  const body = `<section class="card">
+    <div class="card-h"><h3>${e(T('امسح الكود'))}</h3></div>
+    <div class="card-b" style="text-align:center">
+      <div style="display:inline-block;background:#fff;padding:14px;border-radius:14px">${qr.svg(start.uri, { width: 220 })}</div>
+      <p class="hint">${e(T('افتح تطبيق المصادقة على جوالك وامسح الكود.'))}</p>
+      <p class="hint" style="margin-top:14px"><b>${e(T('ما قدرت تمسح؟ اكتب هذا السر في التطبيق بدل المسح:'))}</b></p>
+      <div class="mono" dir="ltr" style="font-size:18px;letter-spacing:2px;margin:8px 0">${e(start.secret)}</div>
+      <p class="hint">${e(T('هذا السر يظهر مرة وحدة، هنا. لا تنشره ولا تصوّره مع شيء يبان فيه حسابك.'))}</p>
+    </div>
+  </section>
+  <form class="card" method="post" action="/clinic/security/confirm">
+    <div class="card-h"><h3>${e(T('أكّد الكود'))}</h3></div>
+    <div class="card-b">
+      <div class="fld"><label>${e(T('الكود اللي يظهر في التطبيق الحين'))}</label><input class="in mono" name="code" inputmode="numeric" placeholder="123456" autocomplete="one-time-code" required autofocus></div>
+      <p class="hint">${e(T('ما تنفعّل إلا بعد كود صحيح، عشان ما تقفّل نفسك برا الحساب.'))}</p>
+      <div class="pager"><button class="btn" type="submit">${e(T('تفعيل'))}</button></div>
+    </div>
+  </form>`;
+  res.send(securityShell(c, req, body));
+});
+
+// Step two: the codes. Their own screen, the save line above them, and a copy
+// button beside them, not somewhere below where they scroll past.
+router.post('/security/confirm', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, scope } = c;
+  if (!scope.isOwner || !scope.staffId) return res.redirect('/clinic');
+  const T = SECURITY_T(c);
+  const out = mfa.confirm(db, scope.staffId, req.body.code);
+  if (!out.ok) return res.redirect('/clinic/security?err=' + encodeURIComponent(T('الكود ما طابق. جرّب الكود اللي يظهر الحين في التطبيق.')));
+  const list = out.recoveryCodes.map((code) => `<div class="mono" dir="ltr" style="font-size:16px;letter-spacing:1px">${e(code)}</div>`).join('');
+  const body = `<section class="card">
+    <div class="card-h"><h3>${e(T('أكواد الاسترجاع'))}</h3><span class="sub">${e(T('تظهر مرة وحدة'))}</span></div>
+    <div class="card-b">
+      <div class="notice notice-warn" style="margin-bottom:12px"><b>${e(T('احفظها الحين. ما تنعرض مرة ثانية.'))}</b>
+        <p>${e(T('اطبعها أو حطها في مكان آمن برا الجوال. كل كود ينفع مرة وحدة لو الجوال ضاع أو التطبيق ما فتح.'))}</p></div>
+      <div class="panel-list">${list}</div>
+      <div class="pager" style="margin-top:12px">
+        <button class="btn btn-sm" type="button" data-copy="${e(out.recoveryCodes.join('\n'))}" data-idle="${e(T('انسخ الأكواد'))}" data-copied="${e(T('تم النسخ'))}">${e(T('انسخ الأكواد'))}</button>
+        <a class="btn btn-sm btn-ghost" href="/clinic/security">${e(T('خلصت، رجوع'))}</a>
+      </div>
+      <p class="hint">${e(T('الخطوة الثانية مفعّلة الآن. الدخول صار كلمة السر وكود.'))}</p>
+      <script>
+        document.querySelectorAll('[data-copy]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            navigator.clipboard.writeText(b.getAttribute('data-copy'));
+            b.textContent = b.getAttribute('data-copied');
+            setTimeout(function () { b.textContent = b.getAttribute('data-idle'); }, 1400);
+          });
+        });
+      </script>
+    </div>
+  </section>`;
+  res.send(securityShell(c, req, body));
+});
+
+// Off needs the password and a live code: a stolen session cannot switch it off.
+router.post('/security/disable', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz, scope } = c;
+  if (!scope.isOwner || !scope.staffId) return res.redirect('/clinic');
+  const T = SECURITY_T(c);
+  const proven = staff.loginWithPassword(db, biz.serial, String(req.body.password || ''));
+  if (!proven.ok || Number(proven.staffId) !== Number(scope.staffId)) {
+    return res.redirect('/clinic/security?err=' + encodeURIComponent(T('كلمة السر ما طابت.')));
+  }
+  const out = mfa.disable(db, scope.staffId, req.body.code);
+  if (!out.ok) return res.redirect('/clinic/security?err=' + encodeURIComponent(T('ما انطفت: الكود ما طابق.')));
+  res.redirect('/clinic/security?ok=' + encodeURIComponent(T('انطفت الخطوة الثانية، والدخول رجع بكلمة السر بس.')));
 });
 
 /* --------------------------- integrations ------------------------------- */
