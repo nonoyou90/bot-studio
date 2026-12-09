@@ -95,12 +95,36 @@ function list(db, businessId) {
 function get(db, businessId, kind) {
   const row = db.prepare('SELECT * FROM channels WHERE business_id = ? AND kind = ?').get(businessId, kind);
   if (!row) return null;
+  // A stored secret that will not open is not the same thing as no secret. It
+  // used to read as "not connected", which sent the owner looking at Meta for a
+  // problem that is here. Read it once, heal a row written under the old key,
+  // and otherwise say plainly that the token could not be read.
+  let token = crypto.decrypt(row.token_enc);
+  let secret = crypto.decrypt(row.app_secret_enc);
+  let unreadable = false;
+  if (row.token_enc && !token) {
+    const legacy = crypto.decryptLegacy(row.token_enc);
+    if (legacy) {
+      token = legacy;
+      db.prepare('UPDATE channels SET token_enc = ? WHERE id = ?').run(crypto.encrypt(legacy), row.id);
+    } else {
+      unreadable = true;
+    }
+  }
+  if (row.app_secret_enc && !secret) {
+    const legacy = crypto.decryptLegacy(row.app_secret_enc);
+    if (legacy) {
+      secret = legacy;
+      db.prepare('UPDATE channels SET app_secret_enc = ? WHERE id = ?').run(crypto.encrypt(legacy), row.id);
+    }
+  }
   const full = Object.assign({}, row, {
     connected: row.status === 'connected',
     hasToken: Boolean(row.token_enc),
     hasSecret: Boolean(row.app_secret_enc),
-    token: crypto.decrypt(row.token_enc),
-    appSecret: crypto.decrypt(row.app_secret_enc),
+    token,
+    appSecret: secret,
+    tokenUnreadable: unreadable,
   });
   full.sendable = hasCredentials(full);
   full.provider = full.provider || 'meta';

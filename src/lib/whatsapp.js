@@ -705,6 +705,7 @@ function noticeFailure(db, businessId, phone, out) {
 
 async function sendToCustomer(db, businessId, phone, text, options) {
   const row = channels.get(db, businessId, 'whatsapp');
+  if (row && row.tokenUnreadable) return { ok: false, error: 'token_unreadable', reason: 'token_unreadable' };
   if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const out = await sendText(row, phone, text, options);
   if (out.ok) channels.markWorking(db, row.id);
@@ -738,6 +739,7 @@ async function sendTemplate(db, businessId, phone, name, params, options) {
 
 async function sendTemplateNow(db, businessId, phone, name, params, options) {
   const row = channels.get(db, businessId, 'whatsapp');
+  if (row && row.tokenUnreadable) return { ok: false, error: 'token_unreadable', reason: 'token_unreadable' };
   if (!channels.hasCredentials(row)) return { ok: false, error: 'not_connected', reason: 'no_credentials' };
   const opts = options || {};
   const number = String(phone || '').replace(/[^\d]/g, '');

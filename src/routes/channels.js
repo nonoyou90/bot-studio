@@ -60,7 +60,8 @@ function whatsappCard(db, scope, row, req, lang) {
     desc: T('تحط بيانات التطبيق من Meta، وتضغط «افحص الاتصال» — الفحص يروح لـMeta فعليًا ويرجع بالنتيجة.',
       'Paste the app details from Meta and press "Check the connection" — the check really goes to Meta and comes back with the result.'),
     actions: statusBadge(row, lang),
-    body: `<form method="post" action="${e(pages.link('/channels/whatsapp', scope))}">
+    body: `${row.tokenUnreadable ? `<div class="note warn">${T('التوكن المحفوظ ما انقرأ، فما تنرسل أي رسالة. الصق التوكن الدائم مرة ثانية من Meta في الخانة تحت واحفظ.', 'The saved token could not be read, so nothing is being sent. Paste the permanent token from Meta again in the field below and save.')}</div>` : ''}
+    <form method="post" action="${e(pages.link('/channels/whatsapp', scope))}">
       <div class="form-grid">
         ${field('Phone number ID', input('phone_number_id', row.phone_number_id || '', { placeholder: '123456789012345' }))}
         ${field('WABA ID', input('waba_id', row.waba_id || '', { placeholder: '987654321098765' }))}
