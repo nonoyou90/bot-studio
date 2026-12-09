@@ -353,7 +353,7 @@ function modelTab(db, scope, cfg, T) {
     </div>`;
   } else if (capReached) {
     banner = `<div class="notice notice-warn">
-      <strong>${e(T('البوت يرد بالقواعد لحد بكرة: وصل سقف استخدام الموديل اليومي ({n}).').replace('{n}', String(cap.cap)))}</strong>
+      <strong>${e(T('البوت يرد بالقواعد لحد بكرة: نداءات الموديل اليومية ({n}) خلصت.').replace('{n}', String(cap.cap)))}</strong>
       <p>${e(T('الأسعار والمواعيد والحجز شغالة زي ما هي، والسقف يرجع من أول بكرة. تبي أكثر من كذا؟ اربط مفتاح عيادتك من الكارت تحت.'))}</p>
     </div>`;
   } else if (platformDown) {
@@ -456,8 +456,8 @@ function modelTab(db, scope, cfg, T) {
 
   const usedPct = Math.min(100, Math.round((planState.used.conversations / Math.max(1, planState.limits.conversations)) * 100));
   const usageCard = card({
-    title: T('الاستخدام هذا الشهر'),
-    desc: T('سقف الخطة والتنبيه.'),
+    title: T('المحادثات هذا الشهر'),
+    desc: T('سقف الخطة الشهري على المحادثات.'),
     body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
       <div class="panel-row"><b>${e(T('محادثات'))}</b><span class="v"><bdi>${e(T('{a} من {b}').replace('{a}', String(planState.used.conversations)).replace('{b}', String(planState.limits.conversations)))}</bdi></span></div>
       <div class="panel-row"><b>${e(T('تنبيه عند'))}</b><span class="v">${e(T('٨٠٪ · يوصلك في الإشعارات'))}</span></div>
@@ -475,14 +475,7 @@ function modelTab(db, scope, cfg, T) {
     </div>`,
   });
 
-  const voiceCard = card({
-    title: T('الرسائل الصوتية'),
-    desc: T('ما هي جاهزة بعد.'),
-    actions: badge(T('قيد التجهيز'), 'warn'),
-    body: `<p class="muted">${e(T('ما فيه حقل مفتاح هنا، لأن مفتاح ما يقرأه النظام ما ينفع العيادة. الرسائل الصوتية تنفتح لما يصير الإرسال نفسه شغّال.'))}</p>`,
-  });
-
-  return `${banner}${modesCard}${keyCard}${cols(usageCard, fallbackCard)}${voiceCard}`;
+  return `${banner}${modesCard}${keyCard}${cols(usageCard, fallbackCard)}`;
 }
 
 /* ---------------- pages ---------------- */
