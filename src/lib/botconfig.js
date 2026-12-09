@@ -205,7 +205,7 @@ const BOT_LABELS = {
   afterHours: 'خارج الدوام', silenceMinutes: 'مدة الصمت', handoffAfter: 'التحويل بعد',
   personaId: 'الشخصية', botEnabled: 'تشغيل البوت',
   arriveMinutes: 'الحضور قبل الموعد', bringNote: 'اللي يجهزه المريض',
-  changeCutoffMinutes: 'آخر وقت لتغيير الموعد من لينك المريض',
+  changeCutoffMinutes: 'آخر وقت لتغيير الموعد من رابط المريض',
 };
 
 // Every save goes through here, so every change to the bot's settings is

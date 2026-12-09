@@ -175,7 +175,7 @@ test('الإلغاء: POST بس، والموعد يتلغي ويتسجل الح�
     assert.strictEqual(row.status, 'cancelled');
     const event = after.prepare("SELECT * FROM booking_events WHERE booking_id = ? AND kind = 'cancelled' ORDER BY id DESC").get(f.bookingId);
     assert.ok(event, 'الحدث مسجّل');
-    assert.strictEqual(event.actor, 'المريض من لينك التأكيد', 'الحدث بيقول مين لغى');
+    assert.strictEqual(event.actor, 'المريض من رابط التأكيد', 'الحدث بيقول مين لغى');
     const note = after.prepare("SELECT * FROM notifications WHERE business_id = ? AND kind = 'cancellation' ORDER BY id DESC").get(f.biz);
     assert.ok(note, 'العيادة وصلها إشعار إلغاء');
     after.close();

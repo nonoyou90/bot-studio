@@ -106,7 +106,7 @@ router.get('/', (req, res) => {
           }).join('')}
         </select>`, 'بدل رسالة لكل حدث')}
         ${field('تصعيد بعد (دقائق)', input('escalate_minutes', String(st.escalate_minutes || 5), { type: 'number', min: 1, max: 120 }), 'بعدها يطلع للمالك')}
-        ${field('رابط المنصة', input('base_url', st.base_url || '', { placeholder: 'https://clinic.example.com' }), 'يستخدم في لينك الواتساب')}
+        ${field('رابط المنصة', input('base_url', st.base_url || '', { placeholder: 'https://clinic.example.com' }), 'يستخدم في رابط الواتساب')}
       </div>
       <div class="btn-row" style="margin-top:12px"><button class="btn" type="submit">حفظ الإعدادات</button></div>
     </form>`,

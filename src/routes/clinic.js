@@ -1297,7 +1297,7 @@ router.get('/settings', (req, res) => {
           <span class="hint">${e(T('سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.'))}</span></div>
         <div class="fld" style="margin-top:10px"><label>${e(T('آخر وقت يسمح للمريض يغيّر موعده من الرابط (دقيقة قبل الموعد)'))}</label>
           <input class="in" name="change_cutoff_minutes" dir="ltr" inputmode="numeric" value="${biz.change_cutoff_minutes ? e(String(biz.change_cutoff_minutes)) : ''}" placeholder="${e(T('فاضي = لين حتى يبدأ الموعد'))}">
-          <span class="hint">${e(T('لو تركته فاضي، لينك المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.'))}</span></div>
+          <span class="hint">${e(T('لو تركته فاضي، رابط المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.'))}</span></div>
       </div>
       <div class="pager"><button class="btn btn-sm" type="submit">${e(T('حفظ'))}</button></div>
     </form>

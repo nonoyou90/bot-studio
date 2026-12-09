@@ -107,10 +107,10 @@ const EN_TIMELINE = {
   "جوال المريض": "Patient mobile",
   "السعر": "Price",
   "المصدر": "Source",
-  "لينك المريض": "Patient link",
+  "رابط المريض": "Patient link",
   "يلغي أو يأجل بنفسه": "They cancel or postpone it themselves",
   "هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.": "This is what the patient got in the confirmation. They open the appointment and can cancel or postpone from that page without signing in.",
-  "ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ": "No public address is set for the platform, so we cannot build a patient link. Set it from ",
+  "ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني رابط للمريض. اضبطه من ": "No public address is set for the platform, so we cannot build a patient link. Set it from ",
   "صفحة القنوات": "the channels page",
   "، وبعدها بيوصل الرابط مع كل تأكيد.": ", and from then on the link goes out with every confirmation.",
   "ما فيه تحديثات مسجّلة على هذا الحجز": "No updates recorded on this booking",
@@ -202,11 +202,11 @@ function page(opts) {
   const manageLink = String(o.manageLink || '');
   const changeable = ['confirmed', 'pending'].includes(String(row.status || ''));
   const linkCard = !changeable ? '' : `<section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>${L(lang, 'لينك المريض')}</h3><span class="sub">${L(lang, 'يلغي أو يأجل بنفسه')}</span></div>
+    <div class="card-h"><h3>${L(lang, 'رابط المريض')}</h3><span class="sub">${L(lang, 'يلغي أو يأجل بنفسه')}</span></div>
     <div class="card-b">${manageLink
       ? `<input class="in" dir="ltr" readonly value="${e(manageLink)}" onclick="this.select()">
          <p class="muted tiny" style="margin:8px 0 0">${L(lang, 'هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.')}</p>`
-      : `<p class="muted tiny" style="margin:0">${L(lang, 'ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ')}<a href="/channels">${L(lang, 'صفحة القنوات')}</a>${L(lang, '، وبعدها بيوصل الرابط مع كل تأكيد.')}</p>`}
+      : `<p class="muted tiny" style="margin:0">${L(lang, 'ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني رابط للمريض. اضبطه من ')}<a href="/channels">${L(lang, 'صفحة القنوات')}</a>${L(lang, '، وبعدها بيوصل الرابط مع كل تأكيد.')}</p>`}
     </div>
   </section>`;
 

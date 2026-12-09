@@ -177,7 +177,7 @@ function appointmentPage(db, biz, row, token, flash, quiet) {
     bits.push('<div class="note ok">تم تغيير موعدك ✓ — هذا هو الموعد الجديد.</div>');
   } else if (flash === 'cancelled') {
     bits.push(quiet
-      ? '<div class="note ok">ألغينا موعدك ✓ — والعيادة بتأكد لك الإلغاء معك.</div>'
+      ? '<div class="note ok">ألغينا موعدك ✓ — والعيادة بتأكد لك الإلغاء.</div>'
       : '<div class="note ok">تم إلغاء موعدك ✓ — ووصلك تأكيد الإلغاء على واتساب.</div>');
   }
 
@@ -320,7 +320,7 @@ router.post('/:token/cancel', async (req, res) => {
   // the clinic is told, the record keeps who cancelled, and the freed slot is
   // offered to whoever is waiting for one.
   const out = bookingLib.cancelBooking(db, row.id, row.business_id, {
-    by: 'المريض من لينك التأكيد', reason: 'طلب المريض من صفحة الموعد',
+    by: 'المريض من رابط التأكيد', reason: 'طلب المريض من صفحة الموعد',
   });
   if (!out.ok) return res.redirect(303, '/a/' + req.params.token);
   // The page already says it. The WhatsApp message is the copy the patient keeps,
@@ -384,7 +384,7 @@ router.post('/:token/move', async (req, res) => {
   }
   const out = bookingLib.rescheduleBooking(db, {
     businessId: row.business_id, bookingId: row.id, date, time,
-    by: 'المريض من لينك التأكيد', reason: 'طلب المريض من صفحة الموعد',
+    by: 'المريض من رابط التأكيد', reason: 'طلب المريض من صفحة الموعد',
   });
   if (!out.ok) {
     const message = out.error === 'slot_unavailable' || out.error === 'slot_taken'
