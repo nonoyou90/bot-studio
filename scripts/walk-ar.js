@@ -18,6 +18,7 @@ const BASE = 'http://localhost:' + PORT;
 const DB = process.env.WALK_DB || path.join(require('os').tmpdir(), 'walk-ar-' + process.pid + '.db');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const DUMP = (() => { const i = process.argv.indexOf('--dump'); return i > -1 ? process.argv[i + 1] : null; })();
+const SHOTS = (() => { const i = process.argv.indexOf('--shots'); return i > -1 ? process.argv[i + 1] : null; })();
 
 function puppeteer() {
   const tries = [process.env.PUPPETEER_CORE, path.join(ROOT, 'node_modules', 'puppeteer-core'),
@@ -166,6 +167,7 @@ function strings() {
         }, w);
         if (m.sw > m.iw + 1) findings.push(url + ' · overflow at ' + w + ' (' + m.sw + ' > ' + m.iw + ') ' + m.wide.join(' | '));
         if (w !== 1280) continue;
+        if (SHOTS) await p.screenshot({ path: path.join(SHOTS, url.replace(/[^a-z0-9]+/gi, '_') + '.png'), fullPage: false });
         const lines = String(m.text || '').split('\n').map((s) => s.trim()).filter(Boolean);
         for (const line of lines) {
           if (ARABIC_INDIC.test(line)) findings.push(url + ' · Arabic-Indic digits · ' + line.slice(0, 90));
