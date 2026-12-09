@@ -221,7 +221,7 @@ function page(opts) {
   </section>
 
   <section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>${L(lang, 'سجل الحجز')}</h3><span class="sub">${e(String(events.length))} ${L(lang, 'تحديثًا · الأحدث أولًا')}</span></div>
+    <div class="card-h"><h3>${L(lang, 'سجل الحجز')}</h3><span class="sub">${e(i18n.counted(lang, events.length, 'update', ['update', 'updates']))} · ${L(lang, 'الأحدث أولًا')}</span></div>
     <div class="card-b">${list}</div>
     <div class="card-f">${L(lang, 'كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.')}</div>
   </section>
