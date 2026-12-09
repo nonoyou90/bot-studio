@@ -24,7 +24,7 @@ const TABS = [
   { key: 'overview', label: 'نظرة عامة' },
   { key: 'knows', label: 'اللي يعرفه' },
   { key: 'abilities', label: 'اللي يقدر يعمله' },
-  { key: 'channels', label: 'فين بيشتغل' },
+  { key: 'channels', label: 'وين بيشتغل' },
   { key: 'style', label: 'الأسلوب' },
   { key: 'model', label: 'الموديل' },
   { key: 'settings', label: 'الإعدادات' },
@@ -219,7 +219,7 @@ function channelsTab(cfg, scope, T) {
   </div>`).join('');
 
   return card({
-    title: T('فين بيشتغل'),
+    title: T('وين بيشتغل'),
     desc: T('القنوات اللي يرد عليها البوت الآن، واللي لسه'),
     body: web + wa + other,
   });
@@ -490,7 +490,7 @@ function modelTab(db, scope, cfg, T) {
         <label class="field"><span class="field-label">${e(T('رقم عيادتك اليومي (توكن)'))}</span>
           <input class="input" type="number" name="ai_daily_tokens" min="0" step="1000"
             value="${cap.own ? e(String(cap.cap)) : ''}" placeholder="${e(T('اتركه فاضي لافتراضي المنصة'))}">
-          <span class="field-hint">${e(T('اتركه فاضي ويرجع الرقم لافتراضي المنصة. الرقم بالتوكن، مش بعدد الرسائل.'))}</span>
+          <span class="field-hint">${e(T('اتركه فاضي ويرجع الرقم لافتراضي المنصة. الرقم بالتوكن، مو بعدد الرسائل.'))}</span>
         </label>
         <button class="btn btn-sm" type="submit">${e(T('احفظ الرقم'))}</button>
       </form>`,

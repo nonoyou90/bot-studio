@@ -58,7 +58,7 @@ test('an ambiguous request is refused with an explanation, not a guess', async (
   const out = await assistant.preview(db, c.id, 'خلّه أحسن شوي');
   assert.equal(out.ok, false);
   assert.equal(out.error, 'unclear');
-  assert.match(out.message, /مش فاهم الطلب/);
+  assert.match(out.message, /ما فهمت الطلب/);
   const cfg = botconfig.getConfig(db, c.id);
   assert.equal(cfg.dialect, 'خليجي');
   assert.equal(cfg.replyLength, 'متوسط');
@@ -136,5 +136,5 @@ test('with no model key the assistant says it did not understand', async () => {
   const out = await assistant.preview(db, c.id, 'سو شي حلو للعيادة');
   assert.equal(out.ok, false);
   assert.equal(out.error, 'unclear');
-  assert.match(out.message, /مش فاهم الطلب/);
+  assert.match(out.message, /ما فهمت الطلب/);
 });

@@ -55,7 +55,7 @@ function page(req, scope, extra) {
     railClinic: pages.railClinic(scope),
     body: i18n.html(lang, `${flash(req)}
     ${pages.switcher(scope, '/assistant')}
-    ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني بيرد «مش فاهم الطلب».</div>`}
+    ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني بيرد «ما فهمت الطلب».</div>`}
     ${card({
       title: 'اكتب طلبك بالعربي',
       desc: 'المساعد يقرأ إعدادات البوت الحالية، ويعرض التغيير قبل وبعد. ما يطبّق شي إلا بعد ما تأكّد.',
@@ -94,7 +94,7 @@ router.post('/preview', async (req, res) => {
   change.request = request;
 
   if (!change.ok) {
-    const box = `<div class="flash flash-err">${e(change.message || 'مش فاهم الطلب.')}</div>`;
+    const box = `<div class="flash flash-err">${e(change.message || 'ما فهمت الطلب.')}</div>`;
     return res.send(page(req, scope, box));
   }
 
@@ -128,7 +128,7 @@ router.post('/apply', async (req, res) => {
   const back = pages.link('/assistant', scope);
   const sep = back.includes('?') ? '&' : '?';
   if (!change.ok) {
-    return res.redirect(back + sep + 'err=' + encodeURIComponent(change.message || 'مش فاهم الطلب.'));
+    return res.redirect(back + sep + 'err=' + encodeURIComponent(change.message || 'ما فهمت الطلب.'));
   }
   const out = assistant.apply(db, scope.businessId, change, assistant.AUTHOR);
   if (!out.ok) {

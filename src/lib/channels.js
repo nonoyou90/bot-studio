@@ -28,7 +28,7 @@ const KINDS = [
     icon: 'chat',
     live: false,
     builtin: false,
-    note: 'الواجهة جاهزة، والربط يحتاج حساب Instagram احترافي مربوط بتطبيق Meta بتاع العيادة.',
+    note: 'الواجهة جاهزة، والربط يحتاج حساب Instagram احترافي مربوط بتطبيق Meta الخاص بالعيادة.',
   },
   {
     key: 'messenger',
@@ -36,7 +36,7 @@ const KINDS = [
     icon: 'chat',
     live: false,
     builtin: false,
-    note: 'الواجهة جاهزة، والربط يحتاج صفحة فيسبوك بتطبيق Meta بتاع العيادة وصلاحية pages_messaging.',
+    note: 'الواجهة جاهزة، والربط يحتاج صفحة فيسبوك بتطبيق Meta الخاص بالعيادة وصلاحية pages_messaging.',
   },
   {
     key: 'snapchat',

@@ -136,7 +136,7 @@ function initials(name) {
 
 function todayEyebrow() {
   try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
       weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh',
     }).format(new Date());
   } catch (err) {

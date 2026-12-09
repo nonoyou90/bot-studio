@@ -221,7 +221,7 @@ router.get('/', (req, res) => {
         title: T('الفواتير'),
         desc: gateway.ready
           ? T('الدفع الإلكتروني متوصّل عبر ') + gateway.label + T('. الفاتورة فيها زر يطلّع رابط دفع، والتحويل اليدوي لسه شغال.')
-          : T('الدفع الإلكتروني مش متوصّل بعد — التحويل يدوي ويسجّل مرجعه.'),
+          : T('الدفع الإلكتروني ما هو موصول بعد — التحويل يدوي ويسجّل مرجعه.'),
         actions: scope.isAdmin ? `<form method="post" action="${e(pages.link('/billing/invoice', scope))}"><button class="btn btn-sm btn-ghost" type="submit">${e(T('إصدار فاتورة مستحقة'))}</button></form>` : '',
         body: '<div class="tbl-inv">' + invoiceRows(db, scope, state, { limit: showAllInvoices ? 50 : 3, href: showAllInvoices ? undefined : pages.link('/billing', scope, { all: '1' }) }, T, lang) + '</div>' + payLines(db, scope, state, T, lang),
       })}`,
@@ -338,7 +338,7 @@ router.get('/invoice/:id', (req, res) => {
     : `${gateway.ready ? `<form method="post" action="${e(pages.link('/billing/invoice/' + invoice.id + '/pay-link', scope))}" class="no-print" style="margin:0">
         <button class="btn btn-sm" type="submit">ادفع أونلاين عبر ${e(gateway.label)}</button>
       </form>` : ''}
-      <div class="inv-note">الدفع الإلكتروني ${gateway.ready ? 'متوصّل عبر ' + e(gateway.label) : 'مش متوصّل بعد'} — تقدر تسدّد بتحويل بنكي ويسجّل مرجع التحويل في صفحة الاشتراك.</div>`;
+      <div class="inv-note">الدفع الإلكتروني ${gateway.ready ? 'متوصّل عبر ' + e(gateway.label) : 'ما هو موصول بعد'} — تقدر تسدّد بتحويل بنكي ويسجّل مرجع التحويل في صفحة الاشتراك.</div>`;
 
   res.send(`<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">

@@ -704,7 +704,7 @@ router.post('/series/:seriesId/cancel', (req, res) => {
 const NEW_FAIL = {
   service_not_found: 'الخدمة ما عادتش متاحة. اختر خدمة تانية.',
   doctor_not_found: 'الطبيب ما عادش متاح. اختر طبيب تاني.',
-  slot_unavailable: 'الوقت ده اتحجز أو خرج من الدوام. اعرض المواعيد من تاني.',
+  slot_unavailable: 'هذا الوقت انحجز أو خرج من الدوام. اعرض المواعيد مرة ثانية.',
 };
 
 router.get('/new', (req, res) => {
@@ -735,7 +735,7 @@ router.get('/new', (req, res) => {
     : slots.length
       ? `<div class="slotgrid">${slots.map((slot) => `<button class="btn btn-sm" type="submit" name="time" value="${e(slot.time)}"><bdi dir="ltr">${e(clock(slot.time))}</bdi></button>`).join('')}</div>
          <p class="muted tiny">${T('اضغط الوقت اللي المريض اختاره، والحجز يتثبت على طول.', 'Tap the time the patient chose and the booking is saved straight away.')}</p>`
-      : `<p class="chip warn" style="display:inline-block">${T('ما فيه مواعيد متاحة في اليوم ده لهذا الطبيب. جرّب يوم تاني أو طبيب تاني.', 'No free times for this doctor on that day. Try another day or another doctor.')}</p>`;
+      : `<p class="chip warn" style="display:inline-block">${T('ما فيه مواعيد متاحة في هذا اليوم لهذا الطبيب. جرّب يومًا ثانيًا أو طبيبًا ثانيًا.', 'No free times for this doctor on that day. Try another day or another doctor.')}</p>`;
 
   res.send(shellFor(req, scope, {
     title: T('حجز جديد', 'New booking'),

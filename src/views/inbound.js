@@ -45,7 +45,7 @@ function inboundLine(db, businessId, timezone, lang) {
     : `<div class="inbound is-off">
         <span class="inbound-dot"></span>
         <span class="inbound-label">${en ? 'Last message in' : 'آخر رسالة وصلت'}</span>
-        <span class="inbound-body">${en ? 'No message has reached the clinic number yet.' : 'لسه ما وصلتش أي رسالة على رقم العيادة.'}</span>
+        <span class="inbound-body">${en ? 'No message has reached the clinic number yet.' : 'ما وصلت أي رسالة على رقم العيادة للحين.'}</span>
         <span class="muted tiny">${en ? 'If messages should be arriving, press "Check Meta" below.' : 'لو المفروض توصل رسائل، اضغط «افحص ميتا» تحت.'}</span>
         <button type="button" class="inbound-x" aria-label="إغلاق" onclick="this.closest('.inbound-wrap').remove()"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`;

@@ -92,7 +92,7 @@ router.get('/', (req, res) => {
 
   const eventsCard = card({
     title: 'الأحداث والقنوات',
-    desc: 'لكل حدث تختار يوصل فين. اللي مو مفعّل ما ينرسل أصلًا، حتى لو كان الحدث صار.',
+    desc: 'لكل حدث تختار وين يوصل. اللي مو مفعّل ما ينرسل أصلًا، حتى لو كان الحدث صار.',
     body: `<form method="post" action="${e(pages.link('/notifications/save', scope))}">
       <div class="notif-prefs">${table(['الحدث', 'داخل المنصة', 'الموبايل', 'واتساب', 'إيميل'], prefRows(prefs, truth), 'ما فيه أحداث.')}</div>
       <div class="form-grid" style="margin-top:14px">
