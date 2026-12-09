@@ -335,6 +335,11 @@ function modelTab(db, scope, cfg, T) {
   const at = (v) => (v ? whenAr(v, biz.timezone) : '');
   const today = nowParts(biz.timezone).date;
   const fellBackToday = Boolean(st.fallbackAt) && String(st.fallbackAt).slice(0, 10) === today;
+  // Over the day's allowance the model is not handed out at all: say so plainly,
+  // as a state, not as an error, because nothing is broken and it resets at
+  // midnight.
+  const cap = require('../lib/aiCap').state(db, scope.businessId);
+  const capReached = cap.blocked && st.mode === 'platform';
   const ownDown = st.mode === 'own' && st.checkStatus === 'bad';
   const platformDown = st.mode === 'platform' && !st.platform.configured;
 
@@ -345,6 +350,11 @@ function modelTab(db, scope, cfg, T) {
     banner = `<div class="notice notice-warn">
       <strong>${e(T('مفتاح العيادة متوقف'))}${st.checkAt ? ' ' + e(T('من')) + ' ' + e(at(st.checkAt)) : ''}${e(T(' — البوت يرد الآن بالقواعد فقط.'))}</strong>
       <p>${e(T('آخر فحص للمفتاح ما نجح'))}${noteLabel(st.checkNote) ? ' (' + e(T(noteLabel(st.checkNote))) + ')' : ''}${e(T('. المرضى ما انقطعوا: الأسعار والمواعيد والحجز شغالة. حدّث المفتاح، أو ارجع لموديل المنصة.'))}</p>
+    </div>`;
+  } else if (capReached) {
+    banner = `<div class="notice notice-warn">
+      <strong>${e(T('البوت يرد بالقواعد لحد بكرة: وصل سقف استخدام الموديل اليومي ({n}).').replace('{n}', String(cap.cap)))}</strong>
+      <p>${e(T('الأسعار والمواعيد والحجز شغالة زي ما هي، والسقف يرجع من أول بكرة. تبي أكثر من كذا؟ اربط مفتاح عيادتك من الكارت تحت.'))}</p>
     </div>`;
   } else if (platformDown) {
     banner = `<div class="notice notice-warn">

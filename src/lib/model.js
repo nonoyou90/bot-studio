@@ -195,4 +195,20 @@ async function check(db, businessId, opts) {
   return { ok, status, note };
 }
 
-module.exports = { MODES, PROVIDERS, modeLabel, state, save, providerFor, recordFallback, check };
+// The two ways anything in the app asks for a model, both of them counting the
+// call against a cap. A caller that reaches for llm.getProvider() itself would be
+// free, so nothing outside this file does.
+function providerForBusiness(db, businessId) {
+  const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(Number(businessId));
+  return providerFor(db, biz);
+}
+
+// Before a clinic exists (the onboarding scan) there is no clinic to charge, so
+// the call lands in the platform's own bucket, key 0.
+function providerForPlatform(db) {
+  const aiCap = require('./aiCap');
+  if (!aiCap.take(db, 0)) return null;
+  return llm.getProvider();
+}
+
+module.exports = { MODES, PROVIDERS, modeLabel, state, save, providerFor, providerForBusiness, providerForPlatform, recordFallback, check };

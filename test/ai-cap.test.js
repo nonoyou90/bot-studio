@@ -73,3 +73,25 @@ test('يوم جديد بيبدأ بعداد جديد', (t) => {
   assert.equal(aiCap.take(db, 5, day2), true, 'اليوم الجديد ما بدأش من أول');
   assert.equal(aiCap.state(db, 5, day2).calls, 1);
 });
+
+test('ما فيه مسار بيعدّي السقف: مفيش حد بينادي الموديل غير الباب المحروس', () => {
+  // The guarantee is structural: the model is handed out in exactly one place,
+  // and that place counts the call. A new caller that reaches for the provider
+  // itself would quietly be free, which is the bug this test exists to prevent.
+  const root = path.join(__dirname, '..', 'src');
+  const allowed = new Set([path.join(root, 'lib', 'model.js'), path.join(root, 'lib', 'llm.js')]);
+  const offenders = [];
+  const walk = (dir) => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      const stat = fs.statSync(full);
+      if (stat.isDirectory()) { walk(full); continue; }
+      if (!name.endsWith('.js')) continue;
+      if (allowed.has(full)) continue;
+      const text = fs.readFileSync(full, 'utf8');
+      if (text.includes('llm.getProvider(')) offenders.push(path.relative(root, full));
+    }
+  };
+  walk(root);
+  assert.deepEqual(offenders, [], 'مسارات بتاخد الموديل من غير السقف: ' + offenders.join(', '));
+});

@@ -5,6 +5,7 @@
 
 const botconfig = require('./botconfig');
 const llm = require('./llm');
+const model = require('./model');
 
 const AUTHOR = 'المساعد الذكي';
 
@@ -183,7 +184,9 @@ const MODEL_PROMPT = `أنت مساعد يعدل إعدادات بوت عياد�
 async function readWithModel(db, businessId, raw) {
   const cfg = llm.getConfig();
   if (!cfg || !cfg.configured) return null;
-  const provider = llm.getProvider();
+  // The same door as the bot, so the same daily cap: a model call from the
+  // assistant costs the platform exactly what a reply costs it.
+  const provider = model.providerForBusiness(db, businessId);
   if (!provider) return null;
   const current = botconfig.getConfig(db, businessId);
   try {

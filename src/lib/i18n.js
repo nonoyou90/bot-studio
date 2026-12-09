@@ -194,6 +194,8 @@ const EN = {
   'الفاتورة متأخرة. الردود شغالة في فترة السماح لحد {t}، وبعدها تتوقف.': 'The invoice is overdue. Replies work through the grace period until {t}, then they stop.',
   'تجاوزت حدود الخطة: {list}. لازم ترقية الخطة، والردود تتوقف إذا تجاوزت المحادثات.': 'You are over the plan limits: {list}. The plan needs upgrading, and replies stop once the conversation cap is passed.',
   'تجربة مجانية — باقي {n} يوم، بدون بطاقة. الحدود أثناء التجربة: {c} محادثة و{k} قناة.': 'Free trial: {n} days left, no card. During the trial: {c} conversations and {k} channels.',
+  'البوت يرد بالقواعد لحد بكرة: وصل سقف استخدام الموديل اليومي ({n}).': 'The bot answers with the rules until tomorrow: the daily model allowance ({n}) is used up.',
+  'الأسعار والمواعيد والحجز شغالة زي ما هي، والسقف يرجع من أول بكرة. تبي أكثر من كذا؟ اربط مفتاح عيادتك من الكارت تحت.': 'Prices, times and booking work as usual, and the allowance comes back at midnight. Need more? Connect the clinic key from the card below.',
   'الاشتراك والفواتير': 'Subscription and invoices',
   'الخطط': 'Plans',
   'تغيير الخطة يطبّق الحدود الجديدة على طول، وينحفظ في السجل وتنزل فاتورة بالمبلغ الجديد.': 'Changing the plan applies the new limits at once, records it in the history and issues an invoice for the new amount.',

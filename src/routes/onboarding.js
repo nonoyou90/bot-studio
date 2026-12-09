@@ -12,6 +12,7 @@ const { AR_WEEKDAYS } = require('../lib/time');
 const llm = require('../lib/llm');
 const sitefetch = require('../lib/sitefetch');
 const extract = require('../lib/extract');
+const model = require('../lib/model');
 
 const router = express.Router();
 
@@ -127,7 +128,13 @@ router.post('/scan', requireAdmin, async (req, res) => {
   try {
     url = sitefetch.normaliseUrl(req.body.url);
     site = await sitefetch.gatherSite(url);
-    draft = await extract.extractClinic(llm.getProvider(), site.text);
+    // A clinic being created has no id yet, so this one counts against the
+    // platform's own bucket: it is still a model call, and it still has a cap.
+    const provider = model.providerForPlatform(getDb());
+    if (!provider) {
+      return res.redirect('/onboarding?err=' + encodeURIComponent('سقف استخدام الموديل اليومي خلص. تقدر تكمل الإعداد يدويًا، أو تجرب بكرة.'));
+    }
+    draft = await extract.extractClinic(provider, site.text);
   } catch (err) {
     console.error('[onboarding] scan failed:', (err && err.message) || err);
     return res.status(200).send(scanErrorPage(req, req.body.url, errorMessage(err)));
