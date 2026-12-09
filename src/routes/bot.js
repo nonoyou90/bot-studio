@@ -482,9 +482,10 @@ function modelTab(db, scope, cfg, T) {
       <div class="panel-row"><b>${e(T('استهلكت اليوم'))}</b><span class="v"><bdi>${e(num(cap.tokens) + ' ' + T('من') + ' ' + num(cap.cap) + ' ' + T('توكن'))}</bdi></span></div>
       <div class="panel-row"><b>${e(T('الباقي لك اليوم'))}</b><span class="v"><bdi>${e(num(cap.left) + ' ' + T('توكن'))}</bdi></span></div>
       <div class="panel-row"><b>${e(T('عدد نداءات الموديل اليوم'))}</b><span class="v">${e(num(cap.calls))}</span></div>
-      <div class="panel-row"><b>${e(T('الحد المعمول به'))}</b><span class="v">${e(cap.own
-        ? T('رقم عيادتك: ') + num(cap.cap) + ' ' + T('توكن')
-        : T('افتراضي المنصة: ') + num(cap.cap) + ' ' + T('توكن') + T('، لأن عيادتك ما حددت رقمًا بعد'))}</span></div>
+      <div class="panel-row"><b>${e(T('الحد اليومي'))}</b><span class="v"><bdi>${e(num(cap.cap) + ' ' + T('توكن'))}</bdi></span></div>
+      <p class="muted">${e(cap.own
+        ? T('الحد اليومي هو الرقم اللي حددته لعيادتك.')
+        : T('عيادتك ما حددت رقمًا بعد، فالمعمول به افتراضي المنصة. حط رقمك تحت ويصير هو الحد.'))}</p>
       <form method="post" action="${e(pages.link('/bot/model/cap', scope))}">
         <label class="field"><span class="field-label">${e(T('رقم عيادتك اليومي (توكن)'))}</span>
           <input class="input" type="number" name="ai_daily_tokens" min="0" step="1000"
