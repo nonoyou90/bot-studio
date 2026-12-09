@@ -61,3 +61,26 @@ test('توكن ما ينقرأ يقول إنه ما ينقرأ، وما يقول
   assert.equal(out.ok, false);
   assert.equal(out.error, 'token_unreadable');
 });
+
+test('الرسالة تطلع فعلًا بعد ما يتغير سر الجلسة — التوكن المحفوظ يوصل للمزوّد', async () => {
+  // The failure the clinic would have seen: a token saved before a secret
+  // rotation, and a send that quietly does nothing. This drives the real send
+  // path with a stubbed network and reads the header it produced.
+  const before = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = 'first-secret';
+  const { db, biz } = clinic();
+  channels.save(db, biz, 'whatsapp', { access_token: 'EAAG-survives', phone_number_id: 'PN-77', status: 'connected' });
+  process.env.SESSION_SECRET = 'rotated-secret';
+
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push({ url: String(url), auth: (init.headers && (init.headers.Authorization || init.headers.authorization)) || '', body: init.body });
+    return { ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.TEST' }] }), text: async () => '{}' };
+  };
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'تذكير بموعدك', { fetchImpl });
+  if (before == null) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = before;
+  assert.equal(out.ok, true, 'الرسالة انرسلت: ' + JSON.stringify(out));
+  assert.equal(seen.length, 1, 'طلب واحد للمزوّد');
+  assert.match(seen[0].auth, /EAAG-survives/, 'التوكن المحفوظ هو اللي انرسل');
+  assert.match(String(seen[0].url), /PN-77\/messages/);
+});
