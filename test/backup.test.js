@@ -1,4 +1,8 @@
 'use strict';
+
+// The nightly copy is encrypted, and the key comes from the environment: these
+// tests set one, the same way a deployment would.
+process.env.BACKUP_KEY = process.env.BACKUP_KEY || 'test-backup-key-not-a-real-one';
 // A backup is only worth anything if it comes back. These tests take a copy,
 // damage the live database, restore the copy, and check the rows returned; they
 // also prove a failure is recorded rather than swallowed.

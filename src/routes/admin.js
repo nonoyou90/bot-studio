@@ -992,7 +992,7 @@ function backupFiles(db) {
   const fs = require('fs');
   const dir = require('../lib/backup').dirFor(require('../lib/backup').dbPathOf(db));
   try {
-    return fs.readdirSync(dir).filter((name) => /^botstudio-.*\.db$/.test(name)).sort().reverse()
+    return fs.readdirSync(dir).filter((name) => /^botstudio-.*\.db(\.enc)?$/.test(name)).sort().reverse()
       .map((name) => ({ name, path: dir + '/' + name, bytes: fs.statSync(dir + '/' + name).size }));
   } catch (err) {
     return [];

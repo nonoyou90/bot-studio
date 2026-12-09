@@ -1,4 +1,8 @@
 'use strict';
+
+// The nightly copy is encrypted, and the key comes from the environment: these
+// tests set one, the same way a deployment would.
+process.env.BACKUP_KEY = process.env.BACKUP_KEY || 'test-backup-key-not-a-real-one';
 // The notification centre.
 //
 // Phase two adds three kinds (a send that failed, a system error, a backup that
