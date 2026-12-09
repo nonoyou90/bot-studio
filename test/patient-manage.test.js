@@ -205,6 +205,10 @@ test('التأجيل: المريض يختار وقت فاضي، والموعد �
     assert.match(html, /اختر وقت ثاني/);
     assert.ok(!html.includes('value="10:00"'), 'وقته الحالي مش معروض كوقت فاضي');
     assert.match(html, /value="11:00"/, 'في أوقات فاضية معروضة');
+    // The day chip used to print «الخميس10 ديسمبر»: the weekday sat in a <b> with
+    // nothing between it and the number.
+    assert.ok(!/<\/b>\d/.test(html), 'ما فيه يوم ملزوق في رقمه');
+    assert.match(html, /<\/b> \d/, 'بين اليوم ورقمه مسافة');
 
     const res = await post(base, '/a/' + token + '/move', 'date=' + encodeURIComponent(tomorrow) + '&time=11%3A00');
     assert.strictEqual(res.status, 303);

@@ -262,7 +262,7 @@ function movePage(db, biz, row, token, wanted, err) {
   const chips = days.map((d) => {
     const [, month, day] = d.date.split('-').map(Number);
     return `<a class="day${d.date === chosen.date ? ' on' : ''}" href="${e('/a/' + token + '/move?d=' + d.date)}">
-      <b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b>${e(day + ' ' + AR_MONTHS[month - 1])}</a>`;
+      <b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b> ${e(day + ' ' + AR_MONTHS[month - 1])}</a>`;
   }).join('');
   const slots = chosen.slots.map((s) => `<label class="slot">
       <input type="radio" name="time" value="${e(s.time)}" required>
