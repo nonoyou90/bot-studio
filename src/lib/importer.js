@@ -188,7 +188,13 @@ function plan(db, businessId, kind, text, options) {
       if (!phone) { rows.push(Object.assign(base, { status: 'bad', reason: 'رقم الجوال مش صحيح: «' + value('phone') + '»' })); continue; }
       const key = crm.phoneKey(phone);
       const birth = normaliseDate(value('birth_date'));
-      const row = Object.assign(base, { phone, phone_key: key, birth_date: birth, notes: value('notes') || null, marketing: consentYes(value('consent')) });
+      // The number is stored in one form and shown in the one the clinic typed:
+      // the preview is where they check we read their file right, and a string
+      // like 966551112233 is not how anyone at a desk writes a mobile.
+      const row = Object.assign(base, {
+        phone, raw_phone: value('phone'), phone_key: key, birth_date: birth,
+        notes: value('notes') || null, marketing: consentYes(value('consent')),
+      });
       if (seen.has(key)) { rows.push(Object.assign(row, { status: 'duplicate', reason: 'الرقم متكرر في نفس الملف' })); continue; }
       seen.add(key);
       if (existing.has(key)) { rows.push(Object.assign(row, { status: 'duplicate', reason: 'الرقم موجود عند العيادة' })); continue; }

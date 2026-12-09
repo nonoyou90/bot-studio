@@ -111,7 +111,7 @@ function planPage(scope, kind, planned, text, country, lang) {
   const rows = planned.rows.map((row) => {
     const state = STATUS[row.status] || ['—', '—', 'muted'];
     const cells = kind === 'patients'
-      ? [row.name, row.phone || '—', row.birth_date || '—', row.notes || '—',
+      ? [row.name, row.raw_phone || row.phone || '—', row.birth_date || '—', row.notes || '—',
         row.status === 'add' ? T(lang, row.marketing ? 'نعم' : 'لا', row.marketing ? 'Yes' : 'No') : '—']
       : [row.name, row.price == null ? '—' : String(row.price), row.duration_minutes == null ? '—' : String(row.duration_minutes)];
     return `<tr>
