@@ -64,7 +64,7 @@ function picker(kind, scope, meta, lang) {
   const columns = meta.columns.filter((c) => c.required).map((c) => columnName(c, lang)).join(T(lang, '، ', ', '));
   return card({
     title: T(lang, 'استيراد ', 'Import ') + labelOf(meta, lang),
-    desc: T(lang, 'صدّر القائمة من Excel كـ CSV، واختار الملف. تقدر كمان تلصق الصفوف هنا مباشرة.',
+    desc: T(lang, 'صدّر القائمة من Excel كملف CSV، واختر الملف. تقدر كذلك تلصق الصفوف هنا مباشرة.',
       'Export the list from Excel as CSV and choose the file. You can also paste the rows here.'),
     body: `<form method="post" action="${e(pages.link('/import/preview', scope))}" enctype="application/x-www-form-urlencoded">
       <input type="hidden" name="kind" value="${e(kind)}">
@@ -73,7 +73,7 @@ function picker(kind, scope, meta, lang) {
         <label class="file-pick">
           <input class="file-pick-input" type="file" accept=".csv,text/csv" data-import-file>
           <span class="file-pick-btn">${T(lang, 'اختر ملف CSV', 'Choose a CSV file')}</span>
-          <span class="file-pick-name" data-file-name>${T(lang, 'ما اخترت ملف بعد', 'No file chosen yet')}</span>
+          <span class="file-pick-name" data-file-name>${T(lang, 'ما فيه ملف مختار للحين', 'No file chosen yet')}</span>
         </label>
         <span class="field-hint">${T(lang, 'الأعمدة المطلوبة: ', 'Required columns: ')}${e(columns)}. ${T(lang, 'الباقي اختياري.', 'The rest are optional.')}</span>
       </div>
@@ -81,7 +81,7 @@ function picker(kind, scope, meta, lang) {
     ? `<label class="field"><span class="field-label">${T(lang, 'دولة أرقام المرضى', "The country of the patients' numbers")}</span>
         <select class="input" name="country">${Object.keys(importer.COUNTRIES).map((code) => `<option value="${e(code)}">${e(lang === 'en' ? importer.COUNTRIES[code].en : importer.COUNTRIES[code].label)} (+${e(importer.COUNTRIES[code].code)})</option>`).join('')}</select>
         <span class="field-hint">${T(lang,
-      'الرقم المحلي (05… أو 01…) يتحول لكود الدولة قبل الحفظ، فالتذكير يوصل والرقم ما يتكررش مرتين.',
+      'الرقم المحلي (05… أو 01…) يتحول إلى كود الدولة قبل الحفظ، فالتذكير يوصل، والرقم ما يتكرر مرتين.',
       'A local number (05… or 01…) is turned into the country code before saving, so a reminder reaches the right person and the same number is never stored twice.')}</span>
       </label>`
     : ''}
@@ -132,7 +132,7 @@ function planPage(scope, kind, planned, text, country, lang) {
   return shell({
     lang,
     title: T(lang, 'معاينة استيراد ', 'Import preview: ') + labelOf(meta, lang),
-    subtitle: T(lang, 'ما انكتب شي بعد', 'Nothing written yet'),
+    subtitle: T(lang, 'ما اتكتب فيه شي للحين', 'Nothing written yet'),
     active: 'patients',
     nav: pages.nav(scope, 'patients'),
     tabs: pages.agentTabs(scope, 'patients'),
@@ -140,7 +140,7 @@ function planPage(scope, kind, planned, text, country, lang) {
     railClinic: pages.railClinic(scope),
     body: `${card({
       title: T(lang, 'الخطة قبل الإضافة', 'The plan before adding'),
-      desc: T(lang, 'اقرأ السطور المرفوضة قبل ما تضغط الزر. ما بينضاف شي غير السطور اللي مكتوب عليها «ينضاف».',
+      desc: T(lang, 'اقرأ السطور المرفوضة قبل ما تضغط الزر. ما ينضاف شي إلا السطور المكتوب عليها «ينضاف».',
         'Read the rejected lines before pressing the button. Nothing is added except the lines marked Added.'),
       actions: counts.add
         ? `<form method="post" action="${e(pages.link('/import/apply', scope))}">
@@ -152,19 +152,19 @@ function planPage(scope, kind, planned, text, country, lang) {
         : badge(T(lang, 'ما فيه شي ينضاف', 'Nothing to add'), 'muted'),
       body: `<div class="num-grid">
           ${[[T(lang, 'كل السطور', 'All lines'), counts.total], [T(lang, 'تنضاف', 'To add'), counts.add],
-    [T(lang, 'متخطّية', 'Skipped'), counts.duplicate], [T(lang, 'مرفوضة', 'Rejected'), counts.bad]]
+    [T(lang, 'متخطّي', 'Skipped'), counts.duplicate], [T(lang, 'مرفوض', 'Rejected'), counts.bad]]
       .concat(kind === 'patients'
         ? [[T(lang, 'عليهم موافقة تسويقية', 'With a marketing yes'), counts.marketing || 0]]
         : [])
     .map((pair) => `<div class="num-tile"><div class="num-label">${e(pair[0])}</div><div class="num-value mono" dir="ltr">${e(String(pair[1]))}</div></div>`).join('')}
         </div>
         ${table(headers, rows ? [rows] : [], T(lang, 'ما فيه سطور في الملف.', 'The file has no lines.'))}
-        <p class="num-note">${T(lang, 'المتخطّي رقمه موجود عند العيادة أصلاً أو متكرر في نفس الملف. المرفوض مكتوب جنبه السبب.',
+        <p class="num-note">${T(lang, 'السطر المتخطّي رقمه موجود عند العيادة من قبل، أو متكرر في نفس الملف. والسطر المرفوض مكتوب جنبه السبب.',
     'A skipped line is a number the clinic already has, or one that appears twice in the same file. A rejected line says why beside it.')}</p>
         ${kind === 'patients' ? `<p class="num-note">${T(lang,
-    'عمود الموافقة التسويقية بيقبل نعم/لا أو y/n أو ١/٠. الخانة الفاضية أو أي كلمة مش مفهومة بتنحسب «لا»، لأن السكوت مش موافقة. اللي مكتوب عليه «نعم» بس هو اللي بينكتب معاه موافقة، والسطر بيبقى دليلها. رقم سحب موافقته قبل كده ما بترجع له موافقة من ملف قديم.',
+    'عمود الموافقة التسويقية يقبل نعم/لا أو y/n أو ١/٠. الخانة الفاضية، أو أي كلمة ما نقدر نقراها، تنحسب «لا»، لأن السكوت ما هو موافقة. وكل سطر عليه «نعم» يتسجل معاه موافقة تسويقية، والسطر نفسه هو المرجع اللي ترجع له العيادة لو أحد سأل. والرقم اللي سحب موافقته من قبل ما ترجع له موافقة من ملف قديم.',
     'The marketing column takes yes/no, y/n or 1/0. A blank cell, or anything we cannot read, counts as no, because silence is not consent. Only the lines marked Yes get a consent row written, and the line is its evidence. A number that withdrew earlier is not granted again by an old file.')}</p>` : ''}
-        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/import', scope))}">${T(lang, 'ملف تاني', 'Another file')}</a>`,
+        <a class="btn btn-sm btn-ghost" href="${e(pages.link('/import', scope))}">${T(lang, 'ملف ثاني', 'Another file')}</a>`,
     })}`,
   });
 }
@@ -205,7 +205,7 @@ router.get('/', (req, res) => {
     ${picker('services', scope, importer.FIELDS.services, lang)}
     ${card({
       title: T(lang, 'تصدير كل بيانات العيادة', 'Export all the clinic data'),
-      desc: T(lang, 'ملف واحد يفتح في Excel فيه المرضى والحجوزات والخدمات والأطباء وسجل الأتمتة، وأول سطر فيه بيقول إيه الملف ده واتاخد امتى.',
+      desc: T(lang, 'ملف واحد يفتح في Excel، فيه المرضى والحجوزات والخدمات والأطباء وسجل الأتمتة، وأول سطر فيه يوضح وش الملف هذا ومتى أُخذ.',
         'One file that opens in Excel with the patients, bookings, services, doctors and the automation log, and a first line saying what the file is and when it was taken.'),
       body: `<a class="btn btn-sm" href="${e(pages.link('/import/export.csv', scope))}">${T(lang, 'نزّل الملف', 'Download the file')}</a>`,
     })}`,
@@ -278,10 +278,10 @@ router.post('/apply', (req, res) => {
       ? T(lang, '، وتخطّينا ' + result.skipped, ', skipped ' + result.skipped)
       : '')
     + (result.granted
-      ? T(lang, '، وسجّلنا ' + result.granted + ' موافقة تسويقية', ', recorded ' + result.granted + ' marketing consent')
+      ? T(lang, '، وسجلنا ' + result.granted + ' موافقة تسويقية', ', recorded ' + result.granted + ' marketing consent')
       : '')
     + (result.held
-      ? T(lang, '، و' + result.held + ' رقم ساحب موافقته قبل كده فما رجّعناهاش', ', and ' + result.held + ' had withdrawn before, so no consent was written back')
+      ? T(lang, '، و' + result.held + ' رقم سحب موافقته من قبل فما رجعناها', ', and ' + result.held + ' had withdrawn before, so no consent was written back')
       : '') + '.';
   res.redirect(pages.link('/import', scope, { ok: said }));
 });

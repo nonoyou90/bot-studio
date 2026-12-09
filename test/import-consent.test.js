@@ -136,7 +136,7 @@ test('المعاينة والكتابة من الشاشة: العدد قبل، �
     });
     assert.equal(preview.status, 200);
     assert.match(preview.body, /عليهم موافقة تسويقية/, 'the count is on the preview');
-    assert.match(preview.body, /السكوت مش موافقة/, 'and the rule is said where the file is read');
+    assert.match(preview.body, /السكوت ما هو موافقة/, 'and the rule is said where the file is read');
 
     const applied = await request(port, '/import/apply', {
       method: 'POST',
@@ -145,7 +145,7 @@ test('المعاينة والكتابة من الشاشة: العدد قبل، �
     });
     assert.equal(applied.status, 302);
     const flash = decodeURIComponent(String(applied.headers.location)).replace(/\+/g, ' ');
-    assert.match(flash, /سجّلنا 1 موافقة تسويقية/, 'the clinic is told what was recorded');
+    assert.match(flash, /سجلنا 1 موافقة تسويقية/, 'the clinic is told what was recorded');
     assert.equal(consent.state(db, out.businessId, '+966501112223').state, consent.GRANTED);
     assert.equal(consent.state(db, out.businessId, '+966500000777').state, consent.MISSING);
   } finally {

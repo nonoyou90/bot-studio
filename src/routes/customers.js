@@ -133,7 +133,7 @@ router.get('/:id', (req, res) => {
     <span class="muted">· ${conv.status === 'done' ? T('تم', 'Done') : T('مفتوحة', 'Open')}</span></li>`).join('');
 
   // One numeral system on one line: Arabic-Indic for both the date and the time.
-  const arDigits = (text) => String(text).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  const arDigits = time.arDigits;
   const consentBizId = Number(c.business_id || data.business.id);
   const consentState = consent.state(db, consentBizId, c.phone);
   const consentRows = consent.history(db, consentBizId, c.phone).slice().reverse();

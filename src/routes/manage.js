@@ -12,7 +12,7 @@ const bookingLib = require('../lib/booking');
 const manage = require('../lib/manage');
 const consent = require('../lib/consent');
 const security = require('../lib/security');
-const { formatDateAr, formatTimeAr, AR_WEEKDAYS, AR_MONTHS, weekdayOf } = require('../lib/time');
+const { formatDateAr, formatTimeAr, arDigits, AR_WEEKDAYS, AR_MONTHS, weekdayOf } = require('../lib/time');
 
 const router = express.Router();
 const limit = security.limiter({ windowMs: 10 * 60 * 1000, max: 120 });
@@ -101,8 +101,10 @@ function clinicHead(biz) {
   </div>`;
 }
 
+// A date and a time on one line read in one numeral system, the same one the
+// clinic's own consent panel uses.
 function stamp(row) {
-  return formatDateAr(String(row.start_at).slice(0, 10)) + ' · ' + formatTimeAr(String(row.start_at).slice(11, 16));
+  return arDigits(formatDateAr(String(row.start_at).slice(0, 10)) + ' · ' + formatTimeAr(String(row.start_at).slice(11, 16)));
 }
 
 // The clinic's own number, only when it saved one.
@@ -123,7 +125,7 @@ function timeBlock(hhmm) {
   const cut = text.lastIndexOf(' ');
   const digits = cut > 0 ? text.slice(0, cut) : text;
   const word = cut > 0 ? text.slice(cut + 1) : '';
-  return `<div class="t"><span class="hm">${e(digits)}</span>${word ? `<span class="mer">${e(word)}</span>` : ''}</div>`;
+  return `<div class="t"><span class="hm">${e(arDigits(digits))}</span>${word ? `<span class="mer">${e(word)}</span>` : ''}</div>`;
 }
 
 function notFound(res) {
@@ -202,7 +204,7 @@ function appointmentPage(db, biz, row, token, flash) {
     <div class="card">
       <h1>موعدك</h1>
       <div class="when">
-        <div class="d">${e(formatDateAr(String(row.start_at).slice(0, 10)))}</div>
+        <div class="d">${e(arDigits(formatDateAr(String(row.start_at).slice(0, 10))))}</div>
         ${timeBlock(String(row.start_at).slice(11, 16))}
       </div>
       <ul class="facts">
@@ -223,7 +225,7 @@ function cancelPage(db, biz, row, token) {
     <div class="card">
       <h1>إلغاء الموعد</h1>
       <div class="when">
-        <div class="d">${e(formatDateAr(String(row.start_at).slice(0, 10)))}</div>
+        <div class="d">${e(arDigits(formatDateAr(String(row.start_at).slice(0, 10))))}</div>
         ${timeBlock(String(row.start_at).slice(11, 16))}
       </div>
       <p class="muted">لو ألغيت، الموعد يرجع للعيادة وما تقدر ترجّعه من هنا. تقدر تحجز وقت ثاني بالتواصل مع العيادة.</p>
@@ -253,7 +255,7 @@ function movePage(db, biz, row, token, wanted, err) {
   const chips = days.map((d) => {
     const [, month, day] = d.date.split('-').map(Number);
     return `<a class="day${d.date === chosen.date ? ' on' : ''}" href="${e('/a/' + token + '/move?d=' + d.date)}">
-      <b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b>${e(day + ' ' + AR_MONTHS[month - 1])}</a>`;
+      <b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b>${e(arDigits(day) + ' ' + AR_MONTHS[month - 1])}</a>`;
   }).join('');
   const slots = chosen.slots.map((s) => `<label class="slot">
       <input type="radio" name="time" value="${e(s.time)}" required>

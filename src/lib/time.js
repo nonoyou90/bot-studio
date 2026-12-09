@@ -73,6 +73,12 @@ function fromMinutes(mins) {
 const AR_WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
+// The same digits the consent panel and the patient's page print: one numeral
+// system on a line, chosen once for the whole line rather than per fragment.
+function arDigits(value) {
+  return String(value == null ? '' : value).replace(/\d/g, (d) => AR_DIGITS[Number(d)]);
+}
+
 function formatDateAr(dateStr) {
   const [y, m, d] = String(dateStr).split('-').map(Number);
   if (!y || !m || !d) return String(dateStr);
@@ -216,6 +222,6 @@ function toInstant(wall, timezone) {
 module.exports = {
   toInstant,
   normalizeDigits, normalizeArabic, nowParts, weekdayOf, addDays, toMinutes,
-  fromMinutes, formatDateAr, formatTimeAr, parseDate, parseTime, isValidDate, weekdayFromText,
+  fromMinutes, formatDateAr, formatTimeAr, arDigits, parseDate, parseTime, isValidDate, weekdayFromText,
   AR_WEEKDAYS, AR_MONTHS,
 };
