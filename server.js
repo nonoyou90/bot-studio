@@ -38,15 +38,21 @@ app.use(express.urlencoded({ extended: true }));
 // httpOnly keeps the cookie out of reach of any script; sameSite=lax keeps it
 // off cross-site requests; secure turns on by itself when the app is reached
 // over HTTPS (a tunnel terminates TLS in front of the process, hence proxy).
+// Sessions live in the database, not in this process's memory: a restart used to
+// sign the whole clinic out mid-shift, a second instance could not see the first
+// one's sessions, and nothing expired them.
+const { SqliteStore } = require('./src/lib/sessionStore');
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 app.use(session({
   secret: process.env.SESSION_SECRET || 'bot-studio-dev-secret',
+  store: new SqliteStore(getDb(), { ttlMs: SESSION_TTL_MS }),
   resave: false,
   saveUninitialized: false,
   // A session lasts twelve hours and renews while the clinic keeps working, so a
   // long day at the desk does not throw anyone out mid-shift.
   rolling: true,
   proxy: true,
-  cookie: { httpOnly: true, maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax', secure: 'auto' },
+  cookie: { httpOnly: true, maxAge: SESSION_TTL_MS, sameSite: 'lax', secure: 'auto' },
 }));
 if (process.env.QUERY_STATS) {
   const { getDb } = require('./src/store');

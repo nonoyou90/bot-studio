@@ -619,6 +619,12 @@ CREATE TABLE IF NOT EXISTS app_keys (
 
 -- Every POST that reaches /webhook/whatsapp, recorded before anything else is
 -- decided, so "is Meta posting at all" has an answer with a timestamp.
+CREATE TABLE IF NOT EXISTS sessions (
+  sid TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_sessions_expires ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS webhook_hits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER,
