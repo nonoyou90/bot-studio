@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { getDb } = require('../store');
-const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable, dateAr } = require('../views/layout');
+const { e, shell, card, badge, field, input, textarea, table, flash, band, cols, panel, topTable, dateAr, whenAr } = require('../views/layout');
 const crm = require('../lib/crm');
 const staff = require('../lib/staff');
 const pages = require('../lib/botpages');
