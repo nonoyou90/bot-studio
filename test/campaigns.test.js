@@ -21,8 +21,17 @@ function clinic(db, name, slug, serial, quiet) {
 }
 
 function patient(db, businessId, name, phone, tags) {
-  return db.prepare('INSERT INTO customers (business_id, name, phone, phone_key, tags) VALUES (?, ?, ?, ?, ?)')
+  const id = db.prepare('INSERT INTO customers (business_id, name, phone, phone_key, tags) VALUES (?, ?, ?, ?, ?)')
     .run(businessId, name, phone, String(phone).replace(/\D/g, ''), tags || null).lastInsertRowid;
+  // A campaign only goes out to someone whose 24-hour window is open, so the
+  // fixture has the patient write in first. Without this the send is refused for
+  // the window, and the test would be measuring the wrong refusal.
+  db.prepare("INSERT INTO chat_sessions (id, business_id, state, customer_phone) VALUES (?, ?, '{}', ?)")
+    .run('cs_' + id, businessId, phone);
+  // Stamped an hour back so it opens the window without reading as a reply to a
+  // campaign that has not been sent yet.
+  db.prepare("INSERT INTO chat_messages (session_id, role, body, created_at) VALUES (?, 'user', 'أبغى موعد', datetime('now', '-1 hour'))").run('cs_' + id);
+  return id;
 }
 
 let slot = 0;
@@ -105,8 +114,12 @@ test('an opted-out patient is skipped and never messaged', async () => {
   const skipped = rows.find((r) => r.status === 'skipped');
   assert.equal(skipped.phone, '0550000031');
   assert.equal(skipped.error, 'opted_out');
-  const sessions = db.prepare('SELECT COUNT(*) c FROM chat_sessions WHERE business_id = ? AND customer_phone = ?').get(c.id, '0550000031').c;
-  assert.equal(sessions, 0);
+  // The patient wrote in (that is what opens the window), and the campaign still
+  // put nothing in that thread: skipped means skipped.
+  const written = db.prepare(
+    "SELECT COUNT(*) c FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id WHERE s.business_id = ? AND s.customer_phone = ? AND m.role = 'bot'"
+  ).get(c.id, '0550000031').c;
+  assert.equal(written, 0);
 });
 
 test('one campaign message per patient per day, the second is capped', async () => {

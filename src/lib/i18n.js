@@ -78,6 +78,7 @@ const EN = {
   'قفلنا كل الجلسات. ادخل تاني بكلمة السر.': 'All sessions are signed out. Sign in again with your password.',
   'ما قدرنا نرسل الرد. اكتب نص أول.': "We couldn't send the reply. Write something first.",
   'وصل ردك على واتساب.': 'Your reply went out on WhatsApp.',
+  'انحفظ الرد في المحادثة، بس ما انرسل: فاتت ٢٤ ساعة على آخر رسالة من المريض، وواتساب ما يسمح برسالة حرة بعدها. الحل: قالب معتمد، أو انتظار رسالة منه.': 'The reply is saved in the conversation but did not go out: more than 24 hours have passed since the patient\'s last message, and WhatsApp does not allow a free-form message after that. Use an approved template, or wait for a message from the patient.',
   'انحفظ الرد في المحادثة، بس ما انرسل على واتساب. السبب: ': 'The reply is saved in the conversation but did not go out on WhatsApp. Reason: ',
   'وصل ردك للمريض.': 'Your reply reached the patient.',
   'ما قدرنا نحدّث المحادثة.': "We couldn't update the conversation.",

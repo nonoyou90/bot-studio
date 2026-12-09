@@ -579,6 +579,14 @@ router.post('/c/:id/reply', async (req, res) => {
   if (session && session.channel === 'whatsapp') {
     const whatsapp = require('../lib/whatsapp');
     const channels = require('../lib/channels');
+    // A free-form reply outside the 24-hour window is refused by WhatsApp itself.
+    // The reply stays saved in the thread; it is not sent, and the person who
+    // wrote it is told why in a sentence they can act on.
+    const win = require('../lib/waWindow').state(db, session.business_id, session.customer_phone);
+    if (!win.open) {
+      return res.redirect(back + '?err=' + encodeURIComponent(say(req,
+        'انحفظ الرد في المحادثة، بس ما انرسل: فاتت ٢٤ ساعة على آخر رسالة من المريض، وواتساب ما يسمح برسالة حرة بعدها. الحل: قالب معتمد، أو انتظار رسالة منه.')));
+    }
     const out = await whatsapp.sendToCustomer(db, session.business_id, session.customer_phone, req.body.text);
     whatsapp.applyOutcome(db, result.messageId, out);
     if (out.ok) {

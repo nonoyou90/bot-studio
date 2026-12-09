@@ -9,6 +9,7 @@ const whatsapp = require('./whatsapp');
 const automations = require('./automations');
 const { nowParts } = require('./time');
 const optout = require('./optout');
+const waWindow = require('./waWindow');
 
 const STOP_WORDS = optout.STOP_WORDS;
 const isStopMessage = optout.isStopMessage;
@@ -184,6 +185,16 @@ async function send(db, businessId, id, options) {
     if (isOptedOut(db, businessId, row.phone)) {
       db.prepare('INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(campaign.id, businessId, row.phone, phoneKey(row.phone), row.name, 'skipped', 'opted_out');
+      summary.skipped += 1;
+      continue;
+    }
+    // Free text on WhatsApp is only allowed within 24 hours of the patient's own
+    // last message. Outside it the send is refused here, with the reason kept on
+    // the target, instead of going out and being rejected by Meta.
+    const win = waWindow.state(db, businessId, row.phone);
+    if (!win.open) {
+      db.prepare('INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(campaign.id, businessId, row.phone, phoneKey(row.phone), row.name, 'skipped', 'outside_window');
       summary.skipped += 1;
       continue;
     }
