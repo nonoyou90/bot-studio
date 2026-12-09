@@ -68,7 +68,7 @@ router.get('/login', (req, res) => {
   res.send(authShell({
     lang,
     demo: true,
-    title: T('بوابة العميل'),
+    title: T('بوابة العيادة'),
     subtitle: T('ادخل بالرقم التسلسلي ورقم جوال العيادة'),
     body: `<form class="auth-form" method="post" action="/portal/login">
       ${field(T('الرقم التسلسلي'), input('serial', serial, { required: true, placeholder: 'BS-123456' }))}
@@ -77,9 +77,9 @@ router.get('/login', (req, res) => {
       <div class="hint-box">${e(T('الرقم التسلسلي يوصلك من مزوّد المنصة بعد إعداد العيادة. ما تحتاج تدفع شي عشان تجرب.'))}</div>
     </form>`,
     aside: {
-      headline: T('عيادتك على الواتساب، وأنت مسيطر على كل رقم.'),
+      headline: T('عيادتك على الواتساب، وأنت تتحكم في كل رسالة تطلع.'),
       lead: T('عدّل الخدمات والأسعار والدوام، وشوف الحجوزات والإيراد المتوقع من شاشة واحدة.'),
-      version: T('بوابة العميل'),
+      version: T('بوابة العيادة'),
       quote: {
         text: T('هذا الرابط يخص مريضًا واحدًا: يعدّل موعده أو يلغيه، وما يشوف بيانات غيره.'),
       },
@@ -159,23 +159,23 @@ router.get('/', (req, res) => {
       </div>
     </div>`).join('') + `
     <form method="post" action="/portal/doctors" class="grid grid-3" style="margin-top:14px">
-      ${field(T('دكتور جديد'), input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
+      ${field(T('طبيب جديد'), input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
       ${field(T('التخصص'), input('specialty', '', { placeholder: T('تقويم أسنان') }))}
       <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">${e(T('إضافة'))}</button></div>
     </form>`;
 
-  const daysOffBody = `${table([T('التاريخ'), T('الدكتور'), T('السبب'), ''], daysOff.map((d) => `<tr>
+  const daysOffBody = `${table([T('التاريخ'), T('الطبيب'), T('السبب'), ''], daysOff.map((d) => `<tr>
       <td>${e(when(d.date))}</td><td>${e(d.doctor_name || T('كل العيادة'))}</td><td>${e(d.reason || '')}</td>
       <td><form method="post" action="/portal/daysoff/${d.id}/delete"><button class="btn btn-sm btn-danger" type="submit">${e(T('حذف'))}</button></form></td>
     </tr>`), T('ما فيه أيام إجازة قادمة.'))}
     <form method="post" action="/portal/daysoff" class="grid grid-4" style="margin-top:14px">
       ${field(T('تاريخ الإجازة'), dateAr('date', '', lang))}
-      ${field(T('الدكتور'), select('doctor_id', [{ value: '', label: T('كل العيادة') }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
+      ${field(T('الطبيب'), select('doctor_id', [{ value: '', label: T('كل العيادة') }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
       ${field(T('السبب'), input('reason', '', { placeholder: T('إجازة رسمية') }))}
       <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">${e(T('إضافة'))}</button></div>
     </form>`;
 
-  const bookingsBody = table(['#', T('الموعد'), T('العميل'), T('الخدمة'), T('الدكتور'), T('الحالة'), ''], bookings.map((b) => `<tr>
+  const bookingsBody = table(['#', T('الموعد'), T('العميل'), T('الخدمة'), T('الطبيب'), T('الحالة'), ''], bookings.map((b) => `<tr>
       <td class="mono">${b.id}</td>
       <td>${e(when(b.start_at.slice(0, 10)))}<div class="muted">${e(clock(b.start_at.slice(11, 16)))}</div></td>
       <td>${e(b.patient_name)}<div class="muted"><span class="mono">${e(b.patient_phone)}</span></div></td>
@@ -221,7 +221,7 @@ router.get('/', (req, res) => {
     </div>
     ${card({ title: T('الحجوزات'), desc: T('تقدر تلغي أي حجز'), body: bookingsBody })}
     ${card({ title: T('الخدمات والأسعار'), desc: T('أي تعديل هنا ينعكس على ردود البوت فورًا'), body: servicesBody })}
-    ${card({ title: T('الدكاترة وأوقات الدوام'), body: doctorsBody })}
+    ${card({ title: T('الأطباء وأوقات الدوام'), body: doctorsBody })}
     ${card({ title: T('أيام الإجازة'), body: daysOffBody })}
     ${card({ title: T('أرقام الاستقبال'), desc: T('تظهر للعميل عند تحويل المحادثة لموظف'), body: staffBody })}
     ${card({ title: T('إعدادات البوت'), body: botSettings })}`,
@@ -259,7 +259,7 @@ router.post('/doctors', (req, res) => {
     const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
     for (let wd = 0; wd <= 4; wd++) ins.run(info.lastInsertRowid, wd, '09:00', '17:00');
   }
-  res.redirect('/portal?ok=' + encodeURIComponent(say('تمت إضافة الدكتور')));
+  res.redirect('/portal?ok=' + encodeURIComponent(say('تمت إضافة الطبيب')));
 });
 
 router.post('/doctors/:id/hours', (req, res) => {

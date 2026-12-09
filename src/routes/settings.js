@@ -123,7 +123,7 @@ router.get('/', (req, res) => {
         <div class="card-b tight">
           ${publicBase ? '' : '<div class="banner warn" style="margin-bottom:8px"><div>العنوان العام غير مضبوط، فرابط الويبهوك يتغيّر مع كل تشغيل. اضبط <span class="code">PUBLIC_BASE</span>.</div></div>'}
           ${engine && engine.configured ? '' : '<div class="banner warn" style="margin-bottom:8px"><div>محرك الردود غير مضبوط: البوت يرد بالقوالب المحفوظة فقط.</div></div>'}
-          ${(serials.unused || 0) ? '' : '<div class="banner info"><div>لا سيريالات جاهزة للتسليم. ولّد دفعة قبل أن توقّع عميلاً جديداً.</div></div>'}
+          ${(serials.unused || 0) ? '' : '<div class="banner info"><div>لا سيريالات جاهزة للتسليم. ولّد دفعة قبل أن توقّع عميلًا جديدًا.</div></div>'}
         </div>
       </section>
     </div>

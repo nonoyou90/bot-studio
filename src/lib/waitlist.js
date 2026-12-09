@@ -714,7 +714,7 @@ function handleReply(db, businessId, phone, text, options) {
       replies: [
         'تم حفظ الموعد لك ✓\n' +
         'الخدمة: ' + result.service.name + '\n' +
-        'الدكتور: ' + result.doctor.name + '\n' +
+        'الطبيب: ' + result.doctor.name + '\n' +
         'الموعد: ' + slotLabel(result.booking.start_at) + '\n' +
         'العيادة مقفلة الآن، وموظف الاستقبال يثبّت لك الموعد أول ما يفتح. الموعد محفوظ لك.',
       ],
@@ -724,7 +724,7 @@ function handleReply(db, businessId, phone, text, options) {
   const replies = [
     'تم حجز الموعد ✓\n' +
     'الخدمة: ' + result.service.name + '\n' +
-    'الدكتور: ' + result.doctor.name + '\n' +
+    'الطبيب: ' + result.doctor.name + '\n' +
     'الموعد: ' + slotLabel(result.booking.start_at) + '\n' +
     'السعر: ' + money(biz, result.service.price) + '\n' +
     'رقم الحجز: ' + result.booking.id,

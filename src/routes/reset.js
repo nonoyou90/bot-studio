@@ -99,7 +99,7 @@ router.post('/', requestLimit, async (req, res) => {
 
   res.send(authShell({
     title: 'تحقق من بريدك',
-    subtitle: 'أرسلنا رابط تعيين كلمة المرور إذا كان البريد مسجّلاً على حساب المالك.',
+    subtitle: 'أرسلنا رابط تعيين كلمة المرور إذا كان البريد مسجّلًا على حساب المالك.',
     body: `${sent
       ? '<div class="banner ok" style="margin-bottom:12px"><div>أرسلنا رابط تعيين كلمة المرور على بريدك. الرابط يعمل مرة واحدة ولمدة 30 دقيقة.</div></div>'
       : `<div class="banner info" style="margin-bottom:12px"><div>${failed
@@ -108,7 +108,7 @@ router.post('/', requestLimit, async (req, res) => {
       ${match && !sent ? `<p class="muted" style="font-size:12.5px;margin-bottom:8px">الرابط صالح 30 دقيقة ويعمل مرة واحدة:</p>
       <div class="serial" style="font-size:12px;letter-spacing:0;word-break:break-all;padding:12px"><a href="${e(link)}" style="color:var(--accent-ink);text-decoration:none">${e(link)}</a></div>
       <a class="btn btn-primary" href="${e(link)}" style="width:100%;margin-top:12px">تعيين كلمة مرور جديدة</a>`
-        : match ? '' : '<p class="muted" style="font-size:12.5px">إذا كان هذا البريد مسجّلاً على حساب العيادة فسيصلك رابط. تأكد من البريد الذي سجّلته العيادة عند التفعيل، أو تواصل مع الدعم.</p>'}
+        : match ? '' : '<p class="muted" style="font-size:12.5px">إذا كان هذا البريد مسجّلًا على حساب العيادة فسيصلك رابط. تأكد من البريد الذي سجّلته العيادة عند التفعيل، أو تواصل مع الدعم.</p>'}
       <p style="text-align:center;margin-top:14px"><a href="/admin/login" style="color:var(--accent);font-weight:600">رجوع لتسجيل الدخول</a></p>`,
   }));
 });
@@ -130,7 +130,7 @@ router.get('/:token', (req, res) => {
     return res.send(authShell({
       title: 'الرابط منتهٍ',
       subtitle: 'هذا الرابط استُخدم أو انتهت صلاحيته.',
-      body: `<div class="banner err" style="margin-bottom:12px"><span>!</span><div>اطلب رابطاً جديداً من صفحة الاستعادة.</div></div>
+      body: `<div class="banner err" style="margin-bottom:12px"><span>!</span><div>اطلب رابطًا جديدًا من صفحة الاستعادة.</div></div>
         <a class="btn btn-primary" href="/reset" style="width:100%">طلب رابط جديد</a>`,
     }));
   }
@@ -158,7 +158,7 @@ router.post('/:token', (req, res) => {
   const db = getDb();
   const row = liveReset(db, req.params.token);
   const back = '/reset/' + req.params.token;
-  if (!row) return res.redirect('/reset?err=' + encodeURIComponent('الرابط منتهٍ. اطلب رابطاً جديداً.'));
+  if (!row) return res.redirect('/reset?err=' + encodeURIComponent('الرابط منتهٍ. اطلب رابطًا جديدًا.'));
   const password = String(req.body.password || '');
   const confirm = String(req.body.confirm || '');
   if (password.length < 8) return res.redirect(back + '?err=' + encodeURIComponent('كلمة المرور أقصر من 8 أحرف.'));

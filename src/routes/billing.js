@@ -77,13 +77,13 @@ function bannerFor(state, T) {
 
 function usageTable(state, T) {
   const allowance = state.messageAllowance == null
-    ? ' <span class="muted">' + e(T('(الحد ما تحدد)')) + '</span>'
+    ? ' <span class="muted">' + e(T('(الحد ما انحدد)')) + '</span>'
     : ' ' + e(T('{a} من {b}').replace('{a}', '').replace('{b}', String(state.messageAllowance)).trim());
   const messagesRow = `<tr>
       <td>${e(T('الرسائل هذا الشهر'))}</td>
       <td>${e(String(state.used.messages))}${allowance}</td>
       <td>${state.messageAllowance == null
-        ? badge(T('ما تحدد'), 'warn')
+        ? badge(T('ما انحدد'), 'warn')
         : state.used.messages > state.messageAllowance ? badge(T('تجاوز'), 'danger') : badge(T('داخل الحد'), 'ok')}</td>
     </tr>`;
   const rows = messagesRow + Object.keys(plans.LIMIT_LABEL).map((key) => {
@@ -229,12 +229,12 @@ router.get('/', (req, res) => {
         key: 'usage',
         title: T('حدود خطتك والاستخدام'),
         summary: T('{n} محادثة · {m} قناة').replace('{n}', String(state.used.conversations)).replace('{m}', String(state.used.channels)),
-        body: `<p class="muted">${e(T('الحدود مطبّقة فعلًا: لو تعدّيت المحادثات، البوت يوقف ويقول للعميل إن الردود متوقفة مؤقتًا.'))}</p>${usageTable(state, T)}`,
+        body: `<p class="muted">${e(T('الحدود مطبّقة فعلًا: لو تعدّيت المحادثات، البوت يوقف ويقول للمريض إن الردود متوقفة مؤقتًا.'))}</p>${usageTable(state, T)}`,
       })}
       ${scope.isAdmin ? panel({
         key: 'seller',
         title: T('بيانات البائع على الفاتورة'),
-        summary: seller.vatNumber ? T('رقم ضريبي محفوظ') : T('الرقم الضريبي ما تحدد'),
+        summary: seller.vatNumber ? T('رقم ضريبي محفوظ') : T('الرقم الضريبي ما انحدد'),
         body: `<p class="muted">${e(T('اللي بيطبع على كل فاتورة ضريبية: اسم المنصة النظامي، والرقم الضريبي، والعنوان، ونسبة الضريبة. اللي تسيبه فاضي بيتكتب «ما تحدد» — ما بنخترعش رقم.'))}</p>
         <form method="post" action="${e(pages.link('/billing/seller', scope))}" class="form-grid">
           ${field(T('الاسم النظامي'), `<input class="input" name="seller_name" value="${e(seller.sellerName)}" placeholder="${e(T('اسم الشركة كما هو في السجل'))}">`)}
@@ -376,7 +376,7 @@ router.get('/invoice/:id', (req, res) => {
       <h1>فاتورة ضريبية</h1>
       <div class="seller">
         <strong>${e(seller.sellerName || 'Bot Studio')}</strong>
-        <div class="muted">الرقم الضريبي: ${seller.vatNumber ? '<span class="mono" dir="ltr">' + e(seller.vatNumber) + '</span>' : 'ما تحدد'}</div>
+        <div class="muted">الرقم الضريبي: ${seller.vatNumber ? '<span class="mono" dir="ltr">' + e(seller.vatNumber) + '</span>' : 'ما انحدد'}</div>
         ${seller.address ? '<div class="muted">' + e(seller.address) + '</div>' : ''}
       </div>
     </div>
@@ -434,7 +434,7 @@ router.post('/invoice/:id/pay-link', async (req, res) => {
     return res.redirect(back + sep + 'err=' + encodeURIComponent('الفاتورة غير موجودة.'));
   }
   if (invoice.status === 'paid') {
-    return res.redirect(back + sep + 'ok=' + encodeURIComponent('الفاتورة مدفوعة أصلاً.'));
+    return res.redirect(back + sep + 'ok=' + encodeURIComponent('الفاتورة مدفوعة أصلًا.'));
   }
   const out = await pay.createLink(invoice, { description: 'اشتراك ' + invoice.number });
   if (!out.ok) {

@@ -139,7 +139,7 @@ function build(db, businessId, options) {
         number: fill(t('{c} من {m} موعد'), { c: entry.cancelled, m: entry.total }),
         numberLabel: fill(t('نسبة الإلغاء {a} مقابل {b} للعيادة'), { a: pct(rate), b: pct(rateAll) }),
         period,
-        why: fill(t('كل موعد يلغي يضيع فيه وقت الدكتور، والموعد الفاضي ما يرجع فلوس. لو قلّلنا الإلغاء هنا رجع {m} تقديري.'),
+        why: fill(t('كل موعد يلغي يضيع فيه وقت الطبيب، والموعد الفاضي ما يرجع فلوس. لو قلّلنا الإلغاء هنا رجع {m} تقديري.'),
           { m: cash(entry.cancelled * Number(service.price || 0)) }),
         action: { type: 'post', act: 'enable_reminder', label: t('شغّل تذكير قبل 24 ساعة'), key: 'cancel:' + serviceId },
         evidence: [
@@ -271,7 +271,7 @@ function build(db, businessId, options) {
         number: fill(t('{n} موعد فاضي'), { n: idleSlots }),
         numberLabel: fill(t('على {n} يوم دوام'), { n: openDays }),
         period,
-        why: fill(t('الدكتور موجود والوقت محجوز للعيادة، وما فيه مريض. لو عبيّنا ربعها يرجع {m} تقديري.'),
+        why: fill(t('الطبيب موجود والوقت محجوز للعيادة، وما فيه مريض. لو عبيّنا ربعها يرجع {m} تقديري.'),
           { m: cash(idleSlots * avgPrice * 0.25) }),
         action: { type: 'post', act: 'create_campaign', label: t('جهّز حملة لملء الساعة'), key: 'idle:' + idleTop.key, hour: idleTop.key },
         evidence: [

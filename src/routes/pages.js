@@ -64,7 +64,7 @@ router.get('/', (req, res) => {
     ${group('التشغيل اليومي', 'اللي تشوفه كل صباح.', [
       { title: 'لوحة التحكم', desc: 'ملخص اليوم وخطتك', href: '/dashboard', icon: 'home' },
       { title: 'المحادثات', desc: 'صندوق الوارد وكل رسالة', href: '/inbox', icon: 'inbox', count: n.sessions },
-      { area: 'waitlist', title: 'قائمة الانتظار', desc: 'المواعيد الملغاة ترجع حجز', href: '/waitlist', icon: 'hourglass', count: n.waiting },
+      { area: 'waitlist', title: 'قائمة الانتظار', desc: 'المواعيد الملغاة ترجع للانتظار', href: '/waitlist', icon: 'hourglass', count: n.waiting },
       { area: 'patients', title: 'المرضى', desc: 'ملفات المرضى وسجل الزيارات', href: '/customers', icon: 'users', count: n.customers },
       { area: 'money', title: 'التقارير', desc: 'أرقام الفترة والتصدير', href: '/reports', icon: 'chart' },
     ])}

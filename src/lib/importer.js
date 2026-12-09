@@ -67,7 +67,7 @@ const FIELDS = {
     columns: [
       { key: 'name', label: 'الخدمة', en: 'Service', required: true, aliases: ['service', 'service name', 'name', 'الخدمة', 'اسم الخدمة', 'اسم'] },
       { key: 'price', label: 'السعر', en: 'Price', required: true, aliases: ['price', 'amount', 'السعر', 'سعر', 'القيمة'] },
-      { key: 'duration_minutes', label: 'المدة بالدقايق (اختياري)', en: 'Duration in minutes (optional)', aliases: ['duration', 'duration_minutes', 'minutes', 'المدة', 'مدة', 'الدقايق'] },
+      { key: 'duration_minutes', label: 'المدة بالدقائق (اختياري)', en: 'Duration in minutes (optional)', aliases: ['duration', 'duration_minutes', 'minutes', 'المدة', 'مدة', 'الدقائق', 'الدقايق'] },
     ],
   },
 };

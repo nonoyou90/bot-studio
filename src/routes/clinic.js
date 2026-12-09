@@ -143,7 +143,7 @@ function whenLabel(startAt, today) {
   const day = startAt.slice(0, 10);
   const time = formatTimeAr(startAt.slice(11, 16));
   if (day === today) return 'اليوم ' + time;
-  if (day === addDays(today, 1)) return 'غداً ' + time;
+  if (day === addDays(today, 1)) return 'غدًا ' + time;
   return formatDateAr(day) + ' · ' + time;
 }
 
@@ -242,14 +242,14 @@ router.get('/', (req, res) => {
   </section>`;
 
   const servicesCard = `<section class="card">
-    <div class="card-h"><h3>أكثر الخدمات طلباً هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزاً</span></div>
+    <div class="card-h"><h3>أكثر الخدمات طلبًا هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزًا</span></div>
     <div class="card-b">${topServices.length
       ? `<div class="panel-list">${topServices.map((s) => `<div class="panel-row">
           <b>${e(s.name)}</b>
           <div class="hbar wide"><span class="bar"><i style="width:${Math.round((s.count / maxService) * 100)}%"></i></span><span>${e(num(s.count))}</span></div>
           <span class="v">${e(money(s.revenue, biz))}</span>
         </div>`).join('')}</div>`
-      : '<div class="empty"><b>لا حجوزات هذا الشهر بعد</b><p>حين تُسجَّل حجوزات، تظهر هنا الخدمات الأكثر طلباً وإيراد كل خدمة.</p></div>'}</div>
+      : '<div class="empty"><b>لا حجوزات هذا الشهر بعد</b><p>حين تُسجَّل حجوزات، تظهر هنا الخدمات الأكثر طلبًا وإيراد كل خدمة.</p></div>'}</div>
   </section>`;
 
   const stateCard = `<section class="card">
@@ -277,8 +277,8 @@ router.get('/', (req, res) => {
   const firstName = String(c.scope.name || '').split(' ')[0];
   res.send(page(c, {
     active: 'overview',
-    title: 'أهلاً ' + firstName,
-    subtitle: `${num(todayRows.length)} حجزاً اليوم · ${num(pending)} بانتظار تأكيدك · ${num(monthRows.length)} هذا الشهر`,
+    title: 'أهلًا ' + firstName,
+    subtitle: `${num(todayRows.length)} ${i18n.arNoun(todayRows.length, 'booking')} اليوم · ${num(pending)} بانتظار تأكيدك · ${num(monthRows.length)} هذا الشهر`,
     actions: `<a class="btn btn-sm btn-ghost" href="/clinic/hours">طلب تعديل</a><a class="btn btn-sm" href="/clinic/bookings?new=1">حجز يدوي</a>`,
     body: flash(req) + body,
   }));
@@ -326,7 +326,7 @@ router.get('/hours', (req, res) => {
   const weekCard = `<section class="card">
     <div class="card-h"><h3>الأسبوع</h3><span class="sub">توقيت العيادة</span></div>
     <div class="card-b">${rows}
-      <div class="banner warn" style="margin-top:12px"><span><b>تعديل الساعات يمر على مراجعة الإدارة</b><br>إذا وقع التعديل خلال 30 دقيقة من موعد الفتح، لا يُطبَّق فوراً: يُرسل كطلب مراجعة لمنصة بوت ستوديو قبل أن يتغير ما يعِد به البوت.</span></div>
+      <div class="banner warn" style="margin-top:12px"><span><b>تعديل الساعات يمر على مراجعة الإدارة</b><br>إذا وقع التعديل خلال 30 دقيقة من موعد الفتح، لا يُطبَّق فورًا: يُرسل كطلب مراجعة لمنصة بوت ستوديو قبل أن يتغير ما يعِد به البوت.</span></div>
     </div>
   </section>`;
 
@@ -344,7 +344,7 @@ router.get('/hours', (req, res) => {
         </div>
         <p class="muted" style="font-size:11.5px;margin:10px 0 0">${pendingHours
           ? 'التعديل المعلّق: ' + e(pendingHours.summary || '') + '. لن يتغير رد البوت حتى يصل قرار المنصة.'
-          : 'لا توجد حجوزات متعارضة. سيُحدَّث رد البوت عن ساعات العمل تلقائياً بعد الموافقة.'}</p>
+          : 'لا توجد حجوزات متعارضة. سيُحدَّث رد البوت عن ساعات العمل تلقائيًا بعد الموافقة.'}</p>
       </div>
     </section>
   </div>`;
@@ -371,7 +371,7 @@ router.get('/hours', (req, res) => {
 
   const doctors = platform.team(db, biz.id).filter((row) => row.kind === 'doctor');
   const doctorsCard = `<section class="card">
-    <div class="card-h"><h3>ساعات الأطباء</h3><span class="sub">${e(num(doctors.length))} طبيباً</span></div>
+    <div class="card-h"><h3>ساعات الأطباء</h3><span class="sub">${e(num(doctors.length))} طبيبًا</span></div>
     <div class="card-b">${doctors.length
       ? `<div class="panel-list doctor-hours">${doctors.map((doc) => `<div class="panel-row"><b>${e(doc.name)}</b><span class="v">${e(doc.hoursLabel)}</span></div>`).join('')}</div>`
       : '<div class="empty"><b>لا أطباء بعد</b><p>ساعات الأطباء تظهر هنا بعد إضافتهم من المنصة.</p></div>'}</div>
@@ -433,7 +433,7 @@ router.get('/services', (req, res) => {
       <td class="num">${e(String(service.duration_minutes))} د</td>
       <td><input class="in" type="number" min="0" step="1" name="price_${service.id}" value="${e(String(Number(service.price || 0)))}" style="width:96px"></td>
       <td><label class="togwrap"><input type="checkbox" name="active_${service.id}" value="1"${service.active ? ' checked' : ''}><span class="tog${service.active ? ' on' : ''}"></span></label></td>
-      <td class="num">${e(num((demand.get(service.name) || {}).count || 0))} حجزاً هذا الشهر</td>
+      <td class="num">${e(num((demand.get(service.name) || {}).count || 0))} حجزًا هذا الشهر</td>
     </tr>`).join('');
 
   const addForm = req.query.new
@@ -452,7 +452,7 @@ router.get('/services', (req, res) => {
     : '';
 
   const demandCard = `<section class="card">
-    <div class="card-h"><h3>الطلب هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزاً</span></div>
+    <div class="card-h"><h3>الطلب هذا الشهر</h3><span class="sub">${e(num(monthRows.length))} حجزًا</span></div>
     <div class="card-b">${top.length
       ? `<div class="panel-list">${top.slice(0, 7).map((row) => `<div class="panel-row">
           <b>${e(row.name)}</b>
@@ -478,7 +478,7 @@ router.get('/services', (req, res) => {
           ? `<table class="tbl"><thead><tr><th>الخدمة</th><th>المدة</th><th>السعر (${e(curLabel(biz))})</th><th>تظهر للبوت</th><th>الطلب</th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
           : '<div class="empty fill"><span class="eic">◇</span><b>لا خدمات بعد</b><p>أضف أول خدمة بسعرها ومدتها، ويصير البوت يذكرها في ردوده.</p></div>'}
       </div>
-      <div class="pager"><span>${e(num(list.length))} خدمة · تغيير الأسعار يُطبق فوراً على ردود البوت</span>
+      <div class="pager"><span>${e(num(list.length))} خدمة · تغيير الأسعار يُطبق فورًا على ردود البوت</span>
         <button class="btn btn-sm" type="submit">حفظ</button></div>
     </section>
   </form>
@@ -539,7 +539,7 @@ router.get('/team', (req, res) => {
       <td><div class="cell"><span class="ava">${e(String(doc.name || '؟').slice(0, 1))}</span><b>${e(doc.name)}</b></div></td>
       <td>${e(doc.specialty || '—')}</td>
       <td>${e(doc.hoursLabel)}</td>
-      <td class="num">${e(num(mine.length))} حجزاً</td>
+      <td class="num">${e(num(mine.length))} حجزًا</td>
       <td class="num">${e(money(mine.reduce((total, row) => total + Number(row.price || 0), 0), biz))}</td>
       <td>${doc.active ? '<span class="chip ok">يستقبل</span>' : '<span class="chip neu">موقوف</span>'}</td>
     </tr>`;
@@ -555,9 +555,9 @@ router.get('/team', (req, res) => {
       <div class="fill-body">
         ${doctors.length
           ? `<table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>حجوزات الشهر</th><th>إيراد الشهر</th><th>الحالة</th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
-          : '<div class="empty fill"><b>لا أطباء مسجّلين</b><p>أضف طبيباً من منصة بوت ستوديو ليبدأ البوت بالحجز باسمه.</p></div>'}
+          : '<div class="empty fill"><b>لا أطباء مسجّلين</b><p>أضف طبيبًا من منصة بوت ستوديو ليبدأ البوت بالحجز باسمه.</p></div>'}
       </div>
-      <div class="pager"><span>${e(num(doctors.length))} طبيباً · ${e(num(people.length))} من الفريق</span></div>
+      <div class="pager"><span>${e(num(doctors.length))} طبيبًا · ${e(num(people.length))} من الفريق</span></div>
     </section>
     <section class="stack" style="margin-top:var(--s5)">
       <div class="section-head"><div><h2>ساعات الأطباء</h2><p class="muted">كل طبيب على حدة. ما تحفظ يوم خارج دوام العيادة.</p></div></div>
@@ -709,7 +709,7 @@ function bookingsView(c, view, tab, rows, counts, extra) {
           <td>${e(row.doctor_name)}</td>
           <td>${statusChip(row.status)}</td>
         </tr>`).join('')}</tbody></table>`
-      : `<div class="empty fill"><b>لا حجوزات في ${e(day.dateLabel)}</b><p>اختر يوماً آخر من الشريط، أو أضف حجزاً يدوياً.</p></div>`;
+      : `<div class="empty fill"><b>لا حجوزات في ${e(day.dateLabel)}</b><p>اختر يومًا آخر من الشريط، أو أضف حجزًا يدويًا.</p></div>`;
     return { seg, table: strip + `<div style="padding:12px 0 0">${timeline}</div>` };
   }
 
@@ -783,14 +783,14 @@ router.get('/bookings', (req, res) => {
 
   const body = manual + `<section class="card fill">
       ${tabs}
-      <div class="toolbar">${seg}<span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(num(todayCount))} حجزاً اليوم · ${e(num(weekCount))} هذا الأسبوع</span></div>
+      <div class="toolbar">${seg}<span style="margin-inline-start:auto;font-size:11.5px;color:var(--muted)">${e(num(todayCount))} ${e(i18n.arNoun(todayCount, 'booking'))} اليوم · ${e(num(weekCount))} هذا الأسبوع</span></div>
       <div class="fill-body">${table}</div>
     </section>`;
 
   res.send(page(c, {
     active: 'bookings',
     title: 'الحجوزات',
-    subtitle: `${num(todayCount)} حجزاً اليوم · ${num(weekCount)} هذا الأسبوع`,
+    subtitle: `${num(todayCount)} ${i18n.arNoun(todayCount, 'booking')} اليوم · ${num(weekCount)} هذا الأسبوع`,
     actions: `<a class="btn btn-sm" href="/clinic/bookings?new=1">حجز يدوي</a>`,
     body: flash(req) + body,
   }));
@@ -807,12 +807,12 @@ router.post('/bookings', (req, res) => {
   const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND business_id = ?').get(Number(req.body.doctor_id), biz.id);
   const fail = (message) => res.redirect('/clinic/bookings?new=1&err=' + encodeURIComponent(message));
   if (!name || !phone) return fail('اسم المريض ورقمه مطلوبان.');
-  if (!service || !doctor) return fail('اختر خدمة وطبيباً من القائمة.');
+  if (!service || !doctor) return fail('اختر خدمة وطبيبًا من القائمة.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return fail('التاريخ والوقت غير صحيحين.');
   const startAt = date + ' ' + time;
   const endAt = fromMinutes(toMinutes(time) + Number(service.duration_minutes || 30));
   const clash = db.prepare("SELECT id FROM bookings WHERE doctor_id = ? AND start_at = ? AND status = 'confirmed'").get(doctor.id, startAt);
-  if (clash) return fail('هذا الموعد محجوز عند نفس الطبيب. اختر وقتاً آخر.');
+  if (clash) return fail('هذا الموعد محجوز عند نفس الطبيب. اختر وقتًا آخر.');
   const made = db.prepare(
     `INSERT INTO bookings (business_id, doctor_id, service_id, patient_name, patient_phone, start_at, end_at, status, source)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', 'manual')`
@@ -824,7 +824,7 @@ router.post('/bookings', (req, res) => {
     actor: c.scope.name || 'الاستقبال',
     detail: `${service.name} مع ${doctor.name} · ${startAt.slice(0, 10)} ${startAt.slice(11, 16)} · مؤكد من أول لحظة · المصدر: إدخال يدوي من العيادة`,
   });
-  res.redirect('/clinic/bookings?ok=' + encodeURIComponent('سُجّل الحجز وأصبح الموعد محجوزاً في البوت.'));
+  res.redirect('/clinic/bookings?ok=' + encodeURIComponent('سُجّل الحجز وأصبح الموعد محجوزًا في البوت.'));
 });
 
 // One tap closes a hold here too, through the same path as every other screen:
@@ -1087,7 +1087,7 @@ router.get('/revenue', (req, res) => {
   const doctorCard = `<section class="card">
     <div class="card-h"><h3>الإيراد لكل طبيب</h3><span class="sub">هذا الشهر</span></div>
     <div class="card-b">${doctors.length
-      ? `<div class="panel-list">${doctors.map((row) => `<div class="panel-row"><b>${e(row.name)}</b><span class="v">${e(num(row.count))} حجزاً</span><span class="v">${e(money(row.revenue, biz))}</span></div>`).join('')}</div>`
+      ? `<div class="panel-list">${doctors.map((row) => `<div class="panel-row"><b>${e(row.name)}</b><span class="v">${e(num(row.count))} حجزًا</span><span class="v">${e(money(row.revenue, biz))}</span></div>`).join('')}</div>`
       : '<div class="empty"><b>لا بيانات بعد</b></div>'}</div>
   </section>`;
 
@@ -1108,7 +1108,7 @@ router.get('/revenue', (req, res) => {
       <div class="card-b"><div class="panel-list">
         <div class="panel-row"><b>حجوزات مؤكدة</b><span class="v">${e(num(monthLive.length))}</span></div>
         <div class="panel-row"><b>حجوزات ملغاة</b><span class="v">${e(num(monthRows.length - monthLive.length))}</span></div>
-        <div class="panel-row"><b>أعلى خدمة إيراداً</b><span class="v">${e(services[0] ? services[0].name : '—')}</span></div>
+        <div class="panel-row"><b>أعلى خدمة إيرادًا</b><span class="v">${e(services[0] ? services[0].name : '—')}</span></div>
         <div class="panel-row"><b>الشهر السابق</b><span class="v">${e(money(prevRevenue, biz))}</span></div>
       </div></div>
     </section></div>
@@ -1144,7 +1144,7 @@ router.get('/support', (req, res) => {
     unsure: 'سؤال ما عرف يجاوبه',
     unmet_service: 'خدمة مو موجودة',
     unmet_insurance: 'سؤال عن التأمين',
-    unknown_doctor: 'دكتور غير موجود',
+    unknown_doctor: 'طبيب غير موجود',
   };
 
   const rows = list.length
@@ -1295,7 +1295,7 @@ router.get('/settings', (req, res) => {
         <div class="fld" style="margin-top:10px"><label>${e(T('اللي يجهزه المريض'))}</label>
           <input class="in" name="bring_note" value="${e(biz.bring_note || '')}" placeholder="${e(T('مثال: بطاقتك وتقرير طبي سابق'))}">
           <span class="hint">${e(T('سطر واحد في رسالة التأكيد. لو تركته فاضي، التأكيد ما يذكر شي.'))}</span></div>
-        <div class="fld" style="margin-top:10px"><label>${e(T('آخر وقت يسمح للمريض يغيّر موعده من اللينك (دقيقة قبل الموعد)'))}</label>
+        <div class="fld" style="margin-top:10px"><label>${e(T('آخر وقت يسمح للمريض يغيّر موعده من الرابط (دقيقة قبل الموعد)'))}</label>
           <input class="in" name="change_cutoff_minutes" dir="ltr" inputmode="numeric" value="${biz.change_cutoff_minutes ? e(String(biz.change_cutoff_minutes)) : ''}" placeholder="${e(T('فاضي = لين حتى يبدأ الموعد'))}">
           <span class="hint">${e(T('لو تركته فاضي، لينك المريض يقدر يلغي أو يأجل لحد ما يبدأ الموعد. حط رقم لو تبي يقفل التغيير قبل الموعد بمدة.'))}</span></div>
       </div>
@@ -1556,11 +1556,11 @@ router.get('/integrations', (req, res) => {
       <div class="r">${calRow && calRow.provider === 'google-service' ? stateChip(calRow.status, calRow.last_error) : stateChip('off')}</div></div>
     <div class="card-b">
       <ol class="steps" style="margin:0 0 12px;padding-inline-start:18px;font-size:12.5px;line-height:1.9">
-        <li>افتح لوحة جوجل كلاود، وأنشئ مشروعاً جديداً.
+        <li>افتح لوحة جوجل كلاود، وأنشئ مشروعًا جديدًا.
           <span class="step-code">Google Cloud Console</span></li>
         <li>من مكتبة الواجهات في المشروع، فعّل واجهة التقويم.
           <span class="step-code">Google Calendar API</span></li>
-        <li>أنشئ حساب خدمة داخل المشروع، ثم أنشئ له مفتاحاً، ونزّل ملف المفتاح.
+        <li>أنشئ حساب خدمة داخل المشروع، ثم أنشئ له مفتاحًا، ونزّل ملف المفتاح.
           <span class="step-code">JSON</span></li>
         <li>افتح ملف المفتاح وانسخ منه بريد حساب الخدمة، والصقه في خانة «بريد حساب الخدمة» أسفل الصفحة.
           <span class="step-code">client_email</span></li>
@@ -1574,7 +1574,7 @@ router.get('/integrations', (req, res) => {
         <label class="field"><span class="field-label">بريد حساب الخدمة</span><input class="input input-ltr" name="client_email" dir="ltr" value="${e(calSecret.client_email || '')}" placeholder="bot@project.iam.gserviceaccount.com"></label>
         <label class="field"><span class="field-label">معرّف التقويم</span><input class="input input-ltr" name="calendar_id" dir="ltr" value="${e(calSecret.calendar_id || '')}" placeholder="clinic@group.calendar.google.com"></label>
         <label class="field" style="grid-column:1/-1"><span class="field-label">المفتاح الخاص (من ملف JSON)</span>
-          <textarea class="input input-ltr" name="private_key" dir="ltr" rows="4" placeholder="${calSecret.private_key ? 'محفوظ — اتركه فاضياً ليبقى' : '-----BEGIN PRIVATE KEY-----'}"></textarea></label>
+          <textarea class="input input-ltr" name="private_key" dir="ltr" rows="4" placeholder="${calSecret.private_key ? 'محفوظ — اتركه فاضيًا ليبقى' : '-----BEGIN PRIVATE KEY-----'}"></textarea></label>
         <button class="btn btn-primary" type="submit" style="justify-self:start">حفظ حساب الخدمة</button>
       </form>
       <div class="row-actions" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
@@ -1646,7 +1646,7 @@ router.post('/integrations/email/test', async (req, res) => {
   const c = ownerOnly(req, res); if (!c) return;
   const { db, biz } = c;
   const to = String(req.body.to || '').trim();
-  if (!to) return res.redirect('/clinic/integrations?err=' + encodeURIComponent('حدد بريداً للاختبار.'));
+  if (!to) return res.redirect('/clinic/integrations?err=' + encodeURIComponent('حدد بريدًا للاختبار.'));
   const result = await mail.sendTest(db, biz.id, to);
   const message = result.ok
     ? 'الرسالة التجريبية طلعت. تحقق من الصندوق.'

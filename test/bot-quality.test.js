@@ -87,7 +87,7 @@ function bookings(db, biz) {
 
 test('حجز من الصفر: البوت يراجع الخدمة واليوم والوقت قبل ما ينشئ الحجز', () => {
   const { db, biz, sessionId } = fixture();
-  assert.match(say(db, sessionId, 'هلا، أبغى أحجز موعد تنظيف'), /أي دكتور/);
+  assert.match(say(db, sessionId, 'هلا، أبغى أحجز موعد تنظيف'), /أي طبيب/);
   say(db, sessionId, '1');
   assert.match(say(db, sessionId, 'بكرة'), /المواعيد المتاحة/);
   say(db, sessionId, '1');
@@ -214,14 +214,14 @@ test('دكتور بالاسم: يذكره ويكمّل معه بدون ما يس
   assert.match(say(db, sessionId, 'أبغى موعد مع د. نورة'), /مع د. نورة العتيبي/);
   const reply = say(db, sessionId, 'تنظيف');
   assert.match(reply, /د. نورة العتيبي/);
-  assert.ok(!/مع أي دكتور/.test(reply), reply);
+  assert.ok(!/مع أي طبيب/.test(reply), reply);
   assert.strictEqual(bookings(db, biz).length, 0);
 });
 
 test('دكتور مو موجود: يقول ما لقاه ويعرض الفريق ولا يحجز مع غيره', () => {
   const { db, biz, sessionId } = fixture();
   const reply = say(db, sessionId, 'أبغى موعد مع د. فهد');
-  assert.match(reply, /ما لقيت دكتور باسم «فهد»/);
+  assert.match(reply, /ما لقيت طبيب باسم «فهد»/);
   assert.match(reply, /د. نورة العتيبي/);
   assert.strictEqual(bookings(db, biz).length, 0);
 });
@@ -266,7 +266,7 @@ test('وقت اليوم (العصر) يضيّق المواعيد ولا يعلّ
 
 test('لهجة وكتابة مختلفة: ابغا / بكره / الصبح تنفهم كلها', () => {
   const { db, sessionId } = fixture();
-  assert.match(say(db, sessionId, 'ابغا احجز تنظيف بكره الصبح'), /أي دكتور/);
+  assert.match(say(db, sessionId, 'ابغا احجز تنظيف بكره الصبح'), /أي طبيب/);
   const reply = say(db, sessionId, 'اي');
   assert.match(reply, /مواعيد الصباح/);
   const times = (reply.match(/\d{1,2}:\d{2} [صم]/g) || []).map((t) => t);
@@ -314,7 +314,7 @@ test('سؤال جانبي داخل خطوة الدكتور يجاوب مرة و�
   say(db, sessionId, 'أبغى موعد تنظيف');
   const side = say(db, sessionId, 'هل تقبلون تأمين بوبا؟');
   assert.match(side, /بوبا/, 'the insurance question went unanswered');
-  assert.match(side, /اختر دكتور من القائمة/, 'the doctor step did not come back');
+  assert.match(side, /اختر طبيب من القائمة/, 'the doctor step did not come back');
   assert.ok(!/تبغى أحجز لك موعد/.test(side), 'two questions back to back: ' + side);
   say(db, sessionId, '1');
   assert.match(say(db, sessionId, 'بكرة'), /اختر رقم الموعد/);
@@ -326,8 +326,8 @@ test('خدمة مو موجودة داخل الحجز ترجع لاختيار ا�
   const reply = say(db, sessionId, 'كم سعر الزراعة؟');
   assert.match(reply, /ما عندنا زراعة الأسنان/);
   assert.match(reply, /أي خدمة من اللي عندنا تحب تحجز/);
-  assert.ok(!/اختر دكتور/.test(reply), 'asked for a doctor for a service the clinic does not offer');
-  assert.match(say(db, sessionId, 'تبييض'), /مع أي دكتور|أي يوم يناسبك/);
+  assert.ok(!/اختر طبيب/.test(reply), 'asked for a doctor for a service the clinic does not offer');
+  assert.match(say(db, sessionId, 'تبييض'), /مع أي طبيب|أي يوم يناسبك/);
 });
 
 test('سؤال عن يوم واحد يجاوب دوامه', () => {

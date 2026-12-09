@@ -123,7 +123,7 @@ async function run(db, businessId, input, options) {
   }
   steps.push({ key: 'hook', title: STEP_TITLE.hook, state: 'ok', detail: 'مسجل ومفحوص من برة · ' + callback });
 
-  // ٤) رسالة تجربة: اختيارية. لو العيادة كتبت رقم، الرسالة بتخرج فعلاً، ورد
+  // ٤) رسالة تجربة: اختيارية. لو العيادة كتبت رقم، الرسالة بتخرج فعلًا، ورد
   //    ميتا هو الحكم — وقاعدة الـ24 ساعة بتتقال صريحة لو منعتها.
   const to = String(body.test_to || '').replace(/[^\d]/g, '');
   if (!to) {
@@ -166,7 +166,7 @@ function state(db, businessId) {
       { key: 'account', title: STEP_TITLE.account, state: saved ? 'ok' : 'todo', detail: saved ? 'محفوظة' : 'ما فيه بيانات محفوظة بعد' },
       { key: 'token', title: STEP_TITLE.token, state: verified ? 'ok' : 'todo', detail: verified ? [row.display_phone, row.display_name].filter(Boolean).join(' · ') : 'ما تحققنا من الرقم' },
       { key: 'hook', title: STEP_TITLE.hook, state: hooked ? 'ok' : 'todo', detail: hooked ? 'مسجل ومفحوص' : (hookReg || hookCheck ? 'آخر محاولة ما نجحت' : 'ما سجلناه') },
-      { key: 'test', title: STEP_TITLE.test, state: tested ? 'ok' : 'todo', detail: tested ? 'رسالة خرجت فعلاً' : 'ما جربنا' },
+      { key: 'test', title: STEP_TITLE.test, state: tested ? 'ok' : 'todo', detail: tested ? 'رسالة خرجت فعلًا' : 'ما جربنا' },
     ],
     connected: saved && verified && hooked,
   };

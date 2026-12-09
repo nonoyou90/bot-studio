@@ -22,7 +22,7 @@ const KINDS = [
     label_en: 'Follow-up after the conversation',
     unit_en: 'minutes after the conversation closes',
     desc_en: 'One message once the conversation closes, asking the patient whether anything is still open.',
-    desc: 'رسالة وحدة بعد ما تنقفل المحادثة، تسأل العميل لو باقي شي.',
+    desc: 'رسالة وحدة بعد ما تنقفل المحادثة، تسأل المريض لو باقي شي.',
     template: 'هلا {{name}}، طمّنا عليك بعد زيارتك لـ{{clinic}}. لو باقي عندك أي سؤال أنا موجود.',
   },
   {
@@ -35,7 +35,7 @@ const KINDS = [
     label_en: 'Review request',
     unit_en: 'minutes after the visit ends',
     desc_en: 'After the visit we ask the patient for a review that lifts the clinic\'s ranking. The link comes from the settings below.',
-    desc: 'بعد الزيارة، نطلب من العميل تقييم يرفع ترتيب العيادة. الرابط من الإعدادات تحت.',
+    desc: 'بعد الزيارة، نطلب من المريض تقييم يرفع ترتيب العيادة. الرابط من الإعدادات تحت.',
     template: 'هلا {{name}}، عسى زيارتك كانت مريحة. تقييمك يفرق معنا: {{review_link}}',
   },
   {
@@ -78,7 +78,7 @@ const KINDS = [
     label_en: 'Win-back',
     unit_en: 'minutes since the last visit',
     desc_en: 'For a patient who has not come back for a while, a friendly message with a small offer.',
-    desc: 'للعميل اللي ما رجع من مدة، رسالة ودّية مع عرض بسيط.',
+    desc: 'للمريض اللي ما رجع من مدة، رسالة ودّية مع عرض بسيط.',
     template: 'هلا {{name}}، صار لك فترة ما شفناك في {{clinic}}. تحب نحجز لك موعد؟',
   },
 ];

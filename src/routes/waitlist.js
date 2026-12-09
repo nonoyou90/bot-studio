@@ -223,7 +223,7 @@ router.post('/:id/offer', async (req, res) => {
     const map = {
       no_slots: T(lang, 'ما فيه مواعيد فاضية قريبة', 'No free slots nearby'),
       no_service: T(lang, 'أضف خدمة أول', 'Add a service first'),
-      no_doctor: T(lang, 'ما فيه دكتور', 'No doctor set up yet'),
+      no_doctor: T(lang, 'ما فيه طبيب', 'No doctor set up yet'),
       slot_taken: T(lang, 'الموعد انحجز', 'That slot is taken'),
     };
     return res.redirect(back(scope, map[result.error] || T(lang, 'ما قدرنا نعرض موعد', 'Could not offer a slot'), 'err'));

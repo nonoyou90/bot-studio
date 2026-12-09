@@ -23,12 +23,12 @@ const SYSTEM = `أنت تقرأ نص موقع عيادة وتطلّع منه ب�
 }
 
 قواعد صارمة:
-1. السعر رقم فقط بدون عملة وبدون كلام. لو مكتوب "تبدأ من 196 ريال" حط 196 واذكر في notes إنه سعر يبدأ من. لو مكتوب سعر عرض مع سعر قديم ("بدلاً من 7,500")، خذ سعر العرض. لو ما فيه رقم أصلًا ("حسب الكشف"، "يختلف حسب الحالة")، خلي price = null.
+1. السعر رقم فقط بدون عملة وبدون كلام. لو مكتوب "تبدأ من 196 ريال" حط 196 واذكر في notes إنه سعر يبدأ من. لو مكتوب سعر عرض مع سعر قديم ("بدلًا من 7,500")، خذ سعر العرض. لو ما فيه رقم أصلًا ("حسب الكشف"، "يختلف حسب الحالة")، خلي price = null.
 2. لو الموقع ما فيه أسعار أصلًا، services ترجع بأسماء الخدمات و price = null لكل وحدة.
 3. المدة بالدقائق (رقم). لو ما هي مذكورة، duration_minutes = null.
 4. الأوقات بنظام 24 ساعة "HH:MM". لو الدوام مكتوب كلام (من تسعة الصبح لتسعة بالليل) حوّله. لو اليوم مقفول، لا تكتبه.
-5. الدكاترة: أسماء زي ما هي مكتوبة، و specialty لو مذكور.
-6. لا تضيف خدمة ولا دكتور ولا رقم مو موجود في النص.
+5. الأطباء: أسماء زي ما هي مكتوبة، و specialty لو مذكور.
+6. لا تضيف خدمة ولا طبيب ولا رقم مو موجود في النص.
 7. currency: SAR للريال، AED للدرهم، EGP للجنيه. لو ما فيه أي سعر، null.`;
 
 const DAY_WORDS = [
@@ -119,13 +119,13 @@ function weekdayOf(value) {
 function parseClock(value) {
   const text = normaliseText(value);
   if (!text) return null;
-  const m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|صباحاً|مساء|مساءً)?/.exec(text);
+  const m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|صباحًا|مساء|مساءً)?/.exec(text);
   if (!m) return null;
   let hour = Number(m[1]);
   const minute = m[2] ? Number(m[2]) : 0;
   const suffix = (m[3] || '').toLowerCase();
   const isPm = /^(pm|م|مساء|مساءً)$/.test(suffix);
-  const isAm = /^(am|ص|صباحا|صباحاً)$/.test(suffix);
+  const isAm = /^(am|ص|صباحا|صباحًا)$/.test(suffix);
   if (isPm && hour < 12) hour += 12;
   if (isAm && hour === 12) hour = 0;
   if (!isPm && !isAm && hour <= 7) hour += 12; // "من 9 إلى 9" -> evening close
@@ -133,7 +133,7 @@ function parseClock(value) {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-// Hours are often written in words ("من التاسعة صباحاً حتى التاسعة مساءً"),
+// Hours are often written in words ("من التاسعة صباحًا حتى التاسعة مساءً"),
 // so a clock time also counts as stated when its hour is written out.
 const AR_HOUR_WORDS = {
   1: ['واحد', 'الواحدة', 'الأولى', 'اولى'],

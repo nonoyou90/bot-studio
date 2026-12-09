@@ -54,8 +54,8 @@ router.get('/', (req, res) => {
       <td>${e(stamp(k.created_at, false))}</td>
       <td>${e(k.last_used_at ? stamp(k.last_used_at, true) : L('ما استُخدم', 'Never used'))}</td>
       <td>${k.revoked_at ? `<span class="chip dgr"><span class="d"></span>${e(L('ملغي', 'Revoked'))}</span>` : `<span class="chip ok"><span class="d"></span>${e(L('شغّال', 'Active'))}</span>`}</td>
-      <td>${k.revoked_at ? '' : `<form method="post" action="/api-keys/${k.id}/revoke" onsubmit="return confirm('${e(L('إلغاء المفتاح؟ أي برنامج بيستخدمه هيقف فوراً.', 'Revoke this key? Any program using it stops at once.'))}')"><button class="btn btn-sm btn-ghost" type="submit">${e(L('إلغاء', 'Revoke'))}</button></form>`}</td>
-    </tr>`).join('')}</tbody></table>` : `<div class="empty"><b>${e(L('ما فيه مفاتيح بعد', 'No keys yet'))}</b><p>${e(L('أنشئ مفتاحاً ليقرأ برنامجك خدمات العيادة وحجوزاتها.', 'Create a key so your program can read this clinic\'s services and bookings.'))}</p></div>`;
+      <td>${k.revoked_at ? '' : `<form method="post" action="/api-keys/${k.id}/revoke" onsubmit="return confirm('${e(L('إلغاء المفتاح؟ أي برنامج بيستخدمه هيقف فورًا.', 'Revoke this key? Any program using it stops at once.'))}')"><button class="btn btn-sm btn-ghost" type="submit">${e(L('إلغاء', 'Revoke'))}</button></form>`}</td>
+    </tr>`).join('')}</tbody></table>` : `<div class="empty"><b>${e(L('ما فيه مفاتيح بعد', 'No keys yet'))}</b><p>${e(L('أنشئ مفتاحًا ليقرأ برنامجك خدمات العيادة وحجوزاتها.', 'Create a key so your program can read this clinic\'s services and bookings.'))}</p></div>`;
 
   const freshCard = fresh ? `<section class="card">
       <div class="card-h"><h3>${e(L('المفتاح الجديد', 'The new key'))}</h3><span class="chip warn">${e(L('يظهر مرة واحدة', 'Shown once'))}</span></div>
@@ -71,7 +71,7 @@ router.get('/', (req, res) => {
       <td>${e(String(h.events || '').split(',').join(' · '))}</td>
       <td>${h.last_at ? e(stamp(h.last_at, true)) + ' · ' + e(String(h.last_status || (h.active ? '—' : L('موقوف', 'Paused')))) : e(h.active ? L('ما اتنفذش', 'Not called yet') : L('موقوف', 'Paused'))}</td>
       <td><form method="post" action="/api-keys/hooks/${h.id}/delete" onsubmit="return confirm('${e(L('حذف الويب هوك؟', 'Delete this webhook?'))}')"><button class="btn btn-sm btn-ghost" type="submit">${e(L('حذف', 'Delete'))}</button></form></td>
-    </tr>`).join('')}</tbody></table>` : `<div class="empty"><b>${e(L('ما فيه ويب هوكس', 'No webhooks yet'))}</b><p>${e(L('أضف رابطاً ليوصلك كل حجز جديد أو إلغاء فور حدوثه.', 'Add a URL and every new booking or cancellation reaches you as it happens.'))}</p></div>`;
+    </tr>`).join('')}</tbody></table>` : `<div class="empty"><b>${e(L('ما فيه ويب هوكس', 'No webhooks yet'))}</b><p>${e(L('أضف رابطًا ليوصلك كل حجز جديد أو إلغاء فور حدوثه.', 'Add a URL and every new booking or cancellation reaches you as it happens.'))}</p></div>`;
 
   const hookSecret = freshSecret ? `<div class="keyline"><code dir="ltr">${e(freshSecret)}</code></div>
       <p class="muted">${e(L('ده السر اللي بيتحسب بيه التوقيع. انسخه دلوقتي، وما بيتعرضش تاني.', 'This is the secret the signature is computed with. Copy it now; it is not shown again.'))}</p>` : '';

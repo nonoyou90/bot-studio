@@ -143,7 +143,7 @@ function parseDate(input, todayStr) {
   if (/(^|\s)اليوم(\s|$)/.test(text)) return today;
   if (/النهارده|النهاردة|انهارده/.test(text)) return today;
   if (/بعد\s*بكر|بعد\s*بكره/.test(text)) return addDays(today, 2);
-  if (/بكر|باكر|غدا|غداً|باجر/.test(text)) return addDays(today, 1);
+  if (/بكر|باكر|غدا|غدًا|باجر/.test(text)) return addDays(today, 1);
 
   const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
   if (iso) {

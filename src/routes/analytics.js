@@ -27,7 +27,7 @@ function requireOwner(req, res, next) {
 }
 router.use(requireOwner);
 
-const RANGES = { 7: 'آخر 7 أيام', 14: 'آخر 14 يوماً', 30: 'آخر 30 يوماً' };
+const RANGES = { 7: 'آخر 7 أيام', 14: 'آخر 14 يومًا', 30: 'آخر 30 يومًا' };
 
 function dayList(from, to) {
   const days = [];

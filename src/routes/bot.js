@@ -58,8 +58,8 @@ function overviewTab(db, scope, cfg, T, lang) {
 
   const missing = [];
   if (!services.length) missing.push(T('ما فيه خدمات مسجّلة، فالبوت ما يقدر يجاوب عن الأسعار.'));
-  if (!doctors.length) missing.push(T('ما فيه دكاترة، فالحجز ما يشتغل.'));
-  if (!hours.length) missing.push(T('دوام الدكاترة غير مسجّل، فالمواعيد ما تنحسب.'));
+  if (!doctors.length) missing.push(T('ما فيه أطباء، فالحجز ما يشتغل.'));
+  if (!hours.length) missing.push(T('دوام الأطباء غير مسجّل، فالمواعيد ما تنحسب.'));
   if (!biz.address) missing.push(T('عنوان العيادة غير مسجّل، فالبوت ما يقدر يعطيه.'));
   if (!cfg.greeting) missing.push(T('رسالة الترحيب فاضية، فالبوت يستخدم ترحيب افتراضي.'));
   if (!cfg.notes) missing.push(T('ما فيه ملاحظات عن العيادة في تبويب «اللي يعرفه».'));
@@ -69,7 +69,7 @@ function overviewTab(db, scope, cfg, T, lang) {
   const statusBody = `<div class="bot-status">
     <div class="bot-status-main">
       ${badge(T(cfg.botEnabled ? 'البوت شغّال' : 'البوت متوقف'), cfg.botEnabled ? 'ok' : 'muted')}
-      <span class="muted">${T(cfg.botEnabled ? 'يرد على العملاء في قناة الموقع.' : 'أي رسالة تجيه ما بينرد عليها.')}</span>
+      <span class="muted">${T(cfg.botEnabled ? 'يرد على المرضى في قناة الموقع.' : 'أي رسالة تجيه ما بينرد عليها.')}</span>
     </div>
     <form method="post" action="${e(pages.link('/bot/toggle', scope))}">
       <input type="hidden" name="tab" value="overview">
@@ -80,7 +80,7 @@ function overviewTab(db, scope, cfg, T, lang) {
 
   const knowsBody = `<ul class="bot-list">
     <li><strong>${e(T('الخدمات والأسعار:'))}</strong> ${services.length ? services.slice(0, 6).map((s) => e(s.name)).join(' · ') : e(T('ما فيه'))}</li>
-    <li><strong>${e(T('الدكاترة:'))}</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : e(T('ما فيه'))}</li>
+    <li><strong>${e(T('الأطباء:'))}</strong> ${doctors.length ? doctors.map((d) => e(d.name)).join(' · ') : e(T('ما فيه'))}</li>
     <li><strong>${e(T('الدوام:'))}</strong> ${hours.length ? hours.map((h) => e(T(h.day) + ' ' + (lang === 'en' ? i18n.timeEn(h.open) + ' - ' + i18n.timeEn(h.close) : h.open + '-' + h.close))).join(' · ') : e(T('غير مسجّل'))}</li>
     <li><strong>${e(T('قواعد المعرفة المربوطة:'))}</strong> ${kb.linkedBases ? e(T('{n} قاعدة ({m} معلومة)').replace('{n}', String(kb.linkedBases)).replace('{m}', String(kb.linkedEntries))) : e(T('ما فيه'))}</li>
     <li><strong>${e(T('ملاحظات العيادة:'))}</strong> ${cfg.notes ? e(cfg.notes.slice(0, 120)) + (cfg.notes.length > 120 ? '…' : '') : e(T('ما فيه'))}</li>
@@ -93,7 +93,7 @@ function overviewTab(db, scope, cfg, T, lang) {
 
   return `${band([
     { label: T('الخدمات'), value: String(services.length) },
-    { label: T('الدكاترة'), value: String(doctors.length) },
+    { label: T('الأطباء'), value: String(doctors.length) },
     { label: T('قواعد المعرفة'), value: String(kb.bases) },
     { label: T('معلومات محفوظة'), value: String(kb.entries) },
   ])}
@@ -114,7 +114,7 @@ function overviewTab(db, scope, cfg, T, lang) {
         ? [services.length + (services.length === 1 ? ' service' : ' services'),
           doctors.length + (doctors.length === 1 ? ' doctor' : ' doctors'),
           kb.entries + (kb.entries === 1 ? ' fact' : ' facts')].join(' · ')
-        : T('{s} خدمة · {d} دكتور · {k} معلومة').replace('{s}', String(services.length)).replace('{d}', String(doctors.length)).replace('{k}', String(kb.entries)),
+        : T('{s} خدمة · {d} طبيب · {k} معلومة').replace('{s}', String(services.length)).replace('{d}', String(doctors.length)).replace('{k}', String(kb.entries)),
       body: knowsBody,
     })}
     ${card({
@@ -195,7 +195,7 @@ function abilitiesTab(cfg, scope, T) {
       title: T('اللي يقدر يعمله'),
       desc: T('كل مفتاح تقفله يغيّر سلوك البوت فعليًا، والأداة تنشال من البوت نفسه مو بس من الكلام.'),
       body: `${rows}
-        <p class="muted">${e(T('إيقاف أي صلاحية يوقف الأدوات المرتبطة فيها في نفس اللحظة، والبوت يقول للعميل إن الاستقبال يساعده.'))}</p>
+        <p class="muted">${e(T('إيقاف أي صلاحية يوقف الأدوات المرتبطة فيها في نفس اللحظة، والبوت يقول للمريض إن الاستقبال يساعده.'))}</p>
         <button class="btn" type="submit">${e(T('حفظ الصلاحيات'))}</button>`,
     })}
   </form>`;
@@ -233,7 +233,7 @@ function styleTab(db, scope, cfg, T) {
     <input type="hidden" name="tab" value="style">
     ${card({
       title: T('الأسلوب'),
-      desc: T('شكل كلام البوت مع العميل'),
+      desc: T('شكل كلام البوت مع المريض'),
       body: `<div class="form-grid">
         ${field(T('اسم البوت'), input('bot_name', cfg.botName, { placeholder: T('سارة'), required: true }))}
         ${field(T('اللهجة'), select('dialect', opts(botconfig.DIALECTS), cfg.dialect))}
@@ -265,13 +265,13 @@ function settingsTab(db, scope, cfg, T, lang) {
   const hours = tools.weeklyHours(db, scope.businessId);
   const hoursText = hours.length
     ? '<div class="bot-hours">' + hours.map((h) => `<div class="panel-row"><b>${e(T(h.day))}</b><span class="v"><bdi>${e(lang === 'en' ? i18n.timeEn(h.open) : formatTimeAr(h.open))}</bdi> - <bdi>${e(lang === 'en' ? i18n.timeEn(h.close) : formatTimeAr(h.close))}</bdi></span></div>`).join('') + '</div>'
-    : '<div class="empty">' + e(T('ما فيه دوام مسجّل. أضفه من بوابة العميل.')) + '</div>';
+    : '<div class="empty">' + e(T('ما فيه دوام مسجّل. أضفه من بوابة العيادة.')) + '</div>';
 
   return `<form method="post" action="${e(pages.link('/bot/save', scope))}">
     <input type="hidden" name="tab" value="settings">
     ${card({
       title: T('أوقات الدوام'),
-      desc: T('البوت يقرأها من دوام الدكاترة، والتعديل من بوابة العميل'),
+      desc: T('البوت يقرأها من دوام الأطباء، والتعديل من بوابة العيادة'),
       actions: `<a class="btn btn-sm btn-ghost" href="/portal">${e(T('تعديل الدوام'))}</a>`,
       body: hoursText,
     })}
@@ -283,7 +283,7 @@ function settingsTab(db, scope, cfg, T, lang) {
     })}
     ${card({
       title: T('الصمت والتحويل'),
-      desc: T('متى يتابع البوت العميل، ومتى يحوّل لفريق الاستقبال'),
+      desc: T('متى يتابع البوت المريض، ومتى يحوّل لفريق الاستقبال'),
       body: `<div class="form-grid">
         ${field(T('متابعة بعد صمت (دقائق)'), input('silence_minutes', cfg.silenceMinutes, { type: 'number', min: 0, max: 1440 }), T('0 = ما يتابع. أي رقم = رسالة متابعة وحدة بعد هذي المدة من غير رد.'))}
         ${field(T('التحويل بعد كم محاولة'), input('handoff_after', cfg.handoffAfter, { type: 'number', min: 1, max: 5 }), T('كم مرة يقول البوت «ما عندي علم» قبل ما يحوّل لموظف.'))}
@@ -429,7 +429,7 @@ function modelTab(db, scope, cfg, T) {
           line: 'عيادتك تدفع فاتورة الموديل من حسابها، والمفتاح مفتاحها.',
           points: [
             'OpenAI أو Gemini أو Groq',
-            'ينحفظ مشفّر وما ينعرض كامل',
+            'ينحفظ مشفّرًا، وما ينعرض كامل.',
             'لو توقف، البوت يكمل بالقواعد',
           ],
         })}
@@ -443,7 +443,7 @@ function modelTab(db, scope, cfg, T) {
 
   const keyCard = card({
     title: T('مفتاح العيادة'),
-    desc: T('يُحفظ مشفّرًا، ويظهر منه آخر أربعة أحرف فقط.'),
+    desc: T('ينحفظ مشفّرًا، وما ينعرض كامل.'),
     body: `<form method="post" action="${e(pages.link('/bot/model', scope))}">
       <input type="hidden" name="tab" value="model">
       <input type="hidden" name="mode" value="${e(st.mode)}">
@@ -451,7 +451,7 @@ function modelTab(db, scope, cfg, T) {
         ${field(T('المزوّد'), select('provider', model.PROVIDERS.map((p) => ({ value: p.value, label: p.label })), st.provider))}
         ${field(T('الموديل'), select('model', st.models.map((m) => ({ value: m.value, label: T(m.label) })), st.model))}
       </div>
-      ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('الصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا على السيرفر.'))}
+      ${field(T('المفتاح'), input('api_key', '', { type: 'password', placeholder: st.hasKey ? T('المحفوظ ينتهي بـ ') + st.last4 : T('الصق المفتاح هنا') }), st.hasKey ? T('اتركه فاضي عشان يبقى المفتاح المحفوظ زي ما هو.') : T('ينحفظ مشفّرًا، وما ينعرض كامل.'))}
       <button class="btn" type="submit">${e(T('حفظ المفتاح'))}</button>
     </form>
     <form method="post" action="${e(pages.link('/bot/model/check', scope))}" class="btn-row" style="margin-top:10px">

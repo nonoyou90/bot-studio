@@ -107,7 +107,7 @@ function provision(db, opts) {
     const info = db.prepare(
       `INSERT INTO businesses (name, slug, city, address, phone, whatsapp, timezone, currency, serial, bot_name, greeting, vertical, password_required)
        VALUES (?, ?, ?, NULL, ?, ?, 'Asia/Riyadh', 'SAR', ?, 'سارة', ?, ?, ?)`
-    ).run(name, slug, city, phone, phone, serial, 'أهلاً بك في ' + name + '، كيف نقدر نخدمك؟', vertical, password ? 1 : 0);
+    ).run(name, slug, city, phone, phone, serial, 'أهلًا بك في ' + name + '، كيف نقدر نخدمك؟', vertical, password ? 1 : 0);
     const businessId = info.lastInsertRowid;
 
     const trialEndsAt = addDays(today, plans.TRIAL_DAYS || 14);

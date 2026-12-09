@@ -123,7 +123,7 @@ function page(db, req, message) {
     ['محادثات', n(s.sessions)],
     ['تحويلات مفتوحة', n(s.openHandoffs)],
     ['خدمات', n(s.services)],
-    ['دكاترة', n(s.doctors)],
+    ['أطباء', n(s.doctors)],
   ].map((row) => `<div class="kpi"><span class="kpi-label">${e(row[0])}</span><strong class="kpi-value">${e(row[1])}</strong></div>`).join('');
 
   const upcoming = s.upcoming.length
@@ -160,7 +160,7 @@ function page(db, req, message) {
     <div>
       <span class="badge badge-warn">بيانات تجريبية</span>
       <h1>عيادة الابتسامة التخصصية</h1>
-      <p class="muted">هذي عيادة تجريبية كاملة داخل المنصة: خدمات بأسعارها، دكاترة بدوامهم، حجوزات، ومحادثات.
+      <p class="muted">هذي عيادة تجريبية كاملة داخل المنصة: خدمات بأسعارها، أطباء بدوامهم، حجوزات، ومحادثات.
       كل شي تشوفه هنا تجريبي، وما فيه أي بيانات مريض حقيقي. البوت اللي تكلّمه هو نفس محرك البوت اللي يشتغل على الواتساب.</p>
     </div>
     <div class="demo-head-actions">
@@ -183,7 +183,7 @@ function page(db, req, message) {
           <span class="chat-badge">تجريبي</span>
         </div>
       </header>
-      <div class="chat-log has-av" id="log">${bubbles}${history.length <= 1 ? '<div class="chat-hint">هذه محادثة تجريبية: اكتب سؤالك أو اختر واحداً من الأسفل، والبوت يرد بنفس منطق العيادة الحقيقي.</div>' : ''}</div>
+      <div class="chat-log has-av" id="log">${bubbles}${history.length <= 1 ? '<div class="chat-hint">هذه محادثة تجريبية: اكتب سؤالك أو اختر واحدًا من الأسفل، والبوت يرد بنفس منطق العيادة الحقيقي.</div>' : ''}</div>
       <div class="chips">
         <button class="chip" type="button" data-try="كم سعر التبييض؟">كم سعر التبييض؟</button>
         <button class="chip" type="button" data-try="أبغى أحجز تنظيف بكرة الصبح">أبغى أحجز</button>
@@ -206,7 +206,7 @@ function page(db, req, message) {
       </section>
       <section class="card">
         <div class="card-head"><h2>أقرب المواعيد</h2></div>
-        <table class="table"><thead><tr><th>المريض</th><th>الخدمة</th><th>الدكتور</th><th>الموعد</th></tr></thead>
+        <table class="table"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th></tr></thead>
         <tbody>${upcoming}</tbody></table>
       </section>
       <section class="card">

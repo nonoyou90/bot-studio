@@ -162,7 +162,7 @@ router.get('/done', (req, res) => {
   <p class="mk-note" style="margin-top:14px">${sub && sub.trial_ends_at
     ? 'تجربتك مفتوحة إلى ' + e(dateLabel(sub.trial_ends_at)) + '، وبدون بطاقة. بعدها تقرر الخطة مع فريقنا.'
     : 'التجربة مفتوحة وبدون بطاقة.'}</p>
-  <p class="mk-note">الخطوة اللي بعدها: اربط رقم واتساب العيادة، وعبّي الخدمات والأسعار ودوام الدكاترة.</p>
+  <p class="mk-note">الخطوة اللي بعدها: اربط رقم واتساب العيادة، وعبّي الخدمات والأسعار ودوام الأطباء.</p>
   <div class="mk-actions" style="margin-top:16px">
     <a class="btn" href="/dashboard">افتح لوحة العيادة</a>
     <a class="btn btn-ghost" href="/channels">اربط واتساب</a>

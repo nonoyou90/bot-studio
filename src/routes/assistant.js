@@ -55,7 +55,7 @@ function page(req, scope, extra) {
     railClinic: pages.railClinic(scope),
     body: i18n.html(lang, `${flash(req)}
     ${pages.switcher(scope, '/assistant')}
-    ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني بيرد «ما فهمت الطلب».</div>`}
+    ${cfg && cfg.configured ? '' : `<div class="flash flash-warn">مفتاح الموديل مو مضبوط، فالمساعد الحين يفهم أوامر الإعدادات المباشرة بس (لهجة، أسلوب، صلاحيات، ترحيب، خدمة). أي طلب ثاني يرد «ما فهمت الطلب».</div>`}
     ${card({
       title: 'اكتب طلبك بالعربي',
       desc: 'المساعد يقرأ إعدادات البوت الحالية، ويعرض التغيير قبل وبعد. ما يطبّق شي إلا بعد ما تأكّد.',

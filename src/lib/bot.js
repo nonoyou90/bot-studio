@@ -23,14 +23,14 @@ const RE_SERVICES = /(خدمات|الخدمات|وش عندكم|ايش عندك�
 // "عندكم تبييض؟" / "تسوون تنظيف؟": a service named inside a yes/no question.
 const RE_HAS_SERVICE = /(عندكم|تسوون|تسوون|تقدمون|توفرون|فيه)/;
 const RE_HOURS = /(دوام|ساعات العمل|مواعيد العمل|متى تفتح|متى تسكر|متى تغلق|وقت العمل|تفتحون|فتحكم|تسكرون)/;
-const RE_DOCTORS = /(دكتور|دكتوره|دكاتره|طبيب|اطباء|مين عندكم)/;
+const RE_DOCTORS = /(طبيب|طبيبه|أطباء|طبيب|اطباء|مين عندكم)/;
 const RE_LOCATION = /(وين|فين|العنوان|موقعكم|الموقع|مكانكم|فرعكم)/;
 const RE_BOOKING = /(احجز|حجز|موعد|مواعيد|ابغي موعد|ابغا موعد|ممكن موعد|عايز موعد|ابي موعد)/;
 const RE_THANKS = /(شكرا|مشكور|يعطيك العافيه|الله يعافيك|تسلم)/;
 const RE_YES = /^(ايوه|اي|ايه|نعم|تمام|اكيد|اوكي|اوك|ماشي|زين|خلاص|yes|ok|sure|يلا)/;
 const RE_NO = /^(لا|لأ|كلا|مو الحين|مو الان|بعدين|no)/;
 const RE_RESET = /(الغاء|الغي|ابدا من جديد|من جديد|رجوع|تغيير|غير رايي)/;
-const RE_ANY = /(اي وقت|اي دكتور|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
+const RE_ANY = /(اي وقت|اي طبيب|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
 const RE_CANCEL_APPOINTMENT = /(الغ|الغي|إلغاء|الغاء|ألغ|الغ موعدي|ما اقدر اجي|ما أقدر أجي|ما راح اجي|ما بحضر|ماراح اجي|مو جاي)/;
 
 // Intent patterns written in the shape normalizeArabic() produces: hamza forms
@@ -87,11 +87,11 @@ function unmatchedServiceWord(services, text) {
   return null;
 }
 
-// The name the patient used after "د." / "دكتور". Used to say plainly that we
+// The name the patient used after "د." / "طبيب". Used to say plainly that we
 // do not have that doctor instead of quietly booking someone else.
 function doctorAttempt(text) {
   const t = normalizeArabic(text);
-  const m = /(?:^|\s)(?:د\.?\s*|دكتوره?\s+|دكتر\s+|طبيب\s+|طبيبه\s+)([\u0621-\u064A]{2,}(?:\s+[\u0621-\u064A]{2,})?)/.exec(t);
+  const m = /(?:^|\s)(?:د\.?\s*|طبيبه?\s+|دكتر\s+|طبيب\s+|طبيبه\s+)([\u0621-\u064A]{2,}(?:\s+[\u0621-\u064A]{2,})?)/.exec(t);
   if (!m) return null;
   const name = m[1].trim();
   if (DOCTOR_STOPWORDS.includes(name.split(' ')[0])) return null;
@@ -162,7 +162,7 @@ function readSymptom(services, text) {
 // names and the booking number are the same words in both, because those are
 // the facts the clinic is responsible for.
 const DIALECT_WORDS = {
-  eg: ['عايز', 'عاوز', 'عايزه', 'عاوزة', 'ايه', 'ازاي', 'دلوقتي', 'كده', 'كدا', 'مش', 'بتاع', 'خالص', 'اوي', 'حضرتك', 'عندكوا', 'معلش', 'بكام', 'فين', 'امتى', 'لسه', 'برضه', 'عشان', 'النهارده', 'النهاردة', 'يعني', 'بقى', 'تحب', 'ايوه', 'دكاترة'],
+  eg: ['عايز', 'عاوز', 'عايزه', 'عاوزة', 'ايه', 'ازاي', 'دلوقتي', 'كده', 'كدا', 'مش', 'بتاع', 'خالص', 'اوي', 'حضرتك', 'عندكوا', 'معلش', 'بكام', 'فين', 'امتى', 'لسه', 'برضه', 'عشان', 'النهارده', 'النهاردة', 'يعني', 'بقى', 'تحب', 'ايوه', 'أطباء'],
   // «عندكم» is not here on purpose: Egyptians write it too, and one shared word
   // must not decide which dialect the bot answers in.
   gulf: ['ابغى', 'ابي', 'ابا', 'وش', 'الحين', 'زين', 'تبغى', 'تبون', 'خلاص', 'يالله', 'وشلون', 'عساك', 'حياك', 'بغيت', 'ابشر'],
@@ -269,7 +269,7 @@ function findService(services, text) {
 function findDoctor(doctors, text) {
   const t = normalizeArabic(text);
   for (const d of doctors) {
-    const name = normalizeArabic(d.name).replace(/^(د|دكتور|دكتوره)\s*/, '');
+    const name = normalizeArabic(d.name).replace(/^(د|طبيب|طبيبه)\s*/, '');
     const parts = name.split(' ').filter((w) => w.length > 2);
     if (name && t.includes(name)) return d;
     if (parts.some((p) => t.includes(p))) return d;
@@ -406,7 +406,7 @@ function doctorLines(ctx) {
 }
 
 function doctorsReply(ctx) {
-  if (!ctx.doctors.length) return ['ما فيه دكاترة مسجلين حاليًا.'];
+  if (!ctx.doctors.length) return ['ما فيه أطباء مسجلين حاليًا.'];
   return ['فريقنا:\n' + doctorLines(ctx), 'تبغى تحجز مع أحدهم؟'];
 }
 
@@ -439,7 +439,7 @@ function bringLine(biz) {
 function bookingSummary(db, biz, bookingRow, service, doctor) {
   const facts = [
     `الخدمة: ${service.name}`,
-    `الدكتور: ${doctor.name}`,
+    `الطبيب: ${doctor.name}`,
     `الموعد: ${formatDateAr(bookingRow.start_at.slice(0, 10))} - ${formatTimeAr(bookingRow.start_at.slice(11, 16))}`,
   ];
   // A hold is not a confirmed appointment, and the patient must not read it as
@@ -616,7 +616,7 @@ function afterServiceChosen(db, biz, state, ctx) {
   }
   if (!ctx.doctors.length) {
     state.step = 'idle';
-    return ['ما فيه دكاترة متاحين للحجز حاليًا، حولتك للاستقبال.'];
+    return ['ما فيه أطباء متاحين للحجز حاليًا، حولتك للاستقبال.'];
   }
   if (ctx.doctors.length === 1) {
     state.booking.doctorId = ctx.doctors[0].id;
@@ -629,7 +629,7 @@ function afterServiceChosen(db, biz, state, ctx) {
   }
   state.step = 'doctor';
   const lines = ctx.doctors.map((d, i) => `${i + 1}) ${d.name}${d.specialty ? ' - ' + d.specialty : ''}`);
-  return [`مع أي دكتور تبغى ${service.name}؟\n${lines.join('\n')}`];
+  return [`مع أي طبيب تبغى ${service.name}؟\n${lines.join('\n')}`];
 }
 
 function showSlotsFor(db, biz, state, ctx, date) {
@@ -732,7 +732,7 @@ function reviewSummary(ctx, b) {
   const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
   const emailLine = b.email ? `\nالبريد: ${b.email}` : '';
   return [
-    `أراجع معك:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}${emailLine}`,
+    `أراجع معك:\nالخدمة: ${service ? service.name : ''}\nالطبيب: ${doctor ? doctor.name : ''}\nالموعد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}\nالاسم: ${b.name}\nالجوال: ${b.phone}${emailLine}`,
     'أحجز لك؟ (نعم / لا)',
   ];
 }
@@ -799,7 +799,7 @@ function captureIdentity(rawText) {
 
 const STEP_PROMPTS = {
   service: 'اختر رقم الخدمة من القائمة أو اكتب اسمها.',
-  doctor: 'اختر رقم الدكتور من القائمة أو اكتب اسمه.',
+  doctor: 'اختر رقم الطبيب من القائمة أو اكتب اسمه.',
   date: 'اكتب اليوم اللي يناسبك: اليوم، بكرة، السبت، أو تاريخ مثل 12/5.',
   slot: 'اختر رقم الموعد من القائمة أو اكتب الوقت مثل 10:00.',
   name: 'اكتب اسمك لو تكرمت.',
@@ -815,7 +815,7 @@ const STEP_PROMPTS = {
 };
 
 const STEP_LABELS = {
-  service: 'اختيار الخدمة', doctor: 'اختيار الدكتور', date: 'اختيار اليوم', slot: 'اختيار الوقت',
+  service: 'اختيار الخدمة', doctor: 'اختيار الطبيب', date: 'اختيار اليوم', slot: 'اختيار الوقت',
   name: 'كتابة الاسم', phone: 'كتابة الجوال', confirm: 'تأكيد الحجز',
   cancel_phone: 'إلغاء موعد', reschedule_phone: 'تأجيل موعد', reschedule_pick: 'اختيار الموعد',
   reschedule_date: 'اختيار اليوم الجديد', reschedule_confirm: 'تأكيد التأجيل',
@@ -826,7 +826,7 @@ const STEP_LABELS = {
 function retryText(db, biz, state, ctx) {
   const step = state.step;
   if (step === 'service') return 'ما لقيت الخدمة اللي تقصدها.\n' + listServicesText(biz, ctx.services);
-  if (step === 'doctor') return 'اختر دكتور من القائمة:\n' + doctorLines(ctx);
+  if (step === 'doctor') return 'اختر طبيب من القائمة:\n' + doctorLines(ctx);
   if (step === 'date' || step === 'reschedule_date') {
     return 'ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5';
   }
@@ -847,7 +847,7 @@ function retryText(db, biz, state, ctx) {
 // it" wording that only fits a failed answer.
 function stepQuestion(db, biz, state, ctx) {
   const step = state.step;
-  if (step === 'doctor') return 'اختر دكتور من القائمة:\n' + doctorLines(ctx);
+  if (step === 'doctor') return 'اختر طبيب من القائمة:\n' + doctorLines(ctx);
   if (step === 'slot') {
     const slots = (state.booking && state.booking.slots) || [];
     if (slots.length) return 'اختر رقم الموعد من القائمة أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
@@ -1160,7 +1160,7 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         const doctor = ctx.doctors.find((d) => d.id === b.doctorId);
         state.step = 'reschedule_confirm';
         return [
-          `أراجع معك التأجيل:\nالخدمة: ${service ? service.name : ''}\nالدكتور: ${doctor ? doctor.name : ''}\nالموعد الجديد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}`,
+          `أراجع معك التأجيل:\nالخدمة: ${service ? service.name : ''}\nالطبيب: ${doctor ? doctor.name : ''}\nالموعد الجديد: ${formatDateAr(b.date)} - ${formatTimeAr(b.time)}`,
           'أأجل موعدك؟ (نعم / لا)',
         ];
       }
@@ -1447,9 +1447,9 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
     if (attempt && !findDoctor(ctx.doctors, attempt) && !service) {
       insights.logEvent(db, biz.id, 'unknown_doctor', rawText, { sessionId: state.sessionId, detail: attempt });
       return [
-        `ما لقيت دكتور باسم «${attempt}» عندنا.`,
+        `ما لقيت طبيب باسم «${attempt}» عندنا.`,
         'فريقنا:\n' + doctorLines(ctx),
-        'لو تبي دكتور غير المذكور، أقدر أحولك للاستقبال.',
+        'لو تبي طبيب غير المذكور، أقدر أحولك للاستقبال.',
       ];
     }
     const when = {

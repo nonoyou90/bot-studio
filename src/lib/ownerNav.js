@@ -27,7 +27,7 @@ function ownerNav(active, extra) {
     navLink('/app', 'التطبيق', active === 'app', ICON.app),
     navLink('/api-keys', 'المفتاح البرمجي', active === 'apikeys', ICON.plug),
     navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
-    navLink('/portal', 'بوابة العميل', false, ICON.panel),
+    navLink('/portal', 'بوابة العيادة', false, ICON.panel),
   ];
   if (extra) items.push(extra);
   return items.join('');

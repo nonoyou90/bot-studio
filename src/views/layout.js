@@ -599,7 +599,7 @@ function timeAr(name, value, lang) {
       <select class="tin-s tin-h" aria-label="${en ? 'Hour' : 'الساعة'}">${blank ? '<option value="">—</option>' : ''}${hours.map((h) => `<option value="${h}"${!blank && h === h12 ? ' selected' : ''}>${h}</option>`).join('')}</select>
       <b class="tin-c">:</b>
       <select class="tin-s tin-m" aria-label="${en ? 'Minute' : 'الدقيقة'}">${blank ? '<option value="">—</option>' : ''}${minutes.map((m) => `<option value="${m}"${!blank && m === mm ? ' selected' : ''}>${pad(m)}</option>`).join('')}</select>
-      <select class="tin-s tin-p" aria-label="${en ? 'Morning or evening' : 'صباحاً أو مساءً'}">${blank ? '<option value="">—</option>' : ''}<option value="am"${!blank && h24 < 12 ? ' selected' : ''}>${en ? 'AM' : 'ص'}</option><option value="pm"${!blank && h24 >= 12 ? ' selected' : ''}>${en ? 'PM' : 'م'}</option></select>
+      <select class="tin-s tin-p" aria-label="${en ? 'Morning or evening' : 'صباحًا أو مساءً'}">${blank ? '<option value="">—</option>' : ''}<option value="am"${!blank && h24 < 12 ? ' selected' : ''}>${en ? 'AM' : 'ص'}</option><option value="pm"${!blank && h24 >= 12 ? ' selected' : ''}>${en ? 'PM' : 'م'}</option></select>
     </span>`;
 }
 

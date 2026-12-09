@@ -353,7 +353,7 @@ router.get('/', (req, res) => {
       </select></label>` : ''}
     <label class="field" style="min-width:240px"><span class="field-label">${e(L('بحث بالاسم أو الجوال'))}</span>
       <input class="input" name="q" value="${e(q)}" placeholder="${e(L('اسم المريض أو 05xxxxxxxx'))}"></label>
-    ${doctors.length ? `<label class="field"><span class="field-label">${e(L('الدكتور'))}</span>
+    ${doctors.length ? `<label class="field"><span class="field-label">${e(L('الطبيب'))}</span>
       <select class="input" name="doctor" onchange="this.form.submit()">
         <option value="">${e(L('الكل'))}</option>
         ${doctors.map((d) => `<option value="${d.id}"${doctorId === d.id ? ' selected' : ''}>${e(d.name)}</option>`).join('')}
@@ -389,7 +389,7 @@ router.get('/', (req, res) => {
   const filterBits = [];
   if (q) filterBits.push(L('بحث') + ': ' + q);
   if (channel) filterBits.push(channel === 'whatsapp' ? L('واتساب') : L('محادثة الموقع'));
-  if (doctorId) filterBits.push(L('دكتور محدد'));
+  if (doctorId) filterBits.push(L('طبيب محدد'));
   if (serviceId) filterBits.push(L('خدمة محددة'));
   const filterSummary = filterBits.length ? filterBits.join(' · ') : L('ما فيه فلتر — تعرض الكل');
   const showAllHref = '/inbox?' + new URLSearchParams(Object.assign({ tab, all: '1' },
@@ -543,7 +543,7 @@ router.get('/c/:id', (req, res) => {
   const bookingsCard = upcoming.length ? card({
     title: T('مواعيد المريض القادمة'),
     desc: T('لو ألغيت موعد، الموعد يروح تلقائيًا لقائمة الانتظار قبل ما يضيع.'),
-    body: table([T('الخدمة'), T('الدكتور'), T('الموعد'), T('المزامنة'), ''], upcoming.slice(0, 5).map((row) => `<tr>
+    body: table([T('الخدمة'), T('الطبيب'), T('الموعد'), T('المزامنة'), ''], upcoming.slice(0, 5).map((row) => `<tr>
       <td>${e(D(row.service_name))}</td>
       <td>${e(D(row.doctor_name))}</td>
       <td class="mono">${e(row.start_at)}</td>

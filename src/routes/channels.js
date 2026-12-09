@@ -65,7 +65,7 @@ function whatsappCard(db, scope, row, req, lang) {
         ${field('Phone number ID', input('phone_number_id', row.phone_number_id || '', { placeholder: '123456789012345' }))}
         ${field('WABA ID', input('waba_id', row.waba_id || '', { placeholder: '987654321098765' }))}
         ${field(T('Verify token (تختاره أنت)', 'Verify token (you choose it)'), input('verify_token', row.verify_token || '', { placeholder: 'bot-studio-verify' }))}
-        ${field(T('التوكن الدائم', 'Permanent token'), input('access_token', '', { type: 'password', placeholder: row.hasToken ? T('محفوظ — اتركه فاضي عشان يبقى', 'Saved — leave it empty to keep it') : 'EAAG...' }), T('ينحفظ مشفّر، وما ينعرض مرة ثانية.', 'Stored encrypted, and never shown again.'))}
+        ${field(T('التوكن الدائم', 'Permanent token'), input('access_token', '', { type: 'password', placeholder: row.hasToken ? T('محفوظ — اتركه فاضي عشان يبقى', 'Saved — leave it empty to keep it') : 'EAAG...' }), T('ينحفظ مشفّرًا، وما ينعرض كامل.', 'Saved encrypted, and never shown in full.'))}
         ${field('App secret / Webhook secret', input('app_secret', '', { type: 'password', placeholder: row.hasSecret ? T('محفوظ — اتركه فاضي عشان يبقى', 'Saved — leave it empty to keep it') : T('لتحقق توقيع الويب هوك', 'To verify the webhook signature') }))}
         ${field(T('المزوّد', 'Provider'), select('provider', [{ value: 'meta', label: T('Meta مباشرة', 'Meta directly') }, { value: 'kapso', label: T('Kapso (وسيط رسمي)', 'Kapso (official reseller)') }], row.provider || 'meta'), T('Kapso يشغّل نفس Cloud API تحت حساب وسيط، وما يحتاج تحقق نشاط.', 'Kapso runs the same Cloud API under a reseller account, and needs no business verification.'))}
         ${field(T('عنوان الـAPI', 'API base URL'), `<input class="input input-ltr" dir="ltr" name="api_base" value="${e(row.api_base || '')}" placeholder="${e(row.provider === 'kapso' ? 'https://api.kapso.ai/meta/whatsapp/v24.0' : 'https://graph.facebook.com/v21.0')}">`, T('اتركه فاضي عشان يستخدم العنوان الافتراضي للمزوّد.', 'Leave it empty to use the provider default.'))}
@@ -127,7 +127,7 @@ function kapsoCard(db, scope, row, req, lang) {
         <button class="btn" type="submit" ${ready ? '' : 'disabled'}>${T('سجل الويب هوك عند Kapso', 'Register the webhook with Kapso')}</button>
       </div>
       ${ready ? '' : `<p class="muted tiny">${T('الزر يحتاج Phone number ID ومفتاح Kapso وsecret_key محفوظين، ورابط HTTPS عام.', 'The button needs a Phone number ID, a Kapso key and a saved secret_key, and a public HTTPS URL.')}</p>`}
-      <p class="muted tiny">${T('التسجيل عند Kapso يستخدم مفتاح المشروع في هيدر ', 'Registering with Kapso always uses the project key in the ')}<span class="mono">X-API-Key</span> ${T('دايماً، حتى لو الإرسال محفوظ على Bearer — Kapso ما تقبل Bearer على مسار إدارة الويب هوك.', 'header, even when sending is set to Bearer — Kapso does not accept Bearer on the webhook management path.')}</p>
+      <p class="muted tiny">${T('التسجيل عند Kapso يستخدم مفتاح المشروع في هيدر ', 'Registering with Kapso always uses the project key in the ')}<span class="mono">X-API-Key</span> ${T('دايمًا، حتى لو الإرسال محفوظ على Bearer — Kapso ما تقبل Bearer على مسار إدارة الويب هوك.', 'header, even when sending is set to Bearer — Kapso does not accept Bearer on the webhook management path.')}</p>
     </form>
     ${regBlock}
     <details class="panel" style="margin-top:10px">
@@ -362,7 +362,7 @@ router.get('/', (req, res) => {
     desc: T('سطر واحد في موقع العيادة، والمحادثة تفتح بنفس البوت', 'One line on the clinic website, and the conversation opens on the same bot'),
     body: slug
       ? `<textarea class="in" dir="ltr" rows="4" style="font-size:12px" readonly onclick="this.select()">${e(snippet)}</textarea>
-         <p class="muted tiny" style="margin:8px 0 0">${T('الصفحة نفسها: ', 'The page itself: ')}<span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> ${T('— اللينك يشتغل لما يكون فيه عنوان عام مضبوط.', '— the link works once a public address is set up.')}</p>`
+         <p class="muted tiny" style="margin:8px 0 0">${T('الصفحة نفسها: ', 'The page itself: ')}<span class="mono" dir="ltr">${e(BRAND.base + '/w/' + slug)}</span> ${T('الرابط يشتغل لما يكون فيه عنوان عام مضبوط.', 'the link works once a public address is set up.')}</p>`
       : `<p class="muted tiny" style="margin:0">${T('ما فيه عنوان للعيادة بعد.', 'The clinic has no address yet.')}</p>`,
   });
 
@@ -775,7 +775,7 @@ function verdict(result) {
   const failed = result.steps.find((step) => step.state === 'fail');
   if (failed) return { err: failed.title + ': ' + failed.detail };
   const tested = result.steps.find((step) => step.key === 'test');
-  if (tested && tested.state === 'ok') return { ok: 'الرقم اتربط، ورسالة التجربة خرجت من الرقم فعلاً.' };
+  if (tested && tested.state === 'ok') return { ok: 'الرقم اتربط، ورسالة التجربة خرجت من الرقم فعلًا.' };
   return { ok: 'الرقم اتربط. ما جربناش رسالة — حط رقمك في الخانة واضغط «اربط الرقم» تاني لو تحب تشوفها.' };
 }
 

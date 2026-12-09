@@ -8,7 +8,7 @@ const tools = require('./tools');
 const ABILITIES = [
   {
     key: 'book', label: 'يحجز مواعيد', tools: ['get_availability', 'book_slot'],
-    desc: 'لو قفلتها، البوت ما يعرض مواعيد ولا يحجز، ويقول للعميل إن الاستقبال يحجز له.',
+    desc: 'لو قفلتها، البوت ما يعرض مواعيد ولا يحجز، ويقول للمريض إن الاستقبال يحجز له.',
   },
   {
     key: 'prices', label: 'يذكر الأسعار', tools: ['list_services', 'get_price'],
@@ -16,7 +16,7 @@ const ABILITIES = [
   },
   {
     key: 'location', label: 'يرسل الموقع والدوام', tools: ['get_location', 'get_hours'],
-    desc: 'لو قفلتها، ما يعطي عنوان ولا أوقات دوام، ويقول للعميل يتواصل مع الاستقبال.',
+    desc: 'لو قفلتها، ما يعطي عنوان ولا أوقات دوام، ويقول للمريض يتواصل مع الاستقبال.',
   },
   {
     key: 'handoff', label: 'يحوّل لموظف', tools: ['handoff_to_human'],
@@ -24,7 +24,7 @@ const ABILITIES = [
   },
   {
     key: 'collect_phone', label: 'يطلب رقم الجوال', tools: [],
-    desc: 'لو قفلتها، ما يطلب رقم جوال العميل في المحادثة.',
+    desc: 'لو قفلتها، ما يطلب رقم جوال المريض في المحادثة.',
   },
   {
     key: 'off_topic', label: 'يرد على المواضيع العامة', tools: [],
@@ -416,11 +416,11 @@ function promptLines(cfg, options) {
   lines.push(LENGTH_LINES[cfg.replyLength] || LENGTH_LINES['قصير']);
   if (!cfg.useEmoji) lines.push('لا تستخدم أي إيموجي في ردودك.');
 
-  if (!cfg.abilities.prices) lines.push('الأسعار مو من صلاحياتك: لا تذكر أي سعر ولا خدمة، وقل للعميل إن الاستقبال يفيده بالأسعار.');
-  if (!cfg.abilities.book) lines.push('الحجز مو من صلاحياتك: لا تعرض مواعيد ولا تحجز، وقل للعميل إن الاستقبال يحجز له.');
-  if (!cfg.abilities.location) lines.push('العنوان وأوقات الدوام مو من صلاحياتك: لا تذكرها، وقل للعميل يتواصل مع الاستقبال.');
-  if (!cfg.abilities.handoff) lines.push('ما عندك صلاحية تحويل المحادثة لموظف: اعتذر بلطف واطلب من العميل يتصل بالعيادة.');
-  if (!cfg.abilities.collect_phone) lines.push('لا تطلب رقم جوال العميل في المحادثة.');
+  if (!cfg.abilities.prices) lines.push('الأسعار مو من صلاحياتك: لا تذكر أي سعر ولا خدمة، وقل للمريض إن الاستقبال يفيده بالأسعار.');
+  if (!cfg.abilities.book) lines.push('الحجز مو من صلاحياتك: لا تعرض مواعيد ولا تحجز، وقل للمريض إن الاستقبال يحجز له.');
+  if (!cfg.abilities.location) lines.push('العنوان وأوقات الدوام مو من صلاحياتك: لا تذكرها، وقل للمريض يتواصل مع الاستقبال.');
+  if (!cfg.abilities.handoff) lines.push('ما عندك صلاحية تحويل المحادثة لموظف: اعتذر بلطف واطلب من المريض يتصل بالعيادة.');
+  if (!cfg.abilities.collect_phone) lines.push('لا تطلب رقم جوال المريض في المحادثة.');
   if (!cfg.abilities.off_topic) lines.push('أي سؤال خارج خدمات العيادة: اعتذر بسطر واحد وقل له الاستقبال يفيده، بدون شرح ولا معلومات عامة.');
 
   if (opts.closed) {

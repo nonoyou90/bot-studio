@@ -92,7 +92,7 @@ router.get('/', (req, res) => {
           <div class="stepper" style="flex-direction:column;align-items:stretch;gap:10px">
             <div class="stp done"><i>1</i>تولّد السيريال هنا</div>
             <div class="stp done"><i>2</i>العميل يدخل السيريال ورقم الواتساب والبريد</div>
-            <div class="stp done"><i>3</i>يُنشأ الحساب مربوطاً بالسيريال، ويسجّل الدخول فوراً</div>
+            <div class="stp done"><i>3</i>يُنشأ الحساب مربوطًا بالسيريال، ويسجّل الدخول فورًا</div>
           </div>
           <div class="kvl" style="margin-top:12px"><span>غير مستخدمة</span><b>${e(String(counts.unused || 0))}</b></div>
           <div class="kvl"><span>مُفعّلة</span><b>${e(String(counts.redeemed || 0))}</b></div>

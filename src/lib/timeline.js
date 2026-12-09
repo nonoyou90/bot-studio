@@ -22,11 +22,11 @@ const KINDS = {
   released: { label: 'تحرير حجز معلّق', tone: 'neu' },
   notice_sent: { label: 'وصل المريض التنبيه', tone: 'ok' },
   notice_failed: { label: 'ما وصل المريض التنبيه', tone: 'dgr' },
-  conflict_acknowledged: { label: 'اعتُبر التعارض مقصوداً', tone: 'neu' },
+  conflict_acknowledged: { label: 'اعتُبر التعارض مقصودًا', tone: 'neu' },
   conflict_resolved: { label: 'حُلّ تعارض بإلغاء حجز', tone: 'neu' },
   hours_changed: { label: 'ساعات الطبيب تغيّرت', tone: 'warn' },
   leave_added: { label: 'يوم إجازة للطبيب', tone: 'warn' },
-  doctor_inactive: { label: 'الطبيب صار موقوفاً', tone: 'warn' },
+  doctor_inactive: { label: 'الطبيب صار موقوفًا', tone: 'warn' },
   reminder_sent: { label: 'أُرسل تذكير الموعد', tone: 'ok' },
   reminder_failed: { label: 'ما انرسل تذكير الموعد', tone: 'dgr' },
   followup_sent: { label: 'أُرسلت متابعة بعد الزيارة', tone: 'ok' },
@@ -73,11 +73,11 @@ const EN_TIMELINE = {
   "تحرير حجز معلّق": "Held booking released",
   "وصل المريض التنبيه": "Patient got the notice",
   "ما وصل المريض التنبيه": "Patient did not get the notice",
-  "اعتُبر التعارض مقصوداً": "Conflict marked intended",
+  "اعتُبر التعارض مقصودًا": "Conflict marked intended",
   "حُلّ تعارض بإلغاء حجز": "Conflict settled by cancelling one side",
   "ساعات الطبيب تغيّرت": "Doctor hours changed",
   "يوم إجازة للطبيب": "Doctor day off",
-  "الطبيب صار موقوفاً": "Doctor paused",
+  "الطبيب صار موقوفًا": "Doctor paused",
   "أُرسل تذكير الموعد": "Appointment reminder sent",
   "ما انرسل تذكير الموعد": "Reminder not sent",
   "أُرسلت متابعة بعد الزيارة": "Follow-up sent after the visit",
@@ -112,12 +112,12 @@ const EN_TIMELINE = {
   "هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.": "This is what the patient got in the confirmation. They open the appointment and can cancel or postpone from that page without signing in.",
   "ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ": "No public address is set for the platform, so we cannot build a patient link. Set it from ",
   "صفحة القنوات": "the channels page",
-  "، وبعدها بيوصل اللينك مع كل تأكيد.": ", and from then on the link goes out with every confirmation.",
+  "، وبعدها بيوصل الرابط مع كل تأكيد.": ", and from then on the link goes out with every confirmation.",
   "ما فيه تحديثات مسجّلة على هذا الحجز": "No updates recorded on this booking",
   "أول تحديث ينكتب هنا لحظة ما يصير، باسم اللي سواه ووقته.": "The first update is written here the moment it happens, with who did it and when.",
   "حجز": "Booking",
   "سجل الحجز": "Booking record",
-  "تحديثاً · الأحدث أولاً": "updates · newest first",
+  "تحديثًا · الأحدث أولًا": "updates · newest first",
   "كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.": "Every line is written the moment it happens, with who did it, when and why. Nothing is deleted or edited."
 };
 const en_ = (lang) => lang === 'en';
@@ -206,7 +206,7 @@ function page(opts) {
     <div class="card-b">${manageLink
       ? `<input class="in" dir="ltr" readonly value="${e(manageLink)}" onclick="this.select()">
          <p class="muted tiny" style="margin:8px 0 0">${L(lang, 'هذا اللي وصله في رسالة التأكيد. يفتح الموعد ويقدر يلغي أو يأجل من نفس الصفحة، من غير ما يسجّل دخول.')}</p>`
-      : `<p class="muted tiny" style="margin:0">${L(lang, 'ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ')}<a href="/channels">${L(lang, 'صفحة القنوات')}</a>${L(lang, '، وبعدها بيوصل اللينك مع كل تأكيد.')}</p>`}
+      : `<p class="muted tiny" style="margin:0">${L(lang, 'ما فيه عنوان عام مضبوط للمنصة، فما نقدر نبني لينك للمريض. اضبطه من ')}<a href="/channels">${L(lang, 'صفحة القنوات')}</a>${L(lang, '، وبعدها بيوصل الرابط مع كل تأكيد.')}</p>`}
     </div>
   </section>`;
 
@@ -221,7 +221,7 @@ function page(opts) {
   </section>
 
   <section class="card" style="margin-top:var(--s5)">
-    <div class="card-h"><h3>${L(lang, 'سجل الحجز')}</h3><span class="sub">${e(String(events.length))} ${L(lang, 'تحديثاً · الأحدث أولاً')}</span></div>
+    <div class="card-h"><h3>${L(lang, 'سجل الحجز')}</h3><span class="sub">${e(String(events.length))} ${L(lang, 'تحديثًا · الأحدث أولًا')}</span></div>
     <div class="card-b">${list}</div>
     <div class="card-f">${L(lang, 'كل سطر ينكتب لحظة ما يصير، باسم اللي سواه ووقته وسببه. ما ينحذف ولا ينعدّل.')}</div>
   </section>

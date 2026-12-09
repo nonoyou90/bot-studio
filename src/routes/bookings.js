@@ -240,9 +240,9 @@ function conflictCount(conflicts, T) {
   const open = Number(conflicts.open) || 0;
   const total = Number(conflicts.total) || 0;
   if (!open) return total
-    ? T('ما فيه تعارض يحتاج قراراً', 'No conflicts need a decision')
+    ? T('ما فيه تعارض يحتاج قرارًا', 'No conflicts need a decision')
     : T('ما فيه تعارض في المواعيد', 'No booking conflicts');
-  return `${open} ${open === 1 ? T('تعارض يحتاج قراراً', 'conflict needs a decision') : T('تعارضات تحتاج قراراً', 'conflicts need a decision')} ${T('من', 'of')} ${total}`;
+  return `${open} ${open === 1 ? T('تعارض يحتاج قرارًا', 'conflict needs a decision') : T('تعارضات تحتاج قرارًا', 'conflicts need a decision')} ${T('من', 'of')} ${total}`;
 }
 
 function shellFor(req, scope, opts) {
@@ -300,7 +300,7 @@ router.get('/', (req, res) => {
   const band = readings([
     { label: L(scoped ? 'حجوزات الفلتر' : 'حجوزات هذا الأسبوع'), value: base.length, count: base.length },
     { label: L('مؤكدة'), value: confirmed, count: confirmed, delta: base.length ? { text: Math.round((confirmed / base.length) * 100) + '%', tone: 'flat' } : null },
-    { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: L('تحتاج رداً'), tone: 'bad' } : null },
+    { label: L('بانتظار التأكيد'), value: pending, count: pending, delta: pending ? { text: L('تحتاج ردًا'), tone: 'bad' } : null },
     { label: L('الإيراد المتوقع'), value: value, count: value, unit: i18n.moneyUnit(lang) },
   ]);
 
@@ -374,7 +374,7 @@ router.get('/', (req, res) => {
     <div class="fill-body">
       ${rows.length
         ? `<div class="table-wrap"><table class="tbl"><thead><tr>${cols.map((c) => `<th>${e(c)}</th>`).join('')}<th></th></tr></thead><tbody data-stagger>${tableRows}</tbody></table></div>`
-        : `<div class="empty fill"><span class="eic">⌁</span><b>${e(L('لا حجوزات في هذه الفترة'))}</b><p>${e(L('غيّر الفترة أو الحالة، أو أضف حجزاً يدوياً. الحجوزات القادمة من البوت تظهر هنا فوراً.'))}</p></div>`}
+        : `<div class="empty fill"><span class="eic">⌁</span><b>${e(L('لا حجوزات في هذه الفترة'))}</b><p>${e(L('غيّر الفترة أو الحالة، أو أضف حجزًا يدويًا. الحجوزات القادمة من البوت تظهر هنا فورًا.'))}</p></div>`}
     </div>
     <div class="pager"><span>${lang === 'en'
       ? e('Showing ' + rows.length + (rows.length === 1 ? ' booking' : ' bookings'))
@@ -425,7 +425,7 @@ router.get('/conflicts', (req, res) => {
     </div>`;
 
   const cards = conflicts.pairs.map((c) => `<section class="card conflict-card">
-      <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? T('اعتُبرت مقصودة', 'Marked as intended') : T('تحتاج قراراً', 'Needs a decision')}</span></div>
+      <div class="card-h"><h3>${e(c.doctor_name || '')}</h3><span class="sub">${c.ack ? T('اعتُبرت مقصودة', 'Marked as intended') : T('تحتاج قرارًا', 'Needs a decision')}</span></div>
       <div class="card-b">
         <div class="conflict-sides">
           ${side(c.a_id, c.a_patient, c.a_phone, c.a_service, c.a_start, c.a_end, c.a_status, '/bookings/conflicts', c.pair_key)}
@@ -536,11 +536,11 @@ router.get('/day', (req, res) => {
         <div class="tl" style="--cols:${Math.max(1, model.columns.length)};grid-template-rows:repeat(${model.rows.length},54px)">${grid}</div>
         ${apts}${nowLine}
       </div>
-      ${model.columns.length ? '' : `<div class="empty fill"><b>${e(L('ما فيه أطباء مسجّلين'))}</b><p>${e(L('أضف طبيباً وخدماته ليبدأ البوت يعرض مواعيده.'))}</p></div>`}
+      ${model.columns.length ? '' : `<div class="empty fill"><b>${e(L('ما فيه أطباء مسجّلين'))}</b><p>${e(L('أضف طبيبًا وخدماته ليبدأ البوت يعرض مواعيده.'))}</p></div>`}
     </section>
     <div class="sidecards">
       <section class="card">
-        <div class="card-h"><h3>${e(L('يحتاج تأكيداً'))}</h3><span class="chip warn">${e(String(pending.length))}</span></div>
+        <div class="card-h"><h3>${e(L('يحتاج تأكيدًا'))}</h3><span class="chip warn">${e(String(pending.length))}</span></div>
         <div class="card-b tight">${pendingRows || `<div class="empty"><b>${e(L('لا شيء بانتظار التأكيد'))}</b><p>${e(L('كل المواعيد مؤكدة. أي حجز جديد معلّق يظهر هنا.'))}</p></div>`}</div>
       </section>
       <section class="card fill">
@@ -896,7 +896,7 @@ router.post('/:id/confirm', async (req, res) => {
   }
   // The appointment is confirmed at this point whatever the message did. What
   // the shift needs to know is whether the patient heard about it.
-  let said = out.wasHeld ? T('تم تأكيد الحجز.', 'Booking confirmed.') : T('الحجز مؤكد أصلاً.', 'The booking was already confirmed.');
+  let said = out.wasHeld ? T('تم تأكيد الحجز.', 'Booking confirmed.') : T('الحجز مؤكد أصلًا.', 'The booking was already confirmed.');
   if (out.sent.ok) said += T(' ووصل المريض التأكيد على الواتساب.', ' The patient got the confirmation on WhatsApp.');
   else if (out.sent.error === 'outside_window') said += T(' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من 24 ساعة، ويحتاج قالب واتساب معتمد.', ' But the patient got no confirmation: their last message was over 24 hours ago, so an approved WhatsApp template is needed.');
   else if (out.sent.error === 'not_connected') said += T(' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.', ' But the patient got no confirmation: the WhatsApp channel is not connected.');
@@ -992,7 +992,7 @@ router.post('/:id/cancel', async (req, res) => {
     reason: req.body.reason || null,
   });
   if (!out.ok) {
-    const why = out.error === 'not_found' ? T('ما فيه حجز بهذا الرقم.', 'No booking with that number.') : T('هذا الحجز ملغى أصلاً، ما ينفع إلغاؤه.', 'This booking is already cancelled, so it cannot be cancelled again.');
+    const why = out.error === 'not_found' ? T('ما فيه حجز بهذا الرقم.', 'No booking with that number.') : T('هذا الحجز ملغى أصلًا، ما ينفع إلغاؤه.', 'This booking is already cancelled, so it cannot be cancelled again.');
     return backTo('err', why);
   }
   const offers = out.recovery && out.recovery.ok && Array.isArray(out.recovery.offers)

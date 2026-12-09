@@ -524,7 +524,7 @@ function warnAffectedBookings(db, businessId, doctorId, reason, opts) {
   const kind = reason === 'day_off' ? 'leave_added'
     : reason === 'doctor_inactive' ? 'doctor_inactive' : 'hours_changed';
   const why = reason === 'day_off' ? 'سُجّل يوم إجازة للطبيب'
-    : reason === 'doctor_inactive' ? 'الطبيب صار موقوفاً'
+    : reason === 'doctor_inactive' ? 'الطبيب صار موقوفًا'
       : 'ساعات دوام الطبيب تغيّرت';
   for (const item of hit) {
     logEvent(db, {
@@ -841,7 +841,7 @@ function ackConflict(db, opts) {
   logEvent(db, {
     businessId: o.businessId, bookingId: pair.a_id, kind: 'conflict_acknowledged',
     actor: o.by || 'الاستقبال',
-    detail: 'اعتُبر التعارض مقصوداً · السبب: ' + note + ' · الحجزان وقت القرار: ' + pairSnapshot(pair),
+    detail: 'اعتُبر التعارض مقصودًا · السبب: ' + note + ' · الحجزان وقت القرار: ' + pairSnapshot(pair),
   });
   return { ok: true, pair };
 }

@@ -30,10 +30,10 @@ function bizOf(data) {
 function confirmation(data) {
   const b = data.booking || {};
   const lines = [
-    `أهلاً ${data.patientName || b.patient_name || ''}،`,
+    `أهلًا ${data.patientName || b.patient_name || ''}،`,
     'تم تأكيد موعدك:',
     `الخدمة: ${b.service_name}`,
-    `الدكتور: ${b.doctor_name}`,
+    `الطبيب: ${b.doctor_name}`,
     `الموعد: ${b.when_label}`,
     `السعر: ${b.price_label}`,
     `رقم الحجز: ${b.id}`,
@@ -52,7 +52,7 @@ function reminder(data) {
   const lines = [
     `تذكير بموعدك ${data.lead_label || 'بكرة'}:`,
     `الخدمة: ${b.service_name}`,
-    `الدكتور: ${b.doctor_name}`,
+    `الطبيب: ${b.doctor_name}`,
     `الموعد: ${b.when_label}`,
     `رقم الحجز: ${b.id}`,
     'ننتظرك.',
@@ -103,7 +103,7 @@ function clinicNotification(data) {
     `المريض: ${b.patient_name || data.patientName || ''}`,
     `الجوال: ${b.patient_phone || ''}`,
     `الخدمة: ${b.service_name || ''}`,
-    `الدكتور: ${b.doctor_name || ''}`,
+    `الطبيب: ${b.doctor_name || ''}`,
     `الموعد: ${b.when_label || ''}`,
     `السعر: ${b.price_label || ''}`,
     `رقم الحجز: ${b.id || ''}`,

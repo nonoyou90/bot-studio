@@ -133,7 +133,7 @@ router.get('/', (req, res) => {
 
   const teamRows = db.prepare('SELECT id, name, phone, role FROM staff_contacts WHERE business_id = ? ORDER BY id').all(bid);
   const teamChannels = ['whatsapp', 'email'].concat(truth.sms.live ? ['sms'] : []);
-  const ROLE_LABEL = { owner: 'مالك', doctor: 'دكتور', staff: 'استقبال' };
+  const ROLE_LABEL = { owner: 'مالك', doctor: 'طبيب', staff: 'استقبال' };
   const addrFields = (staffId, channel, row) => `<input type="hidden" name="staff_id" value="${staffId}">
       <input type="hidden" name="channel" value="${e(channel)}">
       <input class="input input-sm input-ltr" name="address" dir="ltr" value="${e(row ? row.address : '')}" placeholder="${channel === 'email' ? 'owner@clinic.com' : '05xxxxxxxx'}" aria-label="العنوان">
@@ -238,7 +238,7 @@ router.get('/', (req, res) => {
         <span>${dig.template ? badge('القالب ' + dig.template, 'ok') : badge('ما فيه قالب ملخص', 'warn')}</span>
       </div>
       <p class="muted tiny">${dig.ready
-        ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالباً ما راسل البوت خلال 24 ساعة.'
+        ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالبًا ما راسل البوت خلال 24 ساعة.'
         : (dig.phone ? 'أضف قالب ملخص الافتتاح في القوالب فوق عشان ينرسل.' : 'أضف جوال الإشعارات فوق عشان ينرسل. الحين ما ينرسل شي.')}</p>
       ${digFigs
         ? `<div class="bubble bubble-bot night-bubble">${e(D(lang, nightly.templateText(biz, digFigs)))}</div>

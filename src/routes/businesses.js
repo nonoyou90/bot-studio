@@ -111,7 +111,7 @@ router.get('/', (req, res) => {
     <div class="fill-body">
       ${model.rows.length
         ? `<table class="tbl tbl-clinics"><thead><tr><th>المنشأة</th><th>التخصص</th><th>الخطة</th><th>الحالة</th><th>صحة البوت</th><th class="num">محادثات الشهر</th><th class="num">حجوزات الشهر</th><th>آخر نشاط</th><th>الوضع</th><th></th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
-        : `<div class="empty fill"><span class="eic">⌕</span><b>ما فيه منشأة تطابق هذا البحث</b><p>جرّب جزءاً من الاسم أو الرقم التسلسلي، أو امسح الفلاتر لعرض كل المنشآت.</p><a class="btn btn-sm btn-ghost" href="/businesses">عرض الكل</a></div>`}
+        : `<div class="empty fill"><span class="eic">⌕</span><b>ما فيه منشأة تطابق هذا البحث</b><p>جرّب جزءًا من الاسم أو الرقم التسلسلي، أو امسح الفلاتر لعرض كل المنشآت.</p><a class="btn btn-sm btn-ghost" href="/businesses">عرض الكل</a></div>`}
     </div>
     <div class="pager"><span>عرض ${e(String(model.rows.length))} من ${e(String(model.total))}</span>
       <div class="pg"><b class="on">1</b></div></div>
@@ -207,7 +207,7 @@ router.get('/:id', (req, res) => {
         <label class="in time"><input name="end_${day.weekday}" value="${e(day.end)}" inputmode="numeric" aria-label="إغلاق ${e(day.label)}"></label>
       </div>
     </div>`).join('')}
-    <div class="banner warn" style="margin-top:10px"><div><b>قاعدة المراجعة:</b> أي تعديل يقع خلال 30 دقيقة من موعد الفتح لا يُطبَّق مباشرة — يتحول إلى طلب مراجعة للمالك لأن البوت يبدأ يَعِد بالمواعيد فوراً.</div></div>
+    <div class="banner warn" style="margin-top:10px"><div><b>قاعدة المراجعة:</b> أي تعديل يقع خلال 30 دقيقة من موعد الفتح لا يُطبَّق مباشرة — يتحول إلى طلب مراجعة للمالك لأن البوت يبدأ يَعِد بالمواعيد فورًا.</div></div>
     <button class="btn btn-primary" type="submit" style="margin-top:10px">حفظ ساعات العمل</button>
   </form>`;
 
@@ -241,7 +241,7 @@ router.get('/:id', (req, res) => {
           <div class="r"><a class="btn btn-sm btn-ghost" href="/bookings/day?clinic=${id}&date=${e(today)}">عرض اليوم</a></div></div>
         <div class="fill-body">
           ${todayRows ? `<table class="tbl"><thead><tr><th>الوقت</th><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الحالة</th></tr></thead><tbody data-stagger>${todayRows}</tbody></table>`
-            : '<div class="empty"><b>لا حجوزات اليوم</b><p>أول حجز يظهر هنا فوراً، من البوت أو من الاستقبال.</p></div>'}
+            : '<div class="empty"><b>لا حجوزات اليوم</b><p>أول حجز يظهر هنا فورًا، من البوت أو من الاستقبال.</p></div>'}
         </div>
       </section>
     </div>

@@ -98,7 +98,7 @@ router.get('/', (req, res) => {
           <div class="thread-box">${thread || '<div class="empty"><b>لا رسائل بعد</b><p>اكتب أول رد ليبدأ السجل.</p></div>'}</div>
           ${current.status === 'closed' ? '<div class="composer"><span class="muted">التذكرة مغلقة. أعد فتحها للرد.</span></div>' : `
           <form class="composer" method="post" action="/tickets/${current.id}/reply">
-            <div class="in"><input name="body" placeholder="اكتب رداً…" autocomplete="off" required></div>
+            <div class="in"><input name="body" placeholder="اكتب ردًا…" autocomplete="off" required></div>
             <button class="btn btn-primary" type="submit">إرسال</button>
           </form>`}
         </div>

@@ -62,7 +62,7 @@ function trialLine(db, scope, lang) {
     return `<div class="flash flash-ok">Trial — ${e(String(state.trialDaysLeft))} ${state.trialDaysLeft === 1 ? 'day' : 'days'} left, and ${e(String(used))} messages this month ${e(allowance)}.</div>`;
   }
   const allowance = state.messageAllowance == null
-    ? 'والحد ما تحدد بعد'
+    ? 'والحد ما انحدد بعد'
     : 'من ' + String(state.messageAllowance);
   return `<div class="flash flash-ok">تجربة — باقي ${e(String(state.trialDaysLeft))} ${e(i18n.arNoun(state.trialDaysLeft, 'day'))}، والرسائل هذا الشهر ${e(String(used))} ${e(allowance)}.</div>`;
 }
@@ -162,7 +162,7 @@ router.get('/', (req, res) => {
       return i18n.dateEn(day, false) + ' · ' + time;
     }
     if (day === today) return 'اليوم ' + time;
-    if (day === addDays(today, 1)) return 'غداً ' + time;
+    if (day === addDays(today, 1)) return 'غدًا ' + time;
     return day.slice(8, 10) + '/' + day.slice(5, 7) + ' · ' + time;
   };
   // ---- the numbers that lead the screen -------------------------------------
@@ -285,7 +285,7 @@ router.get('/', (req, res) => {
       GROUP BY COALESCE(s.name, 'غير محدد') ORDER BY value DESC LIMIT 5`
   ).all(scope.businessId, addDays(today, -30)).map((row) => ({ label: row.label === 'غير محدد' ? T('غير محدد', 'Not set') : row.label, value: row.value }));
   const servicesCard = `<section class="card">
-    <div class="card-h"><h3>${T('الخدمات الأكثر طلباً', 'Most booked services')}</h3><span class="sub">${T('آخر 30 يوم', 'last 30 days')}</span></div>
+    <div class="card-h"><h3>${T('الخدمات الأكثر طلبًا', 'Most booked services')}</h3><span class="sub">${T('آخر 30 يوم', 'last 30 days')}</span></div>
     <div class="card-b">${bars(serviceRows)}</div>
   </section>`;
 
@@ -309,7 +309,7 @@ router.get('/', (req, res) => {
     body: `<div class="usage-line">
       ${allowance == null ? '<div class="usage-rule"></div>' : `<div class="usage-bar"><span style="width:${usedPct}%"></span></div>`}
       <div class="usage-text">${allowance == null
-        ? e(String(state.used.messages)) + ' ' + (lang === 'en' ? 'messages this month — no monthly limit on your plan' : i18n.arNoun(state.used.messages, 'message') + ' هذا الشهر — الحد ما تحدد')
+        ? e(String(state.used.messages)) + ' ' + (lang === 'en' ? 'messages this month — no monthly limit on your plan' : i18n.arNoun(state.used.messages, 'message') + ' هذا الشهر — الحد ما انحدد')
         : e(String(state.used.messages)) + T(' من ', ' of ') + e(String(allowance)) + ' ' + (lang === 'en' ? 'messages this month' : i18n.arNoun(allowance, 'message') + ' هذا الشهر')}</div>
     </div>
     <div class="usage-line">
@@ -395,7 +395,7 @@ router.get('/', (req, res) => {
   // «أم عبدالله» هو اسم، مش كلمة: التحية بالاسم كامل أحسن من قطعه لكلمة تقرأ غلط.
   const staffName = String(scope.name || '').trim();
   // A greeting is the person's name, not their title: «د. ريم» greets as «ريم».
-  const plainName = staffName.replace(/^(د\.?|dr\.?|الدكتور|الدكتورة)\s+/i, '').trim() || staffName;
+  const plainName = staffName.replace(/^(د\.?|dr\.?|الطبيب|الطبيبة)\s+/i, '').trim() || staffName;
   const nameParts = plainName.split(/\s+/).filter(Boolean);
   const kunya = ['أم', 'أبو', 'ابو', 'ابن', 'بنت'];
   const firstName = kunya.includes(nameParts[0]) && nameParts[1]
@@ -425,7 +425,7 @@ router.get('/', (req, res) => {
 
   res.send(shell({
     lang,
-    title: T('أهلاً ', 'Hello ') + firstName,
+    title: T('أهلًا ', 'Hello ') + firstName,
     subtitleHtml: readings,
     active: 'dashboard',
     nav: pages.nav(scope, 'dashboard'),

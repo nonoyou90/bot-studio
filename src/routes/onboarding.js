@@ -77,7 +77,7 @@ router.get('/', requireAdmin, (req, res) => {
   <div class="grid grid-2">
     ${card({
       title: 'اقرأ بيانات عيادتك من موقعك',
-      desc: 'الصق رابط موقع العيادة، ونقرأ الخدمات والأسعار والدوام والدكاترة، وبعدها تراجعها بنفسك قبل ما ننشئ العيادة.',
+      desc: 'الصق رابط موقع العيادة، ونقرأ الخدمات والأسعار والدوام والأطباء، وبعدها تراجعها بنفسك قبل ما ننشئ العيادة.',
       body: configured
         ? `<form method="post" action="/onboarding/scan" class="grid grid-2">
             ${field('رابط الموقع', input('url', '', { placeholder: 'https://clinic-example.com', required: true }), 'الصفحة الرئيسية، ونتصرف باقي صفحات الخدمات والأسعار.')}
@@ -96,7 +96,7 @@ router.get('/', requireAdmin, (req, res) => {
       desc: '',
       body: `<ol class="steps">
         <li>نفتح رابط موقعك، ونتصرف صفحات الخدمات والأسعار والأطباء لو موجودة.</li>
-        <li>الموديل يستخرج الاسم والمدينة والجوال والعنوان والدوام والخدمات وأسعارها والدكاترة.</li>
+        <li>الموديل يستخرج الاسم والمدينة والجوال والعنوان والدوام والخدمات وأسعارها والأطباء.</li>
         <li>أي شي الموقع ما كتبه بوضوح يظهر لك <strong>${MISSING}</strong>، وما نعبيه بالتخمين.</li>
         <li>تعدّل اللي تبغاه، وبعدها ننشئ العيادة وتبدأ البوت يجاوب من بياناتها فورًا.</li>
       </ol>`,
@@ -192,7 +192,7 @@ function doctorsRows(doctors) {
   for (let i = 0; i < total; i++) {
     const item = list[i] || { name: '', specialty: '' };
     rows.push(`<tr>
-      <td><input class="input" name="d_name_${i}" value="${e(valueOrEmpty(item.name))}" placeholder="${i === list.length ? 'أضف دكتور' : ''}"></td>
+      <td><input class="input" name="d_name_${i}" value="${e(valueOrEmpty(item.name))}" placeholder="${i === list.length ? 'أضف طبيب' : ''}"></td>
       <td><input class="input" name="d_specialty_${i}" value="${e(valueOrEmpty(item.specialty))}"></td>
     </tr>`);
   }
@@ -222,7 +222,7 @@ function reviewPage(draft, site, lang) {
   const summary = [
     `${draft.services.length} خدمة`,
     priceCount ? `${priceCount} منها بسعر من الموقع` : 'بدون أسعار في الموقع',
-    `${draft.doctors.length} دكتور`,
+    `${draft.doctors.length} طبيب`,
     draft.hours.length ? `${draft.hours.length} ${i18n.arNoun(draft.hours.length, 'day')} دوام` : 'الدوام غير مذكور',
   ].join(' · ');
 
@@ -268,12 +268,12 @@ function reviewPage(draft, site, lang) {
     })}
     ${card({
       title: 'أوقات الدوام',
-      desc: 'نفس الدوام بيتطبق على كل الدكاترة. تعدّلها لكل دكتور من صفحة العيادة بعد الحفظ.',
+      desc: 'نفس الدوام بيتطبق على كل الأطباء. تعدّلها لكل طبيب من صفحة العيادة بعد الحفظ.',
       body: hoursGrid(draft.hours),
     })}
     ${card({
-      title: 'الدكاترة',
-      desc: draft.missing.doctors ? 'الموقع ما ذكر أسماء دكاترة. لو سبتها فاضية ننشئ "فريق العيادة".' : 'الأسماء زي ما هي في الموقع.',
+      title: 'الأطباء',
+      desc: draft.missing.doctors ? 'الموقع ما ذكر أسماء أطباء. لو سبتها فاضية ننشئ "فريق العيادة".' : 'الأسماء زي ما هي في الموقع.',
       body: `<div class="table-wrap"><table class="table">
         <thead><tr><th>الاسم</th><th>التخصص</th></tr></thead>
         <tbody>${doctorsRows(draft.doctors)}</tbody>
@@ -377,7 +377,7 @@ router.post('/create', requireAdmin, (req, res) => {
       .run(businessId, 'الاستقبال', phone);
   }
 
-  const parts = [`تم إنشاء العيادة من موقعها. الرقم التسلسلي ${serial}`, `${createdServices} خدمة`, `${doctorNames.length} دكتور`];
+  const parts = [`تم إنشاء العيادة من موقعها. الرقم التسلسلي ${serial}`, `${createdServices} خدمة`, `${doctorNames.length} طبيب`];
   if (pausedServices) parts.push(`${pausedServices} خدمة موقوفة لأن الموقع ما ذكر سعرها`);
   if (!hourRows.length) parts.push('ما فيه أوقات دوام — أضفها وإلا ما يقدر البوت يحجز');
   res.redirect(`/admin/clinics/${businessId}?ok=` + encodeURIComponent(parts.join(' · ')));

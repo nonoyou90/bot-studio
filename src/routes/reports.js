@@ -192,12 +192,12 @@ function numbersBoard(numbers, biz, scope, range, T = (x) => x, lang) {
       <div class="num-grid">${tiles}</div>
       <div class="num-cols">
         <div>
-          <h4 class="num-h">${e(T('أكثر الساعات حجزاً'))}</h4>
+          <h4 class="num-h">${e(T('أكثر الساعات حجزًا'))}</h4>
           ${barsOf(hours, {}, T)}
           <p class="num-note">${e(T(notes.hours))}</p>
         </div>
         <div>
-          <h4 class="num-h">${e(T('أكثر الأيام حجزاً'))}</h4>
+          <h4 class="num-h">${e(T('أكثر الأيام حجزًا'))}</h4>
           ${barsOf(days, {}, T)}
           <p class="num-note">${e(T(notes.weekdays))}</p>
         </div>
@@ -477,7 +477,7 @@ function lapsedPage(db, scope, query, T = (x) => x, lang) {
     </div>
     ${card({
       title: T('اللي ما زاروا من {d}').replace('{d}', dateArText(result.since)),
-      desc: T('الأبعد أولاً. الجوال جاهز للنسخ عشان الاستقبال يتصل.'),
+      desc: T('الأبعد أولًا. الجوال جاهز للنسخ عشان الاستقبال يتصل.'),
       actions: `<a class="btn btn-sm" href="${e(exportUrl)}">${e(T('نزّل القائمة'))}</a>`,
       body: `${table([T('الاسم'), T('آخر زيارة'), T('غايب من'), T('الزيارات'), T('الطبيب المعتاد'), T('الخدمة المعتادة'), T('الجوال')], rows, T('ما فيه أحد منقطع بالفلتر ده.'))}
       <script>
@@ -571,7 +571,7 @@ router.get('/', (req, res) => {
           </tr>`), 'ما فيه عيادات.'),
       })}
       <section class="card" style="margin-top:var(--s5)">
-        <div class="card-h"><h3>العيادات الأكثر حجزاً في الفترة</h3><span class="sub">${e(String(totals.bookings))} ${e(i18n.arNoun(totals.bookings, 'booking'))} في ${e(String(rows.length))} ${e(i18n.arNoun(rows.length, 'clinic'))}</span></div>
+        <div class="card-h"><h3>العيادات الأكثر حجزًا في الفترة</h3><span class="sub">${e(String(totals.bookings))} ${e(i18n.arNoun(totals.bookings, 'booking'))} في ${e(String(rows.length))} ${e(i18n.arNoun(rows.length, 'clinic'))}</span></div>
         <div class="card-b">${busiest.length ? `<div class="panel-list">${busiest.map((row) => `<div class="panel-row">
           <b>${e(row.business.name)}</b>
           <div class="hbar wide"><span class="bar"><i style="width:${Math.round((Number(row.bookings || 0) / busiestMax) * 100)}%"></i></span><span>${e(String(row.bookings || 0))}</span></div>

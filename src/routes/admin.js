@@ -30,7 +30,7 @@ const ADMIN_NAV = (active) => [
   navLink('/admin/backup', 'النسخ الاحتياطي', active === 'backup', ICON.panel),
   navLink('/onboarding', 'تهيئة من موقعك', active === 'onboarding', ICON.plus),
   navLink('/admin/clinics/new', 'إضافة عيادة', active === 'new', ICON.plus),
-  navLink('/portal', 'بوابة العميل', false, ICON.panel),
+  navLink('/portal', 'بوابة العيادة', false, ICON.panel),
   navLink('/chat', 'تجربة المحادثة', false, ICON.chat),
 ].join('');
 
@@ -344,13 +344,13 @@ router.get('/', (req, res) => {
     needsSessions ? {
       n: needsSessions,
       title: 'محادثات بانتظار موظف',
-      why: 'عميل ينتظر رداً، والبوت وقف عند هذه النقطة.',
+      why: 'عميل ينتظر ردًا، والبوت وقف عند هذه النقطة.',
       href: '/inbox',
     } : null,
     openHandoffs ? {
       n: openHandoffs,
       title: 'طلبات تحويل مفتوحة',
-      why: 'طلب العميل موظفاً، والطلب ما زال مفتوحاً.',
+      why: 'طلب العميل موظفًا، والطلب ما زال مفتوحًا.',
       href: '/tickets',
     } : null,
     openTickets ? {
@@ -414,7 +414,7 @@ router.get('/', (req, res) => {
   </div>`;
 
   const chartCard = `<section class="card">
-    <div class="card-h"><h3>حجم المحادثات</h3><span class="sub">رسائل واردة يومياً</span>
+    <div class="card-h"><h3>حجم المحادثات</h3><span class="sub">رسائل واردة يوميًا</span>
       <div class="r">${seg}</div></div>
     <div class="card-b">${areaChart(convSeries, { label: 'المحادثات في اليوم' })}</div>
   </section>`;
@@ -432,7 +432,7 @@ router.get('/', (req, res) => {
   </section>`;
 
   const topCard = `<section class="card">
-    <div class="card-h"><h3>المنشآت الأكثر نشاطاً</h3><span class="sub">آخر ${days} ${i18n.arNoun(days, 'day')}</span></div>
+    <div class="card-h"><h3>المنشآت الأكثر نشاطًا</h3><span class="sub">آخر ${days} ${i18n.arNoun(days, 'day')}</span></div>
     <div class="card-b">${bars(topClinics, { note: true })}</div>
   </section>`;
 
@@ -493,9 +493,9 @@ router.get('/', (req, res) => {
     )}
     ${card({
       title: 'العيادات',
-      desc: 'اضغط إدارة لتعديل الخدمات والدكاترة والأوقات',
+      desc: 'اضغط إدارة لتعديل الخدمات والأطباء والأوقات',
       actions: `<a class="btn btn-sm btn-ghost" href="/businesses">كل المنشآت (${clinics.length})</a>`,
-      body: table(['العيادة', 'الرقم التسلسلي', 'الخدمات', 'الدكاترة', 'الحجوزات', 'البوت', ''], [rows.slice(0, 8)], 'ما فيه عيادات بعد. ابدأ بإضافة عيادة.'),
+      body: table(['العيادة', 'الرقم التسلسلي', 'الخدمات', 'الأطباء', 'الحجوزات', 'البوت', ''], [rows.slice(0, 8)], 'ما فيه عيادات بعد. ابدأ بإضافة عيادة.'),
     })}`,
   }));
 });
@@ -760,7 +760,7 @@ router.get('/clinics/:id', (req, res) => {
     </div>`).join('');
 
   const daysOffBody = `
-    ${table(['التاريخ', 'الدكتور', 'السبب', ''], daysOff.map((d) => `<tr>
+    ${table(['التاريخ', 'الطبيب', 'السبب', ''], daysOff.map((d) => `<tr>
       <td>${e(formatDateAr(d.date))}</td>
       <td>${e(d.doctor_name || 'كل العيادة')}</td>
       <td>${e(d.reason || '')}</td>
@@ -768,7 +768,7 @@ router.get('/clinics/:id', (req, res) => {
     </tr>`), 'ما فيه أيام إجازة مسجلة.')}
     <form method="post" action="/admin/clinics/${biz.id}/daysoff" class="grid grid-4" style="margin-top:14px">
       ${field('تاريخ الإجازة', dateAr('date', ''))}
-      ${field('الدكتور (اختياري)', select('doctor_id', [{ value: '', label: 'كل العيادة' }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
+      ${field('الطبيب (اختياري)', select('doctor_id', [{ value: '', label: 'كل العيادة' }].concat(doctors.map((d) => ({ value: d.id, label: d.name }))), ''))}
       ${field('السبب', input('reason', '', { placeholder: 'عيد وطني' }))}
       <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة إجازة</button></div>
     </form>`;
@@ -785,7 +785,7 @@ router.get('/clinics/:id', (req, res) => {
     </form>`;
 
   const bookingsBody = table(
-    ['#', 'الموعد', 'العميل', 'الخدمة', 'الدكتور', 'الحالة', ''],
+    ['#', 'الموعد', 'العميل', 'الخدمة', 'الطبيب', 'الحالة', ''],
     bookings.map((b) => `<tr>
       <td class="mono">${b.id}</td>
       <td>${e(formatDateAr(b.start_at.slice(0, 10)))}<div class="muted">${e(formatTimeAr(b.start_at.slice(11, 16)))}</div></td>
@@ -813,11 +813,11 @@ router.get('/clinics/:id', (req, res) => {
     nav: ADMIN_NAV('home'),
     userName: 'مالك المنصة',
     actions: `<a class="btn btn-ghost" href="/chat?b=${encodeURIComponent(biz.slug)}">تجربة البوت</a>
-      <a class="btn btn-ghost" href="/portal?serial=${encodeURIComponent(biz.serial)}">بوابة العميل</a>`,
+      <a class="btn btn-ghost" href="/portal?serial=${encodeURIComponent(biz.serial)}">بوابة العيادة</a>`,
     body: `${flash(req)}
     <div class="stats">
       ${stat('الخدمات', services.length)}
-      ${stat('الدكاترة', doctors.length)}
+      ${stat('الأطباء', doctors.length)}
       ${stat('الحجوزات', bookings.length, 'آخر 30')}
       ${stat('البوت', biz.bot_enabled ? 'يعمل' : 'متوقف')}
     </div>
@@ -830,11 +830,11 @@ router.get('/clinics/:id', (req, res) => {
         ${card({ title: 'أيام الإجازة', desc: 'توقف الحجز في هذا اليوم', body: daysOffBody })}
       </div>
     </div>
-    ${card({ title: 'الدكاترة وأوقات الدوام', desc: 'المواعيد المتاحة تتحسب من هنا', body: doctorsBody + `
+    ${card({ title: 'الأطباء وأوقات الدوام', desc: 'المواعيد المتاحة تتحسب من هنا', body: doctorsBody + `
       <form method="post" action="/admin/clinics/${biz.id}/doctors" class="grid grid-3" style="margin-top:14px">
-        ${field('دكتور جديد', input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
+        ${field('طبيب جديد', input('name', '', { placeholder: 'د. نورة العتيبي', required: true }))}
         ${field('التخصص', input('specialty', '', { placeholder: 'تقويم أسنان' }))}
-        <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة دكتور</button></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn" type="submit">إضافة طبيب</button></div>
       </form>` })}
     ${card({ title: 'الخدمات والأسعار', desc: 'الأسعار هنا هي اللي يجاوب بها البوت', body: servicesBody })}
     ${card({ title: 'الحجوزات', body: `<div class="table-scroll">${bookingsBody}</div>` })}
@@ -902,7 +902,7 @@ router.post('/clinics/:id/doctors', (req, res) => {
     const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
     for (let wd = 0; wd <= 4; wd++) ins.run(info.lastInsertRowid, wd, '09:00', '17:00');
   }
-  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الدكتور'));
+  res.redirect(`/admin/clinics/${req.params.id}?ok=` + encodeURIComponent('تمت إضافة الطبيب'));
 });
 
 router.post('/doctors/:id/update', (req, res) => {
@@ -911,7 +911,7 @@ router.post('/doctors/:id/update', (req, res) => {
   if (!d) return res.redirect('/admin');
   db.prepare('UPDATE doctors SET name = ?, specialty = ? WHERE id = ?')
     .run(req.body.name || d.name, req.body.specialty || null, d.id);
-  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم تحديث الدكتور'));
+  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم تحديث الطبيب'));
 });
 
 router.post('/doctors/:id/hours', (req, res) => {
@@ -934,7 +934,7 @@ router.post('/doctors/:id/delete', (req, res) => {
     // which ones, and decides. Nothing moves on its own.
     if (used) bookingLib.warnAffectedBookings(db, d.business_id, d.id, 'doctor_inactive', { by: 'مالك المنصة' });
   }
-  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حذف الدكتور'));
+  res.redirect(`/admin/clinics/${d.business_id}?ok=` + encodeURIComponent('تم حذف الطبيب'));
 });
 
 router.post('/clinics/:id/daysoff', (req, res) => {

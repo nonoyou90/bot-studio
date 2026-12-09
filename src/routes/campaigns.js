@@ -207,8 +207,8 @@ router.get('/', (req, res) => {
       { label: T(lang, 'أُرسلت', 'Sent'), value: String(campaignList.filter((c) => c.status === 'sent').length) },
     ])}
     <div class="flash flash-warn">${T(lang,
-      'البث الجماعي على واتساب يحتاج قوالب معتمدة من ميتا (Message Templates) قبل ما تقبلها الشركة.',
-      'Broadcasting on WhatsApp needs templates approved by Meta (Message Templates) before the company accepts them.')}
+      'البث الجماعي على واتساب يحتاج قوالب معتمدة من ميتا (Message Templates) قبل ما يقبلها واتساب.',
+      'Broadcasting on WhatsApp needs templates approved by Meta (Message Templates) before WhatsApp accepts them.')}
       ${T(lang,
       'الحملة تمر على نفس طبقة القنوات: لو القناة متصلة تنرسل على واتساب، وإلا تنكتب في محادثة المريض داخل النظام كسجل.',
       'A campaign goes through the same channel layer: if the channel is connected it goes out on WhatsApp, otherwise it is written into the patient conversation inside the system as a record.')}</div>

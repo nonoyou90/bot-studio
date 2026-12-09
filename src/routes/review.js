@@ -167,7 +167,7 @@ router.get('/', (req, res) => {
           ${current.note ? `<div class="panel-t">ملاحظة للعميل</div><div class="in" style="height:auto;padding:10px 12px;align-items:flex-start">${e(current.note)}</div>` : ''}`
           : `<form method="post" action="/review/${current.id}/approve">
               <div class="fld"><label>ملاحظة للعميل (تظهر في إشعار الموافقة)</label>
-                <div class="in" style="height:auto;padding:8px 11px"><input name="note" placeholder="تم اعتماد التعديل، وسيحدّث البوت ردوده تلقائياً."></div>
+                <div class="in" style="height:auto;padding:8px 11px"><input name="note" placeholder="تم اعتماد التعديل، وسيحدّث البوت ردوده تلقائيًا."></div>
                 <span class="hint">اتركها فارغة لإرسال نص افتراضي يوضح ما تغيّر.</span></div>
               <div style="display:flex;gap:8px;margin-top:10px">
                 <button class="btn btn-primary" type="submit">موافقة وتطبيق</button>
@@ -230,7 +230,7 @@ function decide(req, res, approve) {
   const id = Number(req.params.id);
   const request = db.prepare('SELECT * FROM review_requests WHERE id = ?').get(id);
   if (!request) return res.redirect('/review?err=' + encodeURIComponent('ما فيه طلب بهذا الرقم.'));
-  if (request.status !== 'pending') return res.redirect('/review?err=' + encodeURIComponent('هذا الطلب تم البت فيه سابقاً.'));
+  if (request.status !== 'pending') return res.redirect('/review?err=' + encodeURIComponent('هذا الطلب تم البت فيه سابقًا.'));
 
   const note = String(req.body.note || '').trim();
   if (!approve) {

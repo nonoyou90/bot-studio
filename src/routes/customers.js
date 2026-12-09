@@ -24,7 +24,7 @@ function visitsTable(visits, currency, T, lang) {
     <td>${e(v.patient_name || '')}</td>
     <td>${v.status === 'confirmed' ? badge(T('مؤكد', 'Confirmed'), 'ok') : badge(T('ملغي', 'Cancelled'), 'muted')}</td>
   </tr>`).join('');
-  return table([T('الموعد', 'Appointment'), T('الخدمة', 'Service'), T('الدكتور', 'Doctor'), T('الاسم في الحجز', 'Name on the booking'), T('الحالة', 'Status')], [rows], T('ما فيه زيارات بعد.', 'No visits yet.'));
+  return table([T('الموعد', 'Appointment'), T('الخدمة', 'Service'), T('الطبيب', 'Doctor'), T('الاسم في الحجز', 'Name on the booking'), T('الحالة', 'Status')], [rows], T('ما فيه زيارات بعد.', 'No visits yet.'));
 }
 
 router.get('/', (req, res) => {
