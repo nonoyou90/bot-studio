@@ -153,7 +153,7 @@ router.get('/:id', (req, res) => {
         <td>${row.state === consent.WITHDRAWN ? T('سحب', 'Withdrawn') : T('موافقة', 'Granted')}</td>
         <td>${e(SCOPE_LABEL[row.scope] || row.scope)}</td>
         <td>${e(SOURCE_LABEL[row.source] || row.source)}${row.channel ? `<div class="muted">${e(row.channel)}</div>` : ''}</td>
-        <td><span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(row.at).slice(0, 10)) : String(row.at).slice(0, 10))}</span></td>
+        <td><span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(row.at).slice(0, 10)) + ' · ' + String(row.at).slice(11, 16) : String(row.at).slice(0, 16))}</span></td>
         <td>${row.conversation_id ? `<a class="row-link" href="/inbox/c/${e(row.conversation_id)}">${T('المحادثة', 'The conversation')}</a>` : ''}${row.message_id ? `<div class="muted mono" dir="ltr">${e(String(row.message_id).slice(0, 24))}</div>` : ''}${row.note ? `<div class="muted">${e(row.note)}</div>` : ''}</td>
       </tr>`)],
       T('ما فيه موافقة مسجّلة لهذا الرقم.', 'No consent is on record for this number.')
