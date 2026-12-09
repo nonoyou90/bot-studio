@@ -35,7 +35,7 @@ const PLANS = [
     price: null,
     tagline: 'لعيادات متعددة',
     limits: { conversations: 5000, channels: 4, staff: 20, knowledge: 20, automations: 4 },
-    features: ['كل القنوات', '٢٠ قاعدة معرفة', '٢٠ حساب فريق', 'تقارير وحملات', 'أولوية في الدعم'],
+    features: ['كل القنوات', '20 قاعدة معرفة', '20 حساب فريق', 'تقارير وحملات', 'أولوية في الدعم'],
   },
 ];
 

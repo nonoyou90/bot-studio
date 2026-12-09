@@ -160,7 +160,7 @@ test('صفحة الفاتورة: الرقم الضريبي والضريبة وا
   ).run().lastInsertRowid;
   const id = db.prepare(
     `INSERT INTO invoices (business_id, number, plan_key, amount, status, period_label, issued_at)
-     VALUES (?, 'INV-2026-0001', 'basic', 1150, 'due', 'ديسمبر ٢٠٢٦', '2026-12-08 09:00:00')`
+     VALUES (?, 'INV-2026-0001', 'basic', 1150, 'due', 'ديسمبر 2026', '2026-12-08 09:00:00')`
   ).run(biz).lastInsertRowid;
   db.close();
 

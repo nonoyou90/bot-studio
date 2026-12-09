@@ -34,7 +34,7 @@ function inbound(db, businessId, phone, hoursAgo, id) {
     .run(id, at);
 }
 
-test('نافذة ٢٤ ساعة: تُفتح برسالة المريض وتُقفل بعدها، ولا رسالة واردة يعني مقفلة', () => {
+test('نافذة 24 ساعة: تُفتح برسالة المريض وتُقفل بعدها، ولا رسالة واردة يعني مقفلة', () => {
   const db = open(':memory:');
   const biz = clinic(db, 'عيادة النافذة', 'window', 'BS-930001');
   inbound(db, biz, '+966 55 000 0001', 1, 'cs_open');

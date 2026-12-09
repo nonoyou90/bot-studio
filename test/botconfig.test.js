@@ -246,7 +246,7 @@ test('تطبيق شخصية يغيّر أسلوب البوت ويسجّل نسخ
 
 test('كل حفظ يسجّل نسخة، والاسترجاع يرجع الإعدادات', () => {
   const { db, biz } = fixture();
-  const first = botconfig.saveConfig(db, biz, { tone: 'رسمي', bot_notes: 'ما نحجز لأطفال أقل من ٦ سنوات.' }, 'المالك');
+  const first = botconfig.saveConfig(db, biz, { tone: 'رسمي', bot_notes: 'ما نحجز لأطفال أقل من 6 سنوات.' }, 'المالك');
   assert.match(first.summary, /النبرة/);
   assert.match(first.summary, /ملاحظات/);
   const firstVersion = botconfig.versions(db, biz)[0].id;

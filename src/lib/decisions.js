@@ -141,7 +141,7 @@ function build(db, businessId, options) {
         period,
         why: fill(t('كل موعد يلغي يضيع فيه وقت الدكتور، والموعد الفاضي ما يرجع فلوس. لو قلّلنا الإلغاء هنا رجع {m} تقديري.'),
           { m: cash(entry.cancelled * Number(service.price || 0)) }),
-        action: { type: 'post', act: 'enable_reminder', label: t('شغّل تذكير قبل ٢٤ ساعة'), key: 'cancel:' + serviceId },
+        action: { type: 'post', act: 'enable_reminder', label: t('شغّل تذكير قبل 24 ساعة'), key: 'cancel:' + serviceId },
         evidence: [
           { label: t('حجوزات الخدمة'), value: String(entry.total) },
           { label: t('ملغاة'), value: String(entry.cancelled) },

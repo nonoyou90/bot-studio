@@ -504,7 +504,7 @@ function requestPage(message, values) {
     </label>
     <label class="mk-field mk-field-wide">
       <span>وش تحتاج؟ (اختياري)</span>
-      <textarea class="input" name="need" rows="4" maxlength="1000" placeholder="مثال: عيادة أسنان، نبي البوت يحجز ويجاوب على أسعار الخدمات، وفريقنا ٣ أشخاص.">${e(v.need || '')}</textarea>
+      <textarea class="input" name="need" rows="4" maxlength="1000" placeholder="مثال: عيادة أسنان، نبي البوت يحجز ويجاوب على أسعار الخدمات، وفريقنا 3 أشخاص.">${e(v.need || '')}</textarea>
     </label>
     <div class="mk-form-foot">
       <button class="btn" type="submit">أرسل الطلب</button>

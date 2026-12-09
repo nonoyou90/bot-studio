@@ -162,7 +162,7 @@ router.get('/login', (req, res) => {
       headline: 'كل منشأة على الواتساب، تحت إدارتك من شاشة واحدة.',
       lead: 'تابع المحادثات والحجوزات، وتدخّل بنفسك عند الحاجة.',
       version: 'لوحة الإدارة',
-      health: { label: 'صحة المنصة', period: 'آخر ١٤ يوم', value: healthPct, unit: '%', chip, series },
+      health: { label: 'صحة المنصة', period: 'آخر 14 يوم', value: healthPct, unit: '%', chip, series },
       readings: [
         { value: convToday, label: todayLabel(convToday, 'conversation', ['conversation', 'conversations']) },
         { value: bookToday, label: todayLabel(bookToday, 'booking', ['booking', 'bookings']) },
@@ -374,7 +374,7 @@ router.get('/', (req, res) => {
   ].filter(Boolean);
 
   const lang = i18n.langOf(req);
-  const seg = `<div class="seg">${[[7, '٧ أيام'], [14, '١٤ يوم'], [30, '٣٠ يوم']].map(([n, label]) => (
+  const seg = `<div class="seg">${[[7, '7 أيام'], [14, '14 يوم'], [30, '30 يوم']].map(([n, label]) => (
     n === days ? `<b class="on">${label}</b>` : `<a href="/admin?days=${n}">${label}</a>`
   )).join('')}</div>`;
 

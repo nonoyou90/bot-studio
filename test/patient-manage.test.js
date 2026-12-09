@@ -281,7 +281,7 @@ test('موعد مضى: الصفحة بتقول مضى وما بتعرضش تغي
   });
 });
 
-test('رسالة واتساب بعد التغيير: تتبعت جوه نافذة ال٢٤ ساعة وبتتسجل في المحادثة', async () => {
+test('رسالة واتساب بعد التغيير: تتبعت جوه نافذة ال24 ساعة وبتتسجل في المحادثة', async () => {
   const f = memory();
   f.db.prepare("INSERT INTO chat_sessions (id, business_id, customer_phone) VALUES ('s1', ?, '0551234567')").run(f.biz);
   f.db.prepare("INSERT INTO chat_messages (session_id, role, body) VALUES ('s1', 'user', 'أبغى موعد')").run();

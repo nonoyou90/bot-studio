@@ -78,7 +78,7 @@ router.get('/', (req, res) => {
               </select></div></div>
             <div class="fld"><label>الكمية</label>
               <div class="in"><input name="count" type="number" min="1" max="20" value="1"></div>
-              <span class="hint">حتى ٢٠ سيريال في المرة الواحدة.</span></div>
+              <span class="hint">حتى 20 سيريال في المرة الواحدة.</span></div>
             <div class="fld"><label>ملاحظة داخلية</label>
               <div class="in"><input name="note" placeholder="معرض الرياض، عميل سابق…"></div></div>
             <button class="btn btn-primary" type="submit" style="margin-top:10px">توليد</button>

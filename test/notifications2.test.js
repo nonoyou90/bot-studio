@@ -262,7 +262,7 @@ test('a muted conversation sends nothing, and the event still shows in the panel
   const before = t.calls.length;
 
   notifications.mute(db, a.id, session, null, 'hour', 'الاستقبال');
-  const muted = notifications.emit(db, a.id, handoff(session, { title: 'مريض يحتاج تدخل (٢)' }), { transport: t });
+  const muted = notifications.emit(db, a.id, handoff(session, { title: 'مريض يحتاج تدخل (2)' }), { transport: t });
   assert.equal(muted.notification.muted, 1);
   assert.equal(t.calls.length, before, 'nothing left the building');
   assert.ok(muted.sent.some((row) => row.reason === 'muted'));

@@ -248,7 +248,7 @@ test('عزل الأتمتة: أتمتة عيادة ما تشتغل على عمل
   assert.equal(automations.list(db, b.id).every((row) => !row.enabled), true);
 });
 
-test('خارج نافذة ٢٤ ساعة وما فيه قالب: ما ينرسل، والسجل والعيادة يعرفون ليش', async () => {
+test('خارج نافذة 24 ساعة وما فيه قالب: ما ينرسل، والسجل والعيادة يعرفون ليش', async () => {
   const db = open(':memory:');
   const biz = clinic(db, 'عيادة الابتسامة', 'demo', 'BS-100001');
   connect(db, biz.id);

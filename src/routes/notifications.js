@@ -207,7 +207,7 @@ router.get('/', (req, res) => {
       ${field('قالب التذكيرات', input('wa_template_reminder', st.wa_template_reminder || '', { placeholder: 'appointment_reminder' }))}
       ${field('قالب ملخص الافتتاح', input('wa_template_night', st.wa_template_night || '', { placeholder: 'opening_summary' }))}
       <p class="muted tiny" style="grid-column:1/-1;margin:0">ملخص الافتتاح متغيراته بالترتيب: العيادة، عدد المحادثات، الحجوزات بانتظار التأكيد، المرضى بانتظار موظف.</p>
-      <p class="muted tiny" style="grid-column:1/-1;margin:0">التذكيرات تنرسل بقالب معتمد لما يمر ٢٤ ساعة على آخر رسالة من المريض، لأن واتساب يرفض النص الحر بعدها. المتغيرات بالترتيب: الاسم، العيادة، الخدمة، التاريخ، الوقت، الرابط (اترك الفارغ فاضي).</p>
+      <p class="muted tiny" style="grid-column:1/-1;margin:0">التذكيرات تنرسل بقالب معتمد لما يمر 24 ساعة على آخر رسالة من المريض، لأن واتساب يرفض النص الحر بعدها. المتغيرات بالترتيب: الاسم، العيادة، الخدمة، التاريخ، الوقت، الرابط (اترك الفارغ فاضي).</p>
       <button class="btn btn-sm" type="submit">حفظ القوالب</button>
     </form>` : '';
   const truthCard = card({
@@ -238,7 +238,7 @@ router.get('/', (req, res) => {
         <span>${dig.template ? badge('القالب ' + dig.template, 'ok') : badge('ما فيه قالب ملخص', 'warn')}</span>
       </div>
       <p class="muted tiny">${dig.ready
-        ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالباً ما راسل البوت خلال ٢٤ ساعة.'
+        ? 'ينرسل على قالب معتمد عند أول موعد، لأن المالك غالباً ما راسل البوت خلال 24 ساعة.'
         : (dig.phone ? 'أضف قالب ملخص الافتتاح في القوالب فوق عشان ينرسل.' : 'أضف جوال الإشعارات فوق عشان ينرسل. الحين ما ينرسل شي.')}</p>
       ${digFigs
         ? `<div class="bubble bubble-bot night-bubble">${e(D(lang, nightly.templateText(biz, digFigs)))}</div>

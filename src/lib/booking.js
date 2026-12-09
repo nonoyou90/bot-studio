@@ -730,7 +730,7 @@ async function sendHoldNotice(db, opts) {
 // is Arabic and says what to do about it.
 const SEND_ERR_AR = {
   no_template: 'ما فيه قالب واتساب معتمد للإشعار',
-  outside_window: 'آخر رسالة من المريض أقدم من ٢٤ ساعة',
+  outside_window: 'آخر رسالة من المريض أقدم من 24 ساعة',
   not_connected: 'قناة الواتساب مو مربوطة',
   no_channel: 'ما فيه قناة توصل للمريض',
   skipped: 'الإرسال ما تم',

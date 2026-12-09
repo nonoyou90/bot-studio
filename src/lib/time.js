@@ -73,10 +73,11 @@ function fromMinutes(mins) {
 const AR_WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
-// The same digits the consent panel and the patient's page print: one numeral
-// system on a line, chosen once for the whole line rather than per fragment.
+// One numeral system in the whole product: Western digits inside Arabic text, the
+// same ones WhatsApp prints. This used to fold digits to Arabic-Indic for a few
+// screens, which left two systems on one page; it now leaves the number alone.
 function arDigits(value) {
-  return String(value == null ? '' : value).replace(/\d/g, (d) => AR_DIGITS[Number(d)]);
+  return String(value == null ? '' : value);
 }
 
 function formatDateAr(dateStr) {

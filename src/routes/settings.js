@@ -114,7 +114,7 @@ router.get('/', (req, res) => {
           ${weakBlock}
           <div class="kvl" style="margin-top:8px"><span>كلمة مرور المالك</span><a class="btn btn-sm btn-ghost" href="/reset">تغييرها</a></div>
           <div class="kvl"><span>الجلسة</span><b>httpOnly · sameSite</b></div>
-          <div class="kvl"><span>حد المحاولات</span><b>10 / ١٥ دقيقة</b></div>
+          <div class="kvl"><span>حد المحاولات</span><b>10 / 15 دقيقة</b></div>
           <div class="kvl"><span>رؤوس الحماية</span><b>مفعّلة</b></div>
         </div>
       </section>

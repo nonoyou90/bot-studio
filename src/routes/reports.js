@@ -184,7 +184,7 @@ function numbersBoard(numbers, biz, scope, range, T = (x) => x, lang) {
       <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">
         <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'week'))}">${e(T('هذا الأسبوع'))}</a>
         <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'month'))}">${e(T('هذا الشهر'))}</a>
-        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'days30'))}">${e(T('آخر ٣٠ يوم'))}</a>
+        <a class="btn btn-sm btn-ghost" href="${e(presetLink(scope, range, 'days30'))}">${e(T('آخر 30 يوم'))}</a>
         <button class="btn btn-sm" type="button" onclick="window.print()">${e(T('طباعة / حفظ PDF'))}</button>
       </span>
     </div>
@@ -439,7 +439,7 @@ function lapsedPage(db, scope, query, T = (x) => x, lang) {
     ${field(T('الخدمة'), `<select class="input" name="service"><option value="">${e(T('كل الخدمات'))}</option>${services.map((sv) => `<option value="${e(String(sv.id))}"${opts.serviceId === sv.id ? ' selected' : ''}>${e(sv.name)}</option>`).join('')}</select>`)}
     <div class="filter-actions">
       <button class="btn btn-sm" type="submit">${e(T('اعرض'))}</button>
-      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">${e(T('٦ أشهر'))}</a>
+      <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(6) }))}">${e(T('6 أشهر'))}</a>
       <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(12) }))}">${e(T('سنة'))}</a>
       <a class="btn btn-sm btn-ghost" href="${e(url({ since: lapsed.monthsAgo(24) }))}">${e(T('سنتين'))}</a>
     </div>
@@ -668,7 +668,7 @@ router.get('/', (req, res) => {
     title: T('أكثر الخدمات'),
     desc: T('من الحجوزات المؤكدة في الفترة.'),
     actions: report.topServices.length > 5
-      ? `<span class="muted">${e(T('أعلى ٥ من {n}').replace('{n}', String(report.topServices.length)))}</span>` : '',
+      ? `<span class="muted">${e(T('أعلى 5 من {n}').replace('{n}', String(report.topServices.length)))}</span>` : '',
     body: serviceChart(services, T),
   });
 
@@ -783,8 +783,8 @@ router.post('/decisions/act', (req, res) => {
 
   if (act === 'enable_reminder') {
     automations.save(db, bizId, 'reminder', { enabled: '1' });
-    decisions.markDone(db, bizId, key, 'تذكير قبل ٢٤ ساعة شغّال', 'enabled_reminder');
-    return done('شغّلنا تذكير قبل الموعد بـ٢٤ ساعة. يطلع مع أول دورة أتمتة.');
+    decisions.markDone(db, bizId, key, 'تذكير قبل 24 ساعة شغّال', 'enabled_reminder');
+    return done('شغّلنا تذكير قبل الموعد بـ24 ساعة. يطلع مع أول دورة أتمتة.');
   }
 
   if (act === 'add_service') {
@@ -799,7 +799,7 @@ router.post('/decisions/act', (req, res) => {
       'INSERT INTO services (business_id, name, price, duration_minutes, description, active, sort) VALUES (?, ?, 0, 30, ?, 1, 99)'
     ).run(bizId, name, 'أضفناها من صفحة القرارات — حدّد السعر والمدة من بوابة العيادة.');
     decisions.markDone(db, bizId, key, 'أضفنا خدمة ' + name, 'add_service');
-    return done('أضفنا «' + name + '» للخدمات بسعر ٠ — حدّد السعر من بوابة العيادة عشان البوت يقوله.');
+    return done('أضفنا «' + name + '» للخدمات بسعر 0 — حدّد السعر من بوابة العيادة عشان البوت يقوله.');
   }
 
   if (act === 'create_campaign') {

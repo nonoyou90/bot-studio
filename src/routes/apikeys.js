@@ -106,7 +106,7 @@ curl -X POST -H "Authorization: Bearer bsk_..." -H "Content-Type: application/js
       <div class="kvl"><span>GET /api/v1/ping</span><b>${e(L('العيادة والتاريخ والوقت والعملة', 'The clinic, the date, the time and the currency'))}</b></div>
       <div class="kvl"><span>GET /api/v1/services</span><b>${e(L('الخدمات وأسعارها ومدتها', 'Services with their prices and lengths'))}</b></div>
       <div class="kvl"><span>GET /api/v1/doctors</span><b>${e(L('الأطباء', 'Doctors'))}</b></div>
-      <div class="kvl"><span>GET /api/v1/bookings</span><b>${e(L('الحجوزات بين تاريخين (حد ٥٠٠)', 'Bookings between two dates (limit 500)'))}</b></div>
+      <div class="kvl"><span>GET /api/v1/bookings</span><b>${e(L('الحجوزات بين تاريخين (حد 500)', 'Bookings between two dates (limit 500)'))}</b></div>
       <div class="kvl"><span>POST /api/v1/bookings</span><b>${e(L('حجز جديد (409 لو الوقت محجوز)', 'A new booking (409 if the slot is taken)'))}</b></div>
     </div>
   </section>`;

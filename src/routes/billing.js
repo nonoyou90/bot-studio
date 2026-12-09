@@ -240,7 +240,7 @@ router.get('/', (req, res) => {
           ${field(T('الاسم النظامي'), `<input class="input" name="seller_name" value="${e(seller.sellerName)}" placeholder="${e(T('اسم الشركة كما هو في السجل'))}">`)}
           ${field(T('الرقم الضريبي'), `<input class="input input-ltr mono" dir="ltr" name="vat_number" value="${e(seller.vatNumber)}" placeholder="3xxxxxxxxxxxxx3">`)}
           ${field(T('العنوان'), `<input class="input" name="seller_address" value="${e(seller.address)}" placeholder="${e(T('المدينة، الحي، الشارع'))}">`)}
-          ${field(T('نسبة الضريبة %'), `<input class="input input-ltr mono" dir="ltr" name="vat_rate" value="${e(String(seller.vatRate))}" inputmode="decimal">`, T('السعودية ١٥٪. غيّرها لو البيع من دولة تانية.'))}
+          ${field(T('نسبة الضريبة %'), `<input class="input input-ltr mono" dir="ltr" name="vat_rate" value="${e(String(seller.vatRate))}" inputmode="decimal">`, T('السعودية 15٪. غيّرها لو البيع من دولة تانية.'))}
           <div style="display:flex;align-items:end"><button class="btn btn-sm" type="submit">${e(T('حفظ بيانات الفاتورة'))}</button></div>
         </form>
         <p class="muted tiny">${e(T('المبالغ في الفواتير محفوظة شامل الضريبة، والصافي والضريبة بيتفكّوا منها على نفس النسبة.'))}</p>`,
@@ -248,7 +248,7 @@ router.get('/', (req, res) => {
       ${scope.isAdmin ? panel({
         key: 'owner',
         title: T('حالة الاشتراك (للمالك)'),
-        summary: T('لتجربة الحالات — «متأخر» يعطي ٧ أيام سماح'),
+        summary: T('لتجربة الحالات — «متأخر» يعطي 7 أيام سماح'),
         body: `<form method="post" action="${e(pages.link('/billing/status', scope))}" class="form-grid">
         ${field(T('الحالة'), `<select class="input" name="status">
           ${[['trial', 'تجربة'], ['active', 'نشط'], ['past_due', 'متأخر'], ['suspended', 'موقوف']]
@@ -301,7 +301,7 @@ router.post('/invoice/:id/pay', (req, res) => {
   const back = pages.link('/billing', scope);
   const sep = back.includes('?') ? '&' : '?';
   if (!out) return res.redirect(back + sep + 'err=' + encodeURIComponent(say(req, 'الفاتورة غير موجودة.')));
-  res.redirect(back + sep + 'ok=' + encodeURIComponent('تم تسجيل سداد ' + out.invoice.number + '، والاشتراك نشط لـ٣٠ يوم.'));
+  res.redirect(back + sep + 'ok=' + encodeURIComponent('تم تسجيل سداد ' + out.invoice.number + '، والاشتراك نشط لـ30 يوم.'));
 });
 
 router.post('/status', (req, res) => {

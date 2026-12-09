@@ -70,8 +70,8 @@ test('كل عيادة ليها رصيدها، وعيادة ما تسحبش من 
     for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
   });
   aiCap.record(db, 1, { total: 1000 });
-  assert.equal(aiCap.allow(db, 1), false, 'عيادة ١ عدّت رصيدها');
-  assert.equal(aiCap.allow(db, 2), true, 'عيادة ٢ اتوقفت بسبب عيادة ١');
+  assert.equal(aiCap.allow(db, 1), false, 'عيادة 1 عدّت رصيدها');
+  assert.equal(aiCap.allow(db, 2), true, 'عيادة 2 اتوقفت بسبب عيادة 1');
   assert.equal(aiCap.state(db, 2).tokens, 0);
 });
 

@@ -42,7 +42,7 @@ function patients(lang, count) {
 const SKIP_LABEL = {
   opted_out: ['ملغى اشتراكه', 'Opted out'],
   daily_cap: ['وصلته رسالة اليوم', 'Already messaged today'],
-  outside_window: ['آخر رسالة واردة أقدم من ٢٤ ساعة', 'Last inbound message is older than 24 hours'],
+  outside_window: ['آخر رسالة واردة أقدم من 24 ساعة', 'Last inbound message is older than 24 hours'],
   no_consent: ['ما فيه موافقة على الرسائل التسويقية', 'No consent on record for marketing messages'],
 };
 

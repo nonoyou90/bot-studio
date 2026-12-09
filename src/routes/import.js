@@ -162,7 +162,7 @@ function planPage(scope, kind, planned, text, country, lang) {
         <p class="num-note">${T(lang, 'السطر المتخطّي رقمه موجود عند العيادة من قبل، أو متكرر في نفس الملف. والسطر المرفوض مكتوب جنبه السبب.',
     'A skipped line is a number the clinic already has, or one that appears twice in the same file. A rejected line says why beside it.')}</p>
         ${kind === 'patients' ? `<p class="num-note">${T(lang,
-    'عمود الموافقة التسويقية يقبل نعم/لا أو y/n أو ١/٠. الخانة الفاضية، أو أي كلمة ما نقدر نقراها، تنحسب «لا»، لأن السكوت ما هو موافقة. وكل سطر عليه «نعم» يتسجل معاه موافقة تسويقية، والسطر نفسه هو المرجع اللي ترجع له العيادة لو أحد سأل. والرقم اللي سحب موافقته من قبل ما ترجع له موافقة من ملف قديم.',
+    'عمود الموافقة التسويقية يقبل نعم/لا أو y/n أو 1/0. الخانة الفاضية، أو أي كلمة ما نقدر نقراها، تنحسب «لا»، لأن السكوت ما هو موافقة. وكل سطر عليه «نعم» يتسجل معاه موافقة تسويقية، والسطر نفسه هو المرجع اللي ترجع له العيادة لو أحد سأل. والرقم اللي سحب موافقته من قبل ما ترجع له موافقة من ملف قديم.',
     'The marketing column takes yes/no, y/n or 1/0. A blank cell, or anything we cannot read, counts as no, because silence is not consent. Only the lines marked Yes get a consent row written, and the line is its evidence. A number that withdrew earlier is not granted again by an old file.')}</p>` : ''}
         <a class="btn btn-sm btn-ghost" href="${e(pages.link('/import', scope))}">${T(lang, 'ملف ثاني', 'Another file')}</a>`,
     })}`,

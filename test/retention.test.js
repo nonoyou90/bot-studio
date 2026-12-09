@@ -22,11 +22,11 @@ function hit(db, createdAt, from) {
 
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
 
-test('المدة ٣٠ يوم، والمسح بيشيل الأقدم وبيسيب الأحدث', (t) => {
+test('المدة 30 يوم، والمسح بيشيل الأقدم وبيسيب الأحدث', (t) => {
   const file = tmpDb();
   t.after(() => { for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} } });
   const db = open(file);
-  assert.equal(retention.KEEP_DAYS, 30, 'المدة مش ٣٠ يوم');
+  assert.equal(retention.KEEP_DAYS, 30, 'المدة مش 30 يوم');
   hit(db, daysAgo(40), '966500000001');
   hit(db, daysAgo(31), '966500000002');
   hit(db, daysAgo(29), '966500000003');

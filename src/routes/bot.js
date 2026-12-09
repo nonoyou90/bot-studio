@@ -467,7 +467,7 @@ function modelTab(db, scope, cfg, T) {
     desc: T('سقف الخطة الشهري على المحادثات.'),
     body: `<div class="meter"><span style="width:${usedPct}%"></span></div>
       <div class="panel-row"><b>${e(T('محادثات'))}</b><span class="v"><bdi>${e(T('{a} من {b}').replace('{a}', String(planState.used.conversations)).replace('{b}', String(planState.limits.conversations)))}</bdi></span></div>
-      <div class="panel-row"><b>${e(T('التنبيه'))}</b><span class="v">${e(T('يوصلك إشعار عند ٨٠ بالمئة من الحد'))}</span></div>
+      <div class="panel-row"><b>${e(T('التنبيه'))}</b><span class="v">${e(T('يوصلك إشعار عند 80 بالمئة من الحد'))}</span></div>
       <p class="muted">${e(T('هذا السقف على المحادثات. والتوكنات لها حدّها اليومي في الكارت اللي جنبه.'))}</p>`,
   });
 

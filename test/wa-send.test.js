@@ -90,13 +90,13 @@ test('credentials saved from the form send without a connection check first', as
   assert.equal(view.sendable, true, 'a send only needs the number id and the token');
 
   const stub = okStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'أهلًا، موعدك بكرة الساعة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'أهلًا، موعدك بكرة الساعة 10', { fetchImpl: stub.fetchImpl });
   assert.equal(out.ok, true);
   assert.equal(out.messageId, 'wamid.OUT1');
   assert.equal(stub.calls.length, 1);
   const body = JSON.parse(stub.calls[0].init.body);
   assert.equal(body.to, '966501234567');
-  assert.equal(body.text.body, 'أهلًا، موعدك بكرة الساعة ١٠');
+  assert.equal(body.text.body, 'أهلًا، موعدك بكرة الساعة 10');
 });
 
 test('the guard still holds when the token was never saved', async () => {
@@ -150,9 +150,9 @@ test('a staff reply records the wamid and the real status', async () => {
   const session = bot.createSession(db, biz);
   db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('966501234567', session);
 
-  const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة ١٠', 'أم عبدالله');
+  const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة 10', 'أم عبدالله');
   const stub = okStub(['wamid.STAFF1']);
-  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة 10', { fetchImpl: stub.fetchImpl });
   whatsapp.applyOutcome(db, reply.messageId, out);
 
   const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(reply.messageId);
@@ -169,9 +169,9 @@ test('a staff reply that Meta refused is marked failed with the code, never done
   const session = bot.createSession(db, biz);
   db.prepare("UPDATE chat_sessions SET channel = 'whatsapp', customer_phone = ? WHERE id = ?").run('966501234567', session);
 
-  const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة ١٠', 'أم عبدالله');
+  const reply = crm.addStaffReply(db, session, biz, 'موعدك بكرة 10', 'أم عبدالله');
   const stub = failStub();
-  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة ١٠', { fetchImpl: stub.fetchImpl });
+  const out = await whatsapp.sendToCustomer(db, biz, '966501234567', 'موعدك بكرة 10', { fetchImpl: stub.fetchImpl });
   whatsapp.applyOutcome(db, reply.messageId, out);
 
   const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(reply.messageId);

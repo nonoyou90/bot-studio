@@ -61,7 +61,7 @@ test('a policy the clinic wrote is quoted back to the patient, word for word', (
 
 test('cancelling a real appointment still starts the cancel flow, not the policy text', () => {
   const { db, biz, base } = fixture();
-  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي الموعد قبل ٢٤ ساعة بدون أي رسوم.' });
+  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي الموعد قبل 24 ساعة بدون أي رسوم.' });
   const sessionId = bot.createSession(db, biz);
 
   const reply = say(db, sessionId, 'اقدر الغي الموعد؟');
@@ -70,7 +70,7 @@ test('cancelling a real appointment still starts the cancel flow, not the policy
 
 test('a knowledge base the clinic did not link to the bot is not used', () => {
   const { db, biz, base } = fixture({ link: false });
-  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي الموعد قبل ٢٤ ساعة بدون أي رسوم.' });
+  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي الموعد قبل 24 ساعة بدون أي رسوم.' });
   const sessionId = bot.createSession(db, biz);
 
   const reply = say(db, sessionId, 'اقدر الغي الموعد قبل 24 ساعه؟');
@@ -91,7 +91,7 @@ test('two entries that match equally produce a handoff, not a guess', () => {
 
 test('a price question still goes to the price, not to the knowledge base', () => {
   const { db, biz, base } = fixture();
-  entry(db, base, { title: 'الأسعار', body: 'أسعارنا تبدأ من ٢٠٠ ريال وتزيد حسب الحالة.' });
+  entry(db, base, { title: 'الأسعار', body: 'أسعارنا تبدأ من 200 ريال وتزيد حسب الحالة.' });
   const sessionId = bot.createSession(db, biz);
 
   const reply = say(db, sessionId, 'كم سعر تنظيف الأسنان؟');
@@ -101,7 +101,7 @@ test('a price question still goes to the price, not to the knowledge base', () =
 test('an empty question gets no knowledge answer at all', () => {
   const knowledge = require('../src/lib/knowledge');
   const { db, biz, base } = fixture();
-  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي قبل ٢٤ ساعة.' });
+  entry(db, base, { title: 'سياسة الإلغاء', body: 'تقدر تلغي قبل 24 ساعة.' });
   assert.strictEqual(knowledge.answerFor(db, biz, ''), null);
   assert.strictEqual(knowledge.answerFor(db, biz, '؟؟؟'), null);
 });

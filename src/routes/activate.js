@@ -40,7 +40,7 @@ router.get('/', (req, res) => {
         <input class="input input-ltr" name="phone" placeholder="+966 55 612 3480" required inputmode="tel" dir="ltr">
         <span class="field-hint">هذا الرقم هو مفتاح دخول العيادة بعد التفعيل، فيجب أن يكون رقمها الفعلي.</span></label>
       <label class="field"><span class="field-label">كلمة السر</span>
-        <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ حروف على الأقل">
+        <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="8 حروف على الأقل">
         <span class="field-hint">بها تدخل مع الرقم التسلسلي. ما تكونش رقم الجوال ولا رقم العيادة.</span></label>
       <label class="field"><span class="field-label">تأكيد كلمة السر</span>
         <input class="input" name="password2" type="password" required minlength="8" autocomplete="new-password"></label>

@@ -97,7 +97,7 @@ router.get('/', (req, res) => {
     })}
     ${card({
       title: T('ملفات المرضى', 'Patient records'),
-      desc: showAll ? T('كل الملفات.', 'All records.') : T('أول ٥ ملفات — تنفتح تلقائيًا من أي حجز أو تحويل.', 'The first 5 records. Every booking or handoff opens one automatically.'),
+      desc: showAll ? T('كل الملفات.', 'All records.') : T('أول 5 ملفات — تنفتح تلقائيًا من أي حجز أو تحويل.', 'The first 5 records. Every booking or handoff opens one automatically.'),
       body: showAll
         ? table(customerHeaders, rowList, T('ما فيه مرضى بعد.', 'No patients yet.'))
         : topTable(customerHeaders, rowList, T('ما فيه مرضى بعد. أي حجز أو تحويل من البوت ينشئ ملف تلقائيًا.', 'No patients yet. Any booking or handoff from the bot creates a record automatically.'), { limit: 5, href: '/customers?all=1' + (q ? '&q=' + encodeURIComponent(q) : ''), label: T('عرض كل المرضى', 'Show all patients') }),

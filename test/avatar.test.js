@@ -199,7 +199,7 @@ test('الترتيب: صورة مرفوعة، بعدين الرسمة، بعدي
 test('الصورة حجمها صغير، والاسم ما ينعرض ولا ينكشف', () => {
   withSet({ patient: ['patient-01'] }, () => {
     const html = avatar.html(avatar.actor('user', { name: 'محمد سامي', phone: '0551234567' }));
-    assert.ok(html.indexOf('/assets/avatars/64/') > -1, 'المنتج يعرض ملف ٦٤ بكسل');
+    assert.ok(html.indexOf('/assets/avatars/64/') > -1, 'المنتج يعرض ملف 64 بكسل');
     assert.ok(html.indexOf('/assets/avatars/256/') === -1);
     assert.ok(html.indexOf('width="64"') > -1);
     assert.ok(html.indexOf('alt=""') > -1, 'الرسمة زينة، مو صورة شخص');

@@ -42,7 +42,7 @@ const CSS = `
      left the way Arabic puts it: two spans, one flex row, never one string. */
   .when .t{display:flex;justify-content:flex-start;align-items:baseline;gap:6px;margin-top:2px}
   /* Arabic-Indic digits in a monospace stack come out as empty boxes: the mono
-     faces on a phone have no ٠-٩. The time reads in the page's own font, the
+     faces on a phone have no 0-9. The time reads in the page's own font, the
      same one the date above it is set in. */
   .when .hm{font-size:30px;font-weight:700;color:#0f3d3e;direction:ltr;letter-spacing:1px;
     font-family:inherit}

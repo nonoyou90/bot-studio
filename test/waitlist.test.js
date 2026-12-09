@@ -188,7 +188,7 @@ test('the patient answers the offer from the chat and gets the booking back', ()
   assert.equal(replied.handled, true);
   assert.equal(replied.kind, 'confirmed');
   assert.match(replied.replies[0], /تم حجز الموعد/);
-  assert.match(replied.replies[0], /15:00|٣:٠٠|3:00/, 'the confirmed time is in the reply');
+  assert.match(replied.replies[0], /15:00|3:00|3:00/, 'the confirmed time is in the reply');
 });
 
 test('a handoff carries the service, the times offered, the choice and the follow-up', () => {

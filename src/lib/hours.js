@@ -45,7 +45,7 @@ function saveHours(db, businessId, form, actor) {
       before,
       `${wantedStart} – ${String(form['end_' + weekday] || '')}`,
       JSON.stringify(form),
-      'التغيير يقع خلال ٣٠ دقيقة من موعد الفتح، فيغيّر ما يعِد به البوت اليوم. يحتاج قرار المالك قبل التطبيق.',
+      'التغيير يقع خلال 30 دقيقة من موعد الفتح، فيغيّر ما يعِد به البوت اليوم. يحتاج قرار المالك قبل التطبيق.',
       actor
     );
     return { applied: false };

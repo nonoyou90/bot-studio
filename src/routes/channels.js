@@ -138,7 +138,7 @@ function kapsoCard(db, scope, row, req, lang) {
           <li>${T('Edit ← Webhook destination URL، والصق الرابط اللي فوق.', 'Edit → Webhook destination URL, and paste the URL above.')}</li>
           <li>${T('اختار النوع ', 'Pick the kind ')}<span class="mono">meta</span> ${T('(نفس صيغة ميتا)، وحدّد ', '(the same shape as Meta), and set ')}<span class="mono">secret_key</span> ${T('من عندك.', 'from your side.')}</li>
           <li>${T('الصق نفس الـsecret_key في خانة «App secret / Webhook secret» فوق، وخلّي «التحقق من التوقيع» مفعّل.', 'Paste the same secret_key in the "App secret / Webhook secret" field above, and leave "Webhook signature check" on.')}</li>
-          <li>${T('من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (٦ حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد ١٥ دقيقة.', 'From WhatsApp → Sandbox: add your number, and send the activation code (6 letters) from your phone to the sandbox number. The code expires after 15 minutes.')}</li>
+          <li>${T('من WhatsApp ← Sandbox: أضف رقمك، وابعت كود التفعيل (6 حروف) من جوالك لرقم الساندبوكس. الكود ينتهي بعد 15 دقيقة.', 'From WhatsApp → Sandbox: add your number, and send the activation code (6 letters) from your phone to the sandbox number. The code expires after 15 minutes.')}</li>
         </ol>
         <p class="muted tiny">${T('لو خليت النوع ', 'If you leave the kind as ')}<span class="mono">kapso</span> ${T('بدل ', 'instead of ')}<span class="mono">meta</span> ${T('من لوحتهم، المنصة تقرا الحدث بعد: نفس الرقم والنص والحالة، بصيغة Kapso v2.', 'in their dashboard, the platform reads the event too: the same number, text and status, in Kapso v2 shape.')}</p>
         <pre class="mono hook-curl" dir="ltr">${e(api)}</pre>
@@ -244,7 +244,7 @@ function metaCard(db, scope, row, lang) {
   }
 
   return `<div class="diag-block">
-    <div class="diag-head"><strong>${T('٤) فحص ميتا', '4) The Meta check')}</strong>${verdict}</div>
+    <div class="diag-head"><strong>${T('4) فحص ميتا', '4) The Meta check')}</strong>${verdict}</div>
     <div class="muted tiny">${T('أربع خطوات على حساب واتساب نفسه: هل تطبيقك مشترك؟ وإذا لا نسجّله فعليًا ونقرأ القائمة من جديد. ثم أرقام الحساب، وبيانات الرقم المحفوظ.', 'Four steps on the WhatsApp account itself: is your app subscribed? If not, it is really subscribed and the list read again. Then the account numbers, and the saved number details.')}</div>
     <form method="post" action="${e(pages.link('/channels/whatsapp/meta-check', scope))}" style="margin-top:8px">
       <button class="btn btn-sm" type="submit"${row && row.hasToken ? '' : ' disabled'}>${T('افحص ميتا', 'Check Meta')}</button>
@@ -307,7 +307,7 @@ function diagCard(db, scope, row, lang) {
         <button class="btn btn-sm" type="submit">${T('افحص الاتصال', 'Check the connection')}</button>
       </form>
     </div>
-    ${block(T('١) فحص الاتصال', '1) The connection check'), probe, facts)}
+    ${block(T('1) فحص الاتصال', '1) The connection check'), probe, facts)}
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/test-send', scope))}" class="diag-form">
       <div class="form-grid compact">
@@ -316,13 +316,13 @@ function diagCard(db, scope, row, lang) {
       </div>
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('أرسل رسالة تجريبية', 'Send a test message')}</button></div>
     </form>
-    ${block(T('٢) رسالة تجريبية', '2) A test message'), sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
+    ${block(T('2) رسالة تجريبية', '2) A test message'), sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/status', scope))}" class="diag-form">
       ${field(T('معرّف الرسالة (wamid...)', 'The message id (wamid...)'), `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('حالة آخر رسالة', 'The last message status')}</button></div>
     </form>
-    ${block(T('٣) حالة الرسالة عند Meta', '3) The message status at Meta'), status, statusText)}
+    ${block(T('3) حالة الرسالة عند Meta', '3) The message status at Meta'), status, statusText)}
     ${(row.provider || 'meta') === 'meta' ? metaCard(db, scope, row, lang) : ''}`,
   });
 }
@@ -658,7 +658,7 @@ function connectScreen(db, scope, req, lang) {
     <div class="form-grid">
       ${field('Phone number ID', `<input class="input input-ltr" dir="ltr" name="phone_number_id" value="${e(row.phone_number_id || '')}" placeholder="123456789012345" autocomplete="off">`, T('من Meta → WhatsApp → API Setup.', 'From Meta → WhatsApp → API Setup.'))}
       ${field('WABA ID', `<input class="input input-ltr" dir="ltr" name="waba_id" value="${e(row.waba_id || '')}" placeholder="987654321098765" autocomplete="off">`, T('رقم حساب واتساب الأعمال نفسه.', 'The WhatsApp Business account id itself.'))}
-      ${field(T('التوكن الدائم', 'Permanent token'), `<input class="input input-ltr" dir="ltr" type="password" name="access_token" value="" autocomplete="new-password" placeholder="${row.hasToken ? T('محفوظ — سيبه فاضي', 'Saved — leave it empty') : 'EAAG...'}">`, T('ينحفظ مشفّر وما ينعرض تاني. التوكن المؤقت بتاع ٢٤ ساعة ما ينفعش — لازم System User token دائم.', 'Stored encrypted and never shown again. The 24-hour temporary token does not work — you need a permanent System User token.'))}
+      ${field(T('التوكن الدائم', 'Permanent token'), `<input class="input input-ltr" dir="ltr" type="password" name="access_token" value="" autocomplete="new-password" placeholder="${row.hasToken ? T('محفوظ — سيبه فاضي', 'Saved — leave it empty') : 'EAAG...'}">`, T('ينحفظ مشفّر وما ينعرض تاني. التوكن المؤقت بتاع 24 ساعة ما ينفعش — لازم System User token دائم.', 'Stored encrypted and never shown again. The 24-hour temporary token does not work — you need a permanent System User token.'))}
       ${field('Verify token', `<input class="input input-ltr" dir="ltr" name="verify_token" value="${e(row.verify_token || connect.freshVerifyToken())}">`, T('مفتاح بنتفق عليه إحنا وميتا؛ المنصة بتولّده، وتلزقه في Meta → Configuration.', 'A key we and Meta agree on; the platform generates it, and you paste it in Meta → Configuration.'))}
       ${field(T('المزوّد', 'Provider'), select('provider', [{ value: 'meta', label: i18n.html(lang, connect.PROVIDERS.meta) }, { value: 'kapso', label: connect.PROVIDERS.kapso }], row.provider || 'meta'))}
       ${field(T('الرابط العام (HTTPS)', 'The public URL (HTTPS)'), `<input class="input input-ltr" dir="ltr" name="public_base" value="${e(row.public_base || '')}" placeholder="${e(base || 'https://your-domain.com')}">`, T('الرابط اللي ميتا هتوصلك عليه. لازم HTTPS عام — localhost ما ينفعش.', 'The URL Meta will reach you on. It has to be public HTTPS — localhost does not work.'))}
@@ -743,7 +743,7 @@ function connectScreen(db, scope, req, lang) {
         <li>${T('افتح ', 'Open ')}<span class="mono" dir="ltr">business.facebook.com</span>${T(' ← الإعدادات ← حسابات ← WhatsApp accounts.', ' → Settings → Accounts → WhatsApp accounts.')}</li>
         <li>${T('افتح حساب واتساب الأعمال بتاع العيادة. الرقم اللي في الرابط أو في «حساب واتساب» هو ', 'Open the clinic WhatsApp Business account. The number in the URL or in "WhatsApp account" is the ')}<strong>WABA ID</strong>.</li>
         <li>${T('من ', 'From ')}<span class="mono" dir="ltr">WhatsApp → API Setup</span>${T(' خد ', ' take the ')}<strong>Phone number ID</strong>${T(' بتاع الرقم.', ' of the number.')}</li>
-        <li>${T('التوكن الدائم من ', 'The permanent token comes from ')}<span class="mono" dir="ltr">Business settings → Users → System users</span>${T(': اعمل System user، وادّيه صلاحية ', ': create a System user, give it the ')}<span class="mono" dir="ltr">whatsapp_business_messaging</span>${T('، وولّد توكن. التوكن المؤقت اللي في API Setup بينتهي بعد ٢٤ ساعة.', ' permission, and generate a token. The temporary token in API Setup expires after 24 hours.')}</li>
+        <li>${T('التوكن الدائم من ', 'The permanent token comes from ')}<span class="mono" dir="ltr">Business settings → Users → System users</span>${T(': اعمل System user، وادّيه صلاحية ', ': create a System user, give it the ')}<span class="mono" dir="ltr">whatsapp_business_messaging</span>${T('، وولّد توكن. التوكن المؤقت اللي في API Setup بينتهي بعد 24 ساعة.', ' permission, and generate a token. The temporary token in API Setup expires after 24 hours.')}</li>
         <li>${T('الرقم لازم يكون متحقق منه في الحساب (Verified) ومستوى الجودة مش «مقيد».', 'The number has to be verified on the account, and its quality rating must not be "restricted".')}</li>
       </ol>
       <p class="muted tiny">${T('لو الرقم لسه على حساب ميتا بتاع حد تاني، لازم يتحول للعيادة الأول — المنصة ما تقدرش تعمل ده بالنيابة.', 'If the number is still on someone else\'s Meta account, it has to be moved to the clinic first — the platform cannot do that on your behalf.')}</p>`,

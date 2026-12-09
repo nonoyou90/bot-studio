@@ -755,7 +755,7 @@ router.get('/new', (req, res) => {
         <div style="margin-top:10px">
           ${field(T('ملاحظات على الحجز (اختياري)', 'Notes on the booking (optional)'), `<textarea class="input" name="notes" rows="2" maxlength="400" placeholder="${T('مثال: بتيجي معاها مرافقة', 'For example: she comes with a companion')}">${e(req.query.notes || '')}</textarea>`)}
           ${waReady ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="notify" value="1" checked><span>${T('ابعت تأكيد الحجز للمريض على الواتساب', 'Send the patient the booking confirmation on WhatsApp')}</span></label>
-            <p class="muted tiny">${T('الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر ٢٤ ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.', 'The message only goes through if the patient wrote to the clinic on WhatsApp in the last 24 hours. Otherwise WhatsApp refuses it, and we tell you plainly.')}</p>`
+            <p class="muted tiny">${T('الرسالة بتروح لو المريض راسل العيادة على الواتساب في آخر 24 ساعة، وإلا واتساب بيرفضها وإحنا بنقولها لك بصراحة.', 'The message only goes through if the patient wrote to the clinic on WhatsApp in the last 24 hours. Otherwise WhatsApp refuses it, and we tell you plainly.')}</p>`
             : `<p class="muted tiny">${T('قناة واتساب العيادة مش متصلة، فما فيه تأكيد بيتبعت للمريض من هنا.', 'The clinic WhatsApp channel is not connected, so no confirmation is sent to the patient from here.')}</p>`}
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -822,7 +822,7 @@ router.post('/new', async (req, res) => {
     bits.push(sent && sent.ok
       ? T('والتأكيد اتبعت على الواتساب', 'and the confirmation went out on WhatsApp')
       : T('والتأكيد ما اتبعتش على الواتساب (', 'but the confirmation did not go out on WhatsApp (') + (sent && sent.error === 'outside_window'
-        ? T('المحادثة مقفولة، المريض ما راسلناش في آخر ٢٤ ساعة', 'the chat window is closed, the patient has not written in the last 24 hours')
+        ? T('المحادثة مقفولة، المريض ما راسلناش في آخر 24 ساعة', 'the chat window is closed, the patient has not written in the last 24 hours')
         : T('قناة الواتساب رفضت الإرسال', 'the WhatsApp channel refused the send')) + ')');
   }
   return res.redirect('/bookings?ok=' + encodeURIComponent(bits.join(' · ')));
@@ -898,7 +898,7 @@ router.post('/:id/confirm', async (req, res) => {
   // the shift needs to know is whether the patient heard about it.
   let said = out.wasHeld ? T('تم تأكيد الحجز.', 'Booking confirmed.') : T('الحجز مؤكد أصلاً.', 'The booking was already confirmed.');
   if (out.sent.ok) said += T(' ووصل المريض التأكيد على الواتساب.', ' The patient got the confirmation on WhatsApp.');
-  else if (out.sent.error === 'outside_window') said += T(' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من ٢٤ ساعة، ويحتاج قالب واتساب معتمد.', ' But the patient got no confirmation: their last message was over 24 hours ago, so an approved WhatsApp template is needed.');
+  else if (out.sent.error === 'outside_window') said += T(' لكن ما وصل المريض تأكيد: آخر رسالة منه قبل أكثر من 24 ساعة، ويحتاج قالب واتساب معتمد.', ' But the patient got no confirmation: their last message was over 24 hours ago, so an approved WhatsApp template is needed.');
   else if (out.sent.error === 'not_connected') said += T(' لكن ما وصل المريض تأكيد: قناة الواتساب مو مربوطة.', ' But the patient got no confirmation: the WhatsApp channel is not connected.');
   else said += T(' لكن ما قدرنا نرسل التأكيد للمريض.', ' But we could not send the patient the confirmation.');
   return backTo('ok', said);

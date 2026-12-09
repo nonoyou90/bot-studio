@@ -113,7 +113,7 @@ router.get('/', (req, res) => {
   const decisionBlock = topCards.length ? `<section class="stack">
     <div class="section-head">
       <div><h2>${T('قرارات تستاهل انتباهك', 'Decisions worth your attention')}</h2>
-        <p class="muted">${T('محسوبة من أرقام آخر ٣٠ يوم — كل واحدة فيها الرقم والسبب والحل.', 'Worked out from the last 30 days, each with the number, the reason and the fix.')}</p></div>
+        <p class="muted">${T('محسوبة من أرقام آخر 30 يوم — كل واحدة فيها الرقم والسبب والحل.', 'Worked out from the last 30 days, each with the number, the reason and the fix.')}</p></div>
       <a class="btn btn-sm btn-ghost" href="${e(pages.link('/reports', scope, { tab: 'decisions' }))}">${T('كل القرارات', 'All decisions')}</a>
     </div>
     <div class="decision-grid">${topCards.map((card) => `<article class="decision-card is-compact">
@@ -231,7 +231,7 @@ router.get('/', (req, res) => {
     ${attention(attnRows)}
   </section>`;
 
-  const chartSeg = `<div class="seg">${[[7, T('٧ أيام', '7 days')], [14, T('١٤ يوم', '14 days')]].map(([n, label]) => (
+  const chartSeg = `<div class="seg">${[[7, T('7 أيام', '7 days')], [14, T('14 يوم', '14 days')]].map(([n, label]) => (
     n === chartDays ? `<b class="on">${label}</b>` : `<a href="${e(pages.link('/dashboard', scope, { days: n }))}">${label}</a>`
   )).join('')}</div>`;
   const chartCard = `<section class="card">
@@ -243,7 +243,7 @@ router.get('/', (req, res) => {
   // The strongest single decision, with the action that acts on it.
   const lead = topCards[0];
   const decisionCard = lead ? `<section class="card">
-    <div class="card-h"><h3>${T('قرار الأسبوع', 'Decision of the week')}</h3><span class="sub">${T('محسوب من أرقام آخر ٣٠ يوم', 'Worked out from the last 30 days')}</span></div>
+    <div class="card-h"><h3>${T('قرار الأسبوع', 'Decision of the week')}</h3><span class="sub">${T('محسوب من أرقام آخر 30 يوم', 'Worked out from the last 30 days')}</span></div>
     <div class="card-b">
       <div class="decision-lead">
         <b>${e(lead.title)}</b>
@@ -285,7 +285,7 @@ router.get('/', (req, res) => {
       GROUP BY COALESCE(s.name, 'غير محدد') ORDER BY value DESC LIMIT 5`
   ).all(scope.businessId, addDays(today, -30)).map((row) => ({ label: row.label === 'غير محدد' ? T('غير محدد', 'Not set') : row.label, value: row.value }));
   const servicesCard = `<section class="card">
-    <div class="card-h"><h3>${T('الخدمات الأكثر طلباً', 'Most booked services')}</h3><span class="sub">${T('آخر ٣٠ يوم', 'last 30 days')}</span></div>
+    <div class="card-h"><h3>${T('الخدمات الأكثر طلباً', 'Most booked services')}</h3><span class="sub">${T('آخر 30 يوم', 'last 30 days')}</span></div>
     <div class="card-b">${bars(serviceRows)}</div>
   </section>`;
 

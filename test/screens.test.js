@@ -196,6 +196,7 @@ test('a date in a list row reads in Arabic, not as a raw timestamp', () => {
   const { whenAr } = require('../src/views/layout');
   const older = whenAr('2026-01-05 09:00:00', 'Asia/Riyadh');
   assert.match(older, /يناير/);
-  assert.match(older, /[٠-٩]/, 'the day is written in Arabic digits');
+  assert.match(older, /[0-9]/, 'the day is written in digits');
+  assert.doesNotMatch(older, /[\u0660-\u0669]/, 'and in the Western digits the whole product prints');
   assert.doesNotMatch(older, /2026-01-05/, 'no ISO date reaches the row');
 });

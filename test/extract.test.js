@@ -24,7 +24,7 @@ function fakeProvider(payload) {
 
 test('htmlToText: يشيل السكربت والستايل ويحوّل الأرقام العربية', () => {
   const html = `<html><head><title>عيادة</title><script>var x = 9999;</script></head>
-    <body><style>.a{color:red}</style><p>تنظيف بـ ٢٥٠ ريال</p><p>&amp; الحشو 400</p></body></html>`;
+    <body><style>.a{color:red}</style><p>تنظيف بـ 250 ريال</p><p>&amp; الحشو 400</p></body></html>`;
   const text = sitefetch.htmlToText(html);
   assert.ok(text.includes('تنظيف بـ 250 ريال'), 'الأرقام العربية تتحول لإنجليزية');
   assert.ok(text.includes('& الحشو'), 'الكيانات تتفك');

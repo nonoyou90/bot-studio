@@ -30,8 +30,8 @@ const BOOKING = {
   id: 41,
   service_name: 'تنظيف الأسنان',
   doctor_name: 'د. سارة',
-  when_label: 'الأحد ٧ ديسمبر، ٤:٣٠ م',
-  price_label: '٣٥٠ ريال',
+  when_label: 'الأحد 7 ديسمبر، 4:30 م',
+  price_label: '350 ريال',
 };
 
 function capture() {
@@ -52,7 +52,7 @@ test('the confirmation is Arabic, right to left, and carries the booking referen
   assert.match(out.subject, /عيادة النور/);
   assert.match(out.text, /41/);
   assert.match(out.text, /تنظيف الأسنان/);
-  assert.match(out.text, /٣٥٠ ريال/);
+  assert.match(out.text, /350 ريال/);
   assert.match(out.html, /dir="rtl"/);
   assert.match(out.html, /<html lang="ar"/);
   assert.ok(out.text.indexOf('<') === -1, 'the plain part carries no markup');

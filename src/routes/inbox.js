@@ -63,7 +63,7 @@ function setPasswordPage(req) {
     <form class="auth-form" method="post" action="/inbox/set-password">
       ${field('الرقم التسلسلي للعيادة', input('serial', req.query.serial || '', { placeholder: 'BS-100001', required: true }))}
       ${field('رقم جوال العيادة أو الاستقبال', input('phone', '', { placeholder: '0112345678', required: true }))}
-      ${field('كلمة السر الجديدة', input('password', '', { type: 'password', placeholder: '٨ حروف على الأقل', autocomplete: 'new-password', required: true }))}
+      ${field('كلمة السر الجديدة', input('password', '', { type: 'password', placeholder: '8 حروف على الأقل', autocomplete: 'new-password', required: true }))}
       ${field('تأكيد كلمة السر', input('password2', '', { type: 'password', autocomplete: 'new-password', required: true }))}
       <button class="btn" type="submit">احفظ وادخل</button>
     </form>
@@ -180,7 +180,7 @@ function mfaPage(req) {
     subtitle: 'كود من تطبيق المصادقة على جوالك',
     body: `${flash(req)}
     <form class="auth-form" method="post" action="/inbox/mfa">
-      ${field('الكود المكوّن من ٦ أرقام', input('code', '', { placeholder: '123456', autocomplete: 'one-time-code', inputmode: 'numeric', required: true, autofocus: true }))}
+      ${field('الكود المكوّن من 6 أرقام', input('code', '', { placeholder: '123456', autocomplete: 'one-time-code', inputmode: 'numeric', required: true, autofocus: true }))}
       ${recovery ? field('كود استرجاع', input('recovery', '', { placeholder: 'ABCDE-12345' }), 'كل كود استرجاع ينفع مرة وحدة بس، وبعدها ينشال.') : ''}
       <button class="btn" type="submit">دخول</button>
     </form>
@@ -657,7 +657,7 @@ router.post('/c/:id/reply', async (req, res) => {
     const win = require('../lib/waWindow').state(db, session.business_id, session.customer_phone);
     if (!win.open) {
       return res.redirect(back + '?err=' + encodeURIComponent(say(req,
-        'انحفظ الرد في المحادثة، بس ما انرسل: فاتت ٢٤ ساعة على آخر رسالة من المريض، وواتساب ما يسمح برسالة حرة بعدها. الحل: قالب معتمد، أو انتظار رسالة منه.')));
+        'انحفظ الرد في المحادثة، بس ما انرسل: فاتت 24 ساعة على آخر رسالة من المريض، وواتساب ما يسمح برسالة حرة بعدها. الحل: قالب معتمد، أو انتظار رسالة منه.')));
     }
     const out = await whatsapp.sendToCustomer(db, session.business_id, session.customer_phone, req.body.text);
     whatsapp.applyOutcome(db, result.messageId, out);

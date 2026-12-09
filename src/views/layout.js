@@ -669,9 +669,12 @@ function table(headers, rows, emptyText) {
 // last week by how many days ago, older ones as a day and an Arabic month. Times
 // keep the clock the schedules use, with ص and م.
 const AR_MONTHS_SHORT = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const AR_DIGIT_MAP = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+// One numeral system across the product, the one WhatsApp prints and the one
+// every Gulf dashboard beside it prints: Western digits in Arabic text. This
+// helper stays so the call sites keep their meaning; it no longer rewrites the
+// digits, because two systems on one screen was the defect.
 function arDigits(value) {
-  return String(value).replace(/[0-9]/g, (digit) => AR_DIGIT_MAP[Number(digit)]);
+  return String(value == null ? '' : value);
 }
 function whenAr(value, timezone) {
   const text = String(value == null ? '' : value).trim();

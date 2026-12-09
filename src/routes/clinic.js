@@ -234,8 +234,8 @@ router.get('/', (req, res) => {
   const chartCard = `<section class="card">
     <div class="card-h"><h3>الحجوزات اليومية</h3>
       <div class="r"><div class="seg">
-        <a class="${days === 7 ? 'on' : ''}" href="/clinic?days=7">٧ أيام</a>
-        <a class="${days === 14 ? 'on' : ''}" href="/clinic?days=14">١٤ يوم</a>
+        <a class="${days === 7 ? 'on' : ''}" href="/clinic?days=7">7 أيام</a>
+        <a class="${days === 14 ? 'on' : ''}" href="/clinic?days=14">14 يوم</a>
       </div></div>
     </div>
     <div class="card-b">${areaChart(daySeries(db, biz.id, from, today).map((point) => ({ day: point.day, value: point.count })), { label: 'الحجوزات' })}</div>
@@ -326,7 +326,7 @@ router.get('/hours', (req, res) => {
   const weekCard = `<section class="card">
     <div class="card-h"><h3>الأسبوع</h3><span class="sub">توقيت العيادة</span></div>
     <div class="card-b">${rows}
-      <div class="banner warn" style="margin-top:12px"><span><b>تعديل الساعات يمر على مراجعة الإدارة</b><br>إذا وقع التعديل خلال ٣٠ دقيقة من موعد الفتح، لا يُطبَّق فوراً: يُرسل كطلب مراجعة لمنصة بوت ستوديو قبل أن يتغير ما يعِد به البوت.</span></div>
+      <div class="banner warn" style="margin-top:12px"><span><b>تعديل الساعات يمر على مراجعة الإدارة</b><br>إذا وقع التعديل خلال 30 دقيقة من موعد الفتح، لا يُطبَّق فوراً: يُرسل كطلب مراجعة لمنصة بوت ستوديو قبل أن يتغير ما يعِد به البوت.</span></div>
     </div>
   </section>`;
 
@@ -405,7 +405,7 @@ router.post('/hours', (req, res) => {
   }
   const message = result.applied
     ? 'تم حفظ ساعات العمل، وحدّث البوت ردوده.'
-    : 'التعديل يقع خلال ٣٠ دقيقة من موعد الفتح، فتحوّل إلى طلب مراجعة للمنصة بدل التطبيق المباشر.';
+    : 'التعديل يقع خلال 30 دقيقة من موعد الفتح، فتحوّل إلى طلب مراجعة للمنصة بدل التطبيق المباشر.';
   res.redirect('/clinic/hours?' + (result.applied ? 'ok=' : 'err=') + encodeURIComponent(message));
 });
 

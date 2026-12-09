@@ -27,7 +27,7 @@ function requireOwner(req, res, next) {
 }
 router.use(requireOwner);
 
-const RANGES = { 7: 'آخر ٧ أيام', 14: 'آخر ١٤ يوماً', 30: 'آخر ٣٠ يوماً' };
+const RANGES = { 7: 'آخر 7 أيام', 14: 'آخر 14 يوماً', 30: 'آخر 30 يوماً' };
 
 function dayList(from, to) {
   const days = [];
@@ -149,7 +149,7 @@ router.get('/', (req, res) => {
   const chartCard = `<section class="card">
     <div class="card-h"><h3>حجم المحادثات</h3><span class="sub">${e(RANGES[days])}</span>
       <div class="r"><div class="seg">
-        ${[7, 14, 30].map((value) => `<a class="${value === days ? 'on' : ''}" href="/analytics?days=${value}${clinicId ? '&clinic=' + clinicId : ''}">${value === 7 ? '٧ أيام' : value === 14 ? '١٤ يوم' : '٣٠ يوم'}</a>`).join('')}
+        ${[7, 14, 30].map((value) => `<a class="${value === days ? 'on' : ''}" href="/analytics?days=${value}${clinicId ? '&clinic=' + clinicId : ''}">${value === 7 ? '7 أيام' : value === 14 ? '14 يوم' : '30 يوم'}</a>`).join('')}
       </div></div></div>
     <div class="card-b">${totalSessions ? areaChart(series.map((point) => ({ day: point.day, value: point.sessions })), { label: 'حجم المحادثات' }) : '<div class="empty fill"><span class="eic">∿</span><b>لا محادثات في هذه الفترة</b><p>الرسم يظهر أول ما تبدأ المحادثات تصل. جرّب فترة أطول.</p></div>'}</div>
   </section>`;
@@ -164,7 +164,7 @@ router.get('/', (req, res) => {
     }
   }
   const heatCard = `<section class="card">
-    <div class="card-h"><h3>أوقات الذروة</h3><span class="sub">الأيام × الساعات (٩ ص – ١١ م)</span></div>
+    <div class="card-h"><h3>أوقات الذروة</h3><span class="sub">الأيام × الساعات (9 ص – 11 م)</span></div>
     <div class="card-b"><div class="heat">${heatCells.join('')}</div>
       <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted-2);margin-top:6px">
         <span>أقل</span>${[0.12, 0.3, 0.5, 0.7, 0.9].map((o) => `<i style="width:14px;height:8px;border-radius:2px;background:var(--accent);opacity:${o};display:inline-block"></i>`).join('')}<span>أكثر</span>

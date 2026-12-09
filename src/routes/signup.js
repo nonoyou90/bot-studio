@@ -19,8 +19,9 @@ const signup = require('../lib/signup');
 const router = express.Router();
 const TRIAL_DAYS = plans.TRIAL_DAYS || 14;
 
+// Western digits, like every other number the product prints.
 function arDigits(value) {
-  return String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  return String(value == null ? '' : value);
 }
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -78,7 +79,7 @@ function page(opts) {
     </label>
     <label class="mk-field">
       <span>كلمة السر</span>
-      <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="٨ حروف على الأقل">
+      <input class="input" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="8 حروف على الأقل">
     </label>
     <label class="mk-field">
       <span>تأكيد كلمة السر</span>
@@ -107,7 +108,7 @@ router.post('/', signupLimit, (req, res) => {
   const body = req.body || {};
   const db = getDb();
   if (!String(body.password || '')) {
-    return res.status(400).send(page({ error: 'حدّد كلمة سر للحساب: ٨ حروف على الأقل.', values: body }));
+    return res.status(400).send(page({ error: 'حدّد كلمة سر للحساب: 8 حروف على الأقل.', values: body }));
   }
   if (String(body.password || '') !== String(body.password2 || '')) {
     return res.status(400).send(page({ error: 'كلمة السر والتأكيد ما اتطابقوش.', values: body }));
