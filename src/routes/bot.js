@@ -353,7 +353,7 @@ function modelTab(db, scope, cfg, T) {
     </div>`;
   } else if (capReached) {
     banner = `<div class="notice notice-warn">
-      <strong>${e(T('البوت يرد بالقواعد لحد بكرة: نداءات الموديل اليومية ({n}) خلصت.').replace('{n}', String(cap.cap)))}</strong>
+      <strong>${e(T('البوت يرد بالقواعد لحد بكرة: رصيد الموديل اليومي ({n} توكن) خلص.').replace('{n}', String(cap.cap)))}</strong>
       <p>${e(T('الأسعار والمواعيد والحجز شغالة زي ما هي، والسقف يرجع من أول بكرة. تبي أكثر من كذا؟ اربط مفتاح عيادتك من الكارت تحت.'))}</p>
     </div>`;
   } else if (platformDown) {
@@ -464,6 +464,27 @@ function modelTab(db, scope, cfg, T) {
       <p class="muted">${e(T('التوكنات ما تنحسب هنا: المزوّد هو اللي يفوتر عليها، وفاتورته تطلع من حسابه.'))}</p>`,
   });
 
+  // The day's allowance, in the unit the provider bills. The figure is the
+  // clinic's own when its owner set one, and the card says which of the two is in
+  // force, because a number nobody chose should not look like one they did.
+  const tokenPct = Math.min(100, Math.round((cap.tokens / Math.max(1, cap.cap)) * 100));
+  const capCard = card({
+    title: T('حد الموديل اليومي'),
+    desc: T('كم توكن يستهلك البوت في اليوم على موديل المنصة، ومتى يرجع للقواعد.'),
+    body: `<div class="meter"><span style="width:${tokenPct}%"></span></div>
+      <div class="panel-row"><b>${e(T('اليوم'))}</b><span class="v"><bdi>${e(T('{a} من {b} توكن').replace('{a}', String(cap.tokens)).replace('{b}', String(cap.cap)))}</bdi></span></div>
+      <div class="panel-row"><b>${e(T('النداءات اليوم'))}</b><span class="v">${e(String(cap.calls))}</span></div>
+      <div class="panel-row"><b>${e(T('مصدر الرقم'))}</b><span class="v">${e(cap.own ? T('رقم عيادتك') : T('افتراضي المنصة'))}</span></div>
+      <form method="post" action="${e(pages.link('/bot/model/cap', scope))}">
+        <label class="field"><span class="field-label">${e(T('رقم عيادتك اليومي (توكن)'))}</span>
+          <input class="input" type="number" name="ai_daily_tokens" min="0" step="1000"
+            value="${cap.own ? e(String(cap.cap)) : ''}" placeholder="${e(T('اتركه فاضي لافتراضي المنصة'))}">
+          <span class="field-hint">${e(T('اتركه فاضي ويرجع الرقم لافتراضي المنصة. الرقم بالتوكن، مش بعدد الرسائل.'))}</span>
+        </label>
+        <button class="btn btn-sm" type="submit">${e(T('احفظ الرقم'))}</button>
+      </form>`,
+  });
+
   const fallbackCard = card({
     title: T('لو توقف الموديل'),
     desc: T('ما يصير مريض بدون رد.'),
@@ -475,7 +496,7 @@ function modelTab(db, scope, cfg, T) {
     </div>`,
   });
 
-  return `${banner}${modesCard}${keyCard}${cols(usageCard, fallbackCard)}`;
+  return `${banner}${modesCard}${keyCard}${cols(usageCard, capCard)}${fallbackCard}`;
 }
 
 /* ---------------- pages ---------------- */
@@ -586,6 +607,17 @@ router.post('/model', (req, res) => {
   if (Array.isArray(body.mode)) body.mode = body.mode[body.mode.length - 1];
   const result = model.save(db, scope.businessId, body);
   const ok = result.ok ? say(req, result.summary) : say(req, result.error);
+  res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
+});
+
+// The clinic's own daily figure. Empty hands the number back to the platform
+// default; a zero or a word is the same as empty, so a slip cannot stop the bot.
+router.post('/model/cap', (req, res) => {
+  const db = getDb();
+  const scope = pages.resolveScope(db, req);
+  if (!scope || !scope.businessId) return res.redirect('/inbox/login');
+  const set = require('../lib/aiCap').setClinicTokens(db, scope.businessId, req.body.ai_daily_tokens);
+  const ok = say(req, set ? 'حد الموديل اليومي صار ' + set + ' توكن' : 'رجع حد الموديل اليومي لافتراضي المنصة');
   res.redirect(pages.link('/bot', scope, { tab: 'model', ok }));
 });
 

@@ -159,12 +159,20 @@ async function openAiCompatibleChat(cfg, { system, messages, tools }) {
     cfg.apiKey ? { authorization: 'Bearer ' + cfg.apiKey } : {}
   );
   const message = (data.choices && data.choices[0] && data.choices[0].message) || {};
+  // What the provider says this reply cost. The cap is counted in these, so the
+  // number is read here rather than guessed from the length of the text.
+  const u = data.usage || {};
+  const usage = {
+    input: Number(u.prompt_tokens) || 0,
+    output: Number(u.completion_tokens) || 0,
+    total: Number(u.total_tokens) || 0,
+  };
   const toolCalls = (message.tool_calls || []).map((tc) => ({
     id: tc.id,
     name: tc.function && tc.function.name,
     args: safeJson(tc.function && tc.function.arguments),
   })).filter((tc) => tc.name);
-  return { text: String(message.content || '').trim(), toolCalls };
+  return { text: String(message.content || '').trim(), toolCalls, usage };
 }
 
 /* ---------------- Google Gemini ---------------- */
@@ -221,9 +229,15 @@ async function geminiChat(cfg, { system, messages, tools }) {
       });
     }
   }
+  const meta = data.usageMetadata || {};
+  const usage = {
+    input: Number(meta.promptTokenCount) || 0,
+    output: Number(meta.candidatesTokenCount) || 0,
+    total: Number(meta.totalTokenCount) || 0,
+  };
   // Keep the raw parts (with thoughtSignature) so a multi-step tool loop can
   // send them back unchanged.
-  return { text: text.trim(), toolCalls, rawParts: parts };
+  return { text: text.trim(), toolCalls, rawParts: parts, usage };
 }
 
 /* ---------------- public API ---------------- */

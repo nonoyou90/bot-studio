@@ -890,6 +890,9 @@ function migrate(db) {
   // A branch is the same account in another place: its own address, phone,
   // doctors, hours and bookings. The row the others hang from carries NULL.
   add('businesses', 'parent_id', 'parent_id INTEGER');
+  // The clinic's own daily token figure for the model. NULL means its owner never
+  // set one, and the platform default applies: the screen says which is in force.
+  add('businesses', 'ai_daily_tokens', 'ai_daily_tokens INTEGER');
   // 'separate' (a number and a page per branch) or 'one_number' (the bot asks
   // which branch before it asks for a service).
   add('businesses', 'branch_mode', "branch_mode TEXT NOT NULL DEFAULT 'separate'");

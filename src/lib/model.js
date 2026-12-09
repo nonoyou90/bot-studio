@@ -144,6 +144,24 @@ function providerFromRow(row) {
   return llm.getProvider(cfg);
 }
 
+// Every reply is counted in tokens as soon as the provider says how many it used,
+// so the day's figure on the screen is the day's real figure and not a tally of
+// attempts.
+function metered(provider, db, businessId) {
+  if (!provider || typeof provider.chat !== 'function') return provider;
+  const wrapped = Object.create(provider);
+  wrapped.chat = async (args) => {
+    const res = await provider.chat(args);
+    try {
+      require('./aiCap').record(db, businessId, res && res.usage);
+    } catch (err) {
+      console.error('[model] could not record usage:', err.message);
+    }
+    return res;
+  };
+  return wrapped;
+}
+
 // The provider for this clinic right now, or null when the rules answer.
 function providerFor(db, biz) {
   if (!biz) return null;
@@ -153,10 +171,10 @@ function providerFor(db, biz) {
   // apply to it. The platform's key is the platform's money, and that is what the
   // daily cap protects: over the allowance the model is not handed out and the
   // rules answer, so the clinic loses the polish of the reply, not the reply.
-  if (st.mode === 'own') return providerFromRow(rowOf(db, biz.id));
+  if (st.mode === 'own') return metered(providerFromRow(rowOf(db, biz.id)), db, biz.id);
   const aiCap = require('./aiCap');
-  if (!aiCap.take(db, biz.id)) return null;
-  return llm.getProvider();
+  if (!aiCap.allow(db, biz.id)) return null;
+  return metered(llm.getProvider(), db, biz.id);
 }
 
 // The bot answered from the rules because the model failed. The screen shows
@@ -207,8 +225,8 @@ function providerForBusiness(db, businessId) {
 // the call lands in the platform's own bucket, key 0.
 function providerForPlatform(db) {
   const aiCap = require('./aiCap');
-  if (!aiCap.take(db, 0)) return null;
-  return llm.getProvider();
+  if (!aiCap.allow(db, 0)) return null;
+  return metered(llm.getProvider(), db, 0);
 }
 
 module.exports = { MODES, PROVIDERS, modeLabel, state, save, providerFor, providerForBusiness, providerForPlatform, recordFallback, check };

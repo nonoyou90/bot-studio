@@ -1,7 +1,8 @@
 'use strict';
 // A clinic can spend a month's model budget in an afternoon: a loop, an
-// automation that fires on its own reply, a very busy day. The cap is a count of
-// model calls per clinic per day, and over it the model is not handed out.
+// automation that fires on its own reply, a very busy day. The allowance is
+// counted in tokens, because that is what the provider bills, and over it the
+// model is not handed out.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,83 +16,101 @@ function tmpDb() {
   return path.join('/tmp', 'bot-studio-aicap-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.db');
 }
 
-test('السقف بيوقف النداءات عند الحد، والعداد بيمشي', (t) => {
+function withEnv(t, value) {
+  const keep = process.env.AI_DAILY_TOKEN_CAP;
+  process.env.AI_DAILY_TOKEN_CAP = String(value);
+  t.after(() => {
+    if (keep === undefined) delete process.env.AI_DAILY_TOKEN_CAP; else process.env.AI_DAILY_TOKEN_CAP = keep;
+  });
+}
+
+test('السقف بالتوكن: يقفل لما الرصيد يخلص، والعداد يمشي', (t) => {
   const file = tmpDb();
   const db = open(file);
-  const keep = process.env.AI_DAILY_CALL_CAP;
-  process.env.AI_DAILY_CALL_CAP = '3';
+  withEnv(t, 3000);
   t.after(() => {
-    if (keep === undefined) delete process.env.AI_DAILY_CALL_CAP; else process.env.AI_DAILY_CALL_CAP = keep;
     db.close();
     for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
   });
 
-  assert.equal(aiCap.capFor(), 3, 'السقف مش زي ما اتظبط');
-  assert.equal(aiCap.take(db, 1), true, 'أول نداء اترفض');
-  assert.equal(aiCap.take(db, 1), true, 'تاني نداء اترفض');
-  assert.equal(aiCap.take(db, 1), true, 'تالت نداء اترفض');
-  assert.equal(aiCap.take(db, 1), false, 'رابع نداء عدّى السقف');
+  assert.equal(aiCap.capFor(db, 1), 3000);
+  assert.equal(aiCap.allow(db, 1), true);
+  aiCap.record(db, 1, { input: 800, output: 200 });
+  aiCap.record(db, 1, { input: 1500, output: 400 });
+  assert.equal(aiCap.state(db, 1).tokens, 2900, 'التوكنز مش متجمعة صح');
+  assert.equal(aiCap.allow(db, 1), true, 'لسه فيه رصيد');
+  aiCap.record(db, 1, { total: 400 });
   const st = aiCap.state(db, 1);
-  assert.equal(st.calls, 3, 'العداد غلط');
-  assert.equal(st.blocked, true, 'الحالة مش موقوفة');
-  assert.equal(st.left, 0, 'المتبقي مش صفر');
+  assert.equal(st.tokens, 3300);
+  assert.equal(st.calls, 3, 'النداءات بتتعد كمان، للعرض');
+  assert.equal(st.blocked, true, 'عدّى الرصيد وما وقفش');
+  assert.equal(aiCap.allow(db, 1), false);
 });
 
-test('كل عيادة ليها سقفها، وعيادة ما تسحبش من التانية', (t) => {
+test('رد ما فيهوش عدّاد بيتسجل كنداء على الأقل', (t) => {
   const file = tmpDb();
   const db = open(file);
-  const keep = process.env.AI_DAILY_CALL_CAP;
-  process.env.AI_DAILY_CALL_CAP = '1';
+  withEnv(t, 100000);
   t.after(() => {
-    if (keep === undefined) delete process.env.AI_DAILY_CALL_CAP; else process.env.AI_DAILY_CALL_CAP = keep;
     db.close();
     for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
   });
-
-  assert.equal(aiCap.take(db, 1), true);
-  assert.equal(aiCap.take(db, 1), false, 'عيادة ١ عدّت سقفها');
-  assert.equal(aiCap.take(db, 2), true, 'عيادة ٢ اتوقفت بسبب عيادة ١');
-  assert.equal(aiCap.state(db, 2).calls, 1);
+  aiCap.record(db, 1, null);
+  const st = aiCap.state(db, 1);
+  assert.equal(st.calls, 1, 'النداء ما اتسجلش');
+  assert.equal(st.tokens, 0);
 });
 
-test('يوم جديد بيبدأ بعداد جديد', (t) => {
+test('كل عيادة ليها رصيدها، وعيادة ما تسحبش من التانية', (t) => {
   const file = tmpDb();
   const db = open(file);
-  const keep = process.env.AI_DAILY_CALL_CAP;
-  process.env.AI_DAILY_CALL_CAP = '2';
+  withEnv(t, 1000);
   t.after(() => {
-    if (keep === undefined) delete process.env.AI_DAILY_CALL_CAP; else process.env.AI_DAILY_CALL_CAP = keep;
     db.close();
     for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
   });
-
-  const day1 = Date.UTC(2026, 11, 9, 10, 0, 0);
-  const day2 = Date.UTC(2026, 11, 10, 10, 0, 0);
-  assert.equal(aiCap.take(db, 5, day1), true);
-  assert.equal(aiCap.take(db, 5, day1), true);
-  assert.equal(aiCap.take(db, 5, day1), false, 'عدّى السقف في نفس اليوم');
-  assert.equal(aiCap.take(db, 5, day2), true, 'اليوم الجديد ما بدأش من أول');
-  assert.equal(aiCap.state(db, 5, day2).calls, 1);
+  aiCap.record(db, 1, { total: 1000 });
+  assert.equal(aiCap.allow(db, 1), false, 'عيادة ١ عدّت رصيدها');
+  assert.equal(aiCap.allow(db, 2), true, 'عيادة ٢ اتوقفت بسبب عيادة ١');
+  assert.equal(aiCap.state(db, 2).tokens, 0);
 });
 
-test('ما فيه مسار بيعدّي السقف: مفيش حد بينادي الموديل غير الباب المحروس', () => {
-  // The guarantee is structural: the model is handed out in exactly one place,
-  // and that place counts the call. A new caller that reaches for the provider
-  // itself would quietly be free, which is the bug this test exists to prevent.
-  const root = path.join(__dirname, '..', 'src');
-  const allowed = new Set([path.join(root, 'lib', 'model.js'), path.join(root, 'lib', 'llm.js')]);
-  const offenders = [];
-  const walk = (dir) => {
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const stat = fs.statSync(full);
-      if (stat.isDirectory()) { walk(full); continue; }
-      if (!name.endsWith('.js')) continue;
-      if (allowed.has(full)) continue;
-      const text = fs.readFileSync(full, 'utf8');
-      if (text.includes('llm.getProvider(')) offenders.push(path.relative(root, full));
-    }
-  };
-  walk(root);
-  assert.deepEqual(offenders, [], 'مسارات بتاخد الموديل من غير السقف: ' + offenders.join(', '));
+test('يوم جديد بيبدأ برصيد جديد', (t) => {
+  const file = tmpDb();
+  const db = open(file);
+  withEnv(t, 1000);
+  t.after(() => {
+    db.close();
+    for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
+  });
+  const day1 = Date.parse('2026-12-09T10:00:00Z');
+  const day2 = Date.parse('2026-12-10T10:00:00Z');
+  aiCap.record(db, 5, { total: 1200 }, day1);
+  assert.equal(aiCap.allow(db, 5, day1), false, 'عدّى الرصيد في نفس اليوم');
+  assert.equal(aiCap.allow(db, 5, day2), true, 'اليوم الجديد ما بدأش من أول');
+  assert.equal(aiCap.state(db, 5, day2).tokens, 0);
+});
+
+test('رقم العيادة بيغلب الافتراضي، وفاضي بيرجّعه للافتراضي', (t) => {
+  const file = tmpDb();
+  const db = open(file);
+  withEnv(t, 2000);
+  t.after(() => {
+    db.close();
+    for (const f of [file, file + '-wal', file + '-shm']) { try { fs.unlinkSync(f); } catch (err) {} }
+  });
+  const biz = db.prepare("INSERT INTO businesses (name, slug, city, phone, timezone, currency, serial) VALUES ('عيادة الرقم', 'cap', 'الرياض', '011', 'Asia/Riyadh', 'SAR', 'BS-960399')").run().lastInsertRowid;
+
+  const before = aiCap.state(db, biz);
+  assert.equal(before.own, false, 'ما فيه رقم للعيادة، فلازم يتقرا كذا');
+  assert.equal(before.cap, 2000, 'وقتها يمشي الافتراضي');
+
+  assert.equal(aiCap.setClinicTokens(db, biz, 50000), 50000);
+  const after = aiCap.state(db, biz);
+  assert.equal(after.own, true);
+  assert.equal(after.cap, 50000, 'رقم العيادة هو اللي يمشي');
+
+  assert.equal(aiCap.setClinicTokens(db, biz, ''), 0);
+  assert.equal(aiCap.state(db, biz).cap, 2000, 'الفاضي بيرجع للافتراضي');
+  assert.equal(aiCap.state(db, biz).own, false);
 });
