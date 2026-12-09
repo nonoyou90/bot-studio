@@ -68,10 +68,17 @@ const DOCTOR_STOPWORDS = [
 
 function parseDayPart(text) {
   const t = normalizeArabic(text);
+  // «بعد الظهر» contains «الظهر», and the longer phrase is the one the patient
+  // means, so the longest matching word wins instead of the first table row.
+  let best = null;
+  let bestLen = 0;
   for (const part of DAYPARTS) {
-    if (part.words.some((w) => t.includes(normalizeArabic(w)))) return part;
+    for (const w of part.words) {
+      const n = normalizeArabic(w);
+      if (n.length > bestLen && t.includes(n)) { best = part; bestLen = n.length; }
+    }
   }
-  return null;
+  return best;
 }
 
 // A service the patient named that this clinic does not have. Returns the
@@ -832,7 +839,7 @@ function retryText(db, biz, state, ctx) {
   if (step === 'slot') {
     const slots = (state.booking && state.booking.slots) || [];
     if (!slots.length) return 'اكتب الوقت اللي يناسبك مثل 10:00.';
-    return 'اختر رقم الموعد من القائمة أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
+    return 'اختر رقم الموعد أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
   }
   if (step === 'reschedule_pick') {
     const list = state.rescheduleList || [];
@@ -849,7 +856,7 @@ function stepQuestion(db, biz, state, ctx) {
   if (step === 'doctor') return 'اختر طبيب من القائمة:\n' + doctorLines(ctx);
   if (step === 'slot') {
     const slots = (state.booking && state.booking.slots) || [];
-    if (slots.length) return 'اختر رقم الموعد من القائمة أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
+    if (slots.length) return 'اختر رقم الموعد أو اكتب الوقت:\n' + slotsText(slots.map((t) => ({ time: t })));
   }
   return STEP_PROMPTS[step] || '';
 }
@@ -1142,6 +1149,9 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
         // A patient answering the slot list with a day ("بكرة" / "الأحد") moves
         // the day, not the conversation into "ما فهمت".
         const otherDay = parseDate(text, now.date);
+        if (otherDay === b.date) {
+          return [`هذي أوقات ${formatDateAr(b.date)} نفسها اللي فوق. اختر رقم الموعد، أو اكتب يوم ثاني.`];
+        }
         if (otherDay) return showSlotsFor(db, biz, state, ctx, otherDay);
         return null;
       }

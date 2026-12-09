@@ -144,6 +144,9 @@ function parseDate(input, todayStr) {
   if (/النهارده|النهاردة|انهارده/.test(text)) return today;
   if (/بعد\s*بكر|بعد\s*بكره/.test(text)) return addDays(today, 2);
   if (/بكر|باكر|غدا|غدًا|باجر/.test(text)) return addDays(today, 1);
+  // «الأسبوع الجاي» is a real answer to "which day": the same weekday next week,
+  // which is the first day of the coming week a person means when they say it.
+  if (/الاسبوع|اسبوع|الاسبوعين/.test(text) && /جاي|جاي|القادم|قادم|الجي|التالي|تالي/.test(text)) return addDays(today, 7);
 
   const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
   if (iso) {
