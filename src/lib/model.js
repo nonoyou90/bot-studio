@@ -149,7 +149,13 @@ function providerFor(db, biz) {
   if (!biz) return null;
   const st = state(db, biz.id);
   if (st.mode === 'rules') return null;
+  // A clinic on its own key pays its own bill, so the platform's cap does not
+  // apply to it. The platform's key is the platform's money, and that is what the
+  // daily cap protects: over the allowance the model is not handed out and the
+  // rules answer, so the clinic loses the polish of the reply, not the reply.
   if (st.mode === 'own') return providerFromRow(rowOf(db, biz.id));
+  const aiCap = require('./aiCap');
+  if (!aiCap.take(db, biz.id)) return null;
   return llm.getProvider();
 }
 
