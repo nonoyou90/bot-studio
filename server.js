@@ -1,4 +1,8 @@
 'use strict';
+
+// Before anything else can write a line: no patient phone, email or message
+// body reaches the log, including from the error paths.
+require('./src/lib/safelog').install();
 const { loadEnv } = require('./src/lib/env');
 loadEnv();
 const path = require('path');

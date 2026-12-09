@@ -191,7 +191,9 @@ async function send(db, businessId, targetId, options) {
   if (!ok && providers.dev()) {
     dev = code;
     devCodes.set(devKey(businessId, row.id), { code, at: iso(now) });
-    console.log('[dev-only] OTP for ' + row.channel + ' ' + mask(row.address) + ': ' + code);
+    // The code itself is never logged, not even in development: a six-digit code
+    // is not something a scrubber can tell apart from a count, and a log line
+    // outlives the minute the code was valid for. The dev screen shows it.
   }
 
   return {

@@ -1,4 +1,8 @@
 'use strict';
+
+// This module prints migration lines; they go through the same scrubber as
+// every other line, even when nothing else in the app was loaded first.
+require('./lib/safelog').install();
 const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
