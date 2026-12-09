@@ -22,6 +22,17 @@ const digits = optout.digits;
 const phoneKey = optout.key;
 
 // A segment is a plain filter object; the count always comes from the database.
+// A booking that will not happen. A cancelled appointment is not an appointment.
+const NOT_UPCOMING = new Set(['canceled', 'cancelled', 'no_show', 'noshow', 'completed', 'done', 'attended']);
+
+function msOf(value) {
+  if (value == null) return Date.now();
+  if (typeof value === 'number') return value;
+  const s = String(value);
+  if (!s) return NaN;
+  return Date.parse(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+}
+
 function segment(db, businessId, filters) {
   const f = filters || {};
   const rows = db.prepare('SELECT * FROM customers WHERE business_id = ? ORDER BY id').all(businessId);
@@ -53,6 +64,20 @@ function segment(db, businessId, filters) {
     }
     if (f.noShow) {
       if (!visits.some((v) => v.status === 'canceled' || v.status === 'cancelled' || v.status === 'no_show')) continue;
+    }
+    // Someone with an appointment in the next N days. This is the only filter
+    // that reads the appointment itself, so it is the only one where a patient
+    // cancelling takes her out of the audience on her own.
+    if (f.upcomingDays) {
+      const days = Number(f.upcomingDays);
+      const from = msOf(f.now);
+      const to = from + days * 86400000;
+      const hasUpcoming = visits.some((v) => {
+        if (NOT_UPCOMING.has(String(v.status || ''))) return false;
+        const at = msOf(v.start_at);
+        return Number.isFinite(at) && at >= from && at <= to;
+      });
+      if (!hasUpcoming) continue;
     }
     if (f.noVisitDays) {
       const days = Number(f.noVisitDays);
@@ -92,6 +117,7 @@ function create(db, businessId, body, actor) {
     noVisitDays: Number(data.noVisitDays) > 0 ? Number(data.noVisitDays) : null,
     serviceId: Number(data.serviceId) > 0 ? Number(data.serviceId) : null,
     noShow: String(data.noShow || '') === '1',
+    upcomingDays: Number(data.upcomingDays) > 0 ? Number(data.upcomingDays) : null,
   };
   const info = db.prepare(
     'INSERT INTO campaigns (business_id, name, message, segment, status, scheduled_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)'

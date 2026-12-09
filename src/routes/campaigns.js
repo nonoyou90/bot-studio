@@ -70,6 +70,7 @@ function segmentText(filters, lang) {
   if (filters.noVisitDays) parts.push(T(lang, 'ما زار من ', 'No visit in ') + filters.noVisitDays + T(lang, ' يوم', ' days'));
   if (filters.serviceId) parts.push(T(lang, 'خدمة محددة', 'One service'));
   if (filters.noShow) parts.push(T(lang, 'عنده إلغاء سابق', 'Cancelled before'));
+  if (filters.upcomingDays) parts.push(T(lang, 'عنده موعد قادم خلال ', 'Has an appointment within ') + filters.upcomingDays + T(lang, ' يوم', ' days'));
   return parts.length ? parts.join(' · ') : T(lang, 'كل المرضى', 'All patients');
 }
 
@@ -79,6 +80,7 @@ function filtersFromQuery(q) {
     noVisitDays: Number(q.noVisitDays) > 0 ? Number(q.noVisitDays) : null,
     serviceId: Number(q.serviceId) > 0 ? Number(q.serviceId) : null,
     noShow: String(q.noShow || '') === '1',
+    upcomingDays: Number(q.upcomingDays) > 0 ? Number(q.upcomingDays) : null,
   };
 }
 
@@ -116,6 +118,7 @@ function builder(db, scope, biz, q, lang) {
             ${field(T(lang, 'الخدمة', 'Service'), `<select class="input" name="serviceId"><option value="">${T(lang, 'كل الخدمات', 'All services')}</option>
               ${services.map((s) => `<option value="${s.id}"${Number(q.serviceId) === s.id ? ' selected' : ''}>${e(D(lang, s.name))}</option>`).join('')}
             </select>`)}
+            ${field(T(lang, 'عنده موعد قادم خلال (أيام)', 'Has an appointment within (days)'), input('upcomingDays', q.upcomingDays || '', { type: 'number', min: 1, max: 365 }), T(lang, 'العدد ينزل أول ما يلغي مريض موعده.', 'The count drops the moment a patient cancels.'))}
             ${field(T(lang, 'عنده إلغاء سابق', 'Cancelled before'), `<label class="check"><input type="checkbox" name="noShow" value="1"${filters.noShow ? ' checked' : ''}><span>${T(lang, 'نعم، اللي عندهم إلغاء أو عدم حضور', 'Yes, those who cancelled or did not show')}</span></label>`)}
           </div>
         </div>
@@ -251,6 +254,7 @@ router.post('/create', (req, res) => {
     noVisitDays: req.body.noVisitDays,
     serviceId: req.body.serviceId,
     noShow: req.body.noShow,
+    upcomingDays: req.body.upcomingDays,
     scheduled_at: req.body.scheduled_at,
   }, scope.name);
   const back = pages.link('/campaigns', scope);
