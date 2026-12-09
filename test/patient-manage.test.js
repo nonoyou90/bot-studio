@@ -205,6 +205,9 @@ test('التأجيل: المريض يختار وقت فاضي، والموعد �
     assert.match(html, /اختر وقت ثاني/);
     assert.ok(!html.includes('value="10:00"'), 'وقته الحالي مش معروض كوقت فاضي');
     assert.match(html, /value="11:00"/, 'في أوقات فاضية معروضة');
+    // The value stays 24-hour for the server; what the patient reads is a clock.
+    assert.ok(!/value="11:00" required>\s*<span>11:00<\/span>/.test(html), 'الوقت مش ساعة خام');
+    assert.match(html, /<span>11:00 ص<\/span>/, 'الوقت اللي يقراه المريض بصيغة ساعة');
     // The day chip used to print «الخميس10 ديسمبر»: the weekday sat in a <b> with
     // nothing between it and the number.
     assert.ok(!/<\/b>\d/.test(html), 'ما فيه يوم ملزوق في رقمه');

@@ -264,9 +264,10 @@ function movePage(db, biz, row, token, wanted, err) {
     return `<a class="day${d.date === chosen.date ? ' on' : ''}" href="${e('/a/' + token + '/move?d=' + d.date)}">
       <b>${e(AR_WEEKDAYS[weekdayOf(d.date)])}</b> ${e(day + ' ' + AR_MONTHS[month - 1])}</a>`;
   }).join('');
+  // A patient reads 6:00 ص, not 06:00. The same clock the rest of her page uses.
   const slots = chosen.slots.map((s) => `<label class="slot">
       <input type="radio" name="time" value="${e(s.time)}" required>
-      <span>${e(s.time)}</span></label>`).join('');
+      <span>${e(formatTimeAr(s.time))}</span></label>`).join('');
 
   return page('وقت ثاني', `${clinicHead(biz)}
     <div class="card">
