@@ -214,7 +214,21 @@ router.get('/:id', (req, res) => {
           : consentState.state === consent.WITHDRAWN
             ? T('مسحوبة', 'Withdrawn')
             : T('ما فيه موافقة مسجّلة', 'No consent on record'),
-        body: consentTable,
+        body: consentTable + `<form method="post" action="/customers/${c.id}/consent" style="margin-top:14px">
+          <div class="grid grid-2">
+            ${field(T('الموافقة', 'Consent'), `<select class="input" name="consent_state">
+              <option value="granted">${T('وافق', 'Agreed')}</option>
+              <option value="withdrawn">${T('سحب', 'Withdrew')}</option>
+            </select>`)}
+            ${field(T('على شنو', 'Covers'), `<select class="input" name="scope">
+              <option value="service">${T('رسائل الخدمة', 'Service messages')}</option>
+              <option value="marketing">${T('الرسائل التسويقية', 'Marketing messages')}</option>
+              <option value="both">${T('الاثنين', 'Both')}</option>
+            </select>`)}
+          </div>
+          ${field(T('ملاحظة: كيف وافق؟', 'Note: how did they agree?'), input('note', '', { placeholder: T('مثال: قالها في الاستقبال', 'For example: said it at the front desk') }))}
+          <div class="btn-row"><button class="btn btn-sm" type="submit">${T('سجّل', 'Record it')}</button></div>
+        </form>`,
       })}`
     )}`,
   }));
@@ -227,6 +241,35 @@ router.post('/:id', (req, res) => {
   const result = crm.updateCustomer(db, req.params.id, scope.businessId, req.body);
   if (!result) return res.redirect('/customers?err=' + encodeURIComponent(lang === 'en' ? 'We could not update the record.' : 'ما قدرنا نحدّث الملف.'));
   res.redirect(`/customers/${result.id}?ok=` + encodeURIComponent(lang === 'en' ? 'Patient details saved.' : 'تم حفظ بيانات المريض.'));
+});
+
+// The front desk is often the only place a yes is ever said: in person, on the
+// phone, on a paper form. This records it, with the person who took it as the
+// evidence, and it can record a withdrawal the same way.
+router.post('/:id/consent', (req, res) => {
+  const db = getDb();
+  const scope = staff.effectiveScope(db, req);
+  const lang = i18n.langOf(req);
+  const T = (ar, en) => (lang === 'en' ? en : ar);
+  const data = crm.getCustomer(db, req.params.id, scope.businessId);
+  if (!data) return res.redirect('/customers?err=' + encodeURIComponent(T('الملف غير موجود.', 'Record not found.')));
+  const state = String(req.body.consent_state || 'granted') === 'withdrawn' ? consent.WITHDRAWN : consent.GRANTED;
+  const kind = String(req.body.scope || 'service');
+  const note = String(req.body.note || '').trim();
+  const who = scope.staffName || scope.name || '';
+  consent.add(db, {
+    businessId: data.business.id,
+    phone: data.customer.phone,
+    state,
+    scope: ['service', 'marketing', 'both'].indexOf(kind) === -1 ? 'service' : kind,
+    source: 'staff',
+    channel: 'console',
+    note: [who, note].filter(Boolean).join(' · ').slice(0, 200) || null,
+  });
+  const message = state === consent.WITHDRAWN
+    ? T('انحفظ السحب، ومعها انسحب من الرسائل التسويقية.', 'The withdrawal is recorded, and it covers marketing messages too.')
+    : T('انحفظت الموافقة على اللي اخترته.', 'The consent is recorded for what you chose.');
+  res.redirect(`/customers/${req.params.id}?ok=` + encodeURIComponent(message));
 });
 
 module.exports = router;
