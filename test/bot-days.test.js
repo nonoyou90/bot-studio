@@ -56,3 +56,24 @@ test('«بعد الظهر» تقرا كوقت بعد الظهر، مش الظه�
   const replies = say(f.db, f.sessionId, 'بعد الظهر');
   assert.match(replies.join('\n'), /العصر/, 'النافذة اللي بعد الظهر');
 });
+
+test('بعد التحويل، كلمة الخدمة ترجّع المحادثة للحجز مش تحويل تاني', () => {
+  const f = fixture();
+  say(f.db, f.sessionId, 'أبغى أحجز');
+  say(f.db, f.sessionId, 'مدري');
+  const handed = say(f.db, f.sessionId, 'مدري').join('\n');
+  assert.match(handed, /حولتها لفريق الاستقبال/, 'اتحولت');
+  const back = say(f.db, f.sessionId, 'تنظيف').join('\n');
+  assert.ok(!/حولتها لفريق الاستقبال/.test(back), 'ما اتحولت تاني: ' + back);
+  assert.match(back, /أي يوم يناسبك/, 'الحجز كمّل');
+});
+
+test('بعد التحويل، «بكرة» لحالها تسأل عن الخدمة بدل تحويل تاني', () => {
+  const f = fixture();
+  say(f.db, f.sessionId, 'أبغى أحجز');
+  say(f.db, f.sessionId, 'مدري');
+  say(f.db, f.sessionId, 'مدري');
+  const replies = say(f.db, f.sessionId, 'بكرة').join('\n');
+  assert.ok(!/حولتها لفريق الاستقبال/.test(replies), 'ما اتحولت تاني: ' + replies);
+  assert.match(replies, /أي خدمة|هذي خدماتنا/, 'سأل عن الخدمة');
+});

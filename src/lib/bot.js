@@ -1547,6 +1547,24 @@ function runIntent(db, biz, state, rawText, ctx) {
     return [known.text];
   }
 
+  // A bare service name is a patient trying to book: «تنظيف». After a handoff
+  // the session is idle, and without this the same sentence went to the
+  // reception a second time and the thread could never book again.
+  if (!state.step || state.step === 'idle') {
+    const named = findService(ctx.services, text);
+    if (named) return startBooking(db, biz, state, ctx, named, null, { date: null, dayPart: null });
+    // A day or a doctor, with no service yet: still a patient booking. Ask the
+    // one question the flow needs instead of handing the thread to reception.
+    const day = parseDate(text, nowParts(biz.timezone).date);
+    const doc = findDoctor(ctx.doctors, text);
+    if (day || doc) {
+      state.misses = 0;
+      state.booking = doc ? { doctorId: doc.id } : {};
+      state.step = 'service';
+      return ['تمام، نكمل الحجز.', listServicesText(biz, ctx.services)];
+    }
+  }
+
   // One unknown question is enough. The patient asked something the clinic's bot
   // cannot answer, so a person takes it from here in the same message — a second
   // «ما فهمت» only costs them a turn.
