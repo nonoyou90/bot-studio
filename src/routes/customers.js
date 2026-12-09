@@ -135,9 +135,9 @@ router.get('/:id', (req, res) => {
   const consentState = consent.state(db, consentBizId, c.phone);
   const consentRows = consent.history(db, consentBizId, c.phone).slice().reverse();
   const SOURCE_LABEL = {
-    inbound: T('رسالة منه على واتساب', 'A message from him on WhatsApp'),
+    inbound: T('رسالة واردة على واتساب', 'A message from the patient on WhatsApp'),
     booking: T('حجز موعد', 'A booking'),
-    stop: T('طلب إيقاف', 'He asked us to stop'),
+    stop: T('طلب إيقاف الرسائل', 'The patient asked us to stop'),
     staff: T('سجّله الاستقبال', 'Recorded by the front desk'),
     import: T('استيراد ملفات', 'Imported from a file'),
   };
@@ -152,7 +152,7 @@ router.get('/:id', (req, res) => {
       [consentRows.map((row) => `<tr>
         <td>${row.state === consent.WITHDRAWN ? T('سحب', 'Withdrawn') : T('موافقة', 'Granted')}</td>
         <td>${e(SCOPE_LABEL[row.scope] || row.scope)}</td>
-        <td>${e(SOURCE_LABEL[row.source] || row.source)}${row.channel ? `<div class="muted">${e(row.channel)}</div>` : ''}</td>
+        <td>${e(SOURCE_LABEL[row.source] || row.source)}</td>
         <td><span class="mono" dir="ltr">${e(lang === 'en' ? i18n.dateEn(String(row.at).slice(0, 10)) + ' · ' + String(row.at).slice(11, 16) : String(row.at).slice(0, 16))}</span></td>
         <td>${row.conversation_id ? `<a class="row-link" href="/inbox/c/${e(row.conversation_id)}">${T('المحادثة', 'The conversation')}</a>` : ''}${row.message_id ? `<div class="muted mono" dir="ltr">${e(String(row.message_id).slice(0, 24))}</div>` : ''}${row.note ? `<div class="muted">${e(row.note)}</div>` : ''}</td>
       </tr>`)],
