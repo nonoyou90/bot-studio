@@ -590,7 +590,7 @@ router.get('/', (req, res) => {
   const board = reporting.board(db, scope.businessId, range.from, range.to, biz.timezone);
 
   const thinNote = report.thin
-    ? `<div class="flash flash-warn">${e(T('البيانات قليلة في هذي الفترة ({c}، {b}). الأرقام تحت صحيحة لكنها ما تكفي لاستنتاج اتجاه، فوسّع الفترة.').replace('{c}', i18n.counted(lang, report.conversations, 'conversation', ['conversation', 'conversations'])).replace('{b}', i18n.counted(lang, board.kpi.bookings, 'booking', ['booking', 'bookings'])))}</div>`
+    ? `<div class="flash flash-warn">${e(T('البيانات في هذي الفترة قليلة ({c}، {b})، فالأرقام تحت ما تكفي عشان تستنتج منها اتجاه. وسّع الفترة.').replace('{c}', i18n.counted(lang, report.conversations, 'conversation', ['conversation', 'conversations'])).replace('{b}', i18n.counted(lang, board.kpi.bookings, 'booking', ['booking', 'bookings'])))}</div>`
     : '';
 
   const shown = metrics.display(report, null, lang);

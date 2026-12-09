@@ -319,7 +319,9 @@ function diagCard(db, scope, row, lang) {
     ${block(T('2) رسالة تجريبية', '2) A test message'), sent, sent && sent.message_id ? 'message id: ' + sent.message_id : '')}
 
     <form method="post" action="${e(pages.link('/channels/whatsapp/status', scope))}" class="diag-form">
-      ${field(T('معرّف الرسالة (wamid...)', 'The message id (wamid...)'), `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
+      <details class="adv"><summary>${T('متقدم: حالة رسالة محددة', 'Advanced: a specific message')}</summary>
+        ${field(T('معرّف الرسالة', 'The message id'), `<input class="input input-ltr mono" dir="ltr" name="message_id" value="${e(lastId)}" placeholder="wamid.HBgM...">`)}
+      </details>
       <div class="btn-row" style="margin-top:8px"><button class="btn btn-sm" type="submit">${T('حالة آخر رسالة', 'The last message status')}</button></div>
     </form>
     ${block(T('3) حالة الرسالة عند Meta', '3) The message status at Meta'), status, statusText)}
