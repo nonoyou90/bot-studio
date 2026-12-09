@@ -106,3 +106,23 @@ test('من غير مفتاح: ما فيه نسخة خالص، والفشل مس�
   assert.equal(row.status, 'failed', 'الفشل ما اتسجلش');
   assert.match(String(row.error), /BACKUP_KEY/, 'السبب ما اتسجلش في الجدول');
 });
+
+test('نسخة قديمة نص صريح بتتشال في أول نسخة مشفّرة', (t) => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'live.db');
+  const db = seed(file);
+  t.after(() => {
+    try { db.close(); } catch (err) {}
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const backupsDir = path.join(dir, 'backups');
+  fs.mkdirSync(backupsDir, { recursive: true });
+  const old = path.join(backupsDir, 'botstudio-2026-11-01-03-00-00.db');
+  fs.writeFileSync(old, 'SQLite format 3\0 an old readable copy');
+
+  const out = backup.run(db, { dbPath: file, trigger: 'test' });
+  assert.equal(out.ok, true, 'النسخة فشلت: ' + out.error);
+  assert.equal(fs.existsSync(old), false, 'النسخة القديمة النص الصريح لسه موجودة');
+  assert.ok(fs.existsSync(out.file), 'النسخة المشفّرة مش موجودة');
+});

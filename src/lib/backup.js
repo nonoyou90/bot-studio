@@ -101,6 +101,24 @@ function record(db, row) {
   }
 }
 
+// Copies written before the backup was encrypted are still a readable copy of the
+// database, and a prune only removes them once there are more than fourteen. They
+// are deleted on the next run instead, so "encrypted from now on" is not a claim
+// about a folder that still holds plaintext.
+function purgePlaintext(dir, keepFile) {
+  const removed = [];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (err) { return removed; }
+  const keep = keepFile ? path.resolve(keepFile) : null;
+  for (const name of names) {
+    if (!/^botstudio-.*\.db$/.test(name)) continue;
+    const full = path.join(dir, name);
+    if (keep && path.resolve(full) === keep) continue;
+    try { fs.rmSync(full); removed.push(name); } catch (err) { /* keep going */ }
+  }
+  return removed;
+}
+
 function prune(dir, keep) {
   const limit = Number(keep || KEEP);
   let files = [];
@@ -168,6 +186,8 @@ function run(db, opts) {
       return { ok: false, error: check.error, file: null };
     }
     prune(dir, o.keep);
+    const plain = purgePlaintext(dir, file);
+    if (plain.length) console.log('[backup] removed ' + plain.length + ' unencrypted copy(ies) left from before encryption');
     // The copy that leaves the building. It never blocks the backup that just
     // succeeded, and its failure is a row the owner sees, not an exception.
     try {
@@ -265,4 +285,4 @@ function due(db, opts) {
   return Date.now() - at > hours * 3600 * 1000;
 }
 
-module.exports = { run, verify, restoreTo, recent, lastOk, lastFailed, due, prune, dirFor, dbPathOf, reasonAr, KEEP, TABLES };
+module.exports = { run, verify, restoreTo, recent, lastOk, lastFailed, due, prune, purgePlaintext, dirFor, dbPathOf, reasonAr, KEEP, TABLES };
