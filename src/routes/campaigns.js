@@ -108,7 +108,7 @@ function builder(db, scope, biz, q, lang) {
       <div class="form-grid">
         ${field(T(lang, 'اسم الحملة', 'Campaign name'), input('name', q.name || '', { placeholder: T(lang, 'تذكير بأسنان الأطفال', 'Children dental reminder') }))}
       </div>
-      <details class="panel" data-panel="segment" style="margin:10px 0">
+      <details class="panel" data-panel="segment" style="margin:10px 0"${(filters.tag || filters.noVisitDays || filters.serviceId || filters.noShow || filters.upcomingDays) ? ' open' : ''}>
         <summary><span class="panel-title">${T(lang, 'الشريحة', 'Segment')}</span>
           <span class="panel-sum"><strong class="mono">${e(String(preview.count))}</strong> ${T(lang, 'مريض في الشريحة الحالية', 'patients in this segment')}</span></summary>
         <div class="panel-body">
