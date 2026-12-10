@@ -602,7 +602,8 @@ async function handleInbound(db, payload, options) {
       // the reply that acknowledged it.
       if (consent.state(db, row.business_id, message.from).state !== consent.WITHDRAWN) {
         consent.withdraw(db, {
-          businessId: row.business_id, phone: message.from, source: 'stop', channel: 'whatsapp',
+          businessId: row.business_id, phone: message.from, scope: consent.SCOPE.marketing,
+          source: 'stop', channel: 'whatsapp',
           conversationId: thread.id, messageId: message.messageId, note: 'ack ' + ackId,
         });
       }

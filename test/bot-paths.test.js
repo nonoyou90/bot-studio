@@ -129,3 +129,15 @@ test('الشكوى تقول جهة وحدة، مرة وحدة', () => {
   assert.ok(!/وصلت للإدارة/.test(reply), 'قالت جهتين: ' + reply);
   assert.match(reply, /فريق الاستقبال/);
 });
+
+test('«لا ترسلون لي عروض» يسحب التسويق بس، وما يوقف رسائل الموعد', () => {
+  const f = fixture();
+  const consent = require('../src/lib/consent');
+  consent.grant(f.db, { businessId: f.biz, phone: PHONE, scope: 'marketing', source: 'staff', channel: 'console' });
+  assert.equal(consent.allows(f.db, f.biz, PHONE, consent.SCOPE.marketing), true);
+  assert.match(say(f, 'لا ترسلون لي عروض'), /ما بنرسل لك رسائل تسويقية/);
+  assert.equal(consent.allows(f.db, f.biz, PHONE, consent.SCOPE.marketing), false, 'التسويق ما اتسحب');
+  assert.equal(consent.allows(f.db, f.biz, PHONE, consent.SCOPE.service), true, 'رسائل الموعد اتوقفت مع التسويق');
+  // والموعد نفسه ما يتأثر: الحجز لسه مؤكد
+  assert.strictEqual(status(f), 'confirmed');
+});

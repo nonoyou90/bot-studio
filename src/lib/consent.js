@@ -102,6 +102,36 @@ function state(db, businessId, phone) {
   };
 }
 
+// Whether the patient allows this kind of message. The latest row overall is not
+// the answer: a patient who said «لا ترسلون لي عروض» withdrew marketing, and
+// reading that as a withdrawal of appointment messages would stop her reminders.
+function allows(db, businessId, phone, scope) {
+  const k = optout.key(phone);
+  if (!k) return false;
+  ensure(db);
+  const rows = db.prepare('SELECT state, scope FROM consents WHERE business_id = ? AND phone_key = ? ORDER BY id DESC')
+    .all(Number(businessId), k);
+  const wanted = scope === SCOPE.marketing
+    ? [SCOPE.marketing, SCOPE.both]
+    : [SCOPE.service, SCOPE.both];
+  const row = rows.find((r) => wanted.includes(r.scope));
+  return Boolean(row) && row.state !== WITHDRAWN;
+}
+
+// A stop message, recorded the same way on every channel: the marketing opt-out
+// row and the consent withdrawal that goes with it, in one place.
+function recordStop(db, row) {
+  const r = row || {};
+  if (!r.businessId || !r.phone) return false;
+  optout.optOut(db, r.businessId, r.phone, r.note || 'طلب إيقاف من المحادثة');
+  withdraw(db, {
+    businessId: r.businessId, phone: r.phone, scope: SCOPE.marketing,
+    source: 'stop', channel: r.channel || null,
+    conversationId: r.conversationId || null, messageId: r.messageId || null,
+  });
+  return true;
+}
+
 function history(db, businessId, phone) {
   const k = optout.key(phone);
   if (!k) return [];
@@ -124,4 +154,5 @@ function statesFor(db, businessId, phones) {
   return out;
 }
 
-module.exports = { GRANTED, WITHDRAWN, MISSING, SCOPE, key: optout.key, add, grant, grantFromBooking, withdraw, state, history, statesFor, ensure };
+module.exports = {
+  allows, recordStop, GRANTED, WITHDRAWN, MISSING, SCOPE, key: optout.key, add, grant, grantFromBooking, withdraw, state, history, statesFor, ensure };

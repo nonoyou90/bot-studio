@@ -234,6 +234,8 @@ function speak(lines, dialect) {
 }
 
 const moneyLib = require('./money');
+const optoutLib = require('./optout');
+const consentLib = require('./consent');
 
 function money(biz, amount) {
   return moneyLib.fmt(amount, biz.currency, 'ar');
@@ -668,7 +670,7 @@ function afterServiceChosen(db, biz, state, ctx) {
     state.step = 'date';
     return [
       `${service.name} مع ${named.name} (${priceLabel(biz, service.price)}).`,
-      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)',
+      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ مثل 12 ديسمبر)',
     ];
   }
   if (!ctx.doctors.length) {
@@ -681,7 +683,7 @@ function afterServiceChosen(db, biz, state, ctx) {
     state.step = 'date';
     return [
       `${service.name} مع ${ctx.doctors[0].name} (${priceLabel(biz, service.price)}).`,
-      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ 12/5)',
+      'أي يوم يناسبك؟ (مثلًا: اليوم، بكرة، أو تاريخ مثل 12 ديسمبر)',
     ];
   }
   state.step = 'doctor';
@@ -857,7 +859,7 @@ function captureIdentity(rawText) {
 const STEP_PROMPTS = {
   service: 'اختر رقم الخدمة من القائمة أو اكتب اسمها.',
   doctor: 'اختر رقم الطبيب من القائمة أو اكتب اسمه.',
-  date: 'اكتب اليوم اللي يناسبك: اليوم، بكرة، السبت، أو تاريخ مثل 12/5.',
+  date: 'اكتب اليوم اللي يناسبك: اليوم، بكرة، السبت، أو تاريخ مثل 12 ديسمبر.',
   slot: 'اختر رقم الموعد من القائمة أو اكتب الوقت مثل 10:00.',
   name: 'اكتب اسمك لو تكرمت.',
   phone: 'اكتب رقم جوالك كامل (مثلًا 0551234567).',
@@ -890,7 +892,7 @@ function retryText(db, biz, state, ctx) {
   if (step === 'service') return 'ما لقيت هذي الخدمة. اختر رقم من القائمة اللي فوق، أو اكتب اسم الخدمة مثل «تنظيف».';
   if (step === 'doctor') return 'ما لقيت الطبيب. اختر رقم من القائمة اللي فوق، أو اكتب «أي طبيب».';
   if (step === 'date' || step === 'reschedule_date') {
-    return 'ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5';
+    return 'ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12 ديسمبر';
   }
   if (step === 'slot') {
     const slots = (state.booking && state.booking.slots) || [];
@@ -1028,7 +1030,7 @@ function rescheduleDayQuestion(db, biz, state, ctx, lead) {
     return out;
   }
   out.push('أي يوم يناسبك بداله؟\n' + days.map((day, i) => `${i + 1}) ${formatDateAr(day.date)}`).join('\n'));
-  out.push('اختر رقم اليوم، أو اكتب تاريخ مثل 12/5.');
+  out.push('اختر رقم اليوم، أو اكتب تاريخ مثل 12 ديسمبر.');
   return out;
 }
 
@@ -1180,7 +1182,7 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       state.booking = b;
       if (b.date) return showSlotsFor(db, biz, state, ctx, b.date);
       state.step = 'date';
-      return ['أي يوم يناسبك؟ (اليوم، بكرة، أو تاريخ مثل 12/5)'];
+      return ['أي يوم يناسبك؟ (اليوم، بكرة، أو تاريخ مثل 12 ديسمبر)'];
     }
     case 'date': {
       const date = parseDate(text, now.date);
@@ -1748,6 +1750,16 @@ function respond(db, biz, state, rawText) {
 function respondInner(db, biz, state, rawText) {
   const ctx = buildContext(db, biz);
   const text = normalizeArabic(rawText);
+
+  // «لا ترسلون لي عروض» was honoured on WhatsApp and ignored everywhere else, so
+  // the consent record depended on which channel the patient used. Only when no
+  // booking is in progress: mid-flow «إلغاء» means cancel this booking.
+  if ((!state.step || state.step === 'idle') && optoutLib.isStopMessage(rawText)) {
+    consentLib.recordStop(db, {
+      businessId: biz.id, phone: state.customer_phone || '', channel: 'chat', conversationId: state.sessionId,
+    });
+    return ['تم، ما بنرسل لك رسائل تسويقية بعد. لو احتجت موعد كلمنا.'];
+  }
 
   // A complaint is not a generic handoff: it gets its own apology and reason.
   if (RE_COMPLAINT.test(text)) return complaintReply(db, biz, state, rawText, ctx);

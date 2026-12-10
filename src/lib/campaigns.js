@@ -217,9 +217,7 @@ async function send(db, businessId, id, options) {
     }
     // A marketing message needs a yes on record that covers marketing. Silence is
     // not a yes, and neither is a booking: that one covers service messages only.
-    const agreed = consent.state(db, businessId, row.phone);
-    const coversMarketing = agreed.state === consent.GRANTED
-      && (agreed.scope === consent.SCOPE.marketing || agreed.scope === consent.SCOPE.both);
+    const coversMarketing = consent.allows(db, businessId, row.phone, consent.SCOPE.marketing);
     if (!coversMarketing) {
       db.prepare('INSERT INTO campaign_targets (campaign_id, business_id, phone, phone_key, name, status, error) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(campaign.id, businessId, row.phone, phoneKey(row.phone), row.name, 'skipped', 'no_consent');

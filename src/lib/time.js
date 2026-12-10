@@ -154,6 +154,20 @@ function parseDate(input, todayStr) {
     return isValidDate(d) ? d : null;
   }
 
+  // «12 ديسمبر» - the way the clinic's own screens print a date, and the only
+  // shape that cannot be read two ways.
+  const named = /(^|\s)(\d{1,2})\s+(يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر)/.exec(text);
+  if (named) {
+    const day = Number(named[2]);
+    const months = ['يناير', 'فبراير', 'مارس', 'ابريل', 'مايو', 'يونيو', 'يوليو', 'اغسطس', 'سبتمبر', 'اكتوبر', 'نوفمبر', 'ديسمبر'];
+    const month = months.indexOf(named[3].replace('أ', 'ا')) + 1;
+    let year = Number(today.slice(0, 4));
+    // A month already behind us means next year, not a date in the past.
+    if (month < Number(today.slice(5, 7))) year += 1;
+    const d = `${year}-${pad(month)}-${pad(day)}`;
+    return isValidDate(d) ? d : null;
+  }
+
   const dmy = /(^|\s)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})(?:\s*[\/\-.]\s*(\d{2,4}))?(\s|$)/.exec(text);
   if (dmy) {
     let year = dmy[4] ? Number(dmy[4]) : Number(today.slice(0, 4));
