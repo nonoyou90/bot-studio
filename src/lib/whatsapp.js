@@ -585,8 +585,21 @@ async function handleInbound(db, payload, options) {
       continue;
     }
     if (!message.text) {
-      channels.logEvent(db, row.business_id, 'whatsapp', 'رسالة من نوع ' + message.type + ' — ما نقرأها بعد');
-      handled.push({ ok: false, error: 'unsupported_type', from: message.from });
+      // A photo, a document, a location pin: the patient sent something and gets
+      // an answer. Dropping it left her looking at a dead bot, and a photo of an
+      // insurance card is a normal thing to send a clinic.
+      const kindAr = {
+        image: 'صورة', document: 'ملف', sticker: 'ملصق', location: 'موقع',
+        video: 'فيديو', contacts: 'جهة اتصال',
+      }[message.type] || 'رسالة';
+      const line = `وصلتني ${kindAr}. ما أقدر أقرا الصور والملفات. اكتب لي بالكلام اللي تحتاجه وأنا أساعدك — تحجز، تسأل عن الأسعار، أو تغيّر موعدك.`;
+      const thread = sessionForPhone(db, row.business_id, message.from, message.name);
+      bot.addMessage(db, thread.id, 'user', '[' + message.type + ']');
+      const noteId = bot.addMessage(db, thread.id, 'bot', line);
+      const sent = await sendText(row, message.from, line, opts);
+      applyOutcome(db, noteId, sent);
+      channels.logEvent(db, row.business_id, 'whatsapp', 'رسالة من نوع ' + message.type + ' — ردينا نطلب الكلام');
+      handled.push({ ok: true, businessId: row.business_id, sessionId: thread.id, engine: 'media', replies: [line], sent: [sent] });
       continue;
     }
     // A customer asking to stop marketing messages is honoured before anything else.
