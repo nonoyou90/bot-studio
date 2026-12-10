@@ -65,7 +65,10 @@ test('الحملة تحتفظ بالشريحة اللي انبنت عليها', 
   const db = open(':memory:');
   const c = clinic(db);
   patient(db, c.id, 'سارة', '0550000001');
-  appointment(db, c, '0550000001', '2026-12-10 11:00', 'confirmed');
+  // Stamped on the clinic's own clock: a fixed date in the fixture turns this
+  // test red the day the suite runs past it.
+  const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  appointment(db, c, '0550000001', soon + ' 11:00', 'confirmed');
   const saved = campaigns.create(db, c.id, { name: 'تذكير', message: 'أهلاً {{name}}', upcomingDays: '7' }, 'المالك');
   assert.equal(saved.filters.upcomingDays, 7);
   assert.equal(campaigns.segment(db, c.id, saved.filters).count, 1);

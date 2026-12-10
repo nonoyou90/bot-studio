@@ -31,6 +31,12 @@ const RE_YES = /^(ايوه|اي|ايه|نعم|تمام|اكيد|اوكي|اوك|
 const RE_NO = /^(لا|لأ|كلا|مو الحين|مو الان|بعدين|no)/;
 const RE_RESET = /(الغاء|الغي|ابدا من جديد|من جديد|رجوع|تغيير|غير رايي)/;
 const RE_ANY = /(اي وقت|اي طبيب|اي يوم|اللي متاح|الاقرب|اي شي|متاح)/;
+// «ما أبغى ألغي موعدي» contains «ألغي», and the cancel path used to read it as
+// an order to cancel. A negated cancel verb is the opposite instruction: keep
+// the appointment. «ما أقدر أجي» is not in this shape on purpose - that one is
+// a real cancellation, and the cancel verb is what has to be negated.
+const RE_CANCEL_NEGATED = /(ما|لا|مو|مش)\s*(ابغى|ابغي|ابغا|ابي|اريد|راح|اقدر)?\s*(تلغ|الغ|اغي|الغاء)/;
+
 const RE_CANCEL_APPOINTMENT = /(الغ|الغي|إلغاء|الغاء|ألغ|الغ موعدي|ما اقدر اجي|ما أقدر أجي|ما راح اجي|ما بحضر|ماراح اجي|مو جاي)/;
 
 // Intent patterns written in the shape normalizeArabic() produces: hamza forms
@@ -479,6 +485,19 @@ function bookingSummary(db, biz, bookingRow, service, doctor) {
 }
 
 function handoff(db, biz, state, text, ctx, reason) {
+  // One handoff per thread. A patient who keeps writing after the bot has handed
+  // the conversation over was getting the same paragraph and the same number on
+  // every message; the second time it is a short line, and no new card for the
+  // reception to read.
+  const open = db.prepare(
+    "SELECT id FROM handoffs WHERE session_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1"
+  ).get(state.sessionId);
+  if (open) {
+    state.step = 'idle';
+    state.booking = {};
+    state.misses = 0;
+    return ['وصلت رسالتك، وفريق الاستقبال بيكلمك في أقرب وقت.'];
+  }
   const staff = ctx.staff;
   const recent = db.prepare(
     'SELECT role, body FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 6'
@@ -831,8 +850,10 @@ const STEP_LABELS = {
 // The step's own question, repeated with whatever list the patient needs to see.
 function retryText(db, biz, state, ctx) {
   const step = state.step;
-  if (step === 'service') return 'ما لقيت الخدمة اللي تقصدها.\n' + listServicesText(biz, ctx.services);
-  if (step === 'doctor') return 'اختر طبيب من القائمة:\n' + doctorLines(ctx);
+  // The list is in the message just above. Sending it again reads as a bot
+  // talking to itself, so the retry says what shape of answer is wanted.
+  if (step === 'service') return 'ما لقيت هذي الخدمة. اختر رقم من القائمة اللي فوق، أو اكتب اسم الخدمة مثل «تنظيف».';
+  if (step === 'doctor') return 'ما لقيت الطبيب. اختر رقم من القائمة اللي فوق، أو اكتب «أي طبيب».';
   if (step === 'date' || step === 'reschedule_date') {
     return 'ما فهمت اليوم. اكتب مثلًا: اليوم، بكرة، السبت، أو 12/5';
   }
@@ -1357,8 +1378,11 @@ function sideAnswer(db, biz, state, rawText, ctx) {
   if (RE_THANKS.test(text)) return ['العفو، حياك الله.'];
   if (RE_INSURANCE.test(text)) return insuranceReply(db, biz, state, rawText, ctx);
   if (RE_PRICE.test(text)) return priceReply(db, biz, state, rawText, ctx);
-  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
+  // «الخميس متى تفتحون؟» names a day: answer that day. The whole-week list is
+  // the answer to «متى تفتحون؟» alone.
   const askedDay = weekdayFromText(text);
+  if (askedDay != null && RE_HOURS.test(text)) return [dayHoursText(db, biz, askedDay)];
+  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
   if (askedDay != null) return [dayHoursText(db, biz, askedDay)];
   if (RE_SERVICES.test(text)) return [listServicesText(biz, ctx.services), 'تبغى تحجز؟'];
   if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
@@ -1438,6 +1462,12 @@ function runStep(db, biz, state, rawText, ctx) {
 // caller owns the miss counter, so an answered question does not leave a mark
 // that pushes the next one into a handoff.
 function intentAnswer(db, biz, state, rawText, text, ctx) {
+  // «ما أبغى ألغي» / «لا تلغون موعدي»: the patient is telling the bot to keep
+  // the appointment, not to cancel it.
+  if (RE_CANCEL_NEGATED.test(text)) {
+    return ['تمام، ما ألغيت موعدك. موعدك باقي زي ما هو، وإذا تبغى تغيّره اكتب «أبغى أغير موعدي».'];
+  }
+
   // Cancelling an appointment frees the slot, and the waitlist takes it from there.
   if (RE_CANCEL_APPOINTMENT.test(text)) {
     const phone = state.customer_phone || '';
@@ -1453,6 +1483,17 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
     const service = findService(ctx.services, text);
     const named = findDoctor(ctx.doctors, text);
     const attempt = doctorAttempt(text);
+    // «أبغى أحجز تقويم» when the clinic has no تقويم: say so before starting a
+    // flow whose first question the patient already answered wrongly.
+    const missing = service ? null : unmatchedServiceWord(ctx.services, text);
+    if (missing) {
+      state.misses = 0;
+      return [
+        `ما عندنا ${missing} في ${biz.name}.`,
+        listServicesText(biz, ctx.services),
+        'أي واحدة منها تحب؟',
+      ];
+    }
     if (attempt && !findDoctor(ctx.doctors, attempt) && !service) {
       insights.logEvent(db, biz.id, 'unknown_doctor', rawText, { sessionId: state.sessionId, detail: attempt });
       return [
@@ -1508,11 +1549,11 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
     if (named) return priceReply(db, biz, state, rawText, ctx);
   }
 
-  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
-
-  // A weekday on its own ("والجمعة؟"): answer that day's hours, do not go blank.
+  // A weekday with the hours question («الخميس متى تفتحون؟») is that day's
+  // hours; a weekday on its own ("والجمعة؟") is the same answer.
   const askedDay = weekdayFromText(text);
   if (askedDay != null) return [dayHoursText(db, biz, askedDay)];
+  if (RE_HOURS.test(text)) return [hoursText(db, biz)];
 
   if (RE_DOCTORS.test(text)) return doctorsReply(ctx);
 
