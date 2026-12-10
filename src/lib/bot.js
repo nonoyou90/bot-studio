@@ -41,7 +41,11 @@ const RE_CANCEL_APPOINTMENT = /(الغ|الغي|إلغاء|الغاء|ألغ|ا�
 
 // Intent patterns written in the shape normalizeArabic() produces: hamza forms
 // collapse to alef, ta-marbuta to ha, alef-maqsura to ya.
-const RE_RESCHEDULE = /(اجل موعد|ااجل|تاجيل|تاجل موعدي|اقدم موعدي|موعد بدال|بدال موعدي|اغير موعدي|غير موعدي|اعدل الموعد|تعديل الموعد|موعدي متعارض|reschedul)/;
+const RE_RESCHEDULE = /(اجل موعد|ااجل|تاجيل|تاجل موعدي|اقدم موعدي|موعد بدال|بدال موعدي|اغير موعدي|اغيره|اغير الموعد|غير موعدي|اعدل الموعد|تعديل الموعد|موعدي متعارض|reschedul)/;
+// The reminder ends with «رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره»». Those two
+// answers are the only ones it invites, so they have to land somewhere. «تم» is
+// left out on purpose: on its own it can mean anything.
+const RE_ACK = /^(اكد|اوكد|اكيد بجي|بجي|حاضر|ابشر|موجود|ان شاء الله|انشاء الله)(?![^\s،.,!؟])/;
 const RE_COMPLAINT = /(سيي|زفت|مو زين|ما عجبني|عجبني|انتظرت|انتظار طويل|تاخير|تاخرت|سوء|شكوي|اشتكي|مضايق|مزعج|غير محترم|مو محترم|زهقت|تعبان من|ما رضي)/;
 const RE_INSURANCE = /(تامين|التامين|بوبا|bupa|تعاونيه|تعاونية|ملاذ|ميدغلف|medgulf|سايكو|وقايه|وقايه|insurance|شركه التامين)/;
 
@@ -974,6 +978,29 @@ function appointmentLabel(one) {
   return `${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}`;
 }
 
+// «أكد» from a patient the reminder asked. The same tool the assistant calls
+// does the work, so the rules path and the model path leave the same event on
+// the booking and a held appointment still reaches the desk.
+function ackForPhone(db, biz, state) {
+  const phone = state.customer_phone || '';
+  if (!phone) return null;
+  // Required here, not at the top: tools.js loads bot.js.
+  const out = require('./tools').runTool(db, biz, state, 'confirm_appointment', { patient_phone: phone });
+  if (!out || !out.ok) return null;
+  state.step = 'idle';
+  state.misses = 0;
+  if (out.held) {
+    return [
+      'تم، وصلنا تأكيدك ✓',
+      `موعدك ${out.date_label} الساعة ${out.time_label}، ولسه معلّق عند الاستقبال — يثبتونه أول الدوام ويبلغونك.`,
+    ];
+  }
+  return [
+    'تم، وصلنا تأكيدك ✓',
+    `موعدك ${out.service ? out.service + ' — ' : ''}${out.date_label} الساعة ${out.time_label}${out.doctor ? ' مع ' + out.doctor : ''}. بانتظارك.`,
+  ];
+}
+
 // Cancelling is the one place where doing nothing is safe and doing something is
 // not: a misread message or a fat finger costs the patient her slot and the
 // clinic a booking, and she is the one who has to phone to get it back. So the
@@ -1578,6 +1605,13 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
     if (phone) return cancelForPhone(db, biz, state, phone);
     state.step = 'cancel_phone';
     return ['أبشر، ألغي لك موعدك. اكتب رقم الجوال اللي محجوز فيه الموعد.'];
+  }
+
+  // The reminder's own two words, answered at last. Only when there is a booking
+  // to answer about; otherwise «حاضر» stays the greeting it was.
+  if (RE_ACK.test(text)) {
+    const acked = ackForPhone(db, biz, state);
+    if (acked) return acked;
   }
 
   // Moving an existing booking, not making a second one.
