@@ -141,7 +141,9 @@ test('إلغاء موعد قائم يحتاج رقم الجوال ويحذف ا�
     patientName: 'سعد', patientPhone: '966555123456', date: tomorrow, time: '09:00',
   });
   assert.match(say(db, sessionId, 'ما أقدر أجي اليوم، ألغوا موعدي'), /رقم الجوال/);
-  const done = say(db, sessionId, '0555123456');
+  const asked = say(db, sessionId, '0555123456');
+  assert.match(asked, /تبغى تلغي موعدك/, 'الإلغاء صار قبل التأكيد: ' + asked);
+  const done = say(db, sessionId, 'نعم');
   assert.match(done, /تم إلغاء موعدك/);
   assert.strictEqual(bookings(db, biz)[0].status, 'cancelled');
 });

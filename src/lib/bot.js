@@ -594,6 +594,35 @@ function branchStep(db, biz, state, rawText) {
   return startBooking(db, branchRow, state, ctx, svc, doc, pending.when || null);
 }
 
+// The hours the clinic keeps on a date, or null when it is shut that day.
+function dayRange(db, biz, date) {
+  const row = weeklyHoursRows(db, biz.id).find((r) => r.weekday === weekdayOf(date));
+  if (!row) return null;
+  return { open: row.open, close: row.close };
+}
+
+// A time the patient named that the clinic cannot keep. Saying nothing reads as
+// agreement, and she walks away believing she booked 3 am.
+function closedTimeNote(db, biz, date, time) {
+  const at = toMinutes(time);
+  if (at == null) return '';
+  const range = dayRange(db, biz, date);
+  if (!range) {
+    const after = nextOpenAfter(db, biz, date);
+    return `ما فيه دوام ${formatDateAr(date)}.${after ? ` أقرب دوام ${formatDateAr(after)}.` : ''}`;
+  }
+  const open = toMinutes(range.open);
+  const close = toMinutes(range.close);
+  if (at < open) {
+    return `ما نفتح ${formatTimeAr(time)}. دوامنا ${formatDateAr(date)} من ${formatTimeAr(range.open)} إلى ${formatTimeAr(range.close)}، وأقرب وقت ${formatTimeAr(range.open)}.`;
+  }
+  if (at >= close) {
+    const after = nextOpenAfter(db, biz, date);
+    return `نسكّر ${formatTimeAr(range.close)}. دوامنا ${formatDateAr(date)} من ${formatTimeAr(range.open)} إلى ${formatTimeAr(range.close)}${after ? `، وأقرب دوام ${formatDateAr(after)}` : ''}.`;
+  }
+  return '';
+}
+
 function startBooking(db, biz, state, ctx, service, doctor, when) {
   const w = when || {};
   // Ask which branch first, unless this is a reschedule of a booking that
@@ -617,6 +646,9 @@ function startBooking(db, biz, state, ctx, service, doctor, when) {
   const note = closedNote(db, biz);
   const lead = note && !state.closedSaid ? [note] : [];
   if (note) state.closedSaid = true;
+  // The patient named a time: answer it now, in the same breath.
+  const shut = w.time && w.date ? closedTimeNote(db, biz, w.date, w.time) : '';
+  if (shut) lead.push(shut);
   if (!service) {
     state.step = 'service';
     const ask = doctor ? `تمام، مع ${doctor.name}. أي خدمة تبغى؟` : 'تمام، نبدأ الحجز. أي خدمة تبغى؟';
@@ -730,7 +762,7 @@ function showSlotsFor(db, biz, state, ctx, date) {
   state.booking.slots = slots.slice(0, MAX_SLOTS_SHOWN).map((s) => s.time);
   return [
     `المواعيد المتاحة ${formatDateAr(date)} مع ${doctor.name}:\n${slotsText(slots.slice(0, MAX_SLOTS_SHOWN))}`,
-    'اختر رقم الموعد أو اكتب الوقت (مثلًا 10:00).',
+    'اختر رقم الموعد أو اكتب الوقت.',
   ];
 }
 
@@ -834,6 +866,8 @@ const STEP_PROMPTS = {
   reschedule_phone: 'اكتب رقم الجوال اللي محجوز فيه الموعد.',
   reschedule_pick: 'اختر رقم الموعد اللي تبغى تأجله.',
   reschedule_date: 'اكتب اليوم الجديد اللي يناسبك.',
+  cancel_confirm: 'اكتب "نعم" وألغي الموعد، أو "لا" وأخليه.',
+  cancel_pick: 'اختر رقم الموعد اللي تبغى تلغيه.',
   reschedule_confirm: 'اكتب "نعم" لتأكيد التأجيل أو "لا" للتغيير.',
   waitlist_ask: 'أضيفك لقائمة الانتظار؟ اكتب "نعم" أو "لا".',
   waitlist_name: 'اكتب اسمك الكامل عشان أضيفك لقائمة الانتظار.',
@@ -844,6 +878,7 @@ const STEP_LABELS = {
   name: 'كتابة الاسم', phone: 'كتابة الجوال', confirm: 'تأكيد الحجز',
   cancel_phone: 'إلغاء موعد', reschedule_phone: 'تأجيل موعد', reschedule_pick: 'اختيار الموعد',
   reschedule_date: 'اختيار اليوم الجديد', reschedule_confirm: 'تأكيد التأجيل',
+  cancel_confirm: 'تأكيد الإلغاء', cancel_pick: 'اختيار الموعد الملغى',
   waitlist_ask: 'قائمة الانتظار', waitlist_name: 'اسم قائمة الانتظار',
 };
 
@@ -928,25 +963,73 @@ function insuranceReply(db, biz, state, rawText, ctx) {
 
 function complaintReply(db, biz, state, rawText, ctx) {
   insights.logEvent(db, biz.id, 'complaint', rawText, { sessionId: state.sessionId });
-  return ['آسفين على هذي التجربة، وملاحظتك وصلت للإدارة.']
+  // One destination, said once: the handoff line already names who has it.
+  return ['آسفين على هذي التجربة.']
     .concat(handoff(db, biz, state, rawText, ctx, 'شكوى — تحتاج متابعة من الإدارة'));
 }
 
+function appointmentLabel(one) {
+  return `${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}`;
+}
+
+// Cancelling is the one place where doing nothing is safe and doing something is
+// not: a misread message or a fat finger costs the patient her slot and the
+// clinic a booking, and she is the one who has to phone to get it back. So the
+// appointment is named, and the patient says yes before anything is cancelled.
 function cancelForPhone(db, biz, state, phone) {
   const upcoming = booking.upcomingForPhone(db, biz.id, phone);
   if (!upcoming.length) {
     state.step = 'idle';
     return ['ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.'];
   }
+  if (upcoming.length > 1) {
+    state.cancelList = upcoming.slice(0, 6).map((one) => ({ id: one.id, label: appointmentLabel(one) }));
+    state.step = 'cancel_pick';
+    return [
+      'عندك أكثر من موعد. أي واحد تبغى تلغي؟\n' + state.cancelList.map((one, i) => `${i + 1}) ${one.label}`).join('\n'),
+      'اختر رقم الموعد.',
+    ];
+  }
   const one = upcoming[0];
-  const result = booking.cancelBooking(db, one.id, biz.id);
-  if (!result.ok) return ['ما قدرنا نلغي الموعد. حوّلتك للاستقبال.'];
+  state.booking = Object.assign({}, state.booking, { cancelOf: one.id, cancelLabel: appointmentLabel(one) });
+  state.step = 'cancel_confirm';
+  return [
+    `تبغى تلغي موعدك: ${appointmentLabel(one)}؟`,
+    'اكتب "نعم" وألغيه، أو "لا" وأخليه زي ما هو.',
+  ];
+}
+
+// The cancel itself, only after the patient said yes.
+function cancelNow(db, biz, state) {
+  const id = state.booking && state.booking.cancelOf;
+  const label = state.booking && state.booking.cancelLabel;
+  const result = id ? booking.cancelBooking(db, id, biz.id) : { ok: false };
   state.step = 'idle';
   state.booking = {};
+  if (!result.ok) return ['ما قدرنا نلغي الموعد. حوّلتك للاستقبال.'];
   return [
-    `تم إلغاء موعدك: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
+    `تم إلغاء موعدك: ${label || ''}.`.replace(': .', '.'),
     'لو تبغى موعد ثاني اكتب "أبغى موعد"، ونساعدك تختار.',
   ];
+}
+
+// The days the patient can actually move to, as a list she can answer with a
+// number. The booking flow shows times; this one used to show nothing at all.
+function rescheduleDayQuestion(db, biz, state, ctx, lead) {
+  const service = ctx.services.find((s) => s.id === state.booking.serviceId);
+  const days = booking.nextOpenDays(db, {
+    businessId: biz.id, doctorId: state.booking.doctorId,
+    durationMinutes: service ? service.duration_minutes : 30, count: 5,
+  });
+  state.rescheduleDays = days.map((day) => day.date);
+  const out = (lead || []).slice();
+  if (!days.length) {
+    out.push('ما فيه أيام فيها مواعيد فاضية قريبة. اكتب التاريخ اللي تبغاه وأشوف لك.');
+    return out;
+  }
+  out.push('أي يوم يناسبك بداله؟\n' + days.map((day, i) => `${i + 1}) ${formatDateAr(day.date)}`).join('\n'));
+  out.push('اختر رقم اليوم، أو اكتب تاريخ مثل 12/5.');
+  return out;
 }
 
 function pickReschedule(db, biz, state, phone) {
@@ -959,10 +1042,9 @@ function pickReschedule(db, biz, state, phone) {
     const one = upcoming[0];
     state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
     state.step = 'reschedule_date';
-    return [
+    return rescheduleDayQuestion(db, biz, state, buildContext(db, biz), [
       `موعدك الحالي: ${one.service_name} مع ${one.doctor_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
-      'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
-    ];
+    ]);
   }
   state.rescheduleList = upcoming.slice(0, 6).map((r) => ({
     id: r.id, service_id: r.service_id, doctor_id: r.doctor_id,
@@ -1315,10 +1397,9 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
             const one = inWindow[0];
             state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
             state.step = 'reschedule_date';
-            return [
+            return rescheduleDayQuestion(db, biz, state, ctx, [
               `موعدك الحالي: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
-              'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
-            ];
+            ]);
           }
           if (inWindow.length > 1) {
             state.rescheduleList = inWindow;
@@ -1331,12 +1412,33 @@ function stepAnswer(db, biz, state, rawText, text, ctx, b) {
       const one = list[idx];
       state.booking = { serviceId: one.service_id, doctorId: one.doctor_id, rescheduleOf: one.id };
       state.step = 'reschedule_date';
-      return [
+      return rescheduleDayQuestion(db, biz, state, ctx, [
         `موعدك الحالي: ${one.service_name} — ${formatDateAr(one.start_at.slice(0, 10))} ${formatTimeAr(one.start_at.slice(11, 16))}.`,
-        'أي يوم يناسبك بداله؟ (اليوم، بكرة، أو تاريخ مثل 12/5)',
-      ];
+      ]);
+    }
+    case 'cancel_pick': {
+      const list = state.cancelList || [];
+      const idx = parseChoiceIndex(text, list.length);
+      if (idx == null) return null;
+      const one = list[idx];
+      state.booking = Object.assign({}, state.booking, { cancelOf: one.id, cancelLabel: one.label });
+      state.step = 'cancel_confirm';
+      return [`تبغى تلغي موعدك: ${one.label}؟`, 'اكتب "نعم" وألغيه، أو "لا" وأخليه زي ما هو.'];
+    }
+    case 'cancel_confirm': {
+      if (RE_NO.test(text)) {
+        state.step = 'idle';
+        state.booking = {};
+        return ['تمام، ما ألغيت شي. موعدك باقي زي ما هو.'];
+      }
+      if (!RE_YES.test(text)) return null;
+      return cancelNow(db, biz, state);
     }
     case 'reschedule_date': {
+      // A number picks from the days the bot just offered.
+      const dayList = state.rescheduleDays || [];
+      const dayIdx = parseChoiceIndex(text, dayList.length);
+      if (dayIdx != null) return showSlotsFor(db, biz, state, ctx, dayList[dayIdx]);
       const date = parseDate(text, now.date);
       if (!date) return null;
       return showSlotsFor(db, biz, state, ctx, date);
@@ -1505,6 +1607,7 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
     const when = {
       date: parseDate(text, nowParts(biz.timezone).date) || null,
       dayPart: (parseDayPart(text) || {}).key || null,
+      time: parseTime(text) || null,
     };
     return startBooking(db, biz, state, ctx, service, named, when);
   }

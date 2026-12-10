@@ -98,7 +98,9 @@ test('الإلغاء من نفس المحادثة: ما يسأل عن الرقم
   const result = bot.handleMessage(db, thread.id, 'أبغى ألغي موعدي');
   const reply = (result.replies || []).join(' ');
   assert.ok(!/اكتب رقم الجوال/.test(reply), 'سأل عن الرقم مع إنه معروف: ' + reply);
-  assert.match(reply, /تم إلغاء موعدك/);
+  assert.match(reply, /تبغى تلغي موعدك/, 'ما سأل قبل الإلغاء: ' + reply);
+  const yes = bot.handleMessage(db, thread.id, 'نعم');
+  assert.match((yes.replies || []).join(' '), /تم إلغاء موعدك/);
   const row = db.prepare('SELECT status FROM bookings WHERE id = ?').get(confirmed);
   assert.equal(row.status, 'cancelled');
   assert.equal(sessions(db, biz).length, 1, 'الإلغاء فتح محادثة ثانية');

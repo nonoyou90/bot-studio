@@ -65,13 +65,24 @@ test('«لا تلغون موعدي» ما تلغي الموعد وما تبدأ 
   assert.ok(!/أي خدمة تبغى/.test(reply), 'بدأ حجز جديد: ' + reply);
 });
 
-test('الطلب الصريح يلغي، و«ما أقدر أجي» يلغي كمان', () => {
+test('الطلب الصريح يسأل أول، ويلغي بعد «نعم» بس', () => {
   const a = fixture();
-  assert.match(say(a, 'أبغى ألغي موعدي'), /تم إلغاء موعدك/);
+  const ask = say(a, 'أبغى ألغي موعدي');
+  assert.match(ask, /تبغى تلغي موعدك/);
+  assert.strictEqual(status(a), 'confirmed', 'انلغى قبل ما يأكد');
+  assert.match(say(a, 'نعم'), /تم إلغاء موعدك/);
   assert.strictEqual(status(a), 'cancelled');
+  // «لا» يحفظ الموعد
   const b = fixture();
-  assert.match(say(b, 'ما أقدر أجي اليوم'), /تم إلغاء موعدك/);
-  assert.strictEqual(status(b), 'cancelled');
+  say(b, 'أبغى ألغي موعدي');
+  assert.match(say(b, 'لا'), /ما ألغيت شي/);
+  assert.strictEqual(status(b), 'confirmed');
+  // و«ما أقدر أجي» يوصل لنفس السؤال، مش لإلغاء صامت
+  const c = fixture();
+  assert.match(say(c, 'ما أقدر أجي اليوم'), /تبغى تلغي موعدك/);
+  assert.strictEqual(status(c), 'confirmed');
+  say(c, 'نعم');
+  assert.strictEqual(status(c), 'cancelled');
 });
 
 test('الرد التاني في خطوة الطبيب يوجّه للقائمة اللي فوق، ما يعيدها', () => {
@@ -95,4 +106,26 @@ test('خدمة ما عندنا: ينقال اسمها بدل ما يبدأ حج�
   assert.match(reply, /ما عندنا/);
   assert.match(reply, /تنظيف وتلميع/);
   assert.ok(!/مع أي طبيب/.test(reply), 'كمّل حجز لخدمة ما طلبها: ' + reply);
+});
+
+test('وقت العيادة مقفولة فيه ينقال، مع أقرب وقت تفتح فيه', () => {
+  const f = fixture();
+  const reply = say(f, 'أبغى أحجز تنظيف بكرة الساعة 3 الفجر');
+  assert.match(reply, /ما نفتح 3:00 ص/, 'ما قال إن العيادة مقفولة: ' + reply);
+  assert.match(reply, /9:00 ص/, 'ما قال أقرب وقت تفتح فيه: ' + reply);
+});
+
+test('التأجيل يعرض أيام تختار منها، مش يسأل عن يوم في الفراغ', () => {
+  const f = fixture();
+  const reply = say(f, 'أبغى أغير موعدي');
+  assert.match(reply, /1\) /, 'ما فيه قائمة أيام: ' + reply);
+  const pick = say(f, '1');
+  assert.match(pick, /المواعيد المتاحة|اختر رقم الموعد/, 'الرقم ما اختار يوم: ' + pick);
+});
+
+test('الشكوى تقول جهة وحدة، مرة وحدة', () => {
+  const f = fixture();
+  const reply = say(f, 'خدمتكم سيئة وما رديتوا علي');
+  assert.ok(!/وصلت للإدارة/.test(reply), 'قالت جهتين: ' + reply);
+  assert.match(reply, /فريق الاستقبال/);
 });
