@@ -160,6 +160,10 @@
     .date-row { display: flex; gap: 8px; align-items: stretch; }
     .date-row .field { flex: 1 1 auto; }
     .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
+    .report-modes { margin-bottom: 4px; }
+    .report-modes .btn { flex: 1 1 0; }
+    #report-auto .btn { margin-top: 12px; }
+    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
 </style>
 </head>
 <body>
@@ -171,8 +175,8 @@
 
     <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
         <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
-        <button type="button" class="btn" role="tab" id="tab-report" aria-selected="false" aria-controls="screen-report">التقرير</button>
         <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
+        <button type="button" class="btn" role="tab" id="tab-report" aria-selected="false" aria-controls="screen-report">التقرير</button>
         <button type="button" class="btn" role="tab" id="tab-log" aria-selected="false" aria-controls="screen-log">سجل اليوم</button>
     </div>
 
@@ -201,6 +205,12 @@
     </div>
 
     <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
+
+    <section>
+        <p class="label">طريقة التقرير</p>
+        <div class="row report-modes" id="report-modes" role="group" aria-label="طريقة التقرير"></div>
+        <div id="report-auto"></div>
+    </section>
 
     <section>
         <p class="label">تقرير اليوم</p>
@@ -652,17 +662,7 @@
     if (!Array.isArray(log)) log = [];
     log = log.filter(function (item) {
         return item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.at === 'string';
-    }).map(function (item) {
-        return {
-            id: item.id,
-            at: item.at,
-            kind: typeof item.kind === 'string' ? item.kind : '',
-            label: typeof item.label === 'string' ? item.label : (item.kind || ''),
-            order: typeof item.order === 'string' ? item.order : '',
-            phone: typeof item.phone === 'string' ? item.phone : '',
-            text: item.text
-        };
-    });
+    }).map(normalizeLogItem);
 
     var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل' };
 
@@ -689,10 +689,14 @@
             label: KIND_LABEL[state.kind] || state.kind,
             order: orderNumber || '',
             phone: currentPhone(),
+            state: state.kind === 'sales' ? (state.sales.state || '') : '',
+            channel: state.kind === 'sales' ? (state.sales.channel || '') : '',
+            outcome: state.kind === 'visit' ? (state.visit.outcome || '') : '',
             text: text
         });
         pruneLog();
         store.set(LOG_KEY, log);
+        renderReportModes();
     }
 
     function logDayKey(iso) {
@@ -783,8 +787,141 @@
         out.date = reportToday();
         return out;
     })();
+    var REPORT_MODE_KEY = 'sendgo-reportmode.v1';
+    var reportMode = store.get(REPORT_MODE_KEY, 'auto') === 'manual' ? 'manual' : 'auto';
+    var ORDER_APP = 'نجحت تم الطلب app';
+    var ORDER_TELE = 'نجحت تم الطلب tele';
     var reportCopy = 'idle';
     var reportLogged = '';
+
+    function parseLogText(item) {
+        var lines = String(item.text || '').split('\n').map(function (line) { return line.replace(/\s+$/, ''); });
+        var label = String(item.label || '');
+        var kind = typeof item.kind === 'string' ? item.kind : '';
+        if (!kind) {
+            if (label === 'Visit') kind = 'visit';
+            else if (label === 'Telesales') kind = 'telesales';
+            else if (label === 'sales') kind = 'sales';
+            else if (label === 'تأجيل') kind = 'postpone';
+            else if (label === 'تقرير اليوم') kind = 'report';
+        }
+        var state = '';
+        STATES.forEach(function (option) {
+            if (state) return;
+            lines.forEach(function (line) {
+                if (line === option.value || line.indexOf(option.value + ' (') === 0) state = option.value;
+            });
+        });
+        var channel = '';
+        CHANNELS.forEach(function (value) {
+            if (!channel && lines.indexOf(value) >= 0) channel = value;
+        });
+        var outcome = '';
+        OUTCOMES.forEach(function (value) {
+            if (!outcome && lines.indexOf(value) >= 0) outcome = value;
+        });
+        return { kind: kind, state: state, channel: channel, outcome: outcome };
+    }
+
+    function entryMeta(item) {
+        var parsed = parseLogText(item);
+        return {
+            kind: typeof item.kind === 'string' && item.kind ? item.kind : parsed.kind,
+            state: typeof item.state === 'string' && item.state ? item.state : parsed.state,
+            channel: typeof item.channel === 'string' && item.channel ? item.channel : parsed.channel,
+            outcome: typeof item.outcome === 'string' && item.outcome ? item.outcome : parsed.outcome
+        };
+    }
+
+    function normalizeLogItem(item) {
+        var meta = entryMeta(item);
+        return {
+            id: typeof item.id === 'string' ? item.id : newNoteId(),
+            at: item.at,
+            kind: meta.kind,
+            label: typeof item.label === 'string' && item.label ? item.label : (meta.kind || ''),
+            order: typeof item.order === 'string' ? item.order : '',
+            phone: typeof item.phone === 'string' ? item.phone : '',
+            state: meta.state,
+            channel: meta.channel,
+            outcome: meta.outcome,
+            text: item.text
+        };
+    }
+
+    function todayLogEntries() {
+        var key = todayKey();
+        return log.filter(function (item) { return logDayKey(item.at) === key; });
+    }
+
+    function reportCounts() {
+        var entries = todayLogEntries();
+        var counts = { total: entries.length, visits: 0, orders: 0, app: 0, tele: 0, states: {} };
+        entries.forEach(function (item) {
+            var meta = entryMeta(item);
+            if (meta.kind === 'visit') counts.visits += 1;
+            if (meta.outcome === ORDER_APP) { counts.orders += 1; counts.app += 1; }
+            if (meta.outcome === ORDER_TELE) { counts.orders += 1; counts.tele += 1; }
+            if (meta.state) counts.states[meta.state] = (counts.states[meta.state] || 0) + 1;
+        });
+        return counts;
+    }
+
+    function countLine(counts) {
+        var n = counts ? counts.total : todayLogEntries().length;
+        if (!n) return 'مفيش رسائل متسجلة النهاردة، فالأرقام كلها هتطلع صفر.';
+        if (n === 1) return 'من رسالة واحدة متسجلة النهاردة.';
+        if (n === 2) return 'من رسالتين متسجلين النهاردة.';
+        if (n <= 10) return 'من ' + n + ' رسائل متسجلين النهاردة.';
+        return 'من ' + n + ' رسالة متسجلة النهاردة.';
+    }
+
+    function applyAutoReport() {
+        var counts = reportCounts();
+        report.date = reportToday();
+        report.totalVisits = String(counts.visits);
+        report.actualVisits = String(counts.visits);
+        report.totalOrders = String(counts.orders);
+        report.app = String(counts.app);
+        report.tele = String(counts.tele);
+        report.acquisition = String(counts.states.Acquisition || 0);
+        report.returning = String(counts.states.Returning || 0);
+        report.retention = String(counts.states.Retention || 0);
+        saveReport();
+        renderReport();
+        refreshReport();
+    }
+
+    function renderReportModes() {
+        var host = document.getElementById('report-modes');
+        if (!host) return;
+        host.textContent = '';
+        [{ value: 'auto', label: 'جهز تلقائي' }, { value: 'manual', label: 'ملأ يدوي' }].forEach(function (option) {
+            host.appendChild(el('button', {
+                type: 'button', class: 'btn',
+                'aria-pressed': reportMode === option.value ? 'true' : 'false',
+                text: option.label,
+                onclick: function () {
+                    if (reportMode === option.value) return;
+                    reportMode = option.value;
+                    store.set(REPORT_MODE_KEY, reportMode);
+                    renderReportModes();
+                    refreshReport();
+                }
+            }));
+        });
+        var autoHost = document.getElementById('report-auto');
+        if (!autoHost) return;
+        autoHost.textContent = '';
+        if (reportMode === 'auto') {
+            autoHost.appendChild(el('button', {
+                type: 'button', class: 'btn primary', text: 'جهز الأرقام من سجل اليوم', onclick: applyAutoReport
+            }));
+            autoHost.appendChild(el('p', { class: 'quiet', text: countLine() }));
+        } else {
+            autoHost.appendChild(el('p', { class: 'quiet', text: 'اكتب الأرقام بنفسك. اللي تكتبه بيتحفظ.' }));
+        }
+    }
 
     function reportValue(key) {
         return typeof report[key] === 'string' ? report[key] : '';
@@ -824,6 +961,9 @@
             label: 'تقرير اليوم',
             order: '',
             phone: '',
+            state: '',
+            channel: '',
+            outcome: '',
             text: text
         });
         pruneLog();
@@ -953,6 +1093,7 @@
                 }
             }));
         }
+        renderReportModes();
     }
 
     function normalizeDigits(text) {
@@ -1007,7 +1148,8 @@
             autoNumber: autoNumber,
             notes: notes,
             log: log,
-            report: report
+            report: report,
+            reportMode: reportMode
         };
     }
 
@@ -1040,17 +1182,7 @@
         });
         log = (Array.isArray(data.log) ? data.log : []).filter(function (item) {
             return item && typeof item.text === 'string' && typeof item.at === 'string';
-        }).map(function (item) {
-            return {
-                id: typeof item.id === 'string' ? item.id : newNoteId(),
-                at: item.at,
-                kind: typeof item.kind === 'string' ? item.kind : '',
-                label: typeof item.label === 'string' ? item.label : '',
-                order: typeof item.order === 'string' ? item.order : '',
-                phone: typeof item.phone === 'string' ? item.phone : '',
-                text: item.text
-            };
-        });
+        }).map(normalizeLogItem);
         pruneLog();
         store.set(NOTES_KEY, notes);
         store.set(LOG_KEY, log);
@@ -1082,11 +1214,16 @@
         })();
         saveReport();
         reportLogged = '';
+        if (typeof data.reportMode === 'string' && (data.reportMode === 'auto' || data.reportMode === 'manual')) {
+            reportMode = data.reportMode;
+            store.set(REPORT_MODE_KEY, reportMode);
+        }
 
         editingNote = '';
         renderNotes();
         renderLog();
         renderReport();
+        renderReportModes();
         refreshReport();
         renderForm();
         refresh();
@@ -1572,6 +1709,7 @@
     renderNotes();
     renderLog();
     renderReport();
+    renderReportModes();
     refreshReport();
 
     if (day && day.date !== todayKey()) beginDay(day.date);
