@@ -1,6 +1,6 @@
 /* Version this cache on every publish: bump CACHE_VERSION so a new build
    replaces the old one instead of being served from the stale cache. */
-var CACHE_VERSION = 'sendgo-2026-12-11-1308';
+var CACHE_VERSION = 'sendgo-2026-12-11-1316';
 var CACHE_NAME = CACHE_VERSION;
 var PAGE = './composer.html';
 var ASSETS = [

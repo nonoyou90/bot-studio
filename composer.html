@@ -385,11 +385,51 @@
             + '\n(' + note.date + ' ' + note.time + ')';
     }
 
+    function isAndroid() {
+        return /Android/i.test(navigator.userAgent || '');
+    }
+
+    function whatsappTargets(text, phone) {
+        var encoded = encodeURIComponent(text);
+        var targets = {
+            fallback: 'https://wa.me/' + (phone || '') + '?text=' + encoded,
+            direct: ''
+        };
+        if (isAndroid()) {
+            targets.direct = 'whatsapp://send?' + (phone ? 'phone=' + phone + '&' : '') + 'text=' + encoded;
+        }
+        return targets;
+    }
+
+    function openWhatsApp(text, phone) {
+        var targets = whatsappTargets(text, phone);
+        if (!targets.direct) {
+            var tab = window.open(targets.fallback, '_blank');
+            if (tab) {
+                try { tab.opener = null; } catch (error) {}
+            } else {
+                window.location.href = targets.fallback;
+            }
+            return targets.fallback;
+        }
+        var left = false;
+        var markLeft = function () {
+            if (document.visibilityState === 'hidden') left = true;
+        };
+        document.addEventListener('visibilitychange', markLeft);
+        window.location.href = targets.direct;
+        setTimeout(function () {
+            document.removeEventListener('visibilitychange', markLeft);
+            if (left || document.visibilityState !== 'visible') return;
+            window.location.href = targets.fallback;
+        }, 1500);
+        return targets.direct;
+    }
+
     function sendReminder(id) {
         var note = notes.filter(function (item) { return item.id === id; })[0];
         if (!note || !hasReminder(note)) return;
-        var url = 'https://wa.me/16506401551?text=' + encodeURIComponent(reminderBody(note));
-        window.open(url, '_blank', 'noopener');
+        openWhatsApp(reminderBody(note), '16506401551');
     }
 
     function renderNotes() {
@@ -826,7 +866,15 @@
                 target: '_blank',
                 rel: 'noopener noreferrer',
                 text: 'ابعتها على واتساب',
-                onclick: markProduced
+                onclick: function (event) {
+                    if (isAndroid()) {
+                        event.preventDefault();
+                        markProduced();
+                        openWhatsApp(result.text, '');
+                        return;
+                    }
+                    markProduced();
+                }
             }));
         } else {
             sendRow.appendChild(el('button', { type: 'button', class: 'btn primary', disabled: 'disabled', text: 'ابعتها على واتساب' }));
