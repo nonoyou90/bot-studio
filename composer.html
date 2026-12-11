@@ -165,7 +165,7 @@
                 <button type="button" class="btn primary" id="note-add">أضف الملاحظة</button>
             </div>
             <p class="hint" id="note-hint"></p>
-            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيفتح تقويم الموبايل بالحدث جاهز. على أندرويد بيفتح جوجل كالندر في تاب جديد، وعلى آيفون بينزل ملف .ics فيه منبه قبل الميعاد بـ 10 دقايق.</p>
+            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيفتح واتساب بالرسالة جاهزة، وتبعتلي الملاحظة، وأنا أفكّرك في الميعاد اللي كتبته.</p>
         </div>
     </section>
 
@@ -379,106 +379,17 @@
         renderNotes();
     }
 
-    function icsText(value) {
-        return String(value)
-            .replace(/\\/g, '\\\\')
-            .replace(/;/g, '\\;')
-            .replace(/,/g, '\\,')
-            .replace(/\r?\n/g, '\\n');
-    }
-
-    function foldIcs(line) {
-        var encoder = new TextEncoder();
-        var out = '';
-        var current = '';
-        var bytes = 0;
-        for (var i = 0; i < line.length; i++) {
-            var char = line.charAt(i);
-            var size = encoder.encode(char).length;
-            if (bytes + size > 73) {
-                out += current + '\r\n ';
-                current = char;
-                bytes = size;
-            } else {
-                current += char;
-                bytes += size;
-            }
-        }
-        return out + current;
-    }
-
-    function buildIcs(note) {
-        var start = new Date(note.date + 'T' + note.time + ':00');
-        if (isNaN(start.getTime())) return '';
-        var end = new Date(start.getTime() + 60 * 60000);
-        var startStamp = note.date.replace(/-/g, '') + 'T' + note.time.replace(':', '') + '00';
-        var endStamp = '' + end.getFullYear() + pad2(end.getMonth() + 1) + pad2(end.getDate()) + 'T' + pad2(end.getHours()) + pad2(end.getMinutes()) + '00';
-        var now = new Date();
-        var stamp = '' + now.getUTCFullYear() + pad2(now.getUTCMonth() + 1) + pad2(now.getUTCDate()) + 'T' + pad2(now.getUTCHours()) + pad2(now.getUTCMinutes()) + pad2(now.getUTCSeconds()) + 'Z';
-        var summary = icsText(note.text);
-        var lines = [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:-//sendgo//notes//AR',
-            'CALSCALE:GREGORIAN',
-            'METHOD:PUBLISH',
-            'BEGIN:VEVENT',
-            'UID:' + note.id + '@sendgo',
-            'DTSTAMP:' + stamp,
-            'DTSTART:' + startStamp,
-            'DTEND:' + endStamp,
-            'SUMMARY:' + summary,
-            'BEGIN:VALARM',
-            'TRIGGER:-PT10M',
-            'ACTION:DISPLAY',
-            'DESCRIPTION:' + summary,
-            'END:VALARM',
-            'END:VEVENT',
-            'END:VCALENDAR'
-        ];
-        return lines.map(foldIcs).join('\r\n') + '\r\n';
-    }
-
-    function isAndroid() {
-        return /Android/i.test(navigator.userAgent || '');
-    }
-
-    function utcStamp(when) {
-        return when.toISOString().replace(/-/g, '').replace(/:/g, '').replace(/\.\d{3}/, '');
-    }
-
-    function googleCalendarUrl(note) {
-        var start = new Date(note.date + 'T' + note.time + ':00');
-        if (isNaN(start.getTime())) return '';
-        var end = new Date(start.getTime() + 60 * 60000);
-        return 'https://calendar.google.com/calendar/render'
-            + '?action=TEMPLATE'
-            + '&text=' + encodeURIComponent(note.text)
-            + '&dates=' + encodeURIComponent(utcStamp(start) + '/' + utcStamp(end))
-            + '&details=' + encodeURIComponent(note.text);
+    function reminderBody(note) {
+        return 'تذكير: ' + note.text
+            + '\n' + noteWhen(note)
+            + '\n(' + note.date + ' ' + note.time + ')';
     }
 
     function sendReminder(id) {
         var note = notes.filter(function (item) { return item.id === id; })[0];
         if (!note || !hasReminder(note)) return;
-        if (isAndroid()) {
-            var calendarUrl = googleCalendarUrl(note);
-            if (!calendarUrl) return;
-            window.open(calendarUrl, '_blank', 'noopener');
-            return;
-        }
-        var data = buildIcs(note);
-        if (!data) return;
-        var blob = new Blob([data], { type: 'text/calendar;charset=utf-8' });
-        var url = URL.createObjectURL(blob);
-        var link = document.createElement('a');
-        link.href = url;
-        link.download = 'sendgo-' + note.date + '-' + note.time.replace(':', '') + '.ics';
-        link.rel = 'noopener';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+        var url = 'https://wa.me/16506401551?text=' + encodeURIComponent(reminderBody(note));
+        window.open(url, '_blank', 'noopener');
     }
 
     function renderNotes() {
