@@ -64,6 +64,11 @@
     .toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .toggle .btn { min-height: 40px; }
     .warn { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
+    .day { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid rgb(77 53 51 / 0.08); }
+    .day-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .day-row .btn { min-height: 40px; }
+    .day-line { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+    .day-note { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
     .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
     .preview { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--radius); background: var(--raised); font-size: 17px; line-height: 1.5; }
     .line { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -99,7 +104,7 @@
         <div class="actions" id="copy-row"></div>
     </section>
 
-    <p class="closing">الصفحة مش بتبعت حاجة لوحدها، بتفتح واتساب بس. وترقيم الأوردر والزيارة بيتحفظ على الجهاز ده.</p>
+    <p class="closing">الصفحة مش بتبعت حاجة لوحدها، بتفتح واتساب بس. والترقيم بيمشي مع اليوم، وبيتحفظ على الجهاز ده.</p>
 </main>
 
 <script>
@@ -127,6 +132,8 @@
     var GAP = '…';
     var NUMBERS_KEY = 'rep-numbers.v1';
     var AUTO_KEY = 'rep-autonumber.v1';
+    var DAY_KEY = 'rep-day.v1';
+    var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var WARN = 'الترقيم مش بيتحفظ على الجهاز، بيرجع من الأول لو قفلت الصفحة.';
 
     var store = (function () {
@@ -161,6 +168,9 @@
     var numbers = store.get(NUMBERS_KEY, { sales: 1, visit: 1 });
     if (!numbers || typeof numbers.sales !== 'number' || typeof numbers.visit !== 'number') numbers = { sales: 1, visit: 1 };
     var autoNumber = store.get(AUTO_KEY, true) !== false;
+    var day = store.get(DAY_KEY, null);
+    if (!day || typeof day.date !== 'string' || typeof day.startedAt !== 'string') day = null;
+    var dayNotice = '';
 
     var state = {
         kind: 'sales',
@@ -198,10 +208,47 @@
     }
 
     function salesOrder() {
-        return autoNumber && state.sales.order === '' ? String(numbers.sales) : state.sales.order;
+        return day && autoNumber && state.sales.order === '' ? String(numbers.sales) : state.sales.order;
     }
     function visitNumber() {
-        return autoNumber && state.visit.number === '' ? String(numbers.visit) : state.visit.number;
+        return day && autoNumber && state.visit.number === '' ? String(numbers.visit) : state.visit.number;
+    }
+
+    function todayKey() {
+        var now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    }
+
+    function dayLabel(date) {
+        var parts = String(date).split('-').map(Number);
+        if (parts.length !== 3 || !parts[2] || !parts[1]) return String(date);
+        return parts[2] + ' ' + (MONTHS[parts[1] - 1] || '');
+    }
+
+    function timeLabel(iso) {
+        var when = new Date(iso);
+        if (isNaN(when.getTime())) return '';
+        var hours = when.getHours();
+        var hour12 = hours % 12 === 0 ? 12 : hours % 12;
+        return hour12 + ':' + String(when.getMinutes()).padStart(2, '0') + ' ' + (hours < 12 ? 'ص' : 'م');
+    }
+
+    function beginDay(previousDate) {
+        day = { date: todayKey(), startedAt: new Date().toISOString() };
+        store.set(DAY_KEY, day);
+        numbers = { sales: 1, visit: 1 };
+        store.set(NUMBERS_KEY, numbers);
+        dayNotice = previousDate
+            ? 'اليوم اللي فات (' + dayLabel(previousDate) + ') كان لسه مفتوح، فقفلناه وبدأنا يوم ' + dayLabel(todayKey()) + ' من الأول.'
+            : '';
+        resetFields();
+    }
+
+    function endDay() {
+        day = null;
+        store.set(DAY_KEY, null);
+        dayNotice = '';
+        resetFields();
     }
 
     function compose() {
@@ -270,7 +317,7 @@
     }
 
     function markProduced() {
-        if (state.kind !== 'sales' && state.kind !== 'visit') return;
+        if (!day && (state.kind === 'sales' || state.kind === 'visit')) return;
         var result = compose();
         if (produced === result.text) return;
         var usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
@@ -393,6 +440,28 @@
         var host = document.getElementById('form');
         host.textContent = '';
 
+        var dayWrap = el('div', { class: 'day' });
+        var dayRow = el('div', { class: 'day-row' });
+        dayRow.appendChild(el('button', {
+            type: 'button',
+            class: 'btn',
+            text: day ? 'أنهِ اليوم' : 'ابدأ يوم',
+            onclick: function () {
+                if (day) endDay();
+                else beginDay();
+                renderForm();
+                refresh();
+            }
+        }));
+        dayRow.appendChild(el('p', {
+            class: 'day-line',
+            text: day ? 'يوم ' + dayLabel(day.date) + '، مفتوح من ' + timeLabel(day.startedAt) : 'مفيش يوم مفتوح'
+        }));
+        dayWrap.appendChild(dayRow);
+        if (!day) dayWrap.appendChild(el('p', { class: 'hint', text: state.kind === 'sales' || state.kind === 'visit' ? 'ابدأ يوم عشان الترقيم يبدأ من 1، والرسالة تاخد رقمها.' : 'النوع ده مش محتاج يوم مفتوح.' }));
+        if (dayNotice) dayWrap.appendChild(el('p', { class: 'day-note', text: dayNotice }));
+        host.appendChild(dayWrap);
+
         if (state.kind === 'sales' || state.kind === 'visit') {
             var toggle = el('div', { class: 'toggle' });
             toggle.appendChild(el('button', {
@@ -405,7 +474,7 @@
 
         if (state.kind === 'sales') {
             var orderWrap = el('div', { class: 'field' });
-            if (autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
+            if (day && autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
             orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
             host.appendChild(orderWrap);
             host.appendChild(numberField('رقم العميل', state.sales.phone, function (value) { state.sales.phone = value; }));
@@ -416,7 +485,7 @@
             host.appendChild(chipRow('طريقة الطلب', CHANNELS, state.sales.channel, function (value) { state.sales.channel = value; }));
         } else if (state.kind === 'visit') {
             var visitWrap = el('div', { class: 'field' });
-            if (autoNumber) visitWrap.appendChild(el('p', { class: 'next', text: 'الزيارة الجاية: ' + numbers.visit }));
+            if (day && autoNumber) visitWrap.appendChild(el('p', { class: 'next', text: 'الزيارة الجاية: ' + numbers.visit }));
             visitWrap.appendChild(numberField('رقم الزيارة', visitNumber(), function (value) { state.visit.number = value; }));
             host.appendChild(visitWrap);
             host.appendChild(numberField('رقم العميل', state.visit.phone, function (value) { state.visit.phone = value; }));
@@ -439,7 +508,7 @@
 
     function refresh() {
         var result = compose();
-        var ready = result.missing.length === 0;
+        var ready = result.missing.length === 0 && (!!day || (state.kind !== 'sales' && state.kind !== 'visit'));
 
         var nextNote = document.querySelector('.next');
         if (nextNote) {
@@ -448,7 +517,9 @@
                 : 'الزيارة الجاية: ' + numbers.visit;
         }
 
-        document.getElementById('hint').textContent = ready ? 'دي الرسالة زي ما هتتبعت بالظبط.' : 'كمّل: ' + result.missing.join('، ');
+        document.getElementById('hint').textContent = !day && (state.kind === 'sales' || state.kind === 'visit')
+            ? 'ابدأ يوم الأول عشان الرسالة تاخد رقم.'
+            : ready ? 'دي الرسالة زي ما هتتبعت بالظبط.' : 'كمّل: ' + result.missing.join('، ');
 
         var preview = document.getElementById('preview');
         preview.textContent = '';
@@ -493,6 +564,8 @@
         copyRow.appendChild(copyButton);
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
     }
+
+    if (day && day.date !== todayKey()) beginDay(day.date);
 
     renderKinds();
     renderForm();
