@@ -82,8 +82,8 @@
     .actions .btn { flex: 1 1 auto; min-width: 130px; min-height: 48px; }
     .closing { margin: 0; color: var(--ink-2); font-size: 14px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .tabs { display: flex; gap: 8px; }
-    .tabs .btn { flex: 1 1 0; min-height: 44px; font-size: 15px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tabs .btn { flex: 1 1 auto; min-height: 44px; padding: 8px 10px; font-size: 14px; }
     .tabs .btn[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
     #screen-messages, #screen-notes { display: flex; flex-direction: column; gap: 28px; }
     #screen-messages[hidden], #screen-notes[hidden] { display: none; }
@@ -156,6 +156,10 @@
     .log-kind { font-weight: 500; color: var(--ink); }
     .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }
     .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .date-row { display: flex; gap: 8px; align-items: stretch; }
+    .date-row .field { flex: 1 1 auto; }
+    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -167,6 +171,7 @@
 
     <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
         <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
+        <button type="button" class="btn" role="tab" id="tab-report" aria-selected="false" aria-controls="screen-report">التقرير</button>
         <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
         <button type="button" class="btn" role="tab" id="tab-log" aria-selected="false" aria-controls="screen-log">سجل اليوم</button>
     </div>
@@ -191,6 +196,24 @@
         <div class="preview" id="preview"></div>
         <div class="actions" id="send-row"></div>
         <div class="actions" id="copy-row"></div>
+    </section>
+
+    </div>
+
+    <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
+
+    <section>
+        <p class="label">تقرير اليوم</p>
+        <p class="hint">املا الأرقام زي ما بتكتبها في التقرير. أي خانة تسيبها فاضية بتفضل فاضية في الرسالة.</p>
+        <div class="form" id="report-form"></div>
+    </section>
+
+    <section>
+        <p class="label">التقرير</p>
+        <p class="hint" id="report-hint"></p>
+        <pre class="preview report-preview" id="report-preview" dir="ltr"></pre>
+        <div class="actions" id="report-send-row"></div>
+        <div class="actions" id="report-copy-row"></div>
     </section>
 
     </div>
@@ -725,6 +748,213 @@
         });
     }
 
+    var REPORT_KEY = 'sendgo-report.v1';
+    var REPORT_HEADER = '✔️Daily Report ';
+    var REPORT_FIELDS = [
+        { key: 'date', label: 'التاريخ', kind: 'date', head: ' ■ Date:' },
+        { key: 'totalVisits', label: 'Total Visits', kind: 'num', head: ' ■ Total Visits:' },
+        { key: 'actualVisits', label: 'Actual Visits', kind: 'num', head: ' ■ Actual Visits :' },
+        { key: 'totalOrders', label: 'Total Orders', kind: 'num', head: ' ■ Total Orders :' },
+        { key: 'acquisition', label: 'Acquisition', kind: 'num', head: ' ■ Acquisition:' },
+        { key: 'returning', label: 'Returning', kind: 'num', head: ' ■ Returning:' },
+        { key: 'retention', label: 'Retention', kind: 'num', head: ' ■ Retention:' },
+        { key: 'repeat', label: 'Repeat', kind: 'text', head: ' ■ Repeat :' },
+        { key: 'fintec', label: 'Fin tec', kind: 'text', head: ' ■ Fin tec ' },
+        { key: 'pmts', label: 'PMTs', kind: 'text', head: ' ■ PMTs : ' },
+        { key: 'machines', label: 'Machines', kind: 'text', head: ' ■ Machines: ' },
+        { key: 'app', label: 'APP', kind: 'num', head: ' ■ APP:' },
+        { key: 'tele', label: 'Tele', kind: 'num', head: ' ■ Tele:' },
+        { key: 'coupon', label: 'Coupon Maxab', kind: 'text', head: ' ■ Coupon Maxab: ' },
+        { key: 'forms', label: "Form's", kind: 'text', head: " ■ Form's: " },
+        { key: 'ordersPrice', label: 'Orders Price', kind: 'text', head: 'Orders Price:' }
+    ];
+
+    function reportToday() {
+        var now = new Date();
+        return pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear();
+    }
+
+    var report = (function () {
+        var saved = store.get(REPORT_KEY, null);
+        var out = {};
+        REPORT_FIELDS.forEach(function (field) {
+            out[field.key] = saved && typeof saved[field.key] === 'string' ? saved[field.key] : '';
+        });
+        out.date = reportToday();
+        return out;
+    })();
+    var reportCopy = 'idle';
+    var reportLogged = '';
+
+    function reportValue(key) {
+        return typeof report[key] === 'string' ? report[key] : '';
+    }
+
+    function saveReport() {
+        store.set(REPORT_KEY, report);
+    }
+
+    function cleanReportDate(raw) {
+        var digits = normalizeDigits(raw).slice(0, 8);
+        if (!digits) return '';
+        if (digits.length <= 2) return digits;
+        if (digits.length <= 4) return digits.slice(0, 2) + '/' + digits.slice(2);
+        return digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+    }
+
+    function reportDateOk() {
+        return /^\d{2}\/\d{2}\/\d{4}$/.test(reportValue('date'));
+    }
+
+    function reportText() {
+        var lines = [REPORT_HEADER];
+        REPORT_FIELDS.forEach(function (field) {
+            lines.push(field.head + reportValue(field.key));
+        });
+        return lines.join('\n');
+    }
+
+    function logReport(text) {
+        if (!text || reportLogged === text) return;
+        reportLogged = text;
+        log.unshift({
+            id: newNoteId(),
+            at: new Date().toISOString(),
+            kind: 'report',
+            label: 'تقرير اليوم',
+            order: '',
+            phone: '',
+            text: text
+        });
+        pruneLog();
+        store.set(LOG_KEY, log);
+        renderLog();
+    }
+
+    function renderReport() {
+        var host = document.getElementById('report-form');
+        if (!host) return;
+        host.textContent = '';
+        REPORT_FIELDS.forEach(function (field) {
+            var id = 'r-' + field.key;
+            var input;
+            if (field.kind === 'date') {
+                var row = el('div', { class: 'date-row' });
+                var inner = el('div', { class: 'field' });
+                inner.appendChild(el('label', { for: id, text: field.label }));
+                input = el('input', { id: id, class: 'num', type: 'text', inputmode: 'numeric', dir: 'ltr', autocomplete: 'off', spellcheck: 'false', value: reportValue('date') });
+                input.addEventListener('input', function () {
+                    var clean = cleanReportDate(input.value);
+                    if (clean !== input.value) input.value = clean;
+                    report.date = clean;
+                    saveReport();
+                    refreshReport();
+                });
+                inner.appendChild(input);
+                row.appendChild(inner);
+                row.appendChild(el('button', {
+                    type: 'button', class: 'btn', text: 'النهاردة',
+                    onclick: function () {
+                        report.date = reportToday();
+                        saveReport();
+                        input.value = report.date;
+                        refreshReport();
+                    }
+                }));
+                host.appendChild(row);
+                return;
+            }
+            var wrap = el('div', { class: 'field' });
+            wrap.appendChild(el('label', { for: id, text: field.label }));
+            if (field.kind === 'num') {
+                input = el('input', { id: id, class: 'num', type: 'tel', inputmode: 'numeric', dir: 'ltr', autocomplete: 'off', spellcheck: 'false', value: reportValue(field.key) });
+                input.addEventListener('input', function () {
+                    var clean = onlyDigits(input.value);
+                    if (clean !== input.value) input.value = clean;
+                    report[field.key] = clean;
+                    saveReport();
+                    refreshReport();
+                });
+            } else {
+                input = el('input', { id: id, type: 'text', dir: 'auto', autocomplete: 'off', spellcheck: 'false', value: reportValue(field.key) });
+                input.addEventListener('input', function () {
+                    report[field.key] = input.value;
+                    saveReport();
+                    refreshReport();
+                });
+            }
+            wrap.appendChild(input);
+            host.appendChild(wrap);
+        });
+    }
+
+    function refreshReport() {
+        var text = reportText();
+        var preview = document.getElementById('report-preview');
+        if (preview) preview.textContent = text;
+        var ok = reportDateOk();
+        var hint = document.getElementById('report-hint');
+        if (hint) hint.textContent = ok
+            ? 'دي الرسالة زي ما هتتبعت بالظبط. الخانات اللي سبتها فاضية بتفضل فاضية.'
+            : 'كمّل التاريخ بصيغة يوم/شهر/سنة، زي 11/12/2026.';
+        var sendRow = document.getElementById('report-send-row');
+        if (sendRow) {
+            sendRow.textContent = '';
+            if (ok) {
+                sendRow.appendChild(el('a', {
+                    class: 'btn primary',
+                    href: 'https://wa.me/?text=' + encodeURIComponent(text),
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    text: 'ابعتها على واتساب',
+                    onclick: function (event) {
+                        if (isAndroid()) {
+                            event.preventDefault();
+                            logReport(text);
+                            openWhatsApp(text, '');
+                            return;
+                        }
+                        logReport(text);
+                    }
+                }));
+            } else {
+                sendRow.appendChild(el('button', { type: 'button', class: 'btn primary', disabled: 'disabled', text: 'ابعتها على واتساب' }));
+            }
+        }
+        var copyRow = document.getElementById('report-copy-row');
+        if (copyRow) {
+            copyRow.textContent = '';
+            var copyLabel = reportCopy === 'copied' ? 'اتنسخ' : reportCopy === 'failed' ? 'النسخ اتحجب' : 'انسخ التقرير';
+            var copyButton = el('button', { type: 'button', class: 'btn', text: copyLabel });
+            copyButton.disabled = !ok;
+            copyButton.addEventListener('click', function () {
+                if (!ok) return;
+                copyText(text).then(function () {
+                    reportCopy = 'copied';
+                    refreshReport();
+                    setTimeout(function () { if (reportCopy === 'copied') { reportCopy = 'idle'; refreshReport(); } }, 2400);
+                    logReport(text);
+                }, function () {
+                    reportCopy = 'failed';
+                    refreshReport();
+                    setTimeout(function () { if (reportCopy === 'failed') { reportCopy = 'idle'; refreshReport(); } }, 2400);
+                });
+            });
+            copyRow.appendChild(copyButton);
+            copyRow.appendChild(el('button', {
+                type: 'button', class: 'btn ghost', text: 'تقرير جديد',
+                onclick: function () {
+                    REPORT_FIELDS.forEach(function (field) { report[field.key] = ''; });
+                    report.date = reportToday();
+                    reportCopy = 'idle';
+                    saveReport();
+                    renderReport();
+                    refreshReport();
+                }
+            }));
+        }
+    }
+
     function normalizeDigits(text) {
         var out = '';
         for (var i = 0; i < String(text || '').length; i++) {
@@ -776,7 +1006,8 @@
             numbers: numbers,
             autoNumber: autoNumber,
             notes: notes,
-            log: log
+            log: log,
+            report: report
         };
     }
 
@@ -840,9 +1071,23 @@
             store.set(AUTO_KEY, autoNumber);
         }
 
+        report = (function () {
+            var incoming = data.report && typeof data.report === 'object' && !Array.isArray(data.report) ? data.report : null;
+            var out = {};
+            REPORT_FIELDS.forEach(function (field) {
+                out[field.key] = incoming && typeof incoming[field.key] === 'string' ? incoming[field.key] : '';
+            });
+            if (!out.date) out.date = reportToday();
+            return out;
+        })();
+        saveReport();
+        reportLogged = '';
+
         editingNote = '';
         renderNotes();
         renderLog();
+        renderReport();
+        refreshReport();
         renderForm();
         refresh();
     }
@@ -854,7 +1099,7 @@
         reader.onload = function () {
             var data = null;
             try { data = JSON.parse(String(reader.result)); } catch (error) { data = null; }
-            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day)) {
+            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day && !data.report)) {
                 if (hint) hint.textContent = 'الملف ده مش نسخة من sendgo.';
                 return;
             }
@@ -880,12 +1125,13 @@
     }
 
     function setScreen(name) {
-        var screens = { messages: 'screen-messages', notes: 'screen-notes', log: 'screen-log' };
-        var tabs = { messages: 'tab-messages', notes: 'tab-notes', log: 'tab-log' };
+        var screens = { messages: 'screen-messages', report: 'screen-report', notes: 'screen-notes', log: 'screen-log' };
+        var tabs = { messages: 'tab-messages', report: 'tab-report', notes: 'tab-notes', log: 'tab-log' };
         Object.keys(screens).forEach(function (key) {
             document.getElementById(screens[key]).hidden = key !== name;
             document.getElementById(tabs[key]).setAttribute('aria-selected', key === name ? 'true' : 'false');
         });
+        if (name === 'report') { renderReport(); refreshReport(); }
         if (name === 'notes') renderNotes();
         if (name === 'log') renderLog();
     }
@@ -1310,6 +1556,7 @@
     }
 
     document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
+    document.getElementById('tab-report').addEventListener('click', function () { setScreen('report'); });
     document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
     document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
     document.getElementById('note-add').addEventListener('click', addNote);
@@ -1324,6 +1571,8 @@
     });
     renderNotes();
     renderLog();
+    renderReport();
+    refreshReport();
 
     if (day && day.date !== todayKey()) beginDay(day.date);
 
