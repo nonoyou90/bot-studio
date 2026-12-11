@@ -1,6 +1,6 @@
 {
-  "name": "رسائل التقارير",
-  "short_name": "التقارير",
+  "name": "sendgo",
+  "short_name": "sendgo",
   "description": "تجهيز رسائل التقارير ونسخها وارسالها على واتساب.",
   "lang": "ar",
   "dir": "rtl",
@@ -9,25 +9,25 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#fdfcfb",
-  "theme_color": "#73a89a",
+  "theme_color": "#0c1422",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }
