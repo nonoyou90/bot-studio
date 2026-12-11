@@ -9,7 +9,7 @@ const crm = require('./crm');
 const optout = require('./optout');
 const booking = require('./booking');
 const notifications = require('./notifications');
-const { formatDateAr, formatTimeAr, normalizeArabic, normalizeDigits, AR_WEEKDAYS, weekdayOf, toMinutes, weekdayFromText } = require('./time');
+const { formatDateAr, formatTimeAr, normalizeArabic, normalizeDigits, AR_WEEKDAYS, weekdayOf, toMinutes, weekdayFromText, nowParts } = require('./time');
 const i18n = require('./i18n');
 
 const DEFAULT_OFFER_MINUTES = 15;
@@ -354,8 +354,11 @@ function recoverSlot(db, businessId, cancelled, options) {
     : Object.assign({}, cancelled, { startAt: cancelled.start_at, endAt: cancelled.end_at });
   if (!slot.startAt || !slot.doctorId || !slot.serviceId) return { ok: false, error: 'slot_incomplete' };
 
-  // A slot in the past is not worth offering.
-  const today = new Date().toISOString().slice(0, 10);
+  // A slot in the past is not worth offering. Today is the clinic's own date,
+  // read from the same clock as the rest of the booking: a UTC date drifts a
+  // day behind Riyadh, and a pinned clock in a test has to reach this line too
+  // or the suite passes in the morning and fails the next day.
+  const today = nowParts(biz.timezone || 'Asia/Riyadh').date;
   if (String(slot.startAt).slice(0, 10) < today) return { ok: true, offers: [], skipped: 'past' };
 
   // The slot may already be in someone's hands from an earlier offer: then this
@@ -529,7 +532,7 @@ function offerNext(db, businessId, slot, options) {
   const biz = db.prepare('SELECT * FROM businesses WHERE id = ?').get(businessId);
   if (!biz || !biz.waitlist_enabled) return [];
   if (!slotStillFree(db, slot.doctorId, slot.startAt)) return [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = nowParts(biz.timezone || 'Asia/Riyadh').date;
   if (String(slot.startAt).slice(0, 10) < today) return [];
   const enriched = Object.assign({}, slot, {
     serviceName: slot.serviceName || (serviceOf(db, slot.serviceId) || {}).name || '',

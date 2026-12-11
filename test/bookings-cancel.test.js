@@ -94,7 +94,9 @@ async function session(t) {
 test('كل صف عنده زر إلغاء، والمعلّق عنده تأكيد كمان', async (t) => {
   const { confirmed, held } = seed();
   const { get } = await session(t);
-  const page = await get('/bookings?status=all');
+  // The list defaults to this week, and on a Friday tomorrow is next week, so
+  // the range is asked for rather than assumed.
+  const page = await get('/bookings?status=all&from=' + tomorrow + '&to=' + tomorrow);
   assert.equal(page.status, 200);
   assert.ok(page.body.includes('/bookings/' + confirmed + '/cancel'), 'a confirmed row can be cancelled');
   assert.ok(page.body.includes('/bookings/' + held + '/confirm'), 'a held row can still be confirmed');
