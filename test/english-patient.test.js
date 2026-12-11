@@ -73,3 +73,22 @@ test('the reminder for an English patient is in English', async () => {
   const arabic = said.filter((line) => ARABIC.test(line));
   assert.deepStrictEqual(arabic, [], 'the reminder is Arabic for an English patient: ' + JSON.stringify(arabic));
 });
+
+test('an English question is answered in English, not just the booking flow', () => {
+  const { db, biz } = clinic();
+  const session = whatsapp.sessionForPhone(db, biz, '966551230003', 'Hind');
+  const asked = {
+    price: 'how much is a cleaning?',
+    hours: 'what time do you open?',
+    where: 'where are you?',
+    cancel: 'I want to cancel my appointment',
+    change: 'I want to change my appointment',
+  };
+  const leaks = [];
+  for (const [what, text] of Object.entries(asked)) {
+    for (const line of bot.handleMessage(db, session.id, text).replies || []) {
+      if (ARABIC.test(line)) leaks.push({ what, line });
+    }
+  }
+  assert.deepStrictEqual(leaks, [], 'Arabic leaked into an English question');
+});

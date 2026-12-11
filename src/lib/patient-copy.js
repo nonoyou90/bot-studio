@@ -50,6 +50,11 @@ const EXACT = {
   'تبغى تحجز موعد؟ اكتب "أبغى موعد" وأنا أساعدك خطوة بخطوة.': 'Would you like to book? Type "I want an appointment" and I will walk you through it.',
   'أهلًا بك، كيف نقدر نخدمك؟': 'Welcome, how can I help?',
   'العفو، حياك الله في أي وقت.': 'You are welcome any time.',
+  'تبغى تحجز؟': 'Would you like to book?',
+  'أوقات الدوام:': 'Opening hours:',
+  'ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.': 'I could not find a confirmed appointment on this number. If you like, type "I want an appointment" and we will book one.',
+  'ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى موعد جديد اكتب "أبغى موعد".': 'I could not find a confirmed appointment on this number. For a new one, type "I want an appointment".',
+  'الحين مقفولين.': 'We are closed right now.',
   'رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره» ونعطيك أقرب وقت ثاني.': 'Reply "confirm" to keep it, or "change it" and we will offer the next time.',
   'رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره» ونعطيك أقرب وقت ثاني': 'Reply "confirm" to keep it, or "change it" and we will offer the next time.',
   'اختر رقم الموعد أو اكتب الوقت:': 'Pick the number of the slot, or type the time.',
@@ -67,6 +72,10 @@ const PATTERNS = [
   { re: /^هذي خدماتنا وأسعارها:$/, en: () => 'These are our services and prices:' },
   { re: /^(\d+)\) (.+) - (.+) ريال \((\d+) دقيقة\)$/, en: (m) => `${m[1]}) ${m[2]} - ${m[3]} SAR (${m[4]} minutes)` },
   { re: /^هلا (.+)، نذكّرك بموعدك مع (.+) في (.+) يوم (.+) الساعة (.+)\.$/, en: (m) => `Hi ${m[1]}, this is a reminder of your appointment with ${m[2]} at ${m[3]} on ${m[4]} at ${m[5]}.` },
+  { re: /^سعر (.+) (.+) ريال، ومدة الجلسة (.+) دقيقة\.$/, en: (m) => `${m[1]} is ${m[2]} SAR, and the session is ${m[3]} minutes.` },
+  { re: /^دوام اليوم (.+) - (.+)\.$/, en: (m) => `Today's hours are ${m[1]} - ${m[2]}.` },
+  { re: /^الحين مقفولين\. دوام اليوم (.+) - (.+)\.$/, en: (m) => `We are closed right now. Today's hours are ${m[1]} - ${m[2]}.` },
+  { re: /^([A-Za-z0-9 .'&-]+) في (.+)$/, en: (m) => `${m[1]} in ${m[2]}` },
   { re: /^مواعيد (.+) مع (.+):$/, en: (m) => `${m[1]} times with ${m[2]}:` },
   { re: /^الحين مقفولين، دوامنا اليوم (.+) - (.+) وأقرب دوام (.+)\.$/, en: (m) => `We are closed right now. Today's hours are ${m[1]} - ${m[2]}, and the next opening is ${m[3]}.` },
   { re: /^(\d+)\) (\d{1,2}:\d{2} ?(?:ص|م)?)$/, en: (m) => `${m[1]}) ${m[2]}` },
@@ -76,8 +85,10 @@ const PATTERNS = [
 // A date or a time inside a line: «السبت 12 ديسمبر» and «9:00 ص».
 function tokens(line) {
   return String(line).split(/(\s+)/).map((part) => {
-    const word = WORDS[part];
-    if (word) return word;
+    const tail = (part.match(/[:،,.]+$/) || [''])[0];
+    const bare = tail ? part.slice(0, part.length - tail.length) : part;
+    const word = WORDS[part] || (tail ? WORDS[bare] : null);
+    if (word) return word + tail;
     for (const [re, replacement] of TIME_WORDS) if (re.test(part)) return replacement;
     return part;
   }).join('');
