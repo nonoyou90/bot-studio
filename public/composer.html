@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>رسائل التقارير</title>
+<style>
+    :root {
+        --ink: #4d3533;
+        --ink-2: rgb(77 53 51 / 0.7);
+        --ink-3: rgb(77 53 51 / 0.45);
+        --ink-4: rgb(77 53 51 / 0.25);
+        --hairline: rgb(77 53 51 / 0.1);
+        --page: #fdfcfb;
+        --raised: #f6f2ef;
+        --teal: #73a89a;
+        --radius: 12px;
+        --control: 4px;
+        --font: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--page); }
+    body {
+        font-family: var(--font);
+        color: var(--ink);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+    }
+    .page { max-width: 640px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 28px; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+    .intro { margin: 10px 0 0; color: var(--ink-2); }
+    .label { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { font: inherit; color: inherit; }
+    .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 44px; padding: 10px 16px;
+        border: 1px solid var(--hairline); border-radius: var(--control);
+        background: #fff; color: var(--ink); text-decoration: none; cursor: pointer;
+        text-align: center; line-height: 1.2;
+    }
+    .btn[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn:disabled { background: transparent; color: var(--ink-4); cursor: default; }
+    .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; min-height: 48px; width: 100%; font-size: 16px; }
+    .btn.primary:disabled { background: transparent; border-color: var(--hairline); color: var(--ink-4); }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .form { display: flex; flex-direction: column; gap: 18px; }
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    .field label, .field-label { color: var(--ink-2); font-size: 14px; }
+    .field input {
+        height: 48px; width: 100%; padding: 0 16px; font: inherit; font-size: 17px;
+        border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink);
+        outline: none;
+    }
+    .field input:focus { border-color: var(--teal); }
+    .field input.num { direction: ltr; text-align: left; }
+    .next { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+    .toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .toggle .btn { min-height: 40px; }
+    .warn { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
+    .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+    .preview { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--radius); background: var(--raised); font-size: 17px; line-height: 1.5; }
+    .line { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .line.dim { color: var(--ink-3); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .actions .btn { flex: 1 1 auto; min-width: 130px; min-height: 48px; }
+    .closing { margin: 0; color: var(--ink-2); font-size: 14px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="page">
+    <header>
+        <h1>رسائل التقارير</h1>
+        <p class="intro">اختار النوع، املا الخانات، وانسخ الرسالة زي ما هي.</p>
+    </header>
+
+    <section>
+        <p class="label" id="kind-label">نوع الرسالة</p>
+        <div class="row" role="group" aria-labelledby="kind-label" id="kinds"></div>
+    </section>
+
+    <section>
+        <p class="label">البيانات</p>
+        <div class="form" id="form"></div>
+    </section>
+
+    <section>
+        <p class="label">الرسالة</p>
+        <p class="hint" id="hint"></p>
+        <div class="preview" id="preview"></div>
+        <div class="actions" id="send-row"></div>
+        <div class="actions" id="copy-row"></div>
+    </section>
+
+    <p class="closing">الصفحة مش بتبعت حاجة لوحدها، بتفتح واتساب بس. وترقيم الأوردر والزيارة بيتحفظ على الجهاز ده.</p>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    var KINDS = [
+        { value: 'sales', label: 'sales' },
+        { value: 'visit', label: 'Visit' },
+        { value: 'telesales', label: 'Telesales' },
+        { value: 'postpone', label: 'تأجيل' }
+    ];
+    var STATES = ['Retention', 'Returning', 'Acquisition', 'Dying', 'Dead'];
+    var CHANNELS = ['App', 'tele'];
+    var OUTCOMES = ['نجحت تم الطلب app', 'نجحت تم الطلب tele', 'نجحت app'];
+    var CONTACTS = [{ value: 'no', label: 'مش موجود' }, { value: 'yes', label: 'موجود' }];
+    var EASTERN = '٠١٢٣٤٥٦٧٨٩';
+    var PERSIAN = '۰۱۲۳۴۵۶۷۸۹';
+    var GAP = '…';
+    var NUMBERS_KEY = 'rep-numbers.v1';
+    var AUTO_KEY = 'rep-autonumber.v1';
+    var WARN = 'الترقيم مش بيتحفظ على الجهاز، بيرجع من الأول لو قفلت الصفحة.';
+
+    var store = (function () {
+        var usable = false;
+        try {
+            localStorage.setItem('rep-probe', '1');
+            localStorage.removeItem('rep-probe');
+            usable = true;
+        } catch (error) {
+            usable = false;
+        }
+        var memory = {};
+        return {
+            usable: usable,
+            get: function (key, fallback) {
+                try {
+                    var raw = localStorage.getItem(key);
+                    if (raw !== null) return JSON.parse(raw);
+                } catch (error) {}
+                return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : fallback;
+            },
+            set: function (key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                    return;
+                } catch (error) {}
+                memory[key] = value;
+            }
+        };
+    })();
+
+    var numbers = store.get(NUMBERS_KEY, { sales: 1, visit: 1 });
+    if (!numbers || typeof numbers.sales !== 'number' || typeof numbers.visit !== 'number') numbers = { sales: 1, visit: 1 };
+    var autoNumber = store.get(AUTO_KEY, true) !== false;
+
+    var state = {
+        kind: 'sales',
+        sales: { order: '', phone: '', state: '', channel: '', deadYear: '' },
+        visit: { number: '', phone: '', outcome: '' },
+        telesales: { phone: '', contact: '', code: '', contactShown: 'no' },
+        postpone: { order: '', place: '' },
+        copy: 'idle'
+    };
+    var produced = '';
+
+    function onlyDigits(raw) {
+        var out = '';
+        for (var i = 0; i < raw.length; i++) {
+            var char = raw.charAt(i);
+            var eastern = EASTERN.indexOf(char);
+            var persian = PERSIAN.indexOf(char);
+            if (eastern >= 0) out += String(eastern);
+            else if (persian >= 0) out += String(persian);
+            else if (char >= '0' && char <= '9') out += char;
+        }
+        return out;
+    }
+
+    function el(tag, props, children) {
+        var node = document.createElement(tag);
+        if (props) Object.keys(props).forEach(function (key) {
+            if (key === 'class') node.className = props[key];
+            else if (key === 'text') node.textContent = props[key];
+            else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), props[key]);
+            else node.setAttribute(key, props[key]);
+        });
+        (children || []).forEach(function (child) { node.appendChild(child); });
+        return node;
+    }
+
+    function salesOrder() {
+        return autoNumber && state.sales.order === '' ? String(numbers.sales) : state.sales.order;
+    }
+    function visitNumber() {
+        return autoNumber && state.visit.number === '' ? String(numbers.visit) : state.visit.number;
+    }
+
+    function compose() {
+        var missing = [];
+        var rows = [];
+        if (state.kind === 'sales') {
+            var order = salesOrder();
+            if (!order) missing.push('رقم الأوردر');
+            if (!state.sales.phone) missing.push('رقم العميل');
+            if (!state.sales.state) missing.push('حالة العميل');
+            var dead = state.sales.state === 'Dead';
+            if (dead && !state.sales.deadYear) missing.push('السنة');
+            if (!state.sales.channel) missing.push('طريقة الطلب');
+            rows.push({ text: 'Order ' + (order || GAP), dim: !order });
+            rows.push({ text: state.sales.phone || GAP, dim: !state.sales.phone });
+            rows.push({
+                text: dead ? 'Dead ( ' + (state.sales.deadYear || GAP) + ' )' : (state.sales.state || GAP),
+                dim: !state.sales.state || (dead && !state.sales.deadYear)
+            });
+            rows.push({ text: state.sales.channel || GAP, dim: !state.sales.channel });
+        } else if (state.kind === 'visit') {
+            var number = visitNumber();
+            if (!number) missing.push('رقم الزيارة');
+            if (!state.visit.phone) missing.push('رقم العميل');
+            if (!state.visit.outcome) missing.push('النتيجة');
+            rows.push({ text: 'Visit ' + (number || GAP), dim: !number });
+            rows.push({ text: state.visit.phone || GAP, dim: !state.visit.phone });
+            rows.push({ text: state.visit.outcome || GAP, dim: !state.visit.outcome });
+        } else if (state.kind === 'telesales') {
+            var contactShown = state.telesales.contactShown === 'yes';
+            if (!state.telesales.phone) missing.push('رقم العميل');
+            if (contactShown && !state.telesales.contact) missing.push('رقم التواصل');
+            if (!state.telesales.code) missing.push('كود العميل');
+            rows.push({ text: 'رقم العميل ' + (state.telesales.phone || GAP), dim: !state.telesales.phone });
+            if (contactShown) rows.push({ text: 'رقم التواصل ' + (state.telesales.contact || GAP), dim: !state.telesales.contact });
+            rows.push({ text: 'كود العميل ' + (state.telesales.code || GAP), dim: !state.telesales.code });
+        } else {
+            if (!state.postpone.order) missing.push('رقم الطلب');
+            if (!state.postpone.place) missing.push('الموقع');
+            rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
+            rows.push({ text: 'الموقع ' + (state.postpone.place || GAP), dim: !state.postpone.place });
+        }
+        return { rows: rows, missing: missing, text: rows.map(function (row) { return row.text; }).join('\n') };
+    }
+
+    function copyText(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;inset-block-start:0;opacity:0;pointer-events:none;font-size:16px';
+        var previous = document.activeElement;
+        document.body.appendChild(area);
+        area.focus({ preventScroll: true });
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        var selected = document.activeElement === area && area.selectionStart === 0 && area.selectionEnd === area.value.length;
+        var copied = false;
+        try { copied = selected && document.execCommand('copy'); } catch (error) { copied = false; }
+        area.remove();
+        if (previous && previous.focus) previous.focus({ preventScroll: true });
+        if (copied) return Promise.resolve();
+        return Promise.race([
+            Promise.resolve().then(function () { return navigator.clipboard.writeText(text); }),
+            new Promise(function (_, reject) { setTimeout(function () { reject(new Error('copy blocked')); }, 1500); })
+        ]);
+    }
+
+    function markProduced() {
+        if (state.kind !== 'sales' && state.kind !== 'visit') return;
+        var result = compose();
+        if (produced === result.text) return;
+        var usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
+        var used = Number(usedRaw);
+        if (!usedRaw || !isFinite(used) || used < 0) return;
+        produced = result.text;
+        if (state.kind === 'sales' && state.sales.order === '') state.sales.order = usedRaw;
+        if (state.kind === 'visit' && state.visit.number === '') state.visit.number = usedRaw;
+        var next = used + 1;
+        if (state.kind === 'sales') numbers.sales = Math.max(numbers.sales, next);
+        else numbers.visit = Math.max(numbers.visit, next);
+        store.set(NUMBERS_KEY, numbers);
+        refresh();
+    }
+
+    function setKind(kind) {
+        state.kind = kind;
+        state.copy = 'idle';
+        produced = '';
+        renderKinds();
+        renderForm();
+        refresh();
+    }
+
+    function resetFields() {
+        if (state.kind === 'sales') state.sales = { order: '', phone: '', state: '', channel: '', deadYear: '' };
+        else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
+        else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
+        else state.postpone = { order: '', place: '' };
+        produced = '';
+        state.copy = 'idle';
+        renderForm();
+        refresh();
+    }
+
+    function toggleAuto() {
+        autoNumber = !autoNumber;
+        store.set(AUTO_KEY, autoNumber);
+        if (!autoNumber) {
+            state.sales.order = '';
+            state.visit.number = '';
+            produced = '';
+        }
+        renderForm();
+        refresh();
+    }
+
+    function renderKinds() {
+        var host = document.getElementById('kinds');
+        host.textContent = '';
+        KINDS.forEach(function (kind) {
+            var button = el('button', {
+                type: 'button',
+                class: 'btn',
+                'aria-pressed': state.kind === kind.value ? 'true' : 'false',
+                text: kind.label,
+                onclick: function () { setKind(kind.value); }
+            });
+            host.appendChild(button);
+        });
+    }
+
+    function chipRow(labelText, options, current, onPick) {
+        var wrap = el('div', { class: 'field' });
+        wrap.appendChild(el('span', { class: 'field-label', text: labelText }));
+        var row = el('div', { class: 'row', role: 'group', 'aria-label': labelText });
+        options.forEach(function (option) {
+            var value = typeof option === 'string' ? option : option.value;
+            var text = typeof option === 'string' ? option : option.label;
+            row.appendChild(el('button', {
+                type: 'button',
+                class: 'btn',
+                'aria-pressed': current === value ? 'true' : 'false',
+                text: text,
+                onclick: function () { onPick(value); renderForm(); refresh(); }
+            }));
+        });
+        wrap.appendChild(row);
+        return wrap;
+    }
+
+    function numberField(labelText, value, onInput) {
+        var wrap = el('div', { class: 'field' });
+        var id = 'f-' + Math.random().toString(36).slice(2);
+        wrap.appendChild(el('label', { text: labelText, for: id }));
+        var input = el('input', {
+            id: id, class: 'num', type: 'tel', inputmode: 'numeric', dir: 'ltr',
+            autocomplete: 'off', spellcheck: 'false', value: value
+        });
+        input.addEventListener('input', function () {
+            var clean = onlyDigits(input.value);
+            if (clean !== input.value) input.value = clean;
+            onInput(clean);
+            refresh();
+        });
+        wrap.appendChild(input);
+        return wrap;
+    }
+
+    function textField(labelText, value, onInput) {
+        var wrap = el('div', { class: 'field' });
+        var id = 'f-' + Math.random().toString(36).slice(2);
+        wrap.appendChild(el('label', { text: labelText, for: id }));
+        var input = el('input', { id: id, type: 'text', dir: 'auto', autocomplete: 'off', spellcheck: 'false', value: value });
+        input.addEventListener('input', function () { onInput(input.value); refresh(); });
+        wrap.appendChild(input);
+        return wrap;
+    }
+
+    function renderForm() {
+        var host = document.getElementById('form');
+        host.textContent = '';
+
+        if (state.kind === 'sales' || state.kind === 'visit') {
+            var toggle = el('div', { class: 'toggle' });
+            toggle.appendChild(el('button', {
+                type: 'button', class: 'btn', 'aria-pressed': autoNumber ? 'true' : 'false',
+                text: 'ترقيم تلقائي', onclick: toggleAuto
+            }));
+            if (!store.usable) toggle.appendChild(el('p', { class: 'warn', text: WARN }));
+            host.appendChild(toggle);
+        }
+
+        if (state.kind === 'sales') {
+            var orderWrap = el('div', { class: 'field' });
+            if (autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
+            orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
+            host.appendChild(orderWrap);
+            host.appendChild(numberField('رقم العميل', state.sales.phone, function (value) { state.sales.phone = value; }));
+            host.appendChild(chipRow('حالة العميل', STATES, state.sales.state, function (value) { state.sales.state = value; }));
+            if (state.sales.state === 'Dead') {
+                host.appendChild(numberField('السنة', state.sales.deadYear, function (value) { state.sales.deadYear = value; }));
+            }
+            host.appendChild(chipRow('طريقة الطلب', CHANNELS, state.sales.channel, function (value) { state.sales.channel = value; }));
+        } else if (state.kind === 'visit') {
+            var visitWrap = el('div', { class: 'field' });
+            if (autoNumber) visitWrap.appendChild(el('p', { class: 'next', text: 'الزيارة الجاية: ' + numbers.visit }));
+            visitWrap.appendChild(numberField('رقم الزيارة', visitNumber(), function (value) { state.visit.number = value; }));
+            host.appendChild(visitWrap);
+            host.appendChild(numberField('رقم العميل', state.visit.phone, function (value) { state.visit.phone = value; }));
+            host.appendChild(chipRow('النتيجة', OUTCOMES, state.visit.outcome, function (value) { state.visit.outcome = value; }));
+        } else if (state.kind === 'telesales') {
+            host.appendChild(numberField('رقم العميل', state.telesales.phone, function (value) { state.telesales.phone = value; }));
+            host.appendChild(chipRow('رقم التواصل', CONTACTS, state.telesales.contactShown, function (value) {
+                state.telesales.contactShown = value;
+                if (value !== 'yes') state.telesales.contact = '';
+            }));
+            if (state.telesales.contactShown === 'yes') {
+                host.appendChild(numberField('رقم التواصل', state.telesales.contact, function (value) { state.telesales.contact = value; }));
+            }
+            host.appendChild(numberField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
+        } else {
+            host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
+            host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));
+        }
+    }
+
+    function refresh() {
+        var result = compose();
+        var ready = result.missing.length === 0;
+
+        var nextNote = document.querySelector('.next');
+        if (nextNote) {
+            nextNote.textContent = state.kind === 'sales'
+                ? 'الأوردر الجاي: ' + numbers.sales
+                : 'الزيارة الجاية: ' + numbers.visit;
+        }
+
+        document.getElementById('hint').textContent = ready ? 'دي الرسالة زي ما هتتبعت بالظبط.' : 'كمّل: ' + result.missing.join('، ');
+
+        var preview = document.getElementById('preview');
+        preview.textContent = '';
+        result.rows.forEach(function (row) {
+            var line = el('div', { class: row.dim ? 'line dim' : 'line', dir: 'auto', text: row.text });
+            preview.appendChild(line);
+        });
+
+        var sendRow = document.getElementById('send-row');
+        sendRow.textContent = '';
+        if (ready) {
+            sendRow.appendChild(el('a', {
+                class: 'btn primary',
+                href: 'https://wa.me/?text=' + encodeURIComponent(result.text),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                text: 'ابعتها على واتساب',
+                onclick: markProduced
+            }));
+        } else {
+            sendRow.appendChild(el('button', { type: 'button', class: 'btn primary', disabled: 'disabled', text: 'ابعتها على واتساب' }));
+        }
+
+        var copyRow = document.getElementById('copy-row');
+        copyRow.textContent = '';
+        var copyLabel = state.copy === 'copied' ? 'اتنسخت' : state.copy === 'failed' ? 'النسخ اتحجب' : 'انسخ الرسالة';
+        var copyButton = el('button', { type: 'button', class: 'btn', text: copyLabel });
+        copyButton.disabled = !ready;
+        copyButton.addEventListener('click', function () {
+            if (!ready) return;
+            copyText(result.text).then(function () {
+                state.copy = 'copied';
+                refresh();
+                setTimeout(function () { if (state.copy === 'copied') { state.copy = 'idle'; refresh(); } }, 2400);
+                markProduced();
+            }, function () {
+                state.copy = 'failed';
+                refresh();
+                setTimeout(function () { if (state.copy === 'failed') { state.copy = 'idle'; refresh(); } }, 2400);
+            });
+        });
+        copyRow.appendChild(copyButton);
+        copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
+    }
+
+    renderKinds();
+    renderForm();
+    refresh();
+})();
+</script>
+</body>
+</html>

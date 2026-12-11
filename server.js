@@ -81,6 +81,15 @@ app.get('/sw.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'sw.js'));
 });
 app.get('/favicon.ico', (req, res) => res.status(204).end());
+// A one-page field-rep tool, served exactly as it was written: no auth, no
+// session, no app state, nothing else on the page. It numbers its own messages
+// and keeps the count in localStorage, so it needs an origin that outlives a
+// preview frame rather than the Files viewer.
+app.get('/composer', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('html');
+  res.sendFile(path.join(__dirname, 'public', 'composer.html'));
+});
 
 /* ---------------- the public site ---------------- */
 
