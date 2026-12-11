@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#73a89a">
+<meta name="theme-color" content="#0c1422">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="sendgo">
 <link rel="manifest" href="manifest.webmanifest">
@@ -82,6 +82,25 @@
     .actions .btn { flex: 1 1 auto; min-width: 130px; min-height: 48px; }
     .closing { margin: 0; color: var(--ink-2); font-size: 14px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .tabs { display: flex; gap: 8px; }
+    .tabs .btn { flex: 1 1 0; min-height: 44px; font-size: 15px; }
+    .tabs .btn[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    #screen-messages, #screen-notes { display: flex; flex-direction: column; gap: 28px; }
+    #screen-messages[hidden], #screen-notes[hidden] { display: none; }
+    .note-box { display: flex; flex-direction: column; gap: 10px; }
+    #note-input, .note textarea {
+        width: 100%; min-height: 88px; padding: 12px 14px; font: inherit; font-size: 16px;
+        line-height: 1.5; color: var(--ink); background: #fff; text-align: start;
+        border: 1px solid var(--hairline); border-radius: var(--control); resize: vertical; outline: none;
+    }
+    #note-input:focus, .note textarea:focus { border-color: var(--teal); }
+    .notes { display: flex; flex-direction: column; gap: 10px; }
+    .note { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .note-text { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note.is-done .note-text { text-decoration: line-through; color: var(--ink-3); }
+    .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .note-actions .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; flex: 0 1 auto; }
+    .note-actions .btn.primary { width: auto; min-height: 38px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -90,6 +109,13 @@
         <h1>sendgo</h1>
         <p class="intro">اختار النوع، املا الخانات، وانسخ الرسالة زي ما هي.</p>
     </header>
+
+    <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
+        <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
+        <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
+    </div>
+
+    <div id="screen-messages" role="tabpanel" aria-labelledby="tab-messages">
 
     <section id="daybar"></section>
 
@@ -110,6 +136,28 @@
         <div class="actions" id="send-row"></div>
         <div class="actions" id="copy-row"></div>
     </section>
+
+    </div>
+
+    <div id="screen-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
+
+    <section>
+        <p class="label" for="note-input">ملاحظة جديدة</p>
+        <div class="note-box">
+            <textarea id="note-input" rows="3" placeholder="اكتب الملاحظة هنا"></textarea>
+            <div class="actions">
+                <button type="button" class="btn primary" id="note-add">أضف الملاحظة</button>
+            </div>
+            <p class="hint" id="note-hint"></p>
+        </div>
+    </section>
+
+    <section>
+        <p class="label">الملاحظات</p>
+        <div class="notes" id="notes-list"></div>
+    </section>
+
+    </div>
 
     <p class="closing">الصفحة مش بتبعت حاجة لوحدها، بتفتح واتساب بس. والترقيم بيمشي مع اليوم، وبيتحفظ على الجهاز ده.</p>
 </main>
@@ -178,6 +226,121 @@
     var day = store.get(DAY_KEY, null);
     if (!day || typeof day.date !== 'string' || typeof day.startedAt !== 'string') day = null;
     var dayNotice = '';
+
+    var NOTES_KEY = 'sendgo-notes.v1';
+    var notes = store.get(NOTES_KEY, []);
+    if (!Array.isArray(notes)) notes = [];
+    notes = notes.filter(function (note) {
+        return note && typeof note.id === 'string' && typeof note.text === 'string' && note.text !== '';
+    }).map(function (note) {
+        return { id: note.id, text: note.text, done: !!note.done, at: typeof note.at === 'string' ? note.at : '' };
+    });
+    var editingNote = '';
+
+    function saveNotes() {
+        store.set(NOTES_KEY, notes);
+    }
+
+    function newNoteId() {
+        return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function addNote() {
+        var box = document.getElementById('note-input');
+        var hint = document.getElementById('note-hint');
+        var text = (box.value || '').trim();
+        if (!text) {
+            hint.textContent = 'اكتب الملاحظة الأول.';
+            box.focus();
+            return;
+        }
+        notes.unshift({ id: newNoteId(), text: text, done: false, at: new Date().toISOString() });
+        saveNotes();
+        box.value = '';
+        hint.textContent = '';
+        renderNotes();
+        box.focus();
+    }
+
+    function toggleNote(id) {
+        notes = notes.map(function (note) {
+            return note.id === id ? { id: note.id, text: note.text, done: !note.done, at: note.at } : note;
+        });
+        saveNotes();
+        renderNotes();
+    }
+
+    function deleteNote(id) {
+        notes = notes.filter(function (note) { return note.id !== id; });
+        if (editingNote === id) editingNote = '';
+        saveNotes();
+        renderNotes();
+    }
+
+    function saveNoteEdit(id, text) {
+        var clean = (text || '').trim();
+        if (!clean) return;
+        notes = notes.map(function (note) {
+            return note.id === id ? { id: note.id, text: clean, done: note.done, at: note.at } : note;
+        });
+        editingNote = '';
+        saveNotes();
+        renderNotes();
+    }
+
+    function renderNotes() {
+        var host = document.getElementById('notes-list');
+        if (!host) return;
+        host.textContent = '';
+        if (!notes.length) {
+            host.appendChild(el('p', { class: 'hint', text: 'مفيش ملاحظات لسه.' }));
+            return;
+        }
+        notes.forEach(function (note) {
+            var card = el('article', { class: note.done ? 'note is-done' : 'note' });
+            var actions = el('div', { class: 'note-actions' });
+
+            if (editingNote === note.id) {
+                var area = el('textarea', { rows: '3' });
+                area.value = note.text;
+                card.appendChild(area);
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'btn primary', text: 'حفظ',
+                    onclick: function () { saveNoteEdit(note.id, area.value); }
+                }));
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'btn ghost', text: 'إلغاء',
+                    onclick: function () { editingNote = ''; renderNotes(); }
+                }));
+            } else {
+                card.appendChild(el('p', { class: 'note-text', text: note.text }));
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'btn', text: note.done ? 'رجّع' : 'تم',
+                    onclick: function () { toggleNote(note.id); }
+                }));
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'btn ghost', text: 'تعديل',
+                    onclick: function () { editingNote = note.id; renderNotes(); }
+                }));
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'btn ghost', text: 'حذف',
+                    onclick: function () { deleteNote(note.id); }
+                }));
+            }
+
+            card.appendChild(actions);
+            host.appendChild(card);
+        });
+    }
+
+    function setScreen(name) {
+        var messages = name !== 'notes';
+        document.getElementById('screen-messages').hidden = !messages;
+        document.getElementById('screen-notes').hidden = messages;
+        document.getElementById('tab-messages').setAttribute('aria-selected', messages ? 'true' : 'false');
+        document.getElementById('tab-notes').setAttribute('aria-selected', messages ? 'false' : 'true');
+        if (!messages) renderNotes();
+    }
 
     var state = {
         kind: 'sales',
@@ -577,6 +740,11 @@
         copyRow.appendChild(copyButton);
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
     }
+
+    document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
+    document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
+    document.getElementById('note-add').addEventListener('click', addNote);
+    renderNotes();
 
     if (day && day.date !== todayKey()) beginDay(day.date);
 
