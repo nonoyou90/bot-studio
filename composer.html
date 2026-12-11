@@ -101,6 +101,18 @@
     .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .note-actions .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; flex: 0 1 auto; }
     .note-actions .btn.primary { width: auto; min-height: 38px; font-size: 14px; }
+    .note-when { display: flex; flex-wrap: wrap; gap: 10px; }
+    .note-field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px; }
+    .note-field span { color: var(--ink-2); font-size: 13px; }
+    .note-field input {
+        height: 44px; width: 100%; padding: 0 12px; font: inherit; font-size: 15px;
+        color: var(--ink); background: #fff; border: 1px solid var(--hairline);
+        border-radius: var(--control); direction: ltr; text-align: start; outline: none;
+    }
+    .note-field input:focus { border-color: var(--teal); }
+    .note-meta { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+    .note.is-done .note-meta { color: var(--ink-3); }
+    .note-actions .btn.remind { border-color: var(--teal); color: var(--teal); }
 </style>
 </head>
 <body>
@@ -145,10 +157,15 @@
         <p class="label" for="note-input">ملاحظة جديدة</p>
         <div class="note-box">
             <textarea id="note-input" rows="3" placeholder="اكتب الملاحظة هنا"></textarea>
+            <div class="note-when">
+                <label class="note-field"><span>التاريخ</span><input class="note-date" type="date" dir="ltr"></label>
+                <label class="note-field"><span>الوقت</span><input class="note-time" type="time" dir="ltr"></label>
+            </div>
             <div class="actions">
                 <button type="button" class="btn primary" id="note-add">أضف الملاحظة</button>
             </div>
             <p class="hint" id="note-hint"></p>
+            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيعمل حدث في تقويم الموبايل بمنبه قبل الميعاد بـ 10 دقايق.</p>
         </div>
     </section>
 
@@ -233,7 +250,14 @@
     notes = notes.filter(function (note) {
         return note && typeof note.id === 'string' && typeof note.text === 'string' && note.text !== '';
     }).map(function (note) {
-        return { id: note.id, text: note.text, done: !!note.done, at: typeof note.at === 'string' ? note.at : '' };
+        return {
+            id: note.id,
+            text: note.text,
+            done: !!note.done,
+            at: typeof note.at === 'string' ? note.at : '',
+            date: typeof note.date === 'string' ? note.date : '',
+            time: typeof note.time === 'string' ? note.time : ''
+        };
     });
     var editingNote = '';
 
@@ -245,6 +269,57 @@
         return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     }
 
+    function pad2(value) {
+        return String(value).length < 2 ? '0' + value : String(value);
+    }
+
+    function clockLabel(value) {
+        var bits = String(value).split(':');
+        var hours = Number(bits[0]);
+        var minutes = Number(bits[1]);
+        if (!isFinite(hours) || !isFinite(minutes)) return '';
+        var suffix = hours < 12 ? 'ص' : 'م';
+        var hour12 = hours % 12 === 0 ? 12 : hours % 12;
+        return hour12 + ':' + pad2(minutes) + ' ' + suffix;
+    }
+
+    function noteWhen(note) {
+        var parts = [];
+        if (note.date) parts.push(dayLabel(note.date));
+        if (note.time) parts.push(clockLabel(note.time));
+        return parts.join('، ');
+    }
+
+    function hasReminder(note) {
+        return !!note.date && !!note.time;
+    }
+
+    function whenFields(note) {
+        var wrap = el('div', { class: 'note-when' });
+        var dateWrap = el('label', { class: 'note-field' });
+        dateWrap.appendChild(el('span', { text: 'التاريخ' }));
+        var dateBox = el('input', { class: 'note-date', type: 'date', dir: 'ltr' });
+        dateBox.value = note && note.date ? note.date : '';
+        dateWrap.appendChild(dateBox);
+        var timeWrap = el('label', { class: 'note-field' });
+        timeWrap.appendChild(el('span', { text: 'الوقت' }));
+        var timeBox = el('input', { class: 'note-time', type: 'time', dir: 'ltr' });
+        timeBox.value = note && note.time ? note.time : '';
+        timeWrap.appendChild(timeBox);
+        wrap.appendChild(dateWrap);
+        wrap.appendChild(timeWrap);
+        return wrap;
+    }
+
+    function readWhen(root) {
+        var dateBox = root ? root.querySelector('.note-date') : null;
+        var timeBox = root ? root.querySelector('.note-time') : null;
+        return {
+            date: dateBox && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dateBox.value) ? dateBox.value : '',
+            time: timeBox && /^[0-9]{2}:[0-9]{2}$/.test(timeBox.value) ? timeBox.value : ''
+        };
+    }
+
     function addNote() {
         var box = document.getElementById('note-input');
         var hint = document.getElementById('note-hint');
@@ -254,9 +329,21 @@
             box.focus();
             return;
         }
-        notes.unshift({ id: newNoteId(), text: text, done: false, at: new Date().toISOString() });
+        var when = readWhen(document.querySelector('.note-box'));
+        notes.unshift({
+            id: newNoteId(),
+            text: text,
+            done: false,
+            at: new Date().toISOString(),
+            date: when.date,
+            time: when.time
+        });
         saveNotes();
         box.value = '';
+        var dateBox = document.querySelector('.note-box .note-date');
+        var timeBox = document.querySelector('.note-box .note-time');
+        if (dateBox) dateBox.value = '';
+        if (timeBox) timeBox.value = '';
         hint.textContent = '';
         renderNotes();
         box.focus();
@@ -264,7 +351,9 @@
 
     function toggleNote(id) {
         notes = notes.map(function (note) {
-            return note.id === id ? { id: note.id, text: note.text, done: !note.done, at: note.at } : note;
+            return note.id === id
+                ? { id: note.id, text: note.text, done: !note.done, at: note.at, date: note.date, time: note.time }
+                : note;
         });
         saveNotes();
         renderNotes();
@@ -277,15 +366,94 @@
         renderNotes();
     }
 
-    function saveNoteEdit(id, text) {
+    function saveNoteEdit(id, text, when) {
         var clean = (text || '').trim();
         if (!clean) return;
         notes = notes.map(function (note) {
-            return note.id === id ? { id: note.id, text: clean, done: note.done, at: note.at } : note;
+            return note.id === id
+                ? { id: note.id, text: clean, done: note.done, at: note.at, date: when.date, time: when.time }
+                : note;
         });
         editingNote = '';
         saveNotes();
         renderNotes();
+    }
+
+    function icsText(value) {
+        return String(value)
+            .replace(/\\/g, '\\\\')
+            .replace(/;/g, '\\;')
+            .replace(/,/g, '\\,')
+            .replace(/\r?\n/g, '\\n');
+    }
+
+    function foldIcs(line) {
+        var encoder = new TextEncoder();
+        var out = '';
+        var current = '';
+        var bytes = 0;
+        for (var i = 0; i < line.length; i++) {
+            var char = line.charAt(i);
+            var size = encoder.encode(char).length;
+            if (bytes + size > 73) {
+                out += current + '\r\n ';
+                current = char;
+                bytes = size;
+            } else {
+                current += char;
+                bytes += size;
+            }
+        }
+        return out + current;
+    }
+
+    function buildIcs(note) {
+        var start = new Date(note.date + 'T' + note.time + ':00');
+        if (isNaN(start.getTime())) return '';
+        var end = new Date(start.getTime() + 60 * 60000);
+        var startStamp = note.date.replace(/-/g, '') + 'T' + note.time.replace(':', '') + '00';
+        var endStamp = '' + end.getFullYear() + pad2(end.getMonth() + 1) + pad2(end.getDate()) + 'T' + pad2(end.getHours()) + pad2(end.getMinutes()) + '00';
+        var now = new Date();
+        var stamp = '' + now.getUTCFullYear() + pad2(now.getUTCMonth() + 1) + pad2(now.getUTCDate()) + 'T' + pad2(now.getUTCHours()) + pad2(now.getUTCMinutes()) + pad2(now.getUTCSeconds()) + 'Z';
+        var summary = icsText(note.text);
+        var lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//sendgo//notes//AR',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+            'BEGIN:VEVENT',
+            'UID:' + note.id + '@sendgo',
+            'DTSTAMP:' + stamp,
+            'DTSTART:' + startStamp,
+            'DTEND:' + endStamp,
+            'SUMMARY:' + summary,
+            'BEGIN:VALARM',
+            'TRIGGER:-PT10M',
+            'ACTION:DISPLAY',
+            'DESCRIPTION:' + summary,
+            'END:VALARM',
+            'END:VEVENT',
+            'END:VCALENDAR'
+        ];
+        return lines.map(foldIcs).join('\r\n') + '\r\n';
+    }
+
+    function sendReminder(id) {
+        var note = notes.filter(function (item) { return item.id === id; })[0];
+        if (!note || !hasReminder(note)) return;
+        var data = buildIcs(note);
+        if (!data) return;
+        var blob = new Blob([data], { type: 'text/calendar;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'sendgo-' + note.date + '-' + note.time.replace(':', '') + '.ics';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
     }
 
     function renderNotes() {
@@ -304,9 +472,10 @@
                 var area = el('textarea', { rows: '3' });
                 area.value = note.text;
                 card.appendChild(area);
+                card.appendChild(whenFields(note));
                 actions.appendChild(el('button', {
                     type: 'button', class: 'btn primary', text: 'حفظ',
-                    onclick: function () { saveNoteEdit(note.id, area.value); }
+                    onclick: function () { saveNoteEdit(note.id, area.value, readWhen(card)); }
                 }));
                 actions.appendChild(el('button', {
                     type: 'button', class: 'btn ghost', text: 'إلغاء',
@@ -314,10 +483,18 @@
                 }));
             } else {
                 card.appendChild(el('p', { class: 'note-text', text: note.text }));
+                var when = noteWhen(note);
+                if (when) card.appendChild(el('p', { class: 'note-meta', text: when }));
                 actions.appendChild(el('button', {
                     type: 'button', class: 'btn', text: note.done ? 'رجّع' : 'تم',
                     onclick: function () { toggleNote(note.id); }
                 }));
+                if (hasReminder(note)) {
+                    actions.appendChild(el('button', {
+                        type: 'button', class: 'btn remind', text: 'تذكير',
+                        onclick: function () { sendReminder(note.id); }
+                    }));
+                }
                 actions.appendChild(el('button', {
                     type: 'button', class: 'btn ghost', text: 'تعديل',
                     onclick: function () { editingNote = note.id; renderNotes(); }
