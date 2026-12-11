@@ -130,6 +130,32 @@
     .note.is-cancelled .note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
     .note.is-cancelled .note-text { text-decoration: line-through; color: var(--ink-3); }
     .note.is-cancelled .note-meta { color: var(--ink-3); }
+    #backup-hint { margin: 12px 0 0; }
+    .phone-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .phone-notes-title { margin: 0; font-size: 13px; color: var(--ink-2); }
+    .phone-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--control); background: var(--raised); border-inline-start: 3px solid var(--hairline); }
+    .phone-note-state { font-size: 11px; line-height: 1; padding: 4px 8px; border-radius: 999px; background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
+    .phone-note.is-new { border-inline-start-color: #4b7bb5; }
+    .phone-note.is-new .phone-note-state { background: rgb(75 123 181 / 0.16); color: #2f527c; }
+    .phone-note.is-today { border-inline-start-color: #c9821b; }
+    .phone-note.is-today .phone-note-state { background: rgb(201 130 27 / 0.2); color: #8a5909; }
+    .phone-note.is-late { border-inline-start-color: #c2453f; }
+    .phone-note.is-late .phone-note-state { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
+    .phone-note.is-done { border-inline-start-color: #3f8f6b; }
+    .phone-note.is-done .phone-note-state { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
+    .phone-note.is-cancelled { border-inline-start-color: #8b8b8b; }
+    .phone-note.is-cancelled .phone-note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
+    .phone-note-text { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+    .phone-note-when { font-size: 12px; color: var(--ink-3); }
+    .phone-notes-more { margin: 0; font-size: 12px; color: var(--ink-3); }
+    .log { display: flex; flex-direction: column; gap: 22px; }
+    .log-day { display: flex; flex-direction: column; gap: 10px; }
+    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }
+    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }
+    .log-kind { font-weight: 500; color: var(--ink); }
+    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }
+    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 </style>
 </head>
 <body>
@@ -142,6 +168,7 @@
     <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
         <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
         <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
+        <button type="button" class="btn" role="tab" id="tab-log" aria-selected="false" aria-controls="screen-log">سجل اليوم</button>
     </div>
 
     <div id="screen-messages" role="tabpanel" aria-labelledby="tab-messages">
@@ -190,6 +217,26 @@
         <p class="label">الملاحظات</p>
         <div class="filters" id="note-filters" role="group" aria-label="فلتر الملاحظات"></div>
         <div class="notes" id="notes-list"></div>
+    </section>
+
+    <section>
+        <p class="label">نسخة احتياطية</p>
+        <div class="actions">
+            <button type="button" class="btn" id="backup-btn">نزّل نسخة</button>
+            <button type="button" class="btn" id="restore-btn">استرجع من ملف</button>
+        </div>
+        <p class="hint" id="backup-hint">النسخة فيها الملاحظات واليوم والسجل في ملف واحد. تقدر تبعتها لنفسك على واتساب عشان تفضل معاك بره الموبايل.</p>
+        <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </section>
+
+    </div>
+
+    <div id="screen-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+
+    <section>
+        <p class="label">سجل اليوم</p>
+        <p class="hint">كل رسالة بتتبعت أو بتتنسخ بتتسجل هنا بالوقت، وبتفضل 30 يوم.</p>
+        <div class="log" id="log-list"></div>
     </section>
 
     </div>
@@ -576,13 +623,271 @@
         });
     }
 
+    var LOG_KEY = 'sendgo-log.v1';
+    var LOG_DAYS = 30;
+    var log = store.get(LOG_KEY, []);
+    if (!Array.isArray(log)) log = [];
+    log = log.filter(function (item) {
+        return item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.at === 'string';
+    }).map(function (item) {
+        return {
+            id: item.id,
+            at: item.at,
+            kind: typeof item.kind === 'string' ? item.kind : '',
+            label: typeof item.label === 'string' ? item.label : (item.kind || ''),
+            order: typeof item.order === 'string' ? item.order : '',
+            phone: typeof item.phone === 'string' ? item.phone : '',
+            text: item.text
+        };
+    });
+
+    var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل' };
+
+    function pruneLog() {
+        var cutoff = Date.now() - LOG_DAYS * 24 * 60 * 60 * 1000;
+        log = log.filter(function (item) {
+            var when = new Date(item.at).getTime();
+            return isFinite(when) && when >= cutoff;
+        });
+    }
+
+    function currentPhone() {
+        if (state.kind === 'sales') return state.sales.phone;
+        if (state.kind === 'visit') return state.visit.phone;
+        if (state.kind === 'telesales') return state.telesales.phone;
+        return '';
+    }
+
+    function addLogEntry(text, orderNumber) {
+        log.unshift({
+            id: newNoteId(),
+            at: new Date().toISOString(),
+            kind: state.kind,
+            label: KIND_LABEL[state.kind] || state.kind,
+            order: orderNumber || '',
+            phone: currentPhone(),
+            text: text
+        });
+        pruneLog();
+        store.set(LOG_KEY, log);
+    }
+
+    function logDayKey(iso) {
+        var when = new Date(iso);
+        if (isNaN(when.getTime())) return '';
+        return when.getFullYear() + '-' + pad2(when.getMonth() + 1) + '-' + pad2(when.getDate());
+    }
+
+    function clockOf(iso) {
+        var when = new Date(iso);
+        if (isNaN(when.getTime())) return '';
+        return pad2(when.getHours()) + ':' + pad2(when.getMinutes());
+    }
+
+    function renderLog() {
+        var host = document.getElementById('log-list');
+        if (!host) return;
+        host.textContent = '';
+        if (!log.length) {
+            host.appendChild(el('p', { class: 'hint', text: 'مفيش رسائل في السجل لسه.' }));
+            return;
+        }
+        var groups = [];
+        log.forEach(function (item) {
+            var key = logDayKey(item.at);
+            var group = groups[groups.length - 1];
+            if (!group || group.key !== key) {
+                group = { key: key, items: [] };
+                groups.push(group);
+            }
+            group.items.push(item);
+        });
+        groups.forEach(function (group) {
+            var block = el('div', { class: 'log-day' });
+            block.appendChild(el('p', {
+                class: 'log-day-title',
+                text: group.key === todayKey() ? 'النهارده، ' + dayLabel(group.key) : dayLabel(group.key)
+            }));
+            group.items.forEach(function (item) {
+                var card = el('article', { class: 'log-item' });
+                var top = el('div', { class: 'log-top' });
+                top.appendChild(el('span', { class: 'log-kind', text: item.label }));
+                if (item.order) {
+                    top.appendChild(el('span', { class: 'log-order', text: (item.kind === 'visit' ? 'زيارة ' : 'أوردر ') + item.order }));
+                }
+                top.appendChild(el('span', { class: 'log-time', text: clockLabel(clockOf(item.at)) }));
+                card.appendChild(top);
+                if (item.phone) card.appendChild(el('p', { class: 'log-phone', text: item.phone }));
+                card.appendChild(el('pre', { class: 'log-text', text: item.text }));
+                block.appendChild(card);
+            });
+            host.appendChild(block);
+        });
+    }
+
+    function normalizeDigits(text) {
+        var out = '';
+        for (var i = 0; i < String(text || '').length; i++) {
+            var char = String(text).charAt(i);
+            var eastern = EASTERN.indexOf(char);
+            var persian = PERSIAN.indexOf(char);
+            if (eastern >= 0) out += String(eastern);
+            else if (persian >= 0) out += String(persian);
+            else if (char >= '0' && char <= '9') out += char;
+        }
+        return out;
+    }
+
+    function notesForNumber(phone) {
+        var digits = normalizeDigits(phone);
+        if (digits.length < 8) return [];
+        return notes.filter(function (note) {
+            return normalizeDigits(note.text).indexOf(digits) >= 0;
+        });
+    }
+
+    function renderPhoneNotes() {
+        var host = document.querySelector('.phone-notes');
+        if (!host) return;
+        host.textContent = '';
+        var matches = notesForNumber(currentPhone());
+        if (!matches.length) return;
+        host.appendChild(el('p', { class: 'phone-notes-title', text: 'ملاحظات على الرقم ده' }));
+        matches.slice(0, 3).forEach(function (note) {
+            var stateKey = noteState(note);
+            var row = el('div', { class: 'phone-note ' + STATE_META[stateKey].cls });
+            row.appendChild(el('span', { class: 'phone-note-state', text: STATE_META[stateKey].label }));
+            row.appendChild(el('span', { class: 'phone-note-text', text: note.text }));
+            var when = noteWhen(note);
+            if (when) row.appendChild(el('span', { class: 'phone-note-when', text: when }));
+            host.appendChild(row);
+        });
+        if (matches.length > 3) {
+            host.appendChild(el('p', { class: 'phone-notes-more', text: 'فيه ' + (matches.length - 3) + ' ملاحظات كمان' }));
+        }
+    }
+
+    function backupPayload() {
+        return {
+            app: 'sendgo',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            day: day,
+            numbers: numbers,
+            autoNumber: autoNumber,
+            notes: notes,
+            log: log
+        };
+    }
+
+    function doBackup() {
+        var hint = document.getElementById('backup-hint');
+        var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'sendgo-backup-' + todayKey() + '.json';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+        if (hint) hint.textContent = 'نزلت النسخة. ابعتها لنفسك على واتساب عشان تفضل معاك بره الموبايل.';
+    }
+
+    function applyBackup(data) {
+        notes = (Array.isArray(data.notes) ? data.notes : []).filter(function (note) {
+            return note && typeof note.id === 'string' && typeof note.text === 'string' && note.text !== '';
+        }).map(function (note) {
+            return {
+                id: note.id,
+                text: note.text,
+                status: note.status === 'done' || note.status === 'cancelled' ? note.status : (note.done ? 'done' : ''),
+                at: typeof note.at === 'string' ? note.at : '',
+                date: typeof note.date === 'string' ? note.date : '',
+                time: typeof note.time === 'string' ? note.time : ''
+            };
+        });
+        log = (Array.isArray(data.log) ? data.log : []).filter(function (item) {
+            return item && typeof item.text === 'string' && typeof item.at === 'string';
+        }).map(function (item) {
+            return {
+                id: typeof item.id === 'string' ? item.id : newNoteId(),
+                at: item.at,
+                kind: typeof item.kind === 'string' ? item.kind : '',
+                label: typeof item.label === 'string' ? item.label : '',
+                order: typeof item.order === 'string' ? item.order : '',
+                phone: typeof item.phone === 'string' ? item.phone : '',
+                text: item.text
+            };
+        });
+        pruneLog();
+        store.set(NOTES_KEY, notes);
+        store.set(LOG_KEY, log);
+
+        if (data.day && typeof data.day.date === 'string' && typeof data.day.startedAt === 'string') {
+            day = { date: data.day.date, startedAt: data.day.startedAt };
+        } else {
+            day = null;
+        }
+        store.set(DAY_KEY, day);
+
+        if (data.numbers && typeof data.numbers.sales === 'number' && typeof data.numbers.visit === 'number') {
+            numbers = { sales: data.numbers.sales, visit: data.numbers.visit };
+            store.set(NUMBERS_KEY, numbers);
+        }
+        if (typeof data.autoNumber === 'boolean') {
+            autoNumber = data.autoNumber;
+            store.set(AUTO_KEY, autoNumber);
+        }
+
+        editingNote = '';
+        renderNotes();
+        renderLog();
+        renderForm();
+        refresh();
+    }
+
+    function readBackupFile(file) {
+        var hint = document.getElementById('backup-hint');
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+            var data = null;
+            try { data = JSON.parse(String(reader.result)); } catch (error) { data = null; }
+            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day)) {
+                if (hint) hint.textContent = 'الملف ده مش نسخة من sendgo.';
+                return;
+            }
+            var incomingNotes = Array.isArray(data.notes) ? data.notes.length : 0;
+            var incomingLog = Array.isArray(data.log) ? data.log.length : 0;
+            var incomingDay = !!(data.day && data.day.date);
+            var hasData = notes.length > 0 || log.length > 0 || !!day;
+            if (hasData) {
+                var question = 'على الجهاز دلوقتي ' + notes.length + ' ملاحظة و ' + log.length + ' رسالة في السجل'
+                    + (day ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
+                    + '. النسخة فيها ' + incomingNotes + ' ملاحظة و ' + incomingLog + ' رسالة'
+                    + (incomingDay ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
+                    + '. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
+                if (!window.confirm(question)) {
+                    if (hint) hint.textContent = 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';
+                    return;
+                }
+            }
+            applyBackup(data);
+            if (hint) hint.textContent = 'اترجعت النسخة: ' + notes.length + ' ملاحظة و ' + log.length + ' رسالة في السجل.';
+        };
+        reader.readAsText(file);
+    }
+
     function setScreen(name) {
-        var messages = name !== 'notes';
-        document.getElementById('screen-messages').hidden = !messages;
-        document.getElementById('screen-notes').hidden = messages;
-        document.getElementById('tab-messages').setAttribute('aria-selected', messages ? 'true' : 'false');
-        document.getElementById('tab-notes').setAttribute('aria-selected', messages ? 'false' : 'true');
-        if (!messages) renderNotes();
+        var screens = { messages: 'screen-messages', notes: 'screen-notes', log: 'screen-log' };
+        var tabs = { messages: 'tab-messages', notes: 'tab-notes', log: 'tab-log' };
+        Object.keys(screens).forEach(function (key) {
+            document.getElementById(screens[key]).hidden = key !== name;
+            document.getElementById(tabs[key]).setAttribute('aria-selected', key === name ? 'true' : 'false');
+        });
+        if (name === 'notes') renderNotes();
+        if (name === 'log') renderLog();
     }
 
     var state = {
@@ -730,19 +1035,27 @@
     }
 
     function markProduced() {
-        if (!day && (state.kind === 'sales' || state.kind === 'visit')) return;
+        var numbered = state.kind === 'sales' || state.kind === 'visit';
+        if (numbered && !day) return;
         var result = compose();
+        if (result.missing.length) return;
         if (produced === result.text) return;
-        var usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
-        var used = Number(usedRaw);
-        if (!usedRaw || !isFinite(used) || used < 0) return;
-        produced = result.text;
-        if (state.kind === 'sales' && state.sales.order === '') state.sales.order = usedRaw;
-        if (state.kind === 'visit' && state.visit.number === '') state.visit.number = usedRaw;
-        var next = used + 1;
-        if (state.kind === 'sales') numbers.sales = Math.max(numbers.sales, next);
-        else numbers.visit = Math.max(numbers.visit, next);
-        store.set(NUMBERS_KEY, numbers);
+        var usedRaw = '';
+        if (numbered) {
+            usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
+            var used = Number(usedRaw);
+            if (!usedRaw || !isFinite(used) || used < 0) return;
+            produced = result.text;
+            if (state.kind === 'sales' && state.sales.order === '') state.sales.order = usedRaw;
+            if (state.kind === 'visit' && state.visit.number === '') state.visit.number = usedRaw;
+            var next = used + 1;
+            if (state.kind === 'sales') numbers.sales = Math.max(numbers.sales, next);
+            else numbers.visit = Math.max(numbers.visit, next);
+            store.set(NUMBERS_KEY, numbers);
+        } else {
+            produced = result.text;
+        }
+        addLogEntry(result.text, usedRaw);
         refresh();
     }
 
@@ -897,6 +1210,7 @@
             orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
             host.appendChild(orderWrap);
             host.appendChild(numberField('رقم العميل', state.sales.phone, function (value) { state.sales.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('حالة العميل', STATES, state.sales.state, function (value) { state.sales.state = value; }));
             if (state.sales.state === 'Dead') {
                 host.appendChild(numberField('السنة', state.sales.deadYear, function (value) { state.sales.deadYear = value; }));
@@ -908,9 +1222,11 @@
             visitWrap.appendChild(numberField('رقم الزيارة', visitNumber(), function (value) { state.visit.number = value; }));
             host.appendChild(visitWrap);
             host.appendChild(numberField('رقم العميل', state.visit.phone, function (value) { state.visit.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('النتيجة', OUTCOMES, state.visit.outcome, function (value) { state.visit.outcome = value; }));
         } else if (state.kind === 'telesales') {
             host.appendChild(numberField('رقم العميل', state.telesales.phone, function (value) { state.telesales.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('رقم التواصل', CONTACTS, state.telesales.contactShown, function (value) {
                 state.telesales.contactShown = value;
                 if (value !== 'yes') state.telesales.contact = '';
@@ -990,12 +1306,24 @@
         });
         copyRow.appendChild(copyButton);
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
+        renderPhoneNotes();
     }
 
     document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
     document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
+    document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
     document.getElementById('note-add').addEventListener('click', addNote);
+    document.getElementById('backup-btn').addEventListener('click', doBackup);
+    document.getElementById('restore-btn').addEventListener('click', function () {
+        document.getElementById('restore-file').click();
+    });
+    document.getElementById('restore-file').addEventListener('change', function (event) {
+        var input = event.target;
+        readBackupFile(input.files && input.files[0]);
+        input.value = '';
+    });
     renderNotes();
+    renderLog();
 
     if (day && day.date !== todayKey()) beginDay(day.date);
 
