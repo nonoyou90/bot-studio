@@ -107,7 +107,7 @@ const RULES = [
   ['POST', /^\/waitlist\//, 'edit', 'waitlist'],
   ['POST', /^\/customers\//, 'edit', 'patients'],
   ['POST', /^\/clinic\/bookings/, 'edit', 'bookings'],
-  ['POST', /^\/clinic\/(hours|services|hold-policy|settings|integrations|support)/, 'manage', 'settings'],
+  ['POST', /^\/clinic\/(hours|services|team|hold-policy|settings|integrations|support)/, 'manage', 'settings'],
   ['POST', /^\/clinic\//, 'edit', 'bookings'],
   ['POST', /^\/notifications\/(read)$/, 'edit', 'chats'],
   ['POST', /^\/notifications\//, 'manage', 'settings'],

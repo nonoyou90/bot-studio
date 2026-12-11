@@ -1737,12 +1737,10 @@ function runIntent(db, biz, state, rawText, ctx) {
     // one question the flow needs instead of handing the thread to reception.
     const day = parseDate(text, nowParts(biz.timezone).date);
     const doc = findDoctor(ctx.doctors, text);
-    if (day || doc) {
-      state.misses = 0;
-      state.booking = doc ? { doctorId: doc.id } : {};
-      state.step = 'service';
-      return ['تمام، نكمل الحجز.', listServicesText(biz, ctx.services)];
-    }
+    // A day or a doctor with no booking in progress starts one. It used to say
+    // «تمام، نكمل الحجز» as if a booking were already open, which reads like the
+    // bot lost the thread it never had; the day the patient gave is kept.
+    if (day || doc) return startBooking(db, biz, state, ctx, null, doc, { date: day, dayPart: null });
   }
 
   // One unknown question is enough. The patient asked something the clinic's bot

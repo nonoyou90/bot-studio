@@ -551,7 +551,19 @@ router.get('/team', (req, res) => {
       <span class="chip neu">${e(row.role === 'owner' ? 'مالك' : 'فريق')}</span>
     </div>`).join('');
 
-  const body = clinicTabs('team') + `<section class="card fill">
+  const addDoctor = `<form class="card" method="post" action="/clinic/team/doctors/new">
+    <div class="card-h"><h3>طبيب جديد</h3><span class="sub">يبدأ يستقبل الحجز بأيام دوام العيادة</span></div>
+    <div class="card-b">
+      <div class="row2">
+        <div class="fld"><label>اسم الطبيب</label><input class="in" name="name" required placeholder="مثال: د. نورة"></div>
+        <div class="fld"><label>التخصص</label><input class="in" name="specialty" placeholder="مثال: تقويم"></div>
+      </div>
+      <p class="muted">الساعات تُنسخ من دوام العيادة، وتعدّلها من «ساعات الأطباء» تحت.</p>
+    </div>
+    <div class="pager"><button class="btn btn-sm" type="submit">إضافة الطبيب</button></div>
+  </form>`;
+
+  const body = clinicTabs('team') + addDoctor + `<section class="card fill">
       <div class="fill-body">
         ${doctors.length
           ? `<table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>حجوزات الشهر</th><th>إيراد الشهر</th><th>الحالة</th></tr></thead><tbody data-stagger>${rows}</tbody></table>`
@@ -579,6 +591,16 @@ router.get('/team', (req, res) => {
         }
         return `<section class="card">
           <div class="card-h"><h3>ساعات ${e(doc.name)}</h3><span class="sub">${e(doc.hoursLabel)}</span></div>
+          <form method="post" action="/clinic/team/doctors/${e(String(doc.id))}">
+            <div class="card-b"><div class="row2">
+              <div class="fld"><label>اسم الطبيب</label><input class="in" name="name" value="${e(doc.name)}" required></div>
+              <div class="fld"><label>التخصص</label><input class="in" name="specialty" value="${e(doc.specialty || '')}"></div>
+            </div></div>
+            <div class="pager">
+              <button class="btn btn-sm" type="submit">حفظ بيانات ${e(doc.name)}</button>
+              <button class="btn btn-sm btn-ghost" type="submit" formaction="/clinic/team/doctors/${e(String(doc.id))}/active" name="active" value="${doc.active ? '0' : '1'}">${doc.active ? 'إيقاف استقبال الحجز' : 'إرجاعه للاستقبال'}</button>
+            </div>
+          </form>
           <form method="post" action="/clinic/team/hours">
             <input type="hidden" name="doctor_id" value="${e(String(doc.id))}">
             <div class="card-b"><div class="week-list">${days.join('')}</div></div>
@@ -604,6 +626,63 @@ router.get('/team', (req, res) => {
   }));
 });
 
+
+// A clinic that cannot add a doctor can never take a booking: the bot has nobody
+// to book with. So the team screen adds one, and the new doctor starts on the
+// clinic's own opening hours, which is what a single-dentist clinic means by
+// "normal hours". Editing and stopping live on the same screen; stopping keeps
+// the doctor's history, it only takes them out of the booking.
+router.post('/team/doctors/new', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  if (!name) return res.redirect('/clinic/team?err=' + encodeURIComponent('اسم الطبيب مطلوب.'));
+  const specialty = String(req.body.specialty || '').trim().slice(0, 80) || null;
+  const open = platform.hours(db, biz.id).filter((row) => row.isOpen);
+  const add = db.transaction(() => {
+    const id = db.prepare('INSERT INTO doctors (business_id, name, specialty) VALUES (?, ?, ?)')
+      .run(biz.id, name, specialty).lastInsertRowid;
+    const ins = db.prepare('INSERT INTO doctor_hours (doctor_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)');
+    for (const row of open) ins.run(id, row.weekday, row.start, row.end);
+    return id;
+  });
+  add();
+  res.redirect('/clinic/team?ok=' + encodeURIComponent(
+    open.length
+      ? `أُضيف ${name}، ويستقبل الحجز في أيام دوام العيادة. عدّل ساعاته تحت لو تحتاج.`
+      : `أُضيف ${name}، بس ما عنده ساعات لأن دوام العيادة ما هو مضبوط. اضبط الدوام أول.`
+  ));
+});
+
+router.post('/team/doctors/:id', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND business_id = ?').get(Number(req.params.id), biz.id);
+  if (!doctor) return res.redirect('/clinic/team?err=' + encodeURIComponent('الطبيب غير موجود.'));
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  if (!name) return res.redirect('/clinic/team?err=' + encodeURIComponent('اسم الطبيب ما ينفع يكون فاضي.'));
+  const specialty = String(req.body.specialty || '').trim().slice(0, 80) || null;
+  db.prepare('UPDATE doctors SET name = ?, specialty = ? WHERE id = ?').run(name, specialty, doctor.id);
+  res.redirect('/clinic/team?ok=' + encodeURIComponent('تم حفظ بيانات ' + name + '.'));
+});
+
+router.post('/team/doctors/:id/active', (req, res) => {
+  const c = ctx(req, res); if (!c) return;
+  const { db, biz } = c;
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND business_id = ?').get(Number(req.params.id), biz.id);
+  if (!doctor) return res.redirect('/clinic/team?err=' + encodeURIComponent('الطبيب غير موجود.'));
+  const active = String(req.body.active || '') === '1' ? 1 : 0;
+  db.prepare('UPDATE doctors SET active = ? WHERE id = ?').run(active, doctor.id);
+  if (!active) {
+    // His booked patients are not moved and not cancelled; the desk decides.
+    const affected = bookingLib.warnAffectedBookings(db, biz.id, doctor.id, 'doctor_inactive', { by: c.scope.name });
+    return res.redirect('/clinic/team?ok=' + encodeURIComponent(
+      `أوقفنا استقبال الحجز عند ${doctor.name}. حجوزاته السابقة باقية في السجل` +
+      (affected.count ? `، و${affected.count} حجز قادم يحتاج قرار من الاستقبال.` : '.')
+    ));
+  }
+  res.redirect('/clinic/team?ok=' + encodeURIComponent(`${doctor.name} رجع يستقبل الحجز.`));
+});
 
 // A doctor's week, edited on the doctor's own screen. The clinic's hours are
 // the bound: a day the clinic is shut cannot be given to a doctor, and a shift
