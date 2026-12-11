@@ -11,7 +11,9 @@
 // Anything with no English row stays Arabic on purpose: an Arabic line in an
 // English thread is a visible gap, not a silently wrong sentence.
 
-const TIME_WORDS = [[/^ص[،,.]*$/, 'am'], [/^م[،,.]*$/, 'pm']];
+const TIME_WORDS = [[/^ص[،,.؟!?]*$/, 'am'], [/^م[،,.؟!?]*$/, 'pm']];
+
+const PART_OF_DAY = { 'morning': true, 'afternoon': true, 'evening': true };
 
 const WORDS = {
   'السبت': 'Saturday', 'الأحد': 'Sunday', 'الإثنين': 'Monday', 'الاثنين': 'Monday', 'الثلاثاء': 'Tuesday',
@@ -55,6 +57,9 @@ const EXACT = {
   'ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى، اكتب "أبغى موعد" ونساعدك تحجز.': 'I could not find a confirmed appointment on this number. If you like, type "I want an appointment" and we will book one.',
   'ما لقيت لك موعد مؤكد قريب بهذا الرقم. لو تبغى موعد جديد اكتب "أبغى موعد".': 'I could not find a confirmed appointment on this number. For a new one, type "I want an appointment".',
   'الحين مقفولين.': 'We are closed right now.',
+  'اكتب "نعم" وألغيه، أو "لا" وأخليه زي ما هو.': 'Type "yes" to cancel it, or "no" to keep it as it is.',
+  'لو تبغى موعد ثاني اكتب "أبغى موعد"، ونساعدك تختار.': 'For another appointment, type "I want an appointment" and we will help you pick one.',
+  'ما فيه مواعيد فاضية بهذا اليوم.': 'No times are free on that day.',
   'رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره» ونعطيك أقرب وقت ثاني.': 'Reply "confirm" to keep it, or "change it" and we will offer the next time.',
   'رد بـ«أكد» ليوصلك الموعد، أو «أبي أغيّره» ونعطيك أقرب وقت ثاني': 'Reply "confirm" to keep it, or "change it" and we will offer the next time.',
   'اختر رقم الموعد أو اكتب الوقت:': 'Pick the number of the slot, or type the time.',
@@ -76,11 +81,24 @@ const PATTERNS = [
   { re: /^دوام اليوم (.+) - (.+)\.$/, en: (m) => `Today's hours are ${m[1]} - ${m[2]}.` },
   { re: /^الحين مقفولين\. دوام اليوم (.+) - (.+)\.$/, en: (m) => `We are closed right now. Today's hours are ${m[1]} - ${m[2]}.` },
   { re: /^([A-Za-z0-9 .'&-]+) في (.+)$/, en: (m) => `${m[1]} in ${m[2]}` },
-  { re: /^مواعيد (.+) مع (.+):$/, en: (m) => `${m[1]} times with ${m[2]}:` },
+  { re: /^تبغى تلغي موعدك: (.+)\؟$/, en: (m) => `Cancel your appointment: ${m[1]}?` },
+  { re: /^تم إلغاء موعدك: (.+)\.$/, en: (m) => `Your appointment is cancelled: ${m[1]}.` },
+  { re: /^مواعيد (.+) مع (.+):$/, en: (m) => `Available times ${whenPhrase(m[1])} with ${m[2]}:` },
+  { re: /^مواعيد (.+):$/, en: (m) => `Available times ${whenPhrase(m[1])}:` },
+  { re: /^ما فيه مواعيد (.+) لأن العيادة مقفلة الحين\.$/, en: (m) => `There are no times on ${m[1]} because the clinic is closed then.` },
   { re: /^الحين مقفولين، دوامنا اليوم (.+) - (.+) وأقرب دوام (.+)\.$/, en: (m) => `We are closed right now. Today's hours are ${m[1]} - ${m[2]}, and the next opening is ${m[3]}.` },
   { re: /^(\d+)\) (\d{1,2}:\d{2} ?(?:ص|م)?)$/, en: (m) => `${m[1]}) ${m[2]}` },
   { re: /^(.+): (.+)$/, en: (m) => `${EXACT[m[1]] || m[1]}: ${m[2]}` },
 ];
+
+// «الصباح السبت 12 ديسمبر» reads as "in the morning on Saturday 12 December",
+// not "on morning Saturday": the part of the day is an aside, not a date.
+function whenPhrase(value) {
+  const parts = String(value).trim().split(/\s+/);
+  const first = WORDS[parts[0]];
+  if (first && PART_OF_DAY[first]) return `in the ${first} on ${parts.slice(1).join(' ')}`;
+  return `on ${value}`;
+}
 
 // A date or a time inside a line: «السبت 12 ديسمبر» and «9:00 ص».
 function tokens(line) {

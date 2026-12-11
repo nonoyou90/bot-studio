@@ -92,3 +92,17 @@ test('an English question is answered in English, not just the booking flow', ()
   }
   assert.deepStrictEqual(leaks, [], 'Arabic leaked into an English question');
 });
+
+test('an English patient can cancel the appointment she just made, in English', () => {
+  const { db, biz } = clinic();
+  const session = whatsapp.sessionForPhone(db, biz, '966551230004', 'Hind');
+  const said = [];
+  for (const text of ['book a cleaning tomorrow', '1', 'Hind', 'yes', 'yes', 'I want to cancel my appointment', 'yes']) {
+    for (const line of bot.handleMessage(db, session.id, text).replies || []) said.push(line);
+  }
+  const row = db.prepare('SELECT status FROM bookings WHERE business_id = ?').get(biz);
+  assert.strictEqual(row.status, 'cancelled', 'the cancel did not happen');
+  const arabic = said.filter((line) => ARABIC.test(line));
+  assert.deepStrictEqual(arabic, [], 'Arabic leaked into the cancel');
+  assert.ok(said.some((line) => /cancelled/i.test(line)), 'the cancel was not confirmed in English');
+});
