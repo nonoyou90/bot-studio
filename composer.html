@@ -165,7 +165,7 @@
                 <button type="button" class="btn primary" id="note-add">أضف الملاحظة</button>
             </div>
             <p class="hint" id="note-hint"></p>
-            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيعمل حدث في تقويم الموبايل بمنبه قبل الميعاد بـ 10 دقايق.</p>
+            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيفتح تقويم الموبايل بالحدث جاهز. على أندرويد بيفتح جوجل كالندر في تاب جديد، وعلى آيفون بينزل ملف .ics فيه منبه قبل الميعاد بـ 10 دقايق.</p>
         </div>
     </section>
 
@@ -439,9 +439,34 @@
         return lines.map(foldIcs).join('\r\n') + '\r\n';
     }
 
+    function isAndroid() {
+        return /Android/i.test(navigator.userAgent || '');
+    }
+
+    function utcStamp(when) {
+        return when.toISOString().replace(/-/g, '').replace(/:/g, '').replace(/\.\d{3}/, '');
+    }
+
+    function googleCalendarUrl(note) {
+        var start = new Date(note.date + 'T' + note.time + ':00');
+        if (isNaN(start.getTime())) return '';
+        var end = new Date(start.getTime() + 60 * 60000);
+        return 'https://calendar.google.com/calendar/render'
+            + '?action=TEMPLATE'
+            + '&text=' + encodeURIComponent(note.text)
+            + '&dates=' + encodeURIComponent(utcStamp(start) + '/' + utcStamp(end))
+            + '&details=' + encodeURIComponent(note.text);
+    }
+
     function sendReminder(id) {
         var note = notes.filter(function (item) { return item.id === id; })[0];
         if (!note || !hasReminder(note)) return;
+        if (isAndroid()) {
+            var calendarUrl = googleCalendarUrl(note);
+            if (!calendarUrl) return;
+            window.open(calendarUrl, '_blank', 'noopener');
+            return;
+        }
         var data = buildIcs(note);
         if (!data) return;
         var blob = new Blob([data], { type: 'text/calendar;charset=utf-8' });
