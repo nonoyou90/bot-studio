@@ -113,6 +113,23 @@
     .note-meta { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
     .note.is-done .note-meta { color: var(--ink-3); }
     .note-actions .btn.remind { border-color: var(--teal); color: var(--teal); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .filters .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+    .filters .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .note-state { font-size: 12px; line-height: 1; padding: 5px 9px; border-radius: 999px; }
+    .note.is-new { border-inline-start: 4px solid #4b7bb5; background: rgb(75 123 181 / 0.06); }
+    .note.is-new .note-state { background: rgb(75 123 181 / 0.16); color: #2f527c; }
+    .note.is-today { border-inline-start: 4px solid #c9821b; background: rgb(201 130 27 / 0.1); }
+    .note.is-today .note-state { background: rgb(201 130 27 / 0.2); color: #8a5909; }
+    .note.is-late { border-inline-start: 4px solid #c2453f; background: rgb(194 69 63 / 0.07); }
+    .note.is-late .note-state { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
+    .note.is-done { border-inline-start: 4px solid #3f8f6b; background: rgb(63 143 107 / 0.08); }
+    .note.is-done .note-state { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
+    .note.is-cancelled { border-inline-start: 4px solid #8b8b8b; background: rgb(0 0 0 / 0.04); }
+    .note.is-cancelled .note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
+    .note.is-cancelled .note-text { text-decoration: line-through; color: var(--ink-3); }
+    .note.is-cancelled .note-meta { color: var(--ink-3); }
 </style>
 </head>
 <body>
@@ -171,6 +188,7 @@
 
     <section>
         <p class="label">الملاحظات</p>
+        <div class="filters" id="note-filters" role="group" aria-label="فلتر الملاحظات"></div>
         <div class="notes" id="notes-list"></div>
     </section>
 
@@ -253,7 +271,7 @@
         return {
             id: note.id,
             text: note.text,
-            done: !!note.done,
+            status: note.status === 'done' || note.status === 'cancelled' ? note.status : (note.done ? 'done' : ''),
             at: typeof note.at === 'string' ? note.at : '',
             date: typeof note.date === 'string' ? note.date : '',
             time: typeof note.time === 'string' ? note.time : ''
@@ -333,7 +351,7 @@
         notes.unshift({
             id: newNoteId(),
             text: text,
-            done: false,
+            status: '',
             at: new Date().toISOString(),
             date: when.date,
             time: when.time
@@ -349,10 +367,36 @@
         box.focus();
     }
 
-    function toggleNote(id) {
+    var STATE_META = {
+        new: { label: 'جديدة', cls: 'is-new' },
+        today: { label: 'النهاردة', cls: 'is-today' },
+        late: { label: 'متأخرة', cls: 'is-late' },
+        done: { label: 'تمت', cls: 'is-done' },
+        cancelled: { label: 'اتلغت', cls: 'is-cancelled' }
+    };
+    var FILTERS = [
+        { key: 'all', label: 'الكل' },
+        { key: 'new', label: 'جديدة' },
+        { key: 'today', label: 'النهاردة' },
+        { key: 'late', label: 'متأخرة' },
+        { key: 'done', label: 'تمت' },
+        { key: 'cancelled', label: 'اتلغت' }
+    ];
+    var noteFilter = 'all';
+
+    function noteState(note) {
+        if (note.status === 'done') return 'done';
+        if (note.status === 'cancelled') return 'cancelled';
+        var today = todayKey();
+        if (note.date && note.date < today) return 'late';
+        if (note.date && note.date === today) return 'today';
+        return 'new';
+    }
+
+    function setNoteStatus(id, status) {
         notes = notes.map(function (note) {
             return note.id === id
-                ? { id: note.id, text: note.text, done: !note.done, at: note.at, date: note.date, time: note.time }
+                ? { id: note.id, text: note.text, status: status, at: note.at, date: note.date, time: note.time }
                 : note;
         });
         saveNotes();
@@ -371,7 +415,7 @@
         if (!clean) return;
         notes = notes.map(function (note) {
             return note.id === id
-                ? { id: note.id, text: clean, done: note.done, at: note.at, date: when.date, time: when.time }
+                ? { id: note.id, text: clean, status: note.status || '', at: note.at, date: when.date, time: when.time }
                 : note;
         });
         editingNote = '';
@@ -433,15 +477,46 @@
     }
 
     function renderNotes() {
+        var filterHost = document.getElementById('note-filters');
         var host = document.getElementById('notes-list');
         if (!host) return;
+
+        var counts = { all: notes.length, 'new': 0, today: 0, late: 0, done: 0, cancelled: 0 };
+        notes.forEach(function (note) { counts[noteState(note)] += 1; });
+
+        if (filterHost) {
+            filterHost.textContent = '';
+            FILTERS.forEach(function (filter) {
+                var button = el('button', {
+                    type: 'button',
+                    class: 'btn',
+                    'aria-pressed': noteFilter === filter.key ? 'true' : 'false',
+                    text: filter.label + ' ' + counts[filter.key]
+                });
+                button.addEventListener('click', function () {
+                    noteFilter = filter.key;
+                    renderNotes();
+                });
+                filterHost.appendChild(button);
+            });
+        }
+
         host.textContent = '';
-        if (!notes.length) {
-            host.appendChild(el('p', { class: 'hint', text: 'مفيش ملاحظات لسه.' }));
+        var visible = notes.filter(function (note) {
+            return noteFilter === 'all' || noteState(note) === noteFilter;
+        });
+        if (!visible.length) {
+            host.appendChild(el('p', {
+                class: 'hint',
+                text: notes.length ? 'مفيش ملاحظات في الحالة دي.' : 'مفيش ملاحظات لسه.'
+            }));
             return;
         }
-        notes.forEach(function (note) {
-            var card = el('article', { class: note.done ? 'note is-done' : 'note' });
+
+        visible.forEach(function (note) {
+            var stateKey = noteState(note);
+            var meta = STATE_META[stateKey];
+            var card = el('article', { class: 'note ' + meta.cls });
             var actions = el('div', { class: 'note-actions' });
 
             if (editingNote === note.id) {
@@ -454,17 +529,32 @@
                     onclick: function () { saveNoteEdit(note.id, area.value, readWhen(card)); }
                 }));
                 actions.appendChild(el('button', {
-                    type: 'button', class: 'btn ghost', text: 'إلغاء',
+                    type: 'button', class: 'btn ghost', text: 'تراجع',
                     onclick: function () { editingNote = ''; renderNotes(); }
                 }));
             } else {
-                card.appendChild(el('p', { class: 'note-text', text: note.text }));
+                var head = el('div', { class: 'note-head' });
+                head.appendChild(el('span', { class: 'note-state', text: meta.label }));
                 var when = noteWhen(note);
-                if (when) card.appendChild(el('p', { class: 'note-meta', text: when }));
-                actions.appendChild(el('button', {
-                    type: 'button', class: 'btn', text: note.done ? 'رجّع' : 'تم',
-                    onclick: function () { toggleNote(note.id); }
-                }));
+                if (when) head.appendChild(el('span', { class: 'note-meta', text: when }));
+                card.appendChild(head);
+                card.appendChild(el('p', { class: 'note-text', text: note.text }));
+
+                if (stateKey === 'done' || stateKey === 'cancelled') {
+                    actions.appendChild(el('button', {
+                        type: 'button', class: 'btn', text: 'رجّع',
+                        onclick: function () { setNoteStatus(note.id, ''); }
+                    }));
+                } else {
+                    actions.appendChild(el('button', {
+                        type: 'button', class: 'btn', text: 'تم',
+                        onclick: function () { setNoteStatus(note.id, 'done'); }
+                    }));
+                    actions.appendChild(el('button', {
+                        type: 'button', class: 'btn ghost', text: 'إلغاء',
+                        onclick: function () { setNoteStatus(note.id, 'cancelled'); }
+                    }));
+                }
                 if (hasReminder(note)) {
                     actions.appendChild(el('button', {
                         type: 'button', class: 'btn remind', text: 'تذكير',
