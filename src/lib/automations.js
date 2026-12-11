@@ -404,6 +404,11 @@ function templateParams(candidate) {
 async function deliver(db, biz, automation, candidate, text, options) {
   const opts = options || {};
   const thread = threadFor(db, biz.id, candidate.phone, candidate.name);
+  // The patient's own language, read from the conversation this message belongs
+  // to: a reminder in Arabic to someone who wrote to us in English is a
+  // reminder they cannot read.
+  const lang = thread ? (JSON.parse(thread.state || '{}').lang || 'ar') : 'ar';
+  if (lang === 'en') text = require('./patient-copy').lines([text])[0];
   if (thread) bot.addMessage(db, thread.id, 'bot', text);
 
   const win = thread ? booking.freeTextWindow(db, thread.id) : { inside: false };

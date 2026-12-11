@@ -232,11 +232,14 @@ function egyptian(line) {
   return out;
 }
 
-function speak(lines, dialect) {
-  if (dialect !== 'eg' || !Array.isArray(lines)) return lines;
-  return lines.map(egyptian);
+function speak(lines, dialect, lang) {
+  if (!Array.isArray(lines)) return lines;
+  const said = dialect === 'eg' ? lines.map(egyptian) : lines;
+  // The flow decided what to say; the patient's language decides the words.
+  return lang === 'en' ? patientCopy.lines(said) : said;
 }
 
+const patientCopy = require('./patient-copy');
 const moneyLib = require('./money');
 const optoutLib = require('./optout');
 const consentLib = require('./consent');
@@ -262,11 +265,13 @@ function staffOf(db, businessId) {
 }
 
 function findService(services, text) {
-  const t = normalizeArabic(text);
+  // A clinic may write its service names in English ("Cleaning"), and a patient
+  // may type them in any case; the name is a name, not a case-sensitive key.
+  const t = normalizeArabic(text).toLowerCase();
   let best = null;
   let bestScore = 0;
   for (const s of services) {
-    const name = normalizeArabic(s.name);
+    const name = normalizeArabic(s.name).toLowerCase();
     let score = 0;
     if (name && t.includes(name)) score += 10;
     for (const word of name.split(' ')) {
@@ -1710,7 +1715,7 @@ function intentAnswer(db, biz, state, rawText, text, ctx) {
 }
 
 function runIntent(db, biz, state, rawText, ctx) {
-  const text = normalizeArabic(rawText);
+  const text = normalizeArabic(state.lang === 'en' ? patientCopy.toArabic(rawText) : rawText);
   const answer = intentAnswer(db, biz, state, rawText, text, ctx);
   if (answer) {
     state.misses = 0;
@@ -1773,15 +1778,20 @@ function respond(db, biz, state, rawText) {
     // patient who really switches says two clear markers.
     if (!state.dialect || state.dialect === said || markers >= 2) state.dialect = said;
   }
+  // A patient who writes English gets English back. Pinned to the conversation
+  // like the dialect, so a later "yes" or "tomorrow" does not flip it back.
+  if (patientCopy.looksEnglish(rawText)) state.lang = 'en';
   const replies = respondInner(db, biz, state, rawText);
   const note = closedNote(db, biz);
   if (note && Array.isArray(replies) && replies.includes(note)) state.closedSaid = true;
-  return speak(replies, state.dialect);
+  return speak(replies, state.dialect, state.lang);
 }
 
 function respondInner(db, biz, state, rawText) {
   const ctx = buildContext(db, biz);
-  const text = normalizeArabic(rawText);
+  // Same engine, same flow: an English message is read as the Arabic it means,
+  // and the reply is worded in English on the way out.
+  const text = normalizeArabic(state.lang === 'en' ? patientCopy.toArabic(rawText) : rawText);
 
   // «لا ترسلون لي عروض» was honoured on WhatsApp and ignored everywhere else, so
   // the consent record depended on which channel the patient used. Only when no
