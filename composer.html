@@ -148,7 +148,7 @@
     .phone-note-text { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
     .phone-note-when { font-size: 12px; color: var(--ink-3); }
     .phone-notes-more { margin: 0; font-size: 12px; color: var(--ink-3); }
-    .log { display: flex; flex-direction: column; gap: 22px; }
+    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }
     .log-day { display: flex; flex-direction: column; gap: 10px; }
     .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }
     .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
@@ -164,6 +164,10 @@
     .report-modes .btn { flex: 1 1 0; }
     #report-auto .btn { margin-top: 12px; }
     .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
+    .log-modes { margin-bottom: 12px; }
+    .log-modes .btn { flex: 1 1 0; }
+    .log-date-row { margin-bottom: 2px; }
+    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -269,6 +273,14 @@
     <section>
         <p class="label">سجل اليوم</p>
         <p class="hint">كل رسالة بتتبعت أو بتتنسخ بتتسجل هنا بالوقت، وبتفضل 30 يوم.</p>
+        <div class="row log-modes" id="log-modes" role="group" aria-label="فلتر السجل"></div>
+        <div class="date-row log-date-row">
+            <div class="field">
+                <label for="log-date">أو ارجع ليوم تاني</label>
+                <input id="log-date" class="num" type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off" spellcheck="false">
+            </div>
+        </div>
+        <p class="quiet" id="log-count"></p>
         <div class="log" id="log-list"></div>
     </section>
 
@@ -711,16 +723,90 @@
         return pad2(when.getHours()) + ':' + pad2(when.getMinutes());
     }
 
+    var logFilter = { mode: 'day', date: reportToday() };
+
+    function dateKeyFromDay(value) {
+        var parts = String(value || '').split('/');
+        if (parts.length !== 3 || parts[0].length !== 2 || parts[1].length !== 2 || parts[2].length !== 4) return '';
+        return parts[2] + '-' + parts[1] + '-' + parts[0];
+    }
+
+    function daysText(n) {
+        if (n === 1) return 'في يوم واحد';
+        if (n === 2) return 'في يومين';
+        if (n <= 10) return 'في ' + n + ' أيام';
+        return 'في ' + n + ' يوم';
+    }
+
+    function entriesText(n) {
+        if (!n) return 'مفيش رسائل';
+        if (n === 1) return 'رسالة واحدة';
+        if (n === 2) return 'رسالتين';
+        if (n <= 10) return n + ' رسائل';
+        return n + ' رسالة';
+    }
+
+    function logVisibleEntries() {
+        if (logFilter.mode === 'all') return log.slice();
+        var key = dateKeyFromDay(logFilter.date);
+        if (!key) return [];
+        return log.filter(function (item) { return logDayKey(item.at) === key; });
+    }
+
+    function renderLogFilter() {
+        var host = document.getElementById('log-modes');
+        if (!host) return;
+        host.textContent = '';
+        var onToday = logFilter.mode === 'day' && logFilter.date === reportToday();
+        host.appendChild(el('button', {
+            type: 'button', class: 'btn', 'aria-pressed': onToday ? 'true' : 'false', text: 'النهاردة',
+            onclick: function () {
+                logFilter.mode = 'day';
+                logFilter.date = reportToday();
+                renderLog();
+            }
+        }));
+        host.appendChild(el('button', {
+            type: 'button', class: 'btn', 'aria-pressed': logFilter.mode === 'all' ? 'true' : 'false', text: 'كل الأيام',
+            onclick: function () {
+                logFilter.mode = 'all';
+                renderLog();
+            }
+        }));
+        var input = document.getElementById('log-date');
+        if (input && document.activeElement !== input && input.value !== logFilter.date) input.value = logFilter.date;
+    }
+
     function renderLog() {
         var host = document.getElementById('log-list');
         if (!host) return;
+        renderLogFilter();
         host.textContent = '';
-        if (!log.length) {
-            host.appendChild(el('p', { class: 'hint', text: 'مفيش رسائل في السجل لسه.' }));
+
+        var visible = logVisibleEntries();
+        var key = dateKeyFromDay(logFilter.date);
+        var countLine = document.getElementById('log-count');
+        var countText = '';
+        if (logFilter.mode === 'all') {
+            var days = {};
+            visible.forEach(function (item) { days[logDayKey(item.at)] = 1; });
+            var dayCount = Object.keys(days).length;
+            countText = 'آخر 30 يوم: ' + entriesText(visible.length) + (dayCount > 1 ? ' ' + daysText(dayCount) : '');
+        } else if (!key) {
+            countText = 'كمّل التاريخ بصيغة يوم/شهر/سنة، زي 9/12/2026.';
+        } else if (key === todayKey()) {
+            countText = 'النهاردة: ' + entriesText(visible.length);
+        } else {
+            countText = dayLabel(key) + ': ' + (visible.length ? entriesText(visible.length) : 'مفيش رسائل متسجلة في اليوم ده');
+        }
+        if (countLine) countLine.textContent = countText;
+
+        if (!visible.length) {
+            if (!log.length) host.appendChild(el('p', { class: 'hint', text: 'مفيش رسائل في السجل لسه.' }));
             return;
         }
         var groups = [];
-        log.forEach(function (item) {
+        visible.forEach(function (item) {
             var key = logDayKey(item.at);
             var group = groups[groups.length - 1];
             if (!group || group.key !== key) {
@@ -1696,6 +1782,14 @@
     document.getElementById('tab-report').addEventListener('click', function () { setScreen('report'); });
     document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
     document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
+    document.getElementById('log-date').addEventListener('input', function (event) {
+        var input = event.target;
+        var clean = cleanReportDate(input.value);
+        if (clean !== input.value) input.value = clean;
+        logFilter.mode = 'day';
+        logFilter.date = clean;
+        renderLog();
+    });
     document.getElementById('note-add').addEventListener('click', addNote);
     document.getElementById('backup-btn').addEventListener('click', doBackup);
     document.getElementById('restore-btn').addEventListener('click', function () {
