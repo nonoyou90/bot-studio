@@ -33,6 +33,10 @@
     .intro { margin: 10px 0 0; color: var(--ink-2); }
     .label { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn.chip-btn { height: auto; min-height: 54px; padding: 7px 12px; }
+    .chip { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; }
+    .chip-word { font-size: 15px; font-weight: 500; }
+    .chip-hint { font-size: 11px; opacity: 0.72; }
     button { font: inherit; color: inherit; }
     .btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -108,7 +112,13 @@
         { value: 'telesales', label: 'Telesales' },
         { value: 'postpone', label: 'تأجيل' }
     ];
-    var STATES = ['Retention', 'Returning', 'Acquisition', 'Dying', 'Dead'];
+    var STATES = [
+        { value: 'Acquisition', label: 'Acquisition', hint: 'عميل جديد' },
+        { value: 'Retention', label: 'Retention', hint: 'من شهر' },
+        { value: 'Returning', label: 'Returning', hint: 'من شهرين لـ ٣' },
+        { value: 'Dying', label: 'Dying', hint: 'من ٥ شهور أو أكتر' },
+        { value: 'Dead', label: 'Dead', hint: 'من سنة أو أكتر' }
+    ];
     var CHANNELS = ['App', 'tele'];
     var OUTCOMES = ['نجحت تم الطلب app', 'نجحت تم الطلب tele', 'نجحت app'];
     var CONTACTS = [{ value: 'no', label: 'مش موجود' }, { value: 'yes', label: 'موجود' }];
@@ -330,13 +340,22 @@
         options.forEach(function (option) {
             var value = typeof option === 'string' ? option : option.value;
             var text = typeof option === 'string' ? option : option.label;
-            row.appendChild(el('button', {
+            var hint = typeof option === 'string' ? null : option.hint;
+            var button = el('button', {
                 type: 'button',
-                class: 'btn',
-                'aria-pressed': current === value ? 'true' : 'false',
-                text: text,
-                onclick: function () { onPick(value); renderForm(); refresh(); }
-            }));
+                class: hint ? 'btn chip-btn' : 'btn',
+                'aria-pressed': current === value ? 'true' : 'false'
+            });
+            if (hint) {
+                var chip = el('span', { class: 'chip' });
+                chip.appendChild(el('span', { class: 'chip-word', text: text }));
+                chip.appendChild(el('span', { class: 'chip-hint', text: hint }));
+                button.appendChild(chip);
+            } else {
+                button.textContent = text;
+            }
+            button.addEventListener('click', function () { onPick(value); renderForm(); refresh(); });
+            row.appendChild(button);
         });
         wrap.appendChild(row);
         return wrap;
