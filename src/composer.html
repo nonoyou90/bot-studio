@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0c1422">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="sendgo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:,">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>sendgo</title>
+<link rel="preload" href="composer-app.js" as="script">
+<style>
+    :root {
+        --ink: #4d3533;
+        --ink-2: rgb(77 53 51 / 0.7);
+        --ink-3: rgb(77 53 51 / 0.45);
+        --ink-4: rgb(77 53 51 / 0.25);
+        --hairline: rgb(77 53 51 / 0.1);
+        --page: #fdfcfb;
+        --raised: #f6f2ef;
+        --teal: #73a89a;
+        --radius: 12px;
+        --control: 4px;
+        --font: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--page); }
+    body {
+        font-family: var(--font);
+        color: var(--ink);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+    }
+    .page { max-width: 640px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 28px; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+    .intro { margin: 10px 0 0; color: var(--ink-2); }
+    .label { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn.chip-btn { height: auto; min-height: 54px; padding: 7px 12px; }
+    .chip { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; }
+    .chip-word { font-size: 15px; font-weight: 500; }
+    .chip-hint { font-size: 11px; opacity: 0.72; }
+    button { font: inherit; color: inherit; }
+    .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 44px; padding: 10px 16px;
+        border: 1px solid var(--hairline); border-radius: var(--control);
+        background: #fff; color: var(--ink); text-decoration: none; cursor: pointer;
+        text-align: center; line-height: 1.2;
+    }
+    .btn[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn:disabled { background: transparent; color: var(--ink-4); cursor: default; }
+    .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; min-height: 48px; width: 100%; font-size: 16px; }
+    .btn.primary:disabled { background: transparent; border-color: var(--hairline); color: var(--ink-4); }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .form { display: flex; flex-direction: column; gap: 18px; }
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    .field label, .field-label { color: var(--ink-2); font-size: 14px; }
+    .field input {
+        height: 48px; width: 100%; padding: 0 16px; font: inherit; font-size: 17px;
+        border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink);
+        outline: none;
+    }
+    .field input:focus { border-color: var(--teal); }
+    .field input.num { direction: ltr; text-align: left; }
+    .next { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+    .toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .toggle .btn { min-height: 40px; }
+    .warn { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
+    .day { display: flex; flex-direction: column; gap: 8px; }
+    .day-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .day-row .btn { min-height: 40px; }
+    .day-line { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+    .day-note { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+    .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+    .preview { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--radius); background: var(--raised); font-size: 17px; line-height: 1.5; }
+    .line { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .line.dim { color: var(--ink-3); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .actions .btn { flex: 1 1 auto; min-width: 130px; min-height: 48px; }
+    .closing { margin: 0; color: var(--ink-2); font-size: 14px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .tabs { display: flex; flex-wrap: nowrap; gap: 4px; }
+    .tabs .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 3px; font-size: 12px; white-space: nowrap; }
+    .tabs .btn[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    #screen-messages, #screen-notes, #screen-customers { display: flex; flex-direction: column; gap: 28px; }
+    #screen-messages { min-height: 55vh; }
+    #screen-messages[hidden], #screen-notes[hidden], #screen-customers[hidden] { display: none; }
+    .note-box { display: flex; flex-direction: column; gap: 10px; }
+    #note-input, .note textarea {
+        width: 100%; min-height: 88px; padding: 12px 14px; font: inherit; font-size: 16px;
+        line-height: 1.5; color: var(--ink); background: #fff; text-align: start;
+        border: 1px solid var(--hairline); border-radius: var(--control); resize: vertical; outline: none;
+    }
+    #note-input:focus, .note textarea:focus { border-color: var(--teal); }
+    .notes { display: flex; flex-direction: column; gap: 10px; }
+    .note { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .note-text { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note.is-done .note-text { text-decoration: line-through; color: var(--ink-3); }
+    .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .note-actions .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; flex: 0 1 auto; }
+    .note-actions .btn.primary { width: auto; min-height: 38px; font-size: 14px; }
+    .note-when { display: flex; flex-wrap: wrap; gap: 10px; }
+    .note-field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px; }
+    .note-field span { color: var(--ink-2); font-size: 13px; }
+    .note-field input {
+        height: 44px; width: 100%; padding: 0 12px; font: inherit; font-size: 15px;
+        color: var(--ink); background: #fff; border: 1px solid var(--hairline);
+        border-radius: var(--control); direction: ltr; text-align: start; outline: none;
+    }
+    .note-field input:focus { border-color: var(--teal); }
+    .note-meta { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+    .note.is-done .note-meta { color: var(--ink-3); }
+    .note-actions .btn.remind { border-color: var(--teal); color: var(--teal); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .filters .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+    .filters .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .note-state { font-size: 12px; line-height: 1; padding: 5px 9px; border-radius: 999px; }
+    .note.is-new { border-inline-start: 4px solid #4b7bb5; background: rgb(75 123 181 / 0.06); }
+    .note.is-new .note-state { background: rgb(75 123 181 / 0.16); color: #2f527c; }
+    .note.is-today { border-inline-start: 4px solid #c9821b; background: rgb(201 130 27 / 0.1); }
+    .note.is-today .note-state { background: rgb(201 130 27 / 0.2); color: #8a5909; }
+    .note.is-late { border-inline-start: 4px solid #c2453f; background: rgb(194 69 63 / 0.07); }
+    .note.is-late .note-state { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
+    .note.is-done { border-inline-start: 4px solid #3f8f6b; background: rgb(63 143 107 / 0.08); }
+    .note.is-done .note-state { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
+    .note.is-cancelled { border-inline-start: 4px solid #8b8b8b; background: rgb(0 0 0 / 0.04); }
+    .note.is-cancelled .note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
+    .note.is-cancelled .note-text { text-decoration: line-through; color: var(--ink-3); }
+    .note.is-cancelled .note-meta { color: var(--ink-3); }
+    #backup-hint { margin: 12px 0 0; }
+    .phone-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .phone-notes-title { margin: 0; font-size: 13px; color: var(--ink-2); }
+    .phone-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--control); background: var(--raised); border-inline-start: 3px solid var(--hairline); }
+    .phone-note-state { font-size: 11px; line-height: 1; padding: 4px 8px; border-radius: 999px; background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
+    .phone-note.is-new { border-inline-start-color: #4b7bb5; }
+    .phone-note.is-new .phone-note-state { background: rgb(75 123 181 / 0.16); color: #2f527c; }
+    .phone-note.is-today { border-inline-start-color: #c9821b; }
+    .phone-note.is-today .phone-note-state { background: rgb(201 130 27 / 0.2); color: #8a5909; }
+    .phone-note.is-late { border-inline-start-color: #c2453f; }
+    .phone-note.is-late .phone-note-state { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
+    .phone-note.is-done { border-inline-start-color: #3f8f6b; }
+    .phone-note.is-done .phone-note-state { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
+    .phone-note.is-cancelled { border-inline-start-color: #8b8b8b; }
+    .phone-note.is-cancelled .phone-note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
+    .phone-note-text { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+    .phone-note-when { font-size: 12px; color: var(--ink-3); }
+    .phone-notes-more { margin: 0; font-size: 12px; color: var(--ink-3); }
+    .customer-sections { display: flex; gap: 8px; margin: 0 0 16px; }
+    .customer-sections .btn { flex: 1 1 0; min-width: 0; }
+    .customer-sections .btn[aria-selected="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .customer-search { margin-bottom: 14px; }
+    .customer-search[hidden] { display: none; }
+    .customer-search input { height: 48px; width: 100%; padding: 0 14px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    .customer-list, .customer-history, .customer-notes { display: flex; flex-direction: column; gap: 10px; }
+    .customer-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
+    .customer-filters .btn { min-width: 0; padding: 7px 5px; font-size: 12px; }
+    .customer-filters[hidden], .customer-sort[hidden] { display: none; }
+    .customer-sort { display: flex; gap: 6px; margin: 0 0 10px; }
+    .customer-sort .btn { flex: 1 1 0; min-width: 0; padding: 7px 8px; font-size: 13px; }
+    .customer-state-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .customer-state-row .customer-state-chip { appearance: none; font: inherit; min-height: 32px; }
+    .customer-state-row { gap: 5px; padding-top: 2px; }
+    .customer-state-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; line-height: 1.2; cursor: pointer; }
+    .customer-state-chip[aria-pressed="true"] { box-shadow: 0 0 0 1px currentColor inset; }
+    .customer-state-self { background: rgb(75 123 181 / 0.16); color: #2f527c; }
+    .customer-state-actual { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
+    .customer-state-refuse { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
+    .customer-state-unset { background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
+    .customer-state-deferred { background: rgb(201 130 27 / 0.2); color: #8a5909; }
+    .customer-open { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; text-align: start; cursor: pointer; }
+    .customer-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 12px 14px; text-align: start; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .customer-card > .customer-open { appearance: none; color: inherit; font: inherit; }
+    .customer-card-number { direction: ltr; text-align: start; font-size: 16px; font-weight: 600; }
+    .customer-card-meta { color: var(--ink-2); font-size: 13px; }
+    .customer-card-last { color: var(--ink-3); font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-height: 5.6em; overflow: hidden; margin: 0; padding-bottom: 3px; }
+    .customer-priority-reason { margin: 0; }
+    .customer-card-note { color: var(--teal); font-size: 12px; }
+    .customer-card-note { color: var(--teal); font-size: 12px; }
+    .customer-head { display: flex; flex-direction: column; gap: 8px; }
+    .customer-detail-note, .customer-detail-last { margin: 0; }
+    .customer-detail-last { color: var(--ink-3); }
+    .customer-head .btn { min-height: 40px; }
+    .customer-actions { display: flex; gap: 8px; }
+    .customer-actions .btn { flex: 1 1 0; min-width: 0; width: auto; }
+    .customer-note-box { display: flex; flex-direction: column; gap: 8px; }
+    .customer-note-box textarea { width: 100%; min-height: 76px; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    .customer-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    #customer-new[hidden], #lead-form[hidden], #lead-search[hidden], #customer-editor[hidden], #customer-detail[hidden], #customer-list[hidden], #lead-detail[hidden], #lead-list[hidden], #customers-pane[hidden], #leads-pane[hidden] { display: none !important; }
+    .confirm-dialog { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .48); }
+    .confirm-dialog[hidden] { display: none; }
+    .confirm-dialog-body { width: min(92vw, 420px); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 18px; color: var(--ink); background: var(--page); box-shadow: 0 12px 42px rgb(0 0 0 / .25); display: flex; flex-direction: column; gap: 14px; }
+    .confirm-dialog .label { white-space: pre-line; margin: 0; }
+    .customer-form-actions { display: flex; gap: 8px; }
+    #customer-editor .customer-address { width: 100%; min-height: 48px; padding: 12px 14px; resize: none; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    #customer-editor .customer-photo-input { display: none; }
+    .customer-form-actions .btn { flex: 1 1 0; min-width: 0; }
+    .customer-photo { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); cursor: zoom-in; }
+    .customer-photo-large { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 0.82); }
+    .customer-photo-large[hidden] { display: none; }
+    .customer-photo-large img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .customer-location { direction: ltr; font-size: 13px; color: var(--ink-2); }
+    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }
+    .log-day { display: flex; flex-direction: column; gap: 10px; }
+    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }
+    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }
+    .log-kind { font-weight: 500; color: var(--ink); }
+    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }
+    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .date-row { display: flex; gap: 8px; align-items: stretch; }
+    .date-row .field { flex: 1 1 auto; }
+    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
+    .report-modes { margin-bottom: 4px; }
+    .report-modes .btn { flex: 1 1 0; }
+    #report-auto .btn { margin-top: 12px; }
+    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
+    .log-modes { margin-bottom: 12px; }
+    .log-modes .btn { flex: 1 1 0; }
+    .log-date-row { margin-bottom: 2px; }
+    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="page">
+    <header>
+        <h1>sendgo</h1>
+        <p class="intro">اختار النوع، املا الخانات، وانسخ الرسالة زي ما هي.</p>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
+        <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
+        <button type="button" class="btn" role="tab" id="tab-customers" aria-selected="false" aria-controls="screen-customers">العملاء</button>
+        <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
+        <button type="button" class="btn" role="tab" id="tab-report" aria-selected="false" aria-controls="screen-report">التقرير</button>
+        <button type="button" class="btn" role="tab" id="tab-log" aria-selected="false" aria-controls="screen-log">سجل اليوم</button>
+    </div>
+
+    <div id="screen-messages" role="tabpanel" aria-labelledby="tab-messages">
+
+    <section id="daybar"><div class="day"><div class="day-row"><button type="button" class="btn">ابدأ يوم</button><p class="day-line">مفيش يوم مفتوح</p></div><p class="hint">ابدأ يوم عشان الترقيم يبدأ من 1، والرسالة تاخد رقمها.</p></div></section>
+
+    <section>
+        <p class="label" id="kind-label">نوع الرسالة</p>
+        <div class="row" role="group" aria-labelledby="kind-label" id="kinds"><button type="button" class="btn" aria-pressed="true">sales</button><button type="button" class="btn" aria-pressed="false">Visit</button><button type="button" class="btn" aria-pressed="false">Telesales</button><button type="button" class="btn" aria-pressed="false">تأجيل</button><button type="button" class="btn" aria-pressed="false">اغلاق حساب عميل</button></div>
+    </section>
+
+    <section>
+        <p class="label">البيانات</p>
+        <div class="form" id="form"><div class="toggle"><button type="button" class="btn" aria-pressed="true">ترقيم تلقائي</button></div><div class="field"><label>رقم الأوردر</label><input class="num" type="tel" inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false"></div><div class="field"><label>رقم العميل</label><input class="num" type="tel" inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false"></div><div class="phone-notes"></div><div class="field"><span class="field-label">حالة العميل</span><div class="row" role="group" aria-label="حالة العميل"><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Acquisition</span><span class="chip-hint">عميل جديد</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Retention</span><span class="chip-hint">من شهر</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Returning</span><span class="chip-hint">من شهرين لـ ٤</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Dying</span><span class="chip-hint">من ٥ شهور أو أكتر</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Dead</span><span class="chip-hint">من سنة أو أكتر</span></span></button></div></div><div class="field"><span class="field-label">طريقة الطلب</span><div class="row" role="group" aria-label="طريقة الطلب"><button type="button" class="btn">App</button><button type="button" class="btn">tele</button></div></div></div>
+    </section>
+
+    <section>
+        <p class="label">الرسالة</p>
+        <p class="hint" id="hint">ابدأ يوم الأول عشان الرسالة تاخد رقم.</p>
+        <div class="preview" id="preview"></div>
+        <div class="actions" id="send-row"></div>
+        <div class="actions" id="copy-row"></div>
+    </section>
+
+    </div>
+
+    <div id="screen-customers" role="tabpanel" aria-labelledby="tab-customers" hidden>
+        <section>
+            <p class="label">العملاء</p>
+            <div id="customer-sections" class="customer-sections" role="tablist" aria-label="أقسام العملاء">
+                <button type="button" class="btn" id="customer-section-customers" role="tab" aria-selected="true">العملاء <span id="customer-section-customer-count">0</span></button>
+                <button type="button" class="btn" id="customer-section-leads" role="tab" aria-selected="false">مهتمين <span id="customer-section-lead-count">0</span></button>
+            </div>
+            <div id="customers-pane">
+                <button type="button" class="btn primary" id="customer-new">عميل جديد</button>
+                <div id="customer-editor" hidden></div>
+                <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
+                <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
+                <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
+                <div id="customer-list" class="customer-list"></div>
+                <div id="customer-detail" hidden></div>
+            </div>
+            <div id="leads-pane" hidden>
+                <form id="lead-form" class="customer-form">
+                    <p class="label">مهتم جديد</p>
+                    <label class="field"><span class="field-label">الاسم</span><input id="lead-name" type="text" autocomplete="name"></label>
+                    <label class="field"><span class="field-label">رقم الموبايل</span><input id="lead-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel"></label>
+                    <label class="field"><span class="field-label">اسم المحل</span><input id="lead-shop" type="text" autocomplete="organization"></label>
+                    <p id="lead-form-hint" class="hint" aria-live="polite"></p>
+                    <button type="submit" class="btn primary">حفظ المهتم</button>
+                </form>
+                <div class="field customer-search"><label for="lead-search">ابحث برقم أو اسم</label><input id="lead-search" type="search" dir="auto" autocomplete="off" placeholder="رقم الموبايل أو الاسم أو المحل"></div>
+                <div id="lead-list" class="customer-list"></div>
+                <div id="lead-detail" hidden></div>
+            </div>
+        </section>
+    </div>
+    <div id="customer-photo-large" class="customer-photo-large" hidden role="button" aria-label="إغلاق الصورة"><img alt="صورة المحل مكبرة"></div>
+    <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div></div>
+
+    <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
+
+    <section>
+        <p class="label">طريقة التقرير</p>
+        <div class="row report-modes" id="report-modes" role="group" aria-label="طريقة التقرير"></div>
+        <div id="report-auto"></div>
+    </section>
+
+    <section>
+        <p class="label">تقرير اليوم</p>
+        <p class="hint">املا الأرقام زي ما بتكتبها في التقرير. أي خانة تسيبها فاضية بتفضل فاضية في الرسالة.</p>
+        <div class="form" id="report-form"></div>
+    </section>
+
+    <section>
+        <p class="label">التقرير</p>
+        <p class="hint" id="report-hint"></p>
+        <pre class="preview report-preview" id="report-preview" dir="ltr"></pre>
+        <div class="actions" id="report-send-row"></div>
+        <div class="actions" id="report-copy-row"></div>
+    </section>
+
+    </div>
+
+    <div id="screen-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
+
+    <section>
+        <p class="label" for="note-input">ملاحظة جديدة</p>
+        <div class="note-box">
+            <textarea id="note-input" rows="3" placeholder="اكتب الملاحظة هنا"></textarea>
+            <div class="note-when">
+                <label class="note-field"><span>التاريخ</span><input class="note-date" type="date" dir="ltr"></label>
+                <label class="note-field"><span>الوقت</span><input class="note-time" type="time" dir="ltr"></label>
+            </div>
+            <div class="actions">
+                <button type="button" class="btn primary" id="note-add">أضف الملاحظة</button>
+            </div>
+            <p class="hint" id="note-hint"></p>
+            <p class="hint">التاريخ والوقت اختياريين. لو حطيت الاتنين، بيظهر زر «تذكير» بيفتح واتساب بالرسالة جاهزة، وتبعتلي الملاحظة، وأنا أفكّرك في الميعاد اللي كتبته.</p>
+        </div>
+    </section>
+
+    <section>
+        <p class="label">الملاحظات</p>
+        <div class="filters" id="note-filters" role="group" aria-label="فلتر الملاحظات"></div>
+        <div class="notes" id="notes-list"></div>
+    </section>
+
+    <section>
+        <p class="label">نسخة احتياطية</p>
+        <div class="actions">
+            <button type="button" class="btn" id="backup-btn">نزّل نسخة</button>
+            <button type="button" class="btn" id="restore-btn">استرجع من ملف</button>
+        </div>
+        <p class="hint" id="backup-hint">النسخة فيها الملاحظات واليوم والسجل في ملف واحد. تقدر تبعتها لنفسك على واتساب عشان تفضل معاك بره الموبايل.</p>
+        <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </section>
+
+    </div>
+
+    <div id="screen-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+
+    <section>
+        <p class="label">سجل اليوم</p>
+        <p class="hint">كل رسالة بتتبعت أو بتتنسخ بتتسجل هنا بالوقت، وبتفضل 30 يوم.</p>
+        <div class="row log-modes" id="log-modes" role="group" aria-label="فلتر السجل"></div>
+        <div class="date-row log-date-row">
+            <div class="field">
+                <label for="log-date">أو ارجع ليوم تاني</label>
+                <input id="log-date" class="num" type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" autocomplete="off" spellcheck="false">
+            </div>
+        </div>
+        <p class="quiet" id="log-count"></p>
+        <div class="log" id="log-list"></div>
+    </section>
+
+    </div>
+
+    <p class="closing">الصفحة مش بتبعت حاجة لوحدها، بتفتح واتساب بس. والترقيم بيمشي مع اليوم، وبيتحفظ على الجهاز ده.</p>
+</main>
+
+<script defer src="composer-app.js"></script>
+
+<script defer src="sw-register.js"></script>
+</body>
+</html>

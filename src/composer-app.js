@@ -1,0 +1,969 @@
+/* sendgo - message composer.
+   Core: the messages screen, the day counter, notes attached to a phone number,
+   the log writer, and the shared helpers. The customers, leads, report, log and
+   notes screens live in composer-screens.js and load the first time one of them
+   is opened (the service worker precaches that file).
+
+   Built from this file by build.mjs; the minified output is what ships. */
+(function () {
+'use strict';
+
+var KINDS = [
+        { value: 'sales', label: 'sales' },
+        { value: 'visit', label: 'Visit' },
+        { value: 'telesales', label: 'Telesales' },
+        { value: 'postpone', label: 'تأجيل' },
+        { value: 'account-close', label: 'اغلاق حساب عميل' }
+    ];
+
+var STATES = [
+        { value: 'Acquisition', label: 'Acquisition', hint: 'عميل جديد' },
+        { value: 'Retention', label: 'Retention', hint: 'من شهر' },
+        { value: 'Returning', label: 'Returning', hint: 'من شهرين لـ ٤' },
+        { value: 'Dying', label: 'Dying', hint: 'من ٥ شهور أو أكتر' },
+        { value: 'Dead', label: 'Dead', hint: 'من سنة أو أكتر' }
+    ];
+
+var CHANNELS = ['App', 'tele'];
+
+var OUTCOMES = ['نجحت تم الطلب app', 'نجحت تم الطلب tele', 'نجحت app'];
+
+var CONTACTS = [{ value: 'no', label: 'مش موجود' }, { value: 'yes', label: 'موجود' }];
+
+var EASTERN = '٠١٢٣٤٥٦٧٨٩';
+
+var PERSIAN = '۰۱۲۳۴۵۶۷۸۹';
+
+var GAP = '…';
+
+var NUMBERS_KEY = 'rep-numbers.v1';
+
+var AUTO_KEY = 'rep-autonumber.v1';
+
+var DAY_KEY = 'rep-day.v1';
+
+var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+var WARN = 'الترقيم مش بيتحفظ على الجهاز، بيرجع من الأول لو قفلت الصفحة.';
+
+var store = (function () {
+        var usable = false;
+        try {
+            localStorage.setItem('rep-probe', '1');
+            localStorage.removeItem('rep-probe');
+            usable = true;
+        } catch (error) {
+            usable = false;
+        }
+        var memory = {};
+        return {
+            usable: usable,
+            get: function (key, fallback) {
+                try {
+                    var raw = localStorage.getItem(key);
+                    if (raw !== null) return JSON.parse(raw);
+                } catch (error) {}
+                return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : fallback;
+            },
+            set: function (key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                    return;
+                } catch (error) {}
+                memory[key] = value;
+            }
+        };
+    })();
+
+var numbers = store.get(NUMBERS_KEY, { sales: 1, visit: 1 });
+
+if (!numbers || typeof numbers.sales !== 'number' || typeof numbers.visit !== 'number') numbers = { sales: 1, visit: 1 };
+
+var autoNumber = store.get(AUTO_KEY, true) !== false;
+
+var day = store.get(DAY_KEY, null);
+
+if (!day || typeof day.date !== 'string' || typeof day.startedAt !== 'string') day = null;
+
+var dayNotice = '';
+
+var NOTES_KEY = 'sendgo-notes.v1';
+
+var notes = store.get(NOTES_KEY, []);
+
+if (!Array.isArray(notes)) notes = [];
+
+notes = notes.filter(function (note) {
+        return note && typeof note.id === 'string' && typeof note.text === 'string' && note.text !== '';
+    }).map(function (note) {
+        return {
+            id: note.id,
+            text: note.text,
+            status: note.status === 'done' || note.status === 'cancelled' ? note.status : (note.done ? 'done' : ''),
+            at: typeof note.at === 'string' ? note.at : '',
+            date: typeof note.date === 'string' ? note.date : '',
+            time: typeof note.time === 'string' ? note.time : '',
+            customerPhone: typeof note.customerPhone === 'string' ? note.customerPhone : ''
+        };
+    });
+
+var editingNote = '';
+
+var notesByPhoneCache=null;
+
+function invalidateNoteIndex(){notesByPhoneCache=null;}
+
+function notesForPhoneFast(phone){var key=normalizeDigits(phone);if(!notesByPhoneCache){notesByPhoneCache={};notes.forEach(function(n){if(n.customerPhone){var k=normalizeDigits(n.customerPhone);(notesByPhoneCache[k]||(notesByPhoneCache[k]=[])).push(n);}});}var exact=notesByPhoneCache[key]||[];if(key.length<8)return exact.slice();var seen=exact.slice();notes.forEach(function(n){if(normalizeDigits(n.text).indexOf(key)>=0&&seen.indexOf(n)<0)seen.push(n);});return seen;}
+
+var screenInitialized={messages:true,customers:false,report:false,notes:false,log:false};
+
+var logDirty=true,notesDirty=true,reportDirty=true,customersDirty=true;
+
+function saveNotes() {
+        store.set(NOTES_KEY, notes);notesDirty=true;invalidateNoteIndex();invalidateCustomers();
+        if(screensModule&&screenInitialized.notes&&!document.getElementById('screen-notes').hidden){screensModule.renderNotes();notesDirty=false;}
+    }
+
+function newNoteId() {
+        return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+function pad2(value) {
+        return String(value).length < 2 ? '0' + value : String(value);
+    }
+
+function clockLabel(value) {
+        var bits = String(value).split(':');
+        var hours = Number(bits[0]);
+        var minutes = Number(bits[1]);
+        if (!isFinite(hours) || !isFinite(minutes)) return '';
+        var suffix = hours < 12 ? 'ص' : 'م';
+        var hour12 = hours % 12 === 0 ? 12 : hours % 12;
+        return hour12 + ':' + pad2(minutes) + ' ' + suffix;
+    }
+
+function noteWhen(note) {
+        var parts = [];
+        if (note.date) parts.push(dayLabel(note.date));
+        if (note.time) parts.push(clockLabel(note.time));
+        return parts.join('، ');
+    }
+
+function hasReminder(note) {
+        return !!note.date && !!note.time;
+    }
+
+var STATE_META = {
+        new: { label: 'جديدة', cls: 'is-new' },
+        today: { label: 'النهاردة', cls: 'is-today' },
+        late: { label: 'متأخرة', cls: 'is-late' },
+        done: { label: 'تمت', cls: 'is-done' },
+        cancelled: { label: 'اتلغت', cls: 'is-cancelled' }
+    };
+
+function noteState(note) {
+        if (note.status === 'done') return 'done';
+        if (note.status === 'cancelled') return 'cancelled';
+        var today = todayKey();
+        if (note.date && note.date < today) return 'late';
+        if (note.date && note.date === today) return 'today';
+        return 'new';
+    }
+
+var confirmActionCallback=null;
+
+function confirmDestructive(message,onConfirm){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;confirmActionCallback=onConfirm;dialog.hidden=false;}
+
+document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
+
+document.getElementById('confirm-dialog-yes').addEventListener('click',function(){var callback=confirmActionCallback;confirmActionCallback=null;document.getElementById('confirm-dialog').hidden=true;if(callback)callback();});
+
+function isAndroid() {
+        return /Android/i.test(navigator.userAgent || '');
+    }
+
+function whatsappTargets(text, phone) {
+        var encoded = encodeURIComponent(text);
+        var targets = {
+            fallback: 'https://wa.me/' + (phone || '') + '?text=' + encoded,
+            direct: ''
+        };
+        if (isAndroid()) {
+            targets.direct = 'whatsapp://send?' + (phone ? 'phone=' + phone + '&' : '') + 'text=' + encoded;
+        }
+        return targets;
+    }
+
+function openWhatsApp(text, phone) {
+        var targets = whatsappTargets(text, phone);
+        if (!targets.direct) {
+            var tab = window.open(targets.fallback, '_blank');
+            if (tab) {
+                try { tab.opener = null; } catch (error) {}
+            } else {
+                window.location.href = targets.fallback;
+            }
+            return targets.fallback;
+        }
+        var left = false;
+        var markLeft = function () {
+            if (document.visibilityState === 'hidden') left = true;
+        };
+        document.addEventListener('visibilitychange', markLeft);
+        window.location.href = targets.direct;
+        setTimeout(function () {
+            document.removeEventListener('visibilitychange', markLeft);
+            if (left || document.visibilityState !== 'visible') return;
+            window.location.href = targets.fallback;
+        }, 1500);
+        return targets.direct;
+    }
+
+var LOG_KEY = 'sendgo-log.v1';
+
+var LOG_DAYS = 30;
+
+var log = store.get(LOG_KEY, []);
+
+if (!Array.isArray(log)) log = [];
+
+log = log.filter(function (item) {
+        return item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.at === 'string';
+    }).map(normalizeLogItem);
+
+var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل', 'account-close': 'اغلاق حساب عميل' };
+
+function pruneLog() {
+        var cutoff = Date.now() - LOG_DAYS * 24 * 60 * 60 * 1000;
+        log = log.filter(function (item) {
+            var when = new Date(item.at).getTime();
+            return isFinite(when) && when >= cutoff;
+        });
+    }
+
+function currentPhone() {
+        if (state.kind === 'sales') return state.sales.phone;
+        if (state.kind === 'visit') return state.visit.phone;
+        if (state.kind === 'telesales') return state.telesales.phone;
+        if (state.kind === 'account-close') return state.accountClose.closed;
+        return '';
+    }
+
+function addLogEntry(text, orderNumber) {
+        log.unshift({
+            id: newNoteId(),
+            at: new Date().toISOString(),
+            kind: state.kind,
+            label: KIND_LABEL[state.kind] || state.kind,
+            order: orderNumber || '',
+            phone: currentPhone(),
+            state: state.kind === 'sales' ? (state.sales.state || '') : '',
+            channel: state.kind === 'sales' ? (state.sales.channel || '') : '',
+            outcome: state.kind === 'visit' ? (state.visit.outcome || '') : '',
+            text: text
+        });
+        pruneLog();
+        store.set(LOG_KEY, log);logDirty=true;reportDirty=true;invalidateCustomers();
+        if(screensModule&&screenInitialized.report) screensModule.renderReportModes();
+        if (screensModule&&!document.getElementById('screen-customers').hidden) screensModule.renderCustomers();
+    }
+
+var customerCache=null;
+
+var customerDirty=true;
+
+function invalidateCustomers(){customerDirty=true;customersDirty=true;}
+
+function renderAttachedNote(note,source,owner,rerender){
+        var key=note.id||('lead-note-'+note.at);var card=el('article',{class:'note '+STATE_META[noteState(note)].cls}),row=el('div',{class:'note-actions'});
+        function persist(text,remove){
+            if(source==='lead'){var lead=owner;lead.notes=remove?lead.notes.filter(function(item){return item!==note;}):lead.notes.map(function(item){return item===note?Object.assign({},item,{text:text}):item;});if(screensModule)screensModule.saveCustomerLeads();}
+            else {if(remove)notes=notes.filter(function(item){return item.id!==note.id;});else notes=notes.map(function(item){return item.id===note.id?Object.assign({},item,{text:text}):item;});saveNotes();}
+            editingNote='';rerender();
+        }
+        if(editingNote===key){var area=el('textarea',{rows:'3'});area.value=note.text;card.appendChild(area);row.appendChild(el('button',{type:'button',class:'btn primary',text:'حفظ',onclick:function(){var clean=area.value.trim();if(!clean)return;persist(clean,false);}}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'تراجع',onclick:function(){editingNote='';rerender();}}));}
+        else{card.appendChild(el('span',{class:'note-state',text:STATE_META[noteState(note)].label}));card.appendChild(el('p',{class:'note-text',text:note.text}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'تعديل',onclick:function(){editingNote=key;rerender();}}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'حذف',onclick:function(){confirmDestructive('تحذف الملاحظة دي؟\n\n'+note.text,function(){persist('',true);});}}));}
+        card.appendChild(row);return card;
+    }
+
+function parseLogText(item) {
+        var lines = String(item.text || '').split('\n').map(function (line) { return line.replace(/\s+$/, ''); });
+        var label = String(item.label || '');
+        var kind = typeof item.kind === 'string' ? item.kind : '';
+        if (!kind) {
+            if (label === 'Visit') kind = 'visit';
+            else if (label === 'Telesales') kind = 'telesales';
+            else if (label === 'sales') kind = 'sales';
+            else if (label === 'تأجيل') kind = 'postpone';
+            else if (label === 'اغلاق حساب عميل') kind = 'account-close';
+            else if (label === 'تقرير اليوم') kind = 'report';
+        }
+        var state = '';
+        STATES.forEach(function (option) {
+            if (state) return;
+            lines.forEach(function (line) {
+                if (line === option.value || line.indexOf(option.value + ' (') === 0) state = option.value;
+            });
+        });
+        var channel = '';
+        CHANNELS.forEach(function (value) {
+            if (!channel && lines.indexOf(value) >= 0) channel = value;
+        });
+        var outcome = '';
+        OUTCOMES.forEach(function (value) {
+            if (!outcome && lines.indexOf(value) >= 0) outcome = value;
+        });
+        return { kind: kind, state: state, channel: channel, outcome: outcome };
+    }
+
+function entryMeta(item) {
+        var parsed = parseLogText(item);
+        return {
+            kind: typeof item.kind === 'string' && item.kind ? item.kind : parsed.kind,
+            state: typeof item.state === 'string' && item.state ? item.state : parsed.state,
+            channel: typeof item.channel === 'string' && item.channel ? item.channel : parsed.channel,
+            outcome: typeof item.outcome === 'string' && item.outcome ? item.outcome : parsed.outcome
+        };
+    }
+
+function normalizeLogItem(item) {
+        var meta = entryMeta(item);
+        return {
+            id: typeof item.id === 'string' ? item.id : newNoteId(),
+            at: item.at,
+            kind: meta.kind,
+            label: typeof item.label === 'string' && item.label ? item.label : (meta.kind || ''),
+            order: typeof item.order === 'string' ? item.order : '',
+            phone: typeof item.phone === 'string' ? item.phone : '',
+            state: meta.state,
+            channel: meta.channel,
+            outcome: meta.outcome,
+            text: item.text
+        };
+    }
+
+function normalizeDigits(text) {
+        var out = '';
+        for (var i = 0; i < String(text || '').length; i++) {
+            var char = String(text).charAt(i);
+            var eastern = EASTERN.indexOf(char);
+            var persian = PERSIAN.indexOf(char);
+            if (eastern >= 0) out += String(eastern);
+            else if (persian >= 0) out += String(persian);
+            else if (char >= '0' && char <= '9') out += char;
+        }
+        return out;
+    }
+
+function notesForNumber(phone) {
+        var digits = normalizeDigits(phone);
+        if (digits.length < 8) return [];
+        return notesForPhoneFast(digits);
+    }
+
+function renderPhoneNotes() {
+        var hosts = document.querySelectorAll('.phone-notes');
+        if (!hosts.length) return;
+        Array.prototype.forEach.call(hosts, function (host) {
+            host.textContent = '';
+            var matches = notesForNumber(host.getAttribute('data-customer-phone') || currentPhone());
+            if (!matches.length) return;
+            host.appendChild(el('p', { class: 'phone-notes-title', text: 'ملاحظات على الرقم ده' }));
+            matches.slice(0, 3).forEach(function (note) {
+                var row=renderAttachedNote(note,'global',null,function(){if(screensModule){screensModule.renderNotes();screensModule.renderCustomers();}renderPhoneNotes();});
+                row.classList.add('phone-note',STATE_META[noteState(note)].cls);
+                var when=noteWhen(note);if(when)row.appendChild(el('span',{class:'phone-note-when',text:when}));
+                host.appendChild(row);
+            });
+            if (matches.length > 3) host.appendChild(el('p', { class: 'phone-notes-more', text: 'فيه ' + (matches.length - 3) + ' ملاحظات كمان' }));
+        });
+    }
+
+function setScreen(name) {
+    var panels = { messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log' };
+    var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log' };
+    Object.keys(panels).forEach(function (key) {
+        document.getElementById(panels[key]).hidden = key !== name;
+        document.getElementById(tabs[key]).setAttribute('aria-selected', key === name ? 'true' : 'false');
+    });
+    if (name === 'messages') return;
+    ensureScreens(function () { screensModule.openScreen(name); });
+}
+
+var state = {
+        kind: 'sales',
+        sales: { order: '', phone: '', state: '', channel: '', deadYear: '' },
+        visit: { number: '', phone: '', outcome: '' },
+        telesales: { phone: '', contact: '', code: '', contactShown: 'no' },
+        postpone: { order: '', place: '' },
+        accountClose: { closed: '', actual: '', market: '' },
+        copy: 'idle'
+    };
+
+var produced = '';
+
+function onlyDigits(raw) {
+        var out = '';
+        for (var i = 0; i < raw.length; i++) {
+            var char = raw.charAt(i);
+            var eastern = EASTERN.indexOf(char);
+            var persian = PERSIAN.indexOf(char);
+            if (eastern >= 0) out += String(eastern);
+            else if (persian >= 0) out += String(persian);
+            else if (char >= '0' && char <= '9') out += char;
+        }
+        return out;
+    }
+
+function el(tag, props, children) {
+        var node = document.createElement(tag);
+        if (props) Object.keys(props).forEach(function (key) {
+            if (key === 'class') node.className = props[key];
+            else if (key === 'text') node.textContent = props[key];
+            else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), props[key]);
+            else node.setAttribute(key, props[key]);
+        });
+        (children || []).forEach(function (child) { node.appendChild(child); });
+        return node;
+    }
+
+function salesOrder() {
+        return day && autoNumber && state.sales.order === '' ? String(numbers.sales) : state.sales.order;
+    }
+
+function visitNumber() {
+        return day && autoNumber && state.visit.number === '' ? String(numbers.visit) : state.visit.number;
+    }
+
+function todayKey() {
+        var now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    }
+
+function dayLabel(date) {
+        var parts = String(date).split('-').map(Number);
+        if (parts.length !== 3 || !parts[2] || !parts[1]) return String(date);
+        return parts[2] + ' ' + (MONTHS[parts[1] - 1] || '');
+    }
+
+function timeLabel(iso) {
+        var when = new Date(iso);
+        if (isNaN(when.getTime())) return '';
+        var hours = when.getHours();
+        var hour12 = hours % 12 === 0 ? 12 : hours % 12;
+        return hour12 + ':' + String(when.getMinutes()).padStart(2, '0') + ' ' + (hours < 12 ? 'ص' : 'م');
+    }
+
+function beginDay(previousDate) {
+        day = { date: todayKey(), startedAt: new Date().toISOString() };
+        store.set(DAY_KEY, day);
+        numbers = { sales: 1, visit: 1 };
+        store.set(NUMBERS_KEY, numbers);
+        dayNotice = previousDate
+            ? 'اليوم اللي فات (' + dayLabel(previousDate) + ') كان لسه مفتوح، فقفلناه وبدأنا يوم ' + dayLabel(todayKey()) + ' من الأول.'
+            : '';
+        resetFields();
+    }
+
+function endDay() {
+        day = null;
+        store.set(DAY_KEY, null);
+        dayNotice = '';
+        resetFields();
+    }
+
+function compose() {
+        var missing = [];
+        var rows = [];
+        if (state.kind === 'sales') {
+            var order = salesOrder();
+            if (!order) missing.push('رقم الأوردر');
+            if (!state.sales.phone) missing.push('رقم العميل');
+            if (!state.sales.state) missing.push('حالة العميل');
+            var dead = state.sales.state === 'Dead';
+            if (dead && !state.sales.deadYear) missing.push('السنة');
+            if (!state.sales.channel) missing.push('طريقة الطلب');
+            rows.push({ text: 'Order ' + (order || GAP), dim: !order });
+            rows.push({ text: state.sales.phone || GAP, dim: !state.sales.phone });
+            rows.push({
+                text: dead ? 'Dead ( ' + (state.sales.deadYear || GAP) + ' )' : (state.sales.state || GAP),
+                dim: !state.sales.state || (dead && !state.sales.deadYear)
+            });
+            rows.push({ text: state.sales.channel || GAP, dim: !state.sales.channel });
+        } else if (state.kind === 'visit') {
+            var number = visitNumber();
+            if (!number) missing.push('رقم الزيارة');
+            if (!state.visit.phone) missing.push('رقم العميل');
+            if (!state.visit.outcome) missing.push('النتيجة');
+            rows.push({ text: 'Visit ' + (number || GAP), dim: !number });
+            rows.push({ text: state.visit.phone || GAP, dim: !state.visit.phone });
+            rows.push({ text: state.visit.outcome || GAP, dim: !state.visit.outcome });
+        } else if (state.kind === 'telesales') {
+            var contactShown = state.telesales.contactShown === 'yes';
+            if (!state.telesales.phone) missing.push('رقم العميل');
+            if (contactShown && !state.telesales.contact) missing.push('رقم التواصل');
+            if (!state.telesales.code) missing.push('كود العميل');
+            rows.push({ text: 'رقم العميل ' + (state.telesales.phone || GAP), dim: !state.telesales.phone });
+            if (contactShown) rows.push({ text: 'رقم التواصل ' + (state.telesales.contact || GAP), dim: !state.telesales.contact });
+            rows.push({ text: 'كود العميل ' + (state.telesales.code || GAP), dim: !state.telesales.code });
+        } else if (state.kind === 'postpone') {
+            if (!state.postpone.order) missing.push('رقم الطلب');
+            if (!state.postpone.place) missing.push('الموقع');
+            rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
+            rows.push({ text: 'الموقع ' + (state.postpone.place || GAP), dim: !state.postpone.place });
+        } else {
+            if (!state.accountClose.closed) missing.push('رقم الحساب المغلق');
+            if (!state.accountClose.actual) missing.push('رقم الحساب الفعلي');
+            rows.push({ text: 'مغلق ' + (state.accountClose.closed || GAP), dim: !state.accountClose.closed });
+            rows.push({ text: 'فعلي   ' + (state.accountClose.actual || GAP), dim: !state.accountClose.actual });
+            if (state.accountClose.market) rows.push({ text: state.accountClose.market, dim: false });
+        }
+        return { rows: rows, missing: missing, text: rows.map(function (row) { return row.text; }).join('\n') };
+    }
+
+function copyText(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;inset-block-start:0;opacity:0;pointer-events:none;font-size:16px';
+        var previous = document.activeElement;
+        document.body.appendChild(area);
+        area.focus({ preventScroll: true });
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        var selected = document.activeElement === area && area.selectionStart === 0 && area.selectionEnd === area.value.length;
+        var copied = false;
+        try { copied = selected && document.execCommand('copy'); } catch (error) { copied = false; }
+        area.remove();
+        if (previous && previous.focus) previous.focus({ preventScroll: true });
+        if (copied) return Promise.resolve();
+        return Promise.race([
+            Promise.resolve().then(function () { return navigator.clipboard.writeText(text); }),
+            new Promise(function (_, reject) { setTimeout(function () { reject(new Error('copy blocked')); }, 1500); })
+        ]);
+    }
+
+function markProduced() {
+        var numbered = state.kind === 'sales' || state.kind === 'visit';
+        if (numbered && !day) return;
+        var result = compose();
+        if (result.missing.length) return;
+        if (produced === result.text) return;
+        var usedRaw = '';
+        if (numbered) {
+            usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
+            var used = Number(usedRaw);
+            if (!usedRaw || !isFinite(used) || used < 0) return;
+            produced = result.text;
+            if (state.kind === 'sales' && state.sales.order === '') state.sales.order = usedRaw;
+            if (state.kind === 'visit' && state.visit.number === '') state.visit.number = usedRaw;
+            var next = used + 1;
+            if (state.kind === 'sales') numbers.sales = Math.max(numbers.sales, next);
+            else numbers.visit = Math.max(numbers.visit, next);
+            store.set(NUMBERS_KEY, numbers);
+        } else {
+            produced = result.text;
+        }
+        addLogEntry(result.text, usedRaw);
+        refresh();
+    }
+
+function setKind(kind) {
+        state.kind = kind;
+        state.copy = 'idle';
+        produced = '';
+        syncKinds();
+        renderForm();
+        refresh();
+    }
+
+function resetFields() {
+        if (state.kind === 'sales') state.sales = { order: '', phone: '', state: '', channel: '', deadYear: '' };
+        else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
+        else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
+        else if (state.kind === 'postpone') state.postpone = { order: '', place: '' };
+        else state.accountClose = { closed: '', actual: '', market: '' };
+        produced = '';
+        state.copy = 'idle';
+        renderForm();
+        refresh();
+    }
+
+function toggleAuto() {
+        autoNumber = !autoNumber;
+        store.set(AUTO_KEY, autoNumber);
+        if (!autoNumber) {
+            state.sales.order = '';
+            state.visit.number = '';
+            produced = '';
+        }
+        renderForm();
+        refresh();
+    }
+
+function bindKinds() {
+        Array.prototype.forEach.call(document.querySelectorAll('#kinds button'),function(button,index){
+            button.addEventListener('click',function(){setKind(KINDS[index].value);});
+        });
+        syncKinds();
+    }
+
+function syncKinds(){Array.prototype.forEach.call(document.querySelectorAll('#kinds button'),function(button,index){button.setAttribute('aria-pressed',state.kind===KINDS[index].value?'true':'false');});}
+
+function renderKinds() { syncKinds(); }
+
+function chipRow(labelText, options, current, onPick) {
+        var wrap = el('div', { class: 'field' });
+        wrap.appendChild(el('span', { class: 'field-label', text: labelText }));
+        var row = el('div', { class: 'row', role: 'group', 'aria-label': labelText });
+        options.forEach(function (option) {
+            var value = typeof option === 'string' ? option : option.value;
+            var text = typeof option === 'string' ? option : option.label;
+            var hint = typeof option === 'string' ? null : option.hint;
+            var button = el('button', {
+                type: 'button',
+                class: hint ? 'btn chip-btn' : 'btn',
+                'aria-pressed': current === value ? 'true' : 'false'
+            });
+            if (hint) {
+                var chip = el('span', { class: 'chip' });
+                chip.appendChild(el('span', { class: 'chip-word', text: text }));
+                chip.appendChild(el('span', { class: 'chip-hint', text: hint }));
+                button.appendChild(chip);
+            } else {
+                button.textContent = text;
+            }
+            button.addEventListener('click', function () { onPick(value); renderForm(); refresh(); });
+            row.appendChild(button);
+        });
+        wrap.appendChild(row);
+        return wrap;
+    }
+
+function numberField(labelText, value, onInput) {
+        var wrap = el('div', { class: 'field' });
+        var id = 'f-' + Math.random().toString(36).slice(2);
+        wrap.appendChild(el('label', { text: labelText, for: id }));
+        var input = el('input', {
+            id: id, class: 'num', type: 'tel', inputmode: 'numeric', dir: 'ltr',
+            autocomplete: 'off', spellcheck: 'false', value: value
+        });
+        input.addEventListener('input', function () {
+            var clean = onlyDigits(input.value);
+            if (clean !== input.value) input.value = clean;
+            onInput(clean);
+            refresh();
+        });
+        wrap.appendChild(input);
+        return wrap;
+    }
+
+function textField(labelText, value, onInput) {
+        var wrap = el('div', { class: 'field' });
+        var id = 'f-' + Math.random().toString(36).slice(2);
+        wrap.appendChild(el('label', { text: labelText, for: id }));
+        var input = el('input', { id: id, type: 'text', dir: 'auto', autocomplete: 'off', spellcheck: 'false', value: value });
+        input.addEventListener('input', function () { onInput(input.value); refresh(); });
+        wrap.appendChild(input);
+        return wrap;
+    }
+
+function renderDay() {
+        var host = document.getElementById('daybar');
+        host.textContent = '';
+
+        var dayWrap = el('div', { class: 'day' });
+        var dayRow = el('div', { class: 'day-row' });
+        dayRow.appendChild(el('button', {
+            type: 'button',
+            class: 'btn',
+            text: day ? 'أنهِ اليوم' : 'ابدأ يوم',
+            onclick: function () {
+                if (day) endDay();
+                else beginDay();
+                renderForm();
+                refresh();
+            }
+        }));
+        dayRow.appendChild(el('p', {
+            class: 'day-line',
+            text: day ? 'يوم ' + dayLabel(day.date) + '، مفتوح من ' + timeLabel(day.startedAt) : 'مفيش يوم مفتوح'
+        }));
+        dayWrap.appendChild(dayRow);
+        if (!day) dayWrap.appendChild(el('p', { class: 'hint', text: state.kind === 'sales' || state.kind === 'visit' ? 'ابدأ يوم عشان الترقيم يبدأ من 1، والرسالة تاخد رقمها.' : 'النوع ده مش محتاج يوم مفتوح.' }));
+        if (dayNotice) dayWrap.appendChild(el('p', { class: 'day-note', text: dayNotice }));
+        host.appendChild(dayWrap);
+    }
+
+function renderForm() {
+        var host = document.getElementById('form');
+        host.textContent = '';
+        renderDay();
+
+        if (state.kind === 'sales' || state.kind === 'visit') {
+            var toggle = el('div', { class: 'toggle' });
+            toggle.appendChild(el('button', {
+                type: 'button', class: 'btn', 'aria-pressed': autoNumber ? 'true' : 'false',
+                text: 'ترقيم تلقائي', onclick: toggleAuto
+            }));
+            if (!store.usable) toggle.appendChild(el('p', { class: 'warn', text: WARN }));
+            host.appendChild(toggle);
+        }
+
+        if (state.kind === 'sales') {
+            var orderWrap = el('div', { class: 'field' });
+            if (day && autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
+            orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
+            host.appendChild(orderWrap);
+            host.appendChild(numberField('رقم العميل', state.sales.phone, function (value) { state.sales.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
+            host.appendChild(chipRow('حالة العميل', STATES, state.sales.state, function (value) { state.sales.state = value; }));
+            if (state.sales.state === 'Dead') {
+                host.appendChild(numberField('السنة', state.sales.deadYear, function (value) { state.sales.deadYear = value; }));
+            }
+            host.appendChild(chipRow('طريقة الطلب', CHANNELS, state.sales.channel, function (value) { state.sales.channel = value; }));
+        } else if (state.kind === 'visit') {
+            var visitWrap = el('div', { class: 'field' });
+            if (day && autoNumber) visitWrap.appendChild(el('p', { class: 'next', text: 'الزيارة الجاية: ' + numbers.visit }));
+            visitWrap.appendChild(numberField('رقم الزيارة', visitNumber(), function (value) { state.visit.number = value; }));
+            host.appendChild(visitWrap);
+            host.appendChild(numberField('رقم العميل', state.visit.phone, function (value) { state.visit.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
+            host.appendChild(chipRow('النتيجة', OUTCOMES, state.visit.outcome, function (value) { state.visit.outcome = value; }));
+        } else if (state.kind === 'telesales') {
+            host.appendChild(numberField('رقم العميل', state.telesales.phone, function (value) { state.telesales.phone = value; }));
+            host.appendChild(el('div', { class: 'phone-notes' }));
+            host.appendChild(chipRow('رقم التواصل', CONTACTS, state.telesales.contactShown, function (value) {
+                state.telesales.contactShown = value;
+                if (value !== 'yes') state.telesales.contact = '';
+            }));
+            if (state.telesales.contactShown === 'yes') {
+                host.appendChild(numberField('رقم التواصل', state.telesales.contact, function (value) { state.telesales.contact = value; }));
+            }
+            host.appendChild(numberField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
+        } else if (state.kind === 'postpone') {
+            host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
+            host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));
+        } else {
+            host.appendChild(numberField('رقم الحساب المغلق', state.accountClose.closed, function (value) { state.accountClose.closed = value; var box=document.querySelector('.phone-notes[data-customer-slot="closed"]'); if(box) box.setAttribute('data-customer-phone',value); renderPhoneNotes(); }));
+            host.appendChild(numberField('رقم الحساب الفعلي', state.accountClose.actual, function (value) { state.accountClose.actual = value; var box=document.querySelector('.phone-notes[data-customer-slot="actual"]'); if(box) box.setAttribute('data-customer-phone',value); renderPhoneNotes(); }));
+            host.appendChild(textField('اسم الماركت أو المحل', state.accountClose.market, function (value) { state.accountClose.market = value; }));
+            var closedNotes = el('div',{class:'phone-notes','data-customer-phone':state.accountClose.closed,'data-customer-slot':'closed'}); host.appendChild(closedNotes);
+            var actualNotes = el('div',{class:'phone-notes','data-customer-phone':state.accountClose.actual,'data-customer-slot':'actual'}); host.appendChild(actualNotes);
+        }
+    }
+
+function refresh() {
+        var result = compose();
+        var ready = result.missing.length === 0 && (!!day || (state.kind !== 'sales' && state.kind !== 'visit'));
+
+        var nextNote = document.querySelector('.next');
+        if (nextNote) {
+            nextNote.textContent = state.kind === 'sales'
+                ? 'الأوردر الجاي: ' + numbers.sales
+                : 'الزيارة الجاية: ' + numbers.visit;
+        }
+
+        document.getElementById('hint').textContent = !day && (state.kind === 'sales' || state.kind === 'visit')
+            ? 'ابدأ يوم الأول عشان الرسالة تاخد رقم.'
+            : ready ? 'دي الرسالة زي ما هتتبعت بالظبط.' : 'كمّل: ' + result.missing.join('، ');
+
+        var preview = document.getElementById('preview');
+        preview.textContent = '';
+        result.rows.forEach(function (row) {
+            var line = el('div', { class: row.dim ? 'line dim' : 'line', dir: 'auto', text: row.text });
+            preview.appendChild(line);
+        });
+
+        var sendRow = document.getElementById('send-row');
+        sendRow.textContent = '';
+        if (ready) {
+            sendRow.appendChild(el('a', {
+                class: 'btn primary',
+                href: 'https://wa.me/?text=' + encodeURIComponent(result.text),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                text: 'ابعتها على واتساب',
+                onclick: function (event) {
+                    if (isAndroid()) {
+                        event.preventDefault();
+                        markProduced();
+                        openWhatsApp(result.text, '');
+                        return;
+                    }
+                    markProduced();
+                }
+            }));
+        } else {
+            sendRow.appendChild(el('button', { type: 'button', class: 'btn primary', disabled: 'disabled', text: 'ابعتها على واتساب' }));
+        }
+
+        var copyRow = document.getElementById('copy-row');
+        copyRow.textContent = '';
+        var copyLabel = state.copy === 'copied' ? 'اتنسخت' : state.copy === 'failed' ? 'النسخ اتحجب' : 'انسخ الرسالة';
+        var copyButton = el('button', { type: 'button', class: 'btn', text: copyLabel });
+        copyButton.disabled = !ready;
+        copyButton.addEventListener('click', function () {
+            if (!ready) return;
+            copyText(result.text).then(function () {
+                state.copy = 'copied';
+                refresh();
+                setTimeout(function () { if (state.copy === 'copied') { state.copy = 'idle'; refresh(); } }, 2400);
+                markProduced();
+            }, function () {
+                state.copy = 'failed';
+                refresh();
+                setTimeout(function () { if (state.copy === 'failed') { state.copy = 'idle'; refresh(); } }, 2400);
+            });
+        });
+        copyRow.appendChild(copyButton);
+        copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
+        renderPhoneNotes();
+    }
+
+/* ---- the other screens (customers, leads, report, log, notes) ----
+       They live in composer-screens.js, which the service worker precaches, and
+       are fetched the first time one of those screens is opened. */
+    var screensModule = null;
+    var screensLoading = null;
+
+    function loadScreens() {
+        if (screensModule) return Promise.resolve(screensModule);
+        if (screensLoading) return screensLoading;
+        screensLoading = new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = 'composer-screens.js';
+            script.async = true;
+            script.onload = function () {
+                if (!window.__sendgoScreens) { reject(new Error('screens module missing')); return; }
+                try {
+                    screensModule = window.__sendgoScreens(S);
+                    resolve(screensModule);
+                } catch (error) { reject(error); }
+            };
+            script.onerror = function () { reject(new Error('screens module did not load')); };
+            document.head.appendChild(script);
+        });
+        return screensLoading;
+    }
+
+    function ensureScreens(after) {
+        loadScreens().then(function (module) {
+            if (after) after(module);
+        }).catch(function () {
+            screensLoading = null;
+            var hint = document.getElementById('hint');
+            if (hint) hint.textContent = 'الشاشة دي محتاجة النت أول مرة. جرّب تفتحها تاني.';
+        });
+    }
+
+    var S = {};
+    Object.defineProperty(S, 'KINDS', { get: function () { return KINDS; }, set: function (value) { KINDS = value; } });
+    Object.defineProperty(S, 'STATES', { get: function () { return STATES; }, set: function (value) { STATES = value; } });
+    Object.defineProperty(S, 'CHANNELS', { get: function () { return CHANNELS; }, set: function (value) { CHANNELS = value; } });
+    Object.defineProperty(S, 'OUTCOMES', { get: function () { return OUTCOMES; }, set: function (value) { OUTCOMES = value; } });
+    Object.defineProperty(S, 'CONTACTS', { get: function () { return CONTACTS; }, set: function (value) { CONTACTS = value; } });
+    Object.defineProperty(S, 'EASTERN', { get: function () { return EASTERN; }, set: function (value) { EASTERN = value; } });
+    Object.defineProperty(S, 'PERSIAN', { get: function () { return PERSIAN; }, set: function (value) { PERSIAN = value; } });
+    Object.defineProperty(S, 'GAP', { get: function () { return GAP; }, set: function (value) { GAP = value; } });
+    Object.defineProperty(S, 'NUMBERS_KEY', { get: function () { return NUMBERS_KEY; }, set: function (value) { NUMBERS_KEY = value; } });
+    Object.defineProperty(S, 'AUTO_KEY', { get: function () { return AUTO_KEY; }, set: function (value) { AUTO_KEY = value; } });
+    Object.defineProperty(S, 'DAY_KEY', { get: function () { return DAY_KEY; }, set: function (value) { DAY_KEY = value; } });
+    Object.defineProperty(S, 'MONTHS', { get: function () { return MONTHS; }, set: function (value) { MONTHS = value; } });
+    Object.defineProperty(S, 'WARN', { get: function () { return WARN; }, set: function (value) { WARN = value; } });
+    Object.defineProperty(S, 'store', { get: function () { return store; }, set: function (value) { store = value; } });
+    Object.defineProperty(S, 'numbers', { get: function () { return numbers; }, set: function (value) { numbers = value; } });
+    Object.defineProperty(S, 'autoNumber', { get: function () { return autoNumber; }, set: function (value) { autoNumber = value; } });
+    Object.defineProperty(S, 'day', { get: function () { return day; }, set: function (value) { day = value; } });
+    Object.defineProperty(S, 'dayNotice', { get: function () { return dayNotice; }, set: function (value) { dayNotice = value; } });
+    Object.defineProperty(S, 'NOTES_KEY', { get: function () { return NOTES_KEY; }, set: function (value) { NOTES_KEY = value; } });
+    Object.defineProperty(S, 'notes', { get: function () { return notes; }, set: function (value) { notes = value; } });
+    Object.defineProperty(S, 'editingNote', { get: function () { return editingNote; }, set: function (value) { editingNote = value; } });
+    Object.defineProperty(S, 'notesByPhoneCache', { get: function () { return notesByPhoneCache; }, set: function (value) { notesByPhoneCache = value; } });
+    Object.defineProperty(S, 'invalidateNoteIndex', { get: function () { return invalidateNoteIndex; } });
+    Object.defineProperty(S, 'notesForPhoneFast', { get: function () { return notesForPhoneFast; } });
+    Object.defineProperty(S, 'screenInitialized', { get: function () { return screenInitialized; }, set: function (value) { screenInitialized = value; } });
+    Object.defineProperty(S, 'logDirty', { get: function () { return logDirty; }, set: function (value) { logDirty = value; } });
+    Object.defineProperty(S, 'notesDirty', { get: function () { return notesDirty; }, set: function (value) { notesDirty = value; } });
+    Object.defineProperty(S, 'reportDirty', { get: function () { return reportDirty; }, set: function (value) { reportDirty = value; } });
+    Object.defineProperty(S, 'customersDirty', { get: function () { return customersDirty; }, set: function (value) { customersDirty = value; } });
+    Object.defineProperty(S, 'saveNotes', { get: function () { return saveNotes; } });
+    Object.defineProperty(S, 'newNoteId', { get: function () { return newNoteId; } });
+    Object.defineProperty(S, 'pad2', { get: function () { return pad2; } });
+    Object.defineProperty(S, 'clockLabel', { get: function () { return clockLabel; } });
+    Object.defineProperty(S, 'noteWhen', { get: function () { return noteWhen; } });
+    Object.defineProperty(S, 'hasReminder', { get: function () { return hasReminder; } });
+    Object.defineProperty(S, 'STATE_META', { get: function () { return STATE_META; }, set: function (value) { STATE_META = value; } });
+    Object.defineProperty(S, 'noteState', { get: function () { return noteState; } });
+    Object.defineProperty(S, 'confirmActionCallback', { get: function () { return confirmActionCallback; }, set: function (value) { confirmActionCallback = value; } });
+    Object.defineProperty(S, 'confirmDestructive', { get: function () { return confirmDestructive; } });
+    Object.defineProperty(S, 'isAndroid', { get: function () { return isAndroid; } });
+    Object.defineProperty(S, 'whatsappTargets', { get: function () { return whatsappTargets; } });
+    Object.defineProperty(S, 'openWhatsApp', { get: function () { return openWhatsApp; } });
+    Object.defineProperty(S, 'LOG_KEY', { get: function () { return LOG_KEY; }, set: function (value) { LOG_KEY = value; } });
+    Object.defineProperty(S, 'LOG_DAYS', { get: function () { return LOG_DAYS; }, set: function (value) { LOG_DAYS = value; } });
+    Object.defineProperty(S, 'log', { get: function () { return log; }, set: function (value) { log = value; } });
+    Object.defineProperty(S, 'KIND_LABEL', { get: function () { return KIND_LABEL; }, set: function (value) { KIND_LABEL = value; } });
+    Object.defineProperty(S, 'pruneLog', { get: function () { return pruneLog; } });
+    Object.defineProperty(S, 'currentPhone', { get: function () { return currentPhone; } });
+    Object.defineProperty(S, 'addLogEntry', { get: function () { return addLogEntry; } });
+    Object.defineProperty(S, 'customerCache', { get: function () { return customerCache; }, set: function (value) { customerCache = value; } });
+    Object.defineProperty(S, 'customerDirty', { get: function () { return customerDirty; }, set: function (value) { customerDirty = value; } });
+    Object.defineProperty(S, 'invalidateCustomers', { get: function () { return invalidateCustomers; } });
+    Object.defineProperty(S, 'renderAttachedNote', { get: function () { return renderAttachedNote; } });
+    Object.defineProperty(S, 'parseLogText', { get: function () { return parseLogText; } });
+    Object.defineProperty(S, 'entryMeta', { get: function () { return entryMeta; } });
+    Object.defineProperty(S, 'normalizeLogItem', { get: function () { return normalizeLogItem; } });
+    Object.defineProperty(S, 'normalizeDigits', { get: function () { return normalizeDigits; } });
+    Object.defineProperty(S, 'notesForNumber', { get: function () { return notesForNumber; } });
+    Object.defineProperty(S, 'renderPhoneNotes', { get: function () { return renderPhoneNotes; } });
+    Object.defineProperty(S, 'setScreen', { get: function () { return setScreen; } });
+    Object.defineProperty(S, 'state', { get: function () { return state; }, set: function (value) { state = value; } });
+    Object.defineProperty(S, 'produced', { get: function () { return produced; }, set: function (value) { produced = value; } });
+    Object.defineProperty(S, 'onlyDigits', { get: function () { return onlyDigits; } });
+    Object.defineProperty(S, 'el', { get: function () { return el; } });
+    Object.defineProperty(S, 'salesOrder', { get: function () { return salesOrder; } });
+    Object.defineProperty(S, 'visitNumber', { get: function () { return visitNumber; } });
+    Object.defineProperty(S, 'todayKey', { get: function () { return todayKey; } });
+    Object.defineProperty(S, 'dayLabel', { get: function () { return dayLabel; } });
+    Object.defineProperty(S, 'timeLabel', { get: function () { return timeLabel; } });
+    Object.defineProperty(S, 'beginDay', { get: function () { return beginDay; } });
+    Object.defineProperty(S, 'endDay', { get: function () { return endDay; } });
+    Object.defineProperty(S, 'compose', { get: function () { return compose; } });
+    Object.defineProperty(S, 'copyText', { get: function () { return copyText; } });
+    Object.defineProperty(S, 'markProduced', { get: function () { return markProduced; } });
+    Object.defineProperty(S, 'setKind', { get: function () { return setKind; } });
+    Object.defineProperty(S, 'resetFields', { get: function () { return resetFields; } });
+    Object.defineProperty(S, 'toggleAuto', { get: function () { return toggleAuto; } });
+    Object.defineProperty(S, 'bindKinds', { get: function () { return bindKinds; } });
+    Object.defineProperty(S, 'syncKinds', { get: function () { return syncKinds; } });
+    Object.defineProperty(S, 'renderKinds', { get: function () { return renderKinds; } });
+    Object.defineProperty(S, 'chipRow', { get: function () { return chipRow; } });
+    Object.defineProperty(S, 'numberField', { get: function () { return numberField; } });
+    Object.defineProperty(S, 'textField', { get: function () { return textField; } });
+    Object.defineProperty(S, 'renderDay', { get: function () { return renderDay; } });
+    Object.defineProperty(S, 'renderForm', { get: function () { return renderForm; } });
+    Object.defineProperty(S, 'refresh', { get: function () { return refresh; } });
+
+    document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
+
+document.getElementById('tab-customers').addEventListener('click', function () { setScreen('customers'); });
+
+document.getElementById('tab-report').addEventListener('click', function () { setScreen('report'); });
+
+document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
+
+document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
+
+if (day && day.date !== todayKey()) beginDay(day.date);
+
+bindKinds();
+
+renderForm();
+
+refresh();
+
+try{performance.mark('sendgo-usable');}catch(error){}
+
+
+})();
