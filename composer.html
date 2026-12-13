@@ -297,7 +297,8 @@
         { value: 'sales', label: 'sales' },
         { value: 'visit', label: 'Visit' },
         { value: 'telesales', label: 'Telesales' },
-        { value: 'postpone', label: 'تأجيل' }
+        { value: 'postpone', label: 'تأجيل' },
+        { value: 'account-close', label: 'اغلاق حساب عميل' }
     ];
     var STATES = [
         { value: 'Acquisition', label: 'Acquisition', hint: 'عميل جديد' },
@@ -676,7 +677,7 @@
         return item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.at === 'string';
     }).map(normalizeLogItem);
 
-    var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل' };
+    var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل', 'account-close': 'اغلاق حساب عميل' };
 
     function pruneLog() {
         var cutoff = Date.now() - LOG_DAYS * 24 * 60 * 60 * 1000;
@@ -690,6 +691,7 @@
         if (state.kind === 'sales') return state.sales.phone;
         if (state.kind === 'visit') return state.visit.phone;
         if (state.kind === 'telesales') return state.telesales.phone;
+        if (state.kind === 'account-close') return state.accountClose.closed;
         return '';
     }
 
@@ -889,6 +891,7 @@
             else if (label === 'Telesales') kind = 'telesales';
             else if (label === 'sales') kind = 'sales';
             else if (label === 'تأجيل') kind = 'postpone';
+            else if (label === 'اغلاق حساب عميل') kind = 'account-close';
             else if (label === 'تقرير اليوم') kind = 'report';
         }
         var state = '';
@@ -1365,6 +1368,7 @@
         visit: { number: '', phone: '', outcome: '' },
         telesales: { phone: '', contact: '', code: '', contactShown: 'no' },
         postpone: { order: '', place: '' },
+        accountClose: { closed: '', actual: '', market: '' },
         copy: 'idle'
     };
     var produced = '';
@@ -1472,11 +1476,17 @@
             rows.push({ text: 'رقم العميل ' + (state.telesales.phone || GAP), dim: !state.telesales.phone });
             if (contactShown) rows.push({ text: 'رقم التواصل ' + (state.telesales.contact || GAP), dim: !state.telesales.contact });
             rows.push({ text: 'كود العميل ' + (state.telesales.code || GAP), dim: !state.telesales.code });
-        } else {
+        } else if (state.kind === 'postpone') {
             if (!state.postpone.order) missing.push('رقم الطلب');
             if (!state.postpone.place) missing.push('الموقع');
             rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
             rows.push({ text: 'الموقع ' + (state.postpone.place || GAP), dim: !state.postpone.place });
+        } else {
+            if (!state.accountClose.closed) missing.push('رقم الحساب المغلق');
+            if (!state.accountClose.actual) missing.push('رقم الحساب الفعلي');
+            rows.push({ text: 'مغلق ' + (state.accountClose.closed || GAP), dim: !state.accountClose.closed });
+            rows.push({ text: 'فعلي   ' + (state.accountClose.actual || GAP), dim: !state.accountClose.actual });
+            if (state.accountClose.market) rows.push({ text: state.accountClose.market, dim: false });
         }
         return { rows: rows, missing: missing, text: rows.map(function (row) { return row.text; }).join('\n') };
     }
@@ -1541,7 +1551,8 @@
         if (state.kind === 'sales') state.sales = { order: '', phone: '', state: '', channel: '', deadYear: '' };
         else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
         else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
-        else state.postpone = { order: '', place: '' };
+        else if (state.kind === 'postpone') state.postpone = { order: '', place: '' };
+        else state.accountClose = { closed: '', actual: '', market: '' };
         produced = '';
         state.copy = 'idle';
         renderForm();
@@ -1704,9 +1715,13 @@
                 host.appendChild(numberField('رقم التواصل', state.telesales.contact, function (value) { state.telesales.contact = value; }));
             }
             host.appendChild(numberField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
-        } else {
+        } else if (state.kind === 'postpone') {
             host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
             host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));
+        } else {
+            host.appendChild(numberField('رقم الحساب المغلق', state.accountClose.closed, function (value) { state.accountClose.closed = value; }));
+            host.appendChild(numberField('رقم الحساب الفعلي', state.accountClose.actual, function (value) { state.accountClose.actual = value; }));
+            host.appendChild(textField('اسم الماركت أو المحل', state.accountClose.market, function (value) { state.accountClose.market = value; }));
         }
     }
 
