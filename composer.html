@@ -154,6 +154,7 @@
     .customer-list, .customer-history, .customer-notes { display: flex; flex-direction: column; gap: 10px; }
     .customer-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
     .customer-filters .btn { min-width: 0; padding: 7px 5px; font-size: 12px; }
+    .customer-filters[hidden], .customer-sort[hidden] { display: none; }
     .customer-sort { display: flex; gap: 6px; margin: 0 0 10px; }
     .customer-sort .btn { flex: 1 1 0; min-width: 0; padding: 7px 8px; font-size: 13px; }
     .customer-state-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -165,6 +166,7 @@
     .customer-state-actual { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
     .customer-state-refuse { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
     .customer-state-unset { background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
+    .customer-state-deferred { background: rgb(201 130 27 / 0.2); color: #8a5909; }
     .customer-open { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; text-align: start; cursor: pointer; }
     .customer-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 12px 14px; text-align: start; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
     .customer-card > .customer-open { appearance: none; color: inherit; font: inherit; }
@@ -182,6 +184,16 @@
     .customer-actions .btn { flex: 1 1 0; min-width: 0; width: auto; }
     .customer-note-box { display: flex; flex-direction: column; gap: 8px; }
     .customer-note-box textarea { width: 100%; min-height: 76px; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    .customer-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .customer-form-actions { display: flex; gap: 8px; }
+    #customer-editor .customer-address { width: 100%; min-height: 48px; padding: 12px 14px; resize: none; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    #customer-editor .customer-photo-input { display: none; }
+    .customer-form-actions .btn { flex: 1 1 0; min-width: 0; }
+    .customer-photo { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); cursor: zoom-in; }
+    .customer-photo-large { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 0.82); }
+    .customer-photo-large[hidden] { display: none; }
+    .customer-photo-large img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .customer-location { direction: ltr; font-size: 13px; color: var(--ink-2); }
     .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }
     .log-day { display: flex; flex-direction: column; gap: 10px; }
     .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }
@@ -246,6 +258,8 @@
     <div id="screen-customers" role="tabpanel" aria-labelledby="tab-customers" hidden>
         <section>
             <p class="label">العملاء</p>
+            <button type="button" class="btn primary" id="customer-new">عميل جديد</button>
+            <div id="customer-editor" hidden></div>
             <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
             <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
             <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
@@ -253,6 +267,7 @@
             <div id="customer-detail" hidden></div>
         </section>
     </div>
+    <div id="customer-photo-large" class="customer-photo-large" hidden role="button" aria-label="إغلاق الصورة"><img alt="صورة المحل مكبرة"></div>
 
     <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
 
@@ -427,7 +442,8 @@
     var CUSTOMER_STATE_META = {
         self: { label: 'شغال مع نفسه (ش م ن)', cls: 'customer-state-self' },
         actual: { label: 'عميل فعلي', cls: 'customer-state-actual' },
-        refuse: { label: 'مش عايز يتعامل', cls: 'customer-state-refuse' }
+        refuse: { label: 'مش عايز يتعامل', cls: 'customer-state-refuse' },
+        deferred: { label: 'مؤجل', cls: 'customer-state-deferred' }
     };
     var customerStates = store.get(CUSTOMER_STATES_KEY, {});
     if (!customerStates || typeof customerStates !== 'object' || Array.isArray(customerStates)) customerStates = {};
@@ -453,6 +469,7 @@
             saveCustomerStates();
             return suggestion;
         }
+        if (saved && saved.state==='deferred' && saved.manual===false) return 'deferred';
         if (saved && !saved.manual && CUSTOMER_STATE_META[saved.state]) {
             delete customerStates[customer.phone]; saveCustomerStates();
         }
@@ -996,15 +1013,93 @@
         return { closed: closed, actual: actual };
     }
 
+    var CUSTOMER_RECORDS_KEY = 'sendgo-customer-records.v1';
+    var customerRecords = store.get(CUSTOMER_RECORDS_KEY, {});
+    if (!customerRecords || typeof customerRecords !== 'object' || Array.isArray(customerRecords)) customerRecords = {};
+    var customerEditorMode = '';
+    var customerEditorPhone = '';
+    var customerDraftPhoto = null;
+    var photoDbPromise = null;
+    function saveCustomerRecords() { store.set(CUSTOMER_RECORDS_KEY, customerRecords); }
+    function openPhotoDb() {
+        if (photoDbPromise) return photoDbPromise;
+        photoDbPromise = new Promise(function(resolve,reject){
+            var request=indexedDB.open('sendgo-customer-photos',1);
+            request.onupgradeneeded=function(){request.result.createObjectStore('photos');};
+            request.onsuccess=function(){resolve(request.result);};
+            request.onerror=function(){reject(request.error||new Error('IndexedDB unavailable'));};
+        });
+        return photoDbPromise;
+    }
+    function photoDb(action,key,value) {
+        return openPhotoDb().then(function(db){return new Promise(function(resolve,reject){
+            var tx=db.transaction('photos',action==='get'?'readonly':'readwrite');
+            var store=tx.objectStore('photos');
+            var req=action==='put'?store.put(value,key):action==='delete'?store.delete(key):action==='clear'?store.clear():store.get(key);
+            var result;
+            req.onsuccess=function(){result=req.result;};
+            req.onerror=function(){reject(req.error);};
+            tx.oncomplete=function(){resolve(result);};
+            tx.onerror=function(){reject(tx.error||new Error('photo transaction failed'));};
+            tx.onabort=function(){reject(tx.error||new Error('photo transaction aborted'));};
+        });});
+    }
+    function photoKey(phone) { return normalizeDigits(phone); }
+    function resizeCustomerPhoto(file) {
+        return new Promise(function(resolve,reject){
+            if(!file){resolve(null);return;}
+            var image=new Image(), url=URL.createObjectURL(file);
+            image.onload=function(){
+                var scale=Math.min(1,900/Math.max(image.naturalWidth,image.naturalHeight));
+                var canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(image.naturalWidth*scale)); canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+                var context=canvas.getContext('2d'); context.drawImage(image,0,0,canvas.width,canvas.height);
+                URL.revokeObjectURL(url); canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('photo encode failed'));},'image/jpeg',0.82);
+            };
+            image.onerror=function(){URL.revokeObjectURL(url);reject(new Error('photo read failed'));}; image.src=url;
+        });
+    }
+    function photoDataUrl(blob) {
+        return new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(String(reader.result));};reader.onerror=function(){reject(reader.error);};reader.readAsDataURL(blob);});
+    }
+    function dataUrlBlob(value) {
+        var parts=String(value).split(','); var mime=(parts[0].match(/:(.*?);/)||[])[1]||'image/jpeg';
+        var raw=atob(parts[1]||''); var bytes=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+        return new Blob([bytes],{type:mime});
+    }
+    function saveCustomerRecord(record, oldPhone) {
+        var phone=normalizeDigits(record.phone); if(!phone) return Promise.reject(new Error('missing phone'));
+        record.phone=phone; record.updatedAt=new Date().toISOString();
+        var prior=oldPhone?normalizeDigits(oldPhone):'';
+        if(prior && prior!==phone && customerRecords[prior]) delete customerRecords[prior];
+        customerRecords[phone]=record; saveCustomerRecords();
+        if(customerDraftPhoto) return photoDb('put',photoKey(phone),customerDraftPhoto).then(function(){if(prior&&prior!==phone)return photoDb('delete',photoKey(prior));});
+        if(prior&&prior!==phone){return photoDb('get',photoKey(prior)).then(function(photo){return photo?photoDb('put',photoKey(phone),photo):null;}).then(function(){return photoDb('delete',photoKey(prior));});}
+        return Promise.resolve();
+    }
+    function customerProfileRecord(phone) { return customerRecords[normalizeDigits(phone)] || null; }
     function buildCustomers() {
         var aliases = {};
         log.forEach(function(item){var pair=accountPair(item);if(pair) aliases[pair.closed]=pair.actual;});
+        Object.keys(aliases).forEach(function(oldPhone){
+            var target=canonical(oldPhone);
+            if(oldPhone!==target && customerRecords[oldPhone]){
+                if(!customerRecords[target]) customerRecords[target]=Object.assign({},customerRecords[oldPhone],{phone:target});
+                delete customerRecords[oldPhone];saveCustomerRecords();
+                photoDb('get',photoKey(oldPhone)).then(function(blob){return blob?photoDb('put',photoKey(target),blob):null;}).then(function(){return photoDb('delete',photoKey(oldPhone));}).catch(function(){});
+            }
+            if(oldPhone!==target && customerStates[oldPhone]){if(!customerStates[target])customerStates[target]=customerStates[oldPhone];delete customerStates[oldPhone];saveCustomerStates();}
+        });
         function canonical(phone) {
             var value=normalizeDigits(phone), seen={};
             while (aliases[value] && !seen[value]) { seen[value]=true; value=aliases[value]; }
             return value;
         }
         var map = {};
+        Object.keys(customerRecords).forEach(function(rawPhone){
+            var record=customerRecords[rawPhone], phone=canonical(rawPhone);
+            if(!phone)return;
+            map[phone]={phone:phone,name:record.name||'',shop:record.shop||'',address:record.address||'',location:record.location||null,createdAt:record.createdAt||record.updatedAt||new Date().toISOString(),latest:{id:'manual-'+phone,at:record.updatedAt||record.createdAt||new Date().toISOString(),kind:'manual',label:'عميل جديد',text:''},history:[],previousPhones:[],manual:true};
+        });
         log.forEach(function (item) {
             var name = '';
             var pair = accountPair(item);
@@ -1016,7 +1111,7 @@
             if (pair) numbers=[pair.actual];
             numbers=numbers.map(canonical).filter(function(phone,index,all){return phone && all.indexOf(phone)===index;});
             numbers.forEach(function (phone) {
-                if (!map[phone]) map[phone] = { phone: phone, name: '', latest: null, history: [], previousPhones: [] };
+                if (!map[phone]) map[phone] = { phone: phone, name: '', shop:'', address:'', location:null, latest: null, history: [], previousPhones: [], manual:false };
                 var customer = map[phone];
                 customer.history.push(item);
                 if (pair && canonical(pair.actual)===phone && customer.previousPhones.indexOf(pair.closed)<0) customer.previousPhones.push(pair.closed);
@@ -1038,21 +1133,26 @@
         return Object.keys(map).map(function (key) {
             var customer = map[key];
             customer.history.sort(function (a,b) { return new Date(b.at)-new Date(a.at); });
+            if(!customer.latest && customer.manual) customer.latest={at:customer.createdAt||new Date().toISOString(),label:'عميل جديد',kind:'manual',text:''};
             customer.notes = customerNotes(customer.phone);
             customer.previousPhones.forEach(function(oldPhone){customer.notes=customer.notes.concat(customerNotes(oldPhone).filter(function(note){return customer.notes.indexOf(note)<0;}));});
             customer.classification = customerClass(customer);
+            var profile=customerProfileRecord(customer.phone);
+            if(!profile){var oldProfile=customer.previousPhones.filter(function(number){return customerRecords[number];})[0];if(oldProfile)profile=customerRecords[oldProfile];}
+            if(profile){customer.manual=true;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.location=profile.location||null;}
             customer.orderCount = customer.history.reduce(function(count,item){var meta=entryMeta(item);return count + ((meta.kind==='sales' || meta.outcome===ORDER_APP || meta.outcome===ORDER_TELE) ? 1 : 0);},0);
             customer.lastOrderAt = '';
             customer.history.forEach(function(item){var meta=entryMeta(item);if(meta.kind==='sales'||meta.outcome===ORDER_APP||meta.outcome===ORDER_TELE){if(!customer.lastOrderAt||new Date(item.at)>new Date(customer.lastOrderAt))customer.lastOrderAt=item.at;}});
             customer.priorityReason = customer.classification==='actual'
                 ? arabicCount(customer.orderCount)+' '+(customer.orderCount===1?'أوردر':customer.orderCount===2?'أوردرين':'أوردرات')+(customer.lastOrderAt?'، آخرهم '+relativeOrderAge(customer.lastOrderAt):'')
                 : customer.classification==='self' ? 'شغال مع نفسه، لسه مجربش'
+                : customer.classification==='deferred' ? 'مؤجل'
                 : customer.classification==='refuse' ? 'مش عايز يتعامل'
                 : 'مفيش حالة لسه';
             return customer;
         }).sort(function(a,b){
             if(customerSort==='recent') return new Date(b.latest.at)-new Date(a.latest.at);
-            var rank={actual:0,self:1,'':2,refuse:3};
+            var rank={actual:0,self:1,deferred:2,'':3,refuse:4};
             var ar=Object.prototype.hasOwnProperty.call(rank,a.classification)?rank[a.classification]:2;
             var br=Object.prototype.hasOwnProperty.call(rank,b.classification)?rank[b.classification]:2;
             if(ar!==br) return ar-br;
@@ -1064,7 +1164,7 @@
         });
     }
 
-    function arabicCount(n) { return String(n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(d));}); }
+    function arabicCount(n) { return String(n); }
     function relativeOrderAge(iso) {
         var elapsed=Math.max(0,Date.now()-new Date(iso).getTime());
         var days=Math.floor(elapsed/86400000);
@@ -1101,6 +1201,7 @@
         var customers = buildCustomers();
         list.textContent = '';
         detail.textContent = '';
+        var editor=document.getElementById('customer-editor');if(editor)editor.hidden=true;
         if (selectedCustomer) {
             var selected = customers.filter(function(c){return c.phone===selectedCustomer || c.previousPhones.indexOf(selectedCustomer)>=0;})[0];
             if (selected) {
@@ -1121,11 +1222,12 @@
         if (filters) {
             filters.hidden = false;
             filters.textContent = '';
-            var counts = {all:customers.length,self:0,actual:0,refuse:0};
+            var counts = {all:customers.length,self:0,actual:0,deferred:0,refuse:0};
             customers.forEach(function(c){if(c.classification) counts[c.classification]++;});
             filters.appendChild(customerFilterButton('الكل','all',counts.all));
             filters.appendChild(customerFilterButton('شغال مع نفسه (ش م ن)','self',counts.self));
             filters.appendChild(customerFilterButton('عميل فعلي','actual',counts.actual));
+            filters.appendChild(customerFilterButton('مؤجل','deferred',counts.deferred));
             filters.appendChild(customerFilterButton('مش عايز يتعامل','refuse',counts.refuse));
         }
         var sortHost=document.getElementById('customer-sort');
@@ -1135,15 +1237,19 @@
         var queryName=customerQuery.toLowerCase().trim();
         var filtered=customers.filter(function(c){
             var numberMatch=!queryDigits || normalizeDigits(c.phone).indexOf(queryDigits)>=0 || c.previousPhones.some(function(phone){return phone.indexOf(queryDigits)>=0;});
-            var nameMatch=!queryName || c.name.toLowerCase().indexOf(queryName)>=0;
+            var searchable=[c.name||'',c.shop||'',c.address||''].join(' ').toLowerCase();
+            var nameMatch=!queryName || searchable.indexOf(queryName)>=0;
             var stateMatch=customerFilter==='all' || c.classification===customerFilter;
-            return (queryDigits ? numberMatch : nameMatch) && stateMatch;
+            var textMatch=(!queryDigits && !queryName) || (queryDigits && numberMatch) || (queryName && nameMatch);
+            return textMatch && stateMatch;
         });
         if (!filtered.length) { list.appendChild(el('p',{class:'hint',text:'مفيش عميل مطابق للبحث.'})); return; }
         filtered.forEach(function(customer){
             var card=el('article',{class:'customer-card'});
             var open=el('button',{type:'button',class:'customer-open'});
             open.appendChild(el('span',{class:'customer-card-number',text:customer.phone}));
+            if(customer.name) open.appendChild(el('span',{class:'customer-card-meta',text:customer.name}));
+            if(customer.shop) open.appendChild(el('span',{class:'customer-card-meta',text:customer.shop}));
             if(customer.previousPhones.length) open.appendChild(el('span',{class:'customer-card-meta',text:'رقم سابق: '+customer.previousPhones.join('، ')}));
             open.appendChild(el('span',{class:'customer-card-meta',text:'آخر نشاط: '+(customer.latest.label||customer.latest.kind)+'، '+customerDate(customer.latest.at)}));
             open.appendChild(el('span',{class:'customer-card-meta customer-priority-reason',text:customer.priorityReason}));
@@ -1158,11 +1264,74 @@
         });
     }
 
+    function renderCustomerEditor(record, oldPhone) {
+        var host=document.getElementById('customer-editor');
+        if(!host)return;
+        document.querySelector('#screen-customers > section > .label').textContent=oldPhone?'العملاء / تعديل العميل':'العملاء / عميل جديد';
+        host.textContent='';host.hidden=false;
+        document.getElementById('customer-list').hidden=true;document.getElementById('customer-detail').hidden=true;
+        document.getElementById('customer-filters').hidden=true;document.getElementById('customer-sort').hidden=true;
+        var searchHost=document.getElementById('customer-search');if(searchHost&&searchHost.parentElement)searchHost.parentElement.hidden=true;
+        var form=el('div',{class:'customer-form'});
+        form.appendChild(el('p',{class:'label',text:oldPhone?'تعديل بيانات العميل':'عميل جديد'}));
+        function field(label,value,type) {
+            var wrap=el('label',{class:'field'});wrap.appendChild(el('span',{class:'field-label',text:label}));
+            var input=el('input',{type:type||'text',dir:type==='tel'?'ltr':'auto',inputmode:type==='tel'?'tel':null,value:value||''});
+            wrap.appendChild(input);form.appendChild(wrap);return input;
+        }
+        var name=field('الاسم',record.name,'text');
+        var phone=field('رقم التليفون',record.phone,'tel');
+        var shop=field('اسم المحل',record.shop,'text');
+        var address=el('label',{class:'field'});address.appendChild(el('span',{class:'field-label',text:'العنوان'}));
+        var addressInput=el('textarea',{rows:'3',class:'customer-address'});addressInput.value=record.address||'';address.appendChild(addressInput);form.appendChild(address);
+        var locationLine=el('p',{class:'customer-location',text:record.location?'الموقع: '+record.location.lat+', '+record.location.lng:'الموقع مش متسجل'});form.appendChild(locationLine);
+        var locationButton=el('button',{type:'button',class:'btn',text:'خد اللوكيشن',onclick:function(){
+            if(!navigator.geolocation){locationLine.textContent='الموقع مش متاح على الجهاز ده.';return;}
+            locationButton.disabled=true;locationButton.textContent='بجيب اللوكيشن…';
+            navigator.geolocation.getCurrentPosition(function(position){record.location={lat:position.coords.latitude,lng:position.coords.longitude};locationLine.textContent='الموقع: '+record.location.lat+', '+record.location.lng;locationButton.disabled=false;locationButton.textContent='خد اللوكيشن';},function(){locationLine.textContent='ماقدرتش أجيب اللوكيشن. جرّب تاني وانت سامح للموقع.';locationButton.disabled=false;locationButton.textContent='خد اللوكيشن';},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+        }});form.appendChild(locationButton);
+        var photoLabel=el('div',{class:'field'});photoLabel.appendChild(el('span',{class:'field-label',text:'صورة المحل'}));
+        var photoInput=el('input',{type:'file',class:'customer-photo-input',accept:'image/*',capture:'environment',tabindex:'-1','aria-label':'صورة المحل'});
+        var photoButton=el('button',{type:'button',class:'btn',text:record.hasPhoto?'غيّر الصورة':'صوّر المحل',onclick:function(){photoInput.click();}});
+        photoLabel.appendChild(photoButton);photoLabel.appendChild(photoInput);form.appendChild(photoLabel);
+        if(record.hasPhoto){
+            photoDb('get',photoKey(record.phone)).then(function(blob){if(blob){var img=el('img',{class:'customer-photo',alt:'صورة المحل'});img.src=URL.createObjectURL(blob);img.addEventListener('click',function(){showCustomerPhoto(img.src);});form.insertBefore(img,photoLabel);}}).catch(function(){});
+        }
+        photoInput.addEventListener('change',function(){var file=photoInput.files&&photoInput.files[0];if(!file)return;resizeCustomerPhoto(file).then(function(blob){customerDraftPhoto=blob;record.hasPhoto=true;photoButton.textContent='غيّر الصورة';var old=form.querySelector('.customer-photo');if(old)old.remove();var img=el('img',{class:'customer-photo',alt:'معاينة صورة المحل'});img.src=URL.createObjectURL(blob);form.insertBefore(img,photoLabel);},function(){locationLine.textContent='ماقدرتش أجهز الصورة. اختار صورة تانية.';});});
+        var actions=el('div',{class:'customer-form-actions'});
+        actions.appendChild(el('button',{type:'button',class:'btn primary',text:'حفظ العميل',onclick:function(){
+            var normalized=normalizeDigits(phone.value);if(!name.value.trim()||!normalized){locationLine.textContent='اكتب الاسم ورقم التليفون الأول.';return;}
+            var previous=oldPhone?normalizeDigits(oldPhone):'';
+            var next={name:name.value.trim(),phone:normalized,shop:shop.value.trim(),address:addressInput.value.trim(),location:record.location||null,hasPhoto:record.hasPhoto||false,createdAt:record.createdAt||new Date().toISOString()};
+            saveCustomerRecord(next,previous).then(function(){
+                if(!previous && (!customerStates[normalized] || !customerStates[normalized].manual))customerStates[normalized]={state:'deferred',manual:false};
+                if(previous&&previous!==normalized&&customerStates[previous]){customerStates[normalized]=customerStates[previous];delete customerStates[previous];}
+                saveCustomerStates();customerDraftPhoto=null;customerEditorMode='';customerEditorPhone='';host.hidden=true;document.querySelector('#screen-customers > section > .label').textContent='العملاء';selectedCustomer=normalized;renderCustomers();
+            }).catch(function(){locationLine.textContent='ماقدرتش أحفظ الصورة على الجهاز. جرّب تاني.';});
+        }}));
+        actions.appendChild(el('button',{type:'button',class:'btn ghost',text:'إلغاء',onclick:function(){customerDraftPhoto=null;customerEditorMode='';customerEditorPhone='';host.hidden=true;document.querySelector('#screen-customers > section > .label').textContent='العملاء';renderCustomers();}}));
+        form.appendChild(actions);host.appendChild(form);
+    }
+    function showCustomerPhoto(src) {
+        var overlay=document.getElementById('customer-photo-large');var img=overlay.querySelector('img');img.src=src;overlay.hidden=false;
+    }
+    function renderCustomerProfile(customer,host) {
+        var record=customerProfileRecord(customer.phone);
+        if(!record)return;
+        if(record.name)host.appendChild(el('p',{class:'customer-card-meta',text:'الاسم: '+record.name}));
+        if(record.shop)host.appendChild(el('p',{class:'customer-card-meta',text:'اسم المحل: '+record.shop}));
+        if(record.address)host.appendChild(el('p',{class:'customer-card-meta',text:'العنوان: '+record.address}));
+        if(record.location){host.appendChild(el('p',{class:'customer-location',text:'الموقع: '+record.location.lat+', '+record.location.lng}));host.appendChild(el('a',{class:'btn',href:'https://maps.google.com/?q='+encodeURIComponent(record.location.lat+','+record.location.lng),target:'_blank',rel:'noopener noreferrer',text:'افتح الموقع في الخرائط'}));}
+        if(record.hasPhoto)photoDb('get',photoKey(customer.phone)).then(function(blob){if(blob){var img=el('img',{class:'customer-photo',alt:'صورة '+(record.shop||record.name)});img.src=URL.createObjectURL(blob);img.addEventListener('click',function(){showCustomerPhoto(img.src);});host.insertBefore(img,host.firstChild);}}).catch(function(){});
+        host.appendChild(el('button',{type:'button',class:'btn',text:'تعديل بيانات العميل',onclick:function(){customerEditorMode='edit';customerEditorPhone=customer.phone;renderCustomerEditor(record,customer.phone);}}));
+    }
+
     function renderCustomerDetail(customer, host) {
         var top = el('div',{class:'customer-head'});
         top.appendChild(el('button',{type:'button',class:'btn ghost',text:'رجوع لقائمة العملاء',onclick:function(){selectedCustomer='';renderCustomers();}}));
         top.appendChild(el('p',{class:'customer-card-number',text:customer.phone}));
-        if (customer.name) top.appendChild(el('p',{class:'customer-card-meta',text:customer.name}));
+        renderCustomerProfile(customer,top);
+        if (customer.name && !customerProfileRecord(customer.phone)) top.appendChild(el('p',{class:'customer-card-meta',text:customer.name}));
         if(customer.previousPhones.length) top.appendChild(el('p',{class:'customer-card-meta',text:'رقم سابق: '+customer.previousPhones.join('، ')}));
         var state = customerClass(customer);
         if (state) top.appendChild(el('span',{class:'customer-state-chip '+CUSTOMER_STATE_META[state].cls,text:CUSTOMER_STATE_META[state].label}));
@@ -1581,34 +1750,24 @@
         });
     }
 
-    function backupPayload() {
+    function backupPayload(photoMap) {
         return {
-            app: 'sendgo',
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            day: day,
-            numbers: numbers,
-            autoNumber: autoNumber,
-            notes: notes,
-            log: log,
-            customerStates: customerStates,
-            report: report,
-            reportMode: reportMode
+            app: 'sendgo', version: 1, exportedAt: new Date().toISOString(),
+            day: day, numbers: numbers, autoNumber: autoNumber, notes: notes, log: log,
+            customerStates: customerStates, customerRecords: customerRecords,
+            customerPhotos: photoMap || {}, report: report, reportMode: reportMode
         };
     }
-
     function doBackup() {
-        var hint = document.getElementById('backup-hint');
-        var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' });
-        var url = URL.createObjectURL(blob);
-        var link = document.createElement('a');
-        link.href = url;
-        link.download = 'sendgo-backup-' + todayKey() + '.json';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
-        if (hint) hint.textContent = 'نزلت النسخة. ابعتها لنفسك على واتساب عشان تفضل معاك بره الموبايل.';
+        var hint=document.getElementById('backup-hint');
+        var keys=Object.keys(customerRecords).filter(function(key){return customerRecords[key].hasPhoto;});
+        Promise.all(keys.map(function(key){return photoDb('get',photoKey(key)).then(function(blob){return blob?photoDataUrl(blob).then(function(data){return [key,data];}):[key,null];});})).then(function(rows){
+            var photos={};rows.forEach(function(row){if(row[1])photos[row[0]]=row[1];});
+            var blob=new Blob([JSON.stringify(backupPayload(photos),null,2)],{type:'application/json'});
+            var url=URL.createObjectURL(blob);var link=document.createElement('a');link.href=url;link.download='sendgo-backup-'+todayKey()+'.json';
+            document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},20000);
+            if(hint)hint.textContent='نزلت النسخة. فيها بيانات العملاء وصورهم كمان، فممكن حجم الملف يكبر حسب عدد الصور.';
+        }).catch(function(){if(hint)hint.textContent='ماقدرتش أجهز النسخة دلوقتي، جرّب تاني.';});
     }
 
     function applyBackup(data) {
@@ -1633,6 +1792,10 @@
             Object.keys(data.customerStates).forEach(function(phone){var row=data.customerStates[phone]; if(row && CUSTOMER_STATE_META[row.state]) customerStates[normalizeDigits(phone)]={state:row.state,manual:row.manual!==false};});
         } else customerStates = {};
         saveCustomerStates();
+        customerRecords=(data.customerRecords && typeof data.customerRecords==='object' && !Array.isArray(data.customerRecords))?data.customerRecords:{};
+        saveCustomerRecords();
+        var photoPairs=Object.keys(data.customerPhotos||{}).map(function(phone){return [phone,data.customerPhotos[phone]];});
+        var restorePhotosPromise=photoDb('clear').then(function(){return Promise.all(photoPairs.map(function(pair){return photoDb('put',photoKey(pair[0]),dataUrlBlob(pair[1]));}));});
         pruneLog();
         store.set(NOTES_KEY, notes);
         store.set(LOG_KEY, log);
@@ -1673,10 +1836,14 @@
         renderNotes();
         renderLog();
         renderReport();
+        selectedCustomer='';customerFilter='all';customerQuery='';customerEditorMode='';var csearch=document.getElementById('customer-search');if(csearch)csearch.value='';
+        renderCustomers();
         renderReportModes();
         refreshReport();
         renderForm();
         refresh();
+        restorePhotosPromise.then(function(){renderCustomers();}).catch(function(){renderCustomers();});
+        return restorePhotosPromise;
     }
 
     function readBackupFile(file) {
@@ -1686,27 +1853,27 @@
         reader.onload = function () {
             var data = null;
             try { data = JSON.parse(String(reader.result)); } catch (error) { data = null; }
-            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day && !data.report)) {
+            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day && !data.report && !data.customerRecords)) {
                 if (hint) hint.textContent = 'الملف ده مش نسخة من sendgo.';
                 return;
             }
             var incomingNotes = Array.isArray(data.notes) ? data.notes.length : 0;
             var incomingLog = Array.isArray(data.log) ? data.log.length : 0;
+            var incomingCustomers = data.customerRecords && typeof data.customerRecords==='object' ? Object.keys(data.customerRecords).length : 0;
             var incomingDay = !!(data.day && data.day.date);
-            var hasData = notes.length > 0 || log.length > 0 || !!day;
+            var hasData = notes.length > 0 || log.length > 0 || !!day || Object.keys(customerRecords).length>0;
             if (hasData) {
                 var question = 'على الجهاز دلوقتي ' + notes.length + ' ملاحظة و ' + log.length + ' رسالة في السجل'
                     + (day ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
                     + '. النسخة فيها ' + incomingNotes + ' ملاحظة و ' + incomingLog + ' رسالة'
                     + (incomingDay ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
-                    + '. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
+                    + '. النسخة فيها '+incomingCustomers+' كارت عميل. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
                 if (!window.confirm(question)) {
                     if (hint) hint.textContent = 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';
                     return;
                 }
             }
-            applyBackup(data);
-            if (hint) hint.textContent = 'اترجعت النسخة: ' + notes.length + ' ملاحظة و ' + log.length + ' رسالة في السجل.';
+            applyBackup(data).then(function(){if(hint)hint.textContent='اترجعت النسخة: '+notes.length+' ملاحظة و '+log.length+' رسالة و '+Object.keys(customerRecords).length+' كارت عميل.';}).catch(function(){if(hint)hint.textContent='رجعت البيانات، بس ماقدرتش أرجّع كل صور العملاء.';});
         };
         reader.readAsText(file);
     }
@@ -2162,6 +2329,8 @@
     document.getElementById('tab-report').addEventListener('click', function () { setScreen('report'); });
     document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
     document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
+    document.getElementById('customer-new').addEventListener('click',function(){customerDraftPhoto=null;customerEditorMode='new';renderCustomerEditor({name:'',phone:'',shop:'',address:'',location:null,hasPhoto:false},'');});
+    document.getElementById('customer-photo-large').addEventListener('click',function(){this.hidden=true;});
     document.getElementById('customer-search').addEventListener('input', function (event) { customerQuery = event.target.value; renderCustomers(); });
     document.getElementById('log-date').addEventListener('input', function (event) {
         var input = event.target;
