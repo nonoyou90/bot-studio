@@ -148,6 +148,9 @@
     .phone-note-text { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
     .phone-note-when { font-size: 12px; color: var(--ink-3); }
     .phone-notes-more { margin: 0; font-size: 12px; color: var(--ink-3); }
+    .customer-sections { display: flex; gap: 8px; margin: 0 0 16px; }
+    .customer-sections .btn { flex: 1 1 0; min-width: 0; }
+    .customer-sections .btn[aria-selected="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
     .customer-search { margin-bottom: 14px; }
     .customer-search[hidden] { display: none; }
     .customer-search input { height: 48px; width: 100%; padding: 0 14px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
@@ -185,6 +188,11 @@
     .customer-note-box { display: flex; flex-direction: column; gap: 8px; }
     .customer-note-box textarea { width: 100%; min-height: 76px; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
     .customer-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    #customer-new[hidden], #lead-form[hidden], #lead-search[hidden], #customer-editor[hidden], #customer-detail[hidden], #customer-list[hidden], #lead-detail[hidden], #lead-list[hidden], #customers-pane[hidden], #leads-pane[hidden] { display: none !important; }
+    .confirm-dialog { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .48); }
+    .confirm-dialog[hidden] { display: none; }
+    .confirm-dialog-body { width: min(92vw, 420px); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 18px; color: var(--ink); background: var(--page); box-shadow: 0 12px 42px rgb(0 0 0 / .25); display: flex; flex-direction: column; gap: 14px; }
+    .confirm-dialog .label { white-space: pre-line; margin: 0; }
     .customer-form-actions { display: flex; gap: 8px; }
     #customer-editor .customer-address { width: 100%; min-height: 48px; padding: 12px 14px; resize: none; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
     #customer-editor .customer-photo-input { display: none; }
@@ -258,16 +266,36 @@
     <div id="screen-customers" role="tabpanel" aria-labelledby="tab-customers" hidden>
         <section>
             <p class="label">العملاء</p>
-            <button type="button" class="btn primary" id="customer-new">عميل جديد</button>
-            <div id="customer-editor" hidden></div>
-            <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
-            <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
-            <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
-            <div id="customer-list" class="customer-list"></div>
-            <div id="customer-detail" hidden></div>
+            <div id="customer-sections" class="customer-sections" role="tablist" aria-label="أقسام العملاء">
+                <button type="button" class="btn" id="customer-section-customers" role="tab" aria-selected="true">العملاء <span id="customer-section-customer-count">0</span></button>
+                <button type="button" class="btn" id="customer-section-leads" role="tab" aria-selected="false">مهتمين <span id="customer-section-lead-count">0</span></button>
+            </div>
+            <div id="customers-pane">
+                <button type="button" class="btn primary" id="customer-new">عميل جديد</button>
+                <div id="customer-editor" hidden></div>
+                <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
+                <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
+                <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
+                <div id="customer-list" class="customer-list"></div>
+                <div id="customer-detail" hidden></div>
+            </div>
+            <div id="leads-pane" hidden>
+                <form id="lead-form" class="customer-form">
+                    <p class="label">مهتم جديد</p>
+                    <label class="field"><span class="field-label">الاسم</span><input id="lead-name" type="text" autocomplete="name"></label>
+                    <label class="field"><span class="field-label">رقم الموبايل</span><input id="lead-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel"></label>
+                    <label class="field"><span class="field-label">اسم المحل</span><input id="lead-shop" type="text" autocomplete="organization"></label>
+                    <p id="lead-form-hint" class="hint" aria-live="polite"></p>
+                    <button type="submit" class="btn primary">حفظ المهتم</button>
+                </form>
+                <div class="field customer-search"><label for="lead-search">ابحث برقم أو اسم</label><input id="lead-search" type="search" dir="auto" autocomplete="off" placeholder="رقم الموبايل أو الاسم أو المحل"></div>
+                <div id="lead-list" class="customer-list"></div>
+                <div id="lead-detail" hidden></div>
+            </div>
         </section>
     </div>
     <div id="customer-photo-large" class="customer-photo-large" hidden role="button" aria-label="إغلاق الصورة"><img alt="صورة المحل مكبرة"></div>
+    <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div></div>
 
     <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
 
@@ -439,6 +467,9 @@
     }
 
     var CUSTOMER_STATES_KEY = 'sendgo-customer-states.v1';
+    var DELETED_CUSTOMERS_KEY='sendgo-deleted-customers.v1';
+    var deletedCustomers=store.get(DELETED_CUSTOMERS_KEY,{});if(!deletedCustomers||typeof deletedCustomers!=='object'||Array.isArray(deletedCustomers))deletedCustomers={};
+    function saveDeletedCustomers(){store.set(DELETED_CUSTOMERS_KEY,deletedCustomers);}
     var CUSTOMER_STATE_META = {
         self: { label: 'شغال مع نفسه (ش م ن)', cls: 'customer-state-self' },
         actual: { label: 'عميل فعلي', cls: 'customer-state-actual' },
@@ -462,6 +493,7 @@
     }
     function customerClass(customer) {
         var saved = customerStates[customer.phone];
+        if (saved && saved.manual && saved.state==='') return '';
         if (saved && saved.manual && CUSTOMER_STATE_META[saved.state]) return saved.state;
         var suggestion = suggestedCustomerState(customer);
         if (suggestion) {
@@ -476,19 +508,14 @@
         return '';
     }
     function setCustomerState(phone, value) {
-        if (!CUSTOMER_STATE_META[value]) return;
-        customerStates[phone] = { state: value, manual: true };
-        saveCustomerStates();
-        renderCustomers();
+        if(value==='') customerStates[phone]={state:'',manual:true};
+        else {if (!CUSTOMER_STATE_META[value]) return;customerStates[phone] = { state: value, manual: true };}
+        saveCustomerStates();renderCustomers();
     }
     function customerStateChips(phone, current) {
         var row = el('div', { class: 'customer-state-row', role: 'group', 'aria-label': 'تصنيف العميل' });
-        Object.keys(CUSTOMER_STATE_META).forEach(function (key) {
-            var meta = CUSTOMER_STATE_META[key];
-            row.appendChild(el('button', { type:'button', class:'customer-state-chip '+meta.cls,
-                'aria-pressed': current === key ? 'true' : 'false', text:meta.label,
-                onclick:function(event){event.stopPropagation();setCustomerState(phone,key);} }));
-        });
+        Object.keys(CUSTOMER_STATE_META).forEach(function (key) {var meta = CUSTOMER_STATE_META[key];row.appendChild(el('button', { type:'button', class:'customer-state-chip '+meta.cls,'aria-pressed': current === key ? 'true' : 'false', text:meta.label,onclick:function(event){event.stopPropagation();setCustomerState(phone,key);} }));});
+        row.appendChild(el('button',{type:'button',class:'customer-state-chip customer-state-unset','aria-pressed':current?'false':'true',text:'غير مصنف',onclick:function(event){event.stopPropagation();setCustomerState(phone,'');}}));
         return row;
     }
     function customerFilterButton(label,key,count) {
@@ -622,12 +649,14 @@
         if (!document.getElementById('screen-customers').hidden) renderCustomers();
     }
 
+    var confirmActionCallback=null;
+    function confirmDestructive(message,onConfirm){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;confirmActionCallback=onConfirm;dialog.hidden=false;}
+    document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
+    document.getElementById('confirm-dialog-yes').addEventListener('click',function(){var callback=confirmActionCallback;confirmActionCallback=null;document.getElementById('confirm-dialog').hidden=true;if(callback)callback();});
+
     function deleteNote(id) {
-        notes = notes.filter(function (note) { return note.id !== id; });
-        if (editingNote === id) editingNote = '';
-        saveNotes();
-        renderNotes();
-        if (!document.getElementById('screen-customers').hidden) renderCustomers();
+        var note=notes.filter(function(item){return item.id===id;})[0];if(!note)return;
+        confirmDestructive('تحذف الملاحظة دي؟\n\n'+note.text,function(){notes=notes.filter(function(item){return item.id!==id;});if(editingNote===id)editingNote='';saveNotes();renderNotes();if(!document.getElementById('screen-customers').hidden)renderCustomers();});
     }
 
     function saveNoteEdit(id, text, when) {
@@ -1016,6 +1045,22 @@
     var CUSTOMER_RECORDS_KEY = 'sendgo-customer-records.v1';
     var customerRecords = store.get(CUSTOMER_RECORDS_KEY, {});
     if (!customerRecords || typeof customerRecords !== 'object' || Array.isArray(customerRecords)) customerRecords = {};
+    var CUSTOMER_LEADS_KEY = 'sendgo-customer-leads.v1';
+    var customerLeads = store.get(CUSTOMER_LEADS_KEY, []);
+    if (!Array.isArray(customerLeads)) customerLeads = [];
+    customerLeads = customerLeads.filter(function(lead){return lead && typeof lead.id==='string' && typeof lead.phone==='string';}).map(function(lead){return {id:lead.id,name:typeof lead.name==='string'?lead.name:'',phone:normalizeDigits(lead.phone),shop:typeof lead.shop==='string'?lead.shop:'',createdAt:typeof lead.createdAt==='string'?lead.createdAt:new Date().toISOString(),notes:Array.isArray(lead.notes)?lead.notes.filter(function(note){return note && typeof note.text==='string';}):[]};});
+    var activeCustomerSection = 'customers';
+    var selectedLeadId = '';
+    var leadQuery = '';
+    function saveCustomerLeads(){store.set(CUSTOMER_LEADS_KEY,customerLeads);}
+    function newLeadId(){return 'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+    function updateCustomerSectionTabs(){
+        var customersButton=document.getElementById('customer-section-customers'), leadsButton=document.getElementById('customer-section-leads');
+        if(customersButton){customersButton.setAttribute('aria-selected',activeCustomerSection==='customers'?'true':'false');document.getElementById('customer-section-customer-count').textContent=String(buildCustomers().length);}
+        if(leadsButton){leadsButton.setAttribute('aria-selected',activeCustomerSection==='leads'?'true':'false');document.getElementById('customer-section-lead-count').textContent=String(customerLeads.length);}
+        document.getElementById('customers-pane').hidden=activeCustomerSection!=='customers';
+        document.getElementById('leads-pane').hidden=activeCustomerSection!=='leads';
+    }
     var customerEditorMode = '';
     var customerEditorPhone = '';
     var customerDraftPhoto = null;
@@ -1071,7 +1116,7 @@
         record.phone=phone; record.updatedAt=new Date().toISOString();
         var prior=oldPhone?normalizeDigits(oldPhone):'';
         if(prior && prior!==phone && customerRecords[prior]) delete customerRecords[prior];
-        customerRecords[phone]=record; saveCustomerRecords();
+        customerRecords[phone]=record; delete deletedCustomers[phone];saveDeletedCustomers();saveCustomerRecords();
         if(customerDraftPhoto) return photoDb('put',photoKey(phone),customerDraftPhoto).then(function(){if(prior&&prior!==phone)return photoDb('delete',photoKey(prior));});
         if(prior&&prior!==phone){return photoDb('get',photoKey(prior)).then(function(photo){return photo?photoDb('put',photoKey(phone),photo):null;}).then(function(){return photoDb('delete',photoKey(prior));});}
         return Promise.resolve();
@@ -1097,7 +1142,7 @@
         var map = {};
         Object.keys(customerRecords).forEach(function(rawPhone){
             var record=customerRecords[rawPhone], phone=canonical(rawPhone);
-            if(!phone)return;
+            if(!phone||deletedCustomers[phone])return;
             map[phone]={phone:phone,name:record.name||'',shop:record.shop||'',address:record.address||'',location:record.location||null,createdAt:record.createdAt||record.updatedAt||new Date().toISOString(),latest:{id:'manual-'+phone,at:record.updatedAt||record.createdAt||new Date().toISOString(),kind:'manual',label:'عميل جديد',text:''},history:[],previousPhones:[],manual:true};
         });
         log.forEach(function (item) {
@@ -1109,7 +1154,7 @@
             }
             var numbers = customerNumbersIn(item);
             if (pair) numbers=[pair.actual];
-            numbers=numbers.map(canonical).filter(function(phone,index,all){return phone && all.indexOf(phone)===index;});
+            numbers=numbers.map(canonical).filter(function(phone,index,all){return phone&&!deletedCustomers[phone]&&all.indexOf(phone)===index;});
             numbers.forEach(function (phone) {
                 if (!map[phone]) map[phone] = { phone: phone, name: '', shop:'', address:'', location:null, latest: null, history: [], previousPhones: [], manual:false };
                 var customer = map[phone];
@@ -1130,7 +1175,7 @@
                 if (customerNumbersIn(item).some(function(number){return canonical(number)===target;}) && customer.history.indexOf(item)<0) customer.history.push(item);
             });
         });
-        return Object.keys(map).map(function (key) {
+        return Object.keys(map).filter(function(key){return !deletedCustomers[key];}).map(function (key) {
             var customer = map[key];
             customer.history.sort(function (a,b) { return new Date(b.at)-new Date(a.at); });
             if(!customer.latest && customer.manual) customer.latest={at:customer.createdAt||new Date().toISOString(),label:'عميل جديد',kind:'manual',text:''};
@@ -1164,7 +1209,8 @@
         });
     }
 
-    function arabicCount(n) { return String(n); }
+    function westernDigits(value) { return String(value).replace(/[٠-٩۰-۹]/g,function(digit){var all='٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';var at=all.indexOf(digit);return at<10?String(at):String(at-10);}); }
+    function arabicCount(n) { return westernDigits(n); }
     function relativeOrderAge(iso) {
         var elapsed=Math.max(0,Date.now()-new Date(iso).getTime());
         var days=Math.floor(elapsed/86400000);
@@ -1197,12 +1243,15 @@
         var search = document.getElementById('customer-search');
         var filters = document.getElementById('customer-filters');
         if (!list || !detail) return;
+        updateCustomerSectionTabs();
+        if(activeCustomerSection==='leads'){renderLeads();return;}
         if (search && document.activeElement !== search) search.value = customerQuery;
         var customers = buildCustomers();
         list.textContent = '';
         detail.textContent = '';
         var editor=document.getElementById('customer-editor');if(editor)editor.hidden=true;
         if (selectedCustomer) {
+            document.getElementById('customer-new').hidden=true;
             var selected = customers.filter(function(c){return c.phone===selectedCustomer || c.previousPhones.indexOf(selectedCustomer)>=0;})[0];
             if (selected) {
                 list.hidden = true;
@@ -1215,6 +1264,7 @@
             }
             selectedCustomer = '';
         }
+        document.getElementById('customer-new').hidden=false;
         list.hidden = false;
         if (search && search.parentElement) search.parentElement.hidden = false;
         detail.hidden = true;
@@ -1262,6 +1312,54 @@
             if(customer.notes.length) card.appendChild(el('span',{class:'customer-card-note',text:'● عليه ملاحظة'}));
             list.appendChild(card);
         });
+    }
+
+    function renderAttachedNote(note,source,owner,rerender){
+        var key=note.id||('lead-note-'+note.at);var card=el('article',{class:'note '+STATE_META[noteState(note)].cls}),row=el('div',{class:'note-actions'});
+        function persist(text,remove){
+            if(source==='lead'){var lead=owner;lead.notes=remove?lead.notes.filter(function(item){return item!==note;}):lead.notes.map(function(item){return item===note?Object.assign({},item,{text:text}):item;});saveCustomerLeads();}
+            else {if(remove)notes=notes.filter(function(item){return item.id!==note.id;});else notes=notes.map(function(item){return item.id===note.id?Object.assign({},item,{text:text}):item;});saveNotes();}
+            editingNote='';rerender();
+        }
+        if(editingNote===key){var area=el('textarea',{rows:'3'});area.value=note.text;card.appendChild(area);row.appendChild(el('button',{type:'button',class:'btn primary',text:'حفظ',onclick:function(){var clean=area.value.trim();if(!clean)return;persist(clean,false);}}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'تراجع',onclick:function(){editingNote='';rerender();}}));}
+        else{card.appendChild(el('span',{class:'note-state',text:STATE_META[noteState(note)].label}));card.appendChild(el('p',{class:'note-text',text:note.text}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'تعديل',onclick:function(){editingNote=key;rerender();}}));row.appendChild(el('button',{type:'button',class:'btn ghost',text:'حذف',onclick:function(){confirmDestructive('تحذف الملاحظة دي؟\n\n'+note.text,function(){persist('',true);});}}));}
+        card.appendChild(row);return card;
+    }
+    function deleteCustomer(customer){var label=customer.name||customer.phone;confirmDestructive('تحذف العميل '+label+'؟\nهتتمسح بيانات الكارت والحالة وملاحظاته، لكن رسائل سجل اليوم هتفضل زي ما هي.',function(){var phones=[customer.phone].concat(customer.previousPhones||[]);phones.forEach(function(phone){delete customerRecords[phone];delete customerStates[phone];deletedCustomers[phone]=true;notes=notes.filter(function(note){return normalizeDigits(note.customerPhone||'')!==normalizeDigits(phone)&&!(normalizeDigits(phone).length>=8&&normalizeDigits(note.text||'').indexOf(normalizeDigits(phone))>=0);});photoDb('delete',photoKey(phone)).catch(function(){});});saveCustomerRecords();saveCustomerStates();saveDeletedCustomers();saveNotes();selectedCustomer='';renderCustomers();});}
+    function deleteLead(lead){confirmDestructive('تحذف المهتم '+(lead.name||lead.phone)+'؟\nهيتمسح اسمه ورقمه واسم المحل وملاحظاته.',function(){customerLeads=customerLeads.filter(function(item){return item.id!==lead.id;});saveCustomerLeads();selectedLeadId='';renderCustomers();});}
+    function beginLeadEdit(lead){var host=document.getElementById('lead-detail');host.textContent='';var form=el('div',{class:'customer-form'});function field(label,value,type){var wrap=el('label',{class:'field'});wrap.appendChild(el('span',{class:'field-label',text:label}));var input=el('input',{type:type||'text',value:value||'',dir:type==='tel'?'ltr':'auto',inputmode:type==='tel'?'tel':null});wrap.appendChild(input);form.appendChild(wrap);return input;}var name=field('الاسم',lead.name,'text'),phone=field('رقم الموبايل',lead.phone,'tel'),shop=field('اسم المحل',lead.shop,'text');form.appendChild(el('button',{type:'button',class:'btn primary',text:'حفظ التعديل',onclick:function(){var number=normalizeDigits(phone.value);if(!name.value.trim()||!number)return;lead.name=name.value.trim();lead.phone=number;lead.shop=shop.value.trim();saveCustomerLeads();renderCustomers();}}));form.appendChild(el('button',{type:'button',class:'btn ghost',text:'إلغاء',onclick:function(){renderCustomers();}}));host.appendChild(form);}
+
+    function leadDate(iso){var d=new Date(iso);if(isNaN(d.getTime()))return '';return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear();}
+    function renderLeads(){
+        updateCustomerSectionTabs();
+        var form=document.getElementById('lead-form'), search=document.getElementById('lead-search'), list=document.getElementById('lead-list'), detail=document.getElementById('lead-detail');
+        if(search&&document.activeElement!==search)search.value=leadQuery;
+        list.textContent='';detail.textContent='';
+        if(selectedLeadId){
+            var selected=customerLeads.filter(function(lead){return lead.id===selectedLeadId;})[0];
+            if(selected){form.hidden=true;if(search&&search.parentElement)search.parentElement.hidden=true;list.hidden=true;detail.hidden=false;renderLeadDetail(selected,detail);return;}
+            selectedLeadId='';
+        }
+        form.hidden=false;if(search&&search.parentElement)search.parentElement.hidden=false;list.hidden=false;detail.hidden=true;
+        var query=leadQuery.toLowerCase().trim(), digits=normalizeDigits(leadQuery);
+        var filtered=customerLeads.filter(function(lead){var phoneMatch=!!digits&&normalizeDigits(lead.phone).indexOf(digits)>=0;var textMatch=!!query&&[lead.name,lead.shop].join(' ').toLowerCase().indexOf(query)>=0;return !query||phoneMatch||textMatch;}).sort(function(a,b){return new Date(b.createdAt)-new Date(a.createdAt);});
+        if(!filtered.length){list.appendChild(el('p',{class:'hint',text:customerLeads.length?'مفيش مهتم مطابق للبحث.':'مفيش مهتمين لسه.'}));return;}
+        filtered.forEach(function(lead){var card=el('article',{class:'customer-card'}),open=el('button',{type:'button',class:'customer-open'});open.appendChild(el('span',{class:'customer-card-meta',text:lead.name}));open.appendChild(el('span',{class:'customer-card-number',text:lead.phone}));if(lead.shop)open.appendChild(el('span',{class:'customer-card-meta',text:lead.shop}));open.appendChild(el('span',{class:'customer-card-meta',text:'اتضاف: '+leadDate(lead.createdAt)}));open.addEventListener('click',function(){selectedLeadId=lead.id;renderCustomers();});card.appendChild(open);list.appendChild(card);});
+    }
+    function renderLeadDetail(lead,host){
+        var head=el('div',{class:'customer-head'});
+        head.appendChild(el('button',{type:'button',class:'btn ghost',text:'رجوع لقائمة المهتمين',onclick:function(){selectedLeadId='';renderCustomers();}}));
+        head.appendChild(el('p',{class:'customer-card-meta',text:'الاسم: '+lead.name}));head.appendChild(el('p',{class:'customer-card-number',text:lead.phone}));if(lead.shop)head.appendChild(el('p',{class:'customer-card-meta',text:'اسم المحل: '+lead.shop}));head.appendChild(el('p',{class:'customer-card-meta',text:'اتضاف: '+leadDate(lead.createdAt)}));head.appendChild(el('button',{type:'button',class:'btn',text:'تعديل المهتم',onclick:function(){beginLeadEdit(lead);}}));head.appendChild(el('button',{type:'button',class:'btn ghost',text:'حذف المهتم',onclick:function(){deleteLead(lead);}}));
+        var actions=el('div',{class:'customer-actions'});actions.appendChild(el('a',{class:'btn',href:'tel:'+encodeURIComponent(lead.phone),text:'اتصل'}));var wa=lead.phone.length===11&&lead.phone.charAt(0)==='0'?'20'+lead.phone.slice(1):lead.phone;actions.appendChild(el('a',{class:'btn primary',href:'https://wa.me/'+encodeURIComponent(wa),target:'_blank',rel:'noopener noreferrer',text:'واتساب'}));head.appendChild(actions);host.appendChild(head);
+        host.appendChild(el('p',{class:'label customer-detail-note',text:'ملاحظات المهتم'}));var noteList=el('div',{class:'customer-notes'});lead.notes.forEach(function(note){noteList.appendChild(renderAttachedNote(note,'lead',lead,function(){renderCustomers();}));});if(!lead.notes.length)noteList.appendChild(el('p',{class:'hint',text:'مفيش ملاحظات لسه.'}));host.appendChild(noteList);
+        var area=el('textarea',{rows:'3',placeholder:'اكتب ملاحظة على المهتم'});host.appendChild(area);var hint=el('p',{class:'hint'});host.appendChild(hint);host.appendChild(el('button',{type:'button',class:'btn',text:'أضف ملاحظة',onclick:function(){var text=area.value.trim();if(!text){hint.textContent='اكتب الملاحظة الأول.';area.focus();return;}lead.notes.push({id:newNoteId(),text:text,at:new Date().toISOString()});saveCustomerLeads();renderCustomers();}}));
+        host.appendChild(el('button',{type:'button',class:'btn primary',text:'حوّله لعميل',onclick:function(){convertLeadToCustomer(lead);}}));
+    }
+    function convertLeadToCustomer(lead){
+        var now=new Date().toISOString();
+        var record={name:lead.name,phone:lead.phone,shop:lead.shop,address:'',location:null,hasPhoto:false,createdAt:now};
+        var existing=customerProfileRecord(lead.phone);if(existing){record=Object.assign({},existing,{name:existing.name||lead.name,shop:existing.shop||lead.shop,phone:lead.phone});}
+        saveCustomerRecord(record,'').then(function(){if(!customerStates[lead.phone]||!customerStates[lead.phone].manual)customerStates[lead.phone]={state:'deferred',manual:false};saveCustomerStates();lead.notes.forEach(function(note){notes.unshift({id:newNoteId(),text:note.text,status:'',at:note.at||now,date:'',time:'',customerPhone:lead.phone});});if(lead.notes.length)saveNotes();customerLeads=customerLeads.filter(function(item){return item.id!==lead.id;});saveCustomerLeads();selectedLeadId='';activeCustomerSection='customers';selectedCustomer=lead.phone;customerFilter='all';customerQuery='';renderCustomers();}).catch(function(){var hint=document.getElementById('lead-detail');if(hint)hint.appendChild(el('p',{class:'hint',text:'ماقدرتش أحوّل المهتم دلوقتي. جرّب تاني.'}));});
     }
 
     function renderCustomerEditor(record, oldPhone) {
@@ -1322,8 +1420,8 @@
         if(record.shop)host.appendChild(el('p',{class:'customer-card-meta',text:'اسم المحل: '+record.shop}));
         if(record.address)host.appendChild(el('p',{class:'customer-card-meta',text:'العنوان: '+record.address}));
         if(record.location){host.appendChild(el('p',{class:'customer-location',text:'الموقع: '+record.location.lat+', '+record.location.lng}));host.appendChild(el('a',{class:'btn',href:'https://maps.google.com/?q='+encodeURIComponent(record.location.lat+','+record.location.lng),target:'_blank',rel:'noopener noreferrer',text:'افتح الموقع في الخرائط'}));}
-        if(record.hasPhoto)photoDb('get',photoKey(customer.phone)).then(function(blob){if(blob){var img=el('img',{class:'customer-photo',alt:'صورة '+(record.shop||record.name)});img.src=URL.createObjectURL(blob);img.addEventListener('click',function(){showCustomerPhoto(img.src);});host.insertBefore(img,host.firstChild);}}).catch(function(){});
-        host.appendChild(el('button',{type:'button',class:'btn',text:'تعديل بيانات العميل',onclick:function(){customerEditorMode='edit';customerEditorPhone=customer.phone;renderCustomerEditor(record,customer.phone);}}));
+        if(record.hasPhoto)photoDb('get',photoKey(customer.phone)).then(function(blob){if(blob){var img=el('img',{class:'customer-photo',alt:'صورة '+(record.shop||record.name)});img.src=URL.createObjectURL(blob);img.addEventListener('click',function(){showCustomerPhoto(img.src);});if(host.firstChild)host.insertBefore(img,host.firstChild.nextSibling);else host.appendChild(img);}}).catch(function(){});
+        host.appendChild(el('button',{type:'button',class:'btn',text:'تعديل بيانات العميل',onclick:function(){customerEditorMode='edit';customerEditorPhone=customer.phone;renderCustomerEditor(record,customer.phone);}}));host.appendChild(el('button',{type:'button',class:'btn ghost',text:'حذف العميل',onclick:function(){deleteCustomer(customer);}}));
     }
 
     function renderCustomerDetail(customer, host) {
@@ -1334,8 +1432,6 @@
         if (customer.name && !customerProfileRecord(customer.phone)) top.appendChild(el('p',{class:'customer-card-meta',text:customer.name}));
         if(customer.previousPhones.length) top.appendChild(el('p',{class:'customer-card-meta',text:'رقم سابق: '+customer.previousPhones.join('، ')}));
         var state = customerClass(customer);
-        if (state) top.appendChild(el('span',{class:'customer-state-chip '+CUSTOMER_STATE_META[state].cls,text:CUSTOMER_STATE_META[state].label}));
-        else top.appendChild(el('span',{class:'customer-state-chip customer-state-unset',text:'غير مصنف'}));
         top.appendChild(customerStateChips(customer.phone,state));
         top.appendChild(el('p',{class:'customer-card-meta',text:'آخر نشاط: '+(customer.latest.label || customer.latest.kind)+'، '+customerDate(customer.latest.at)}));
         top.appendChild(el('pre',{class:'customer-card-last customer-detail-last',text:customer.latest.text}));
@@ -1350,7 +1446,7 @@
         var noteBox=el('div',{class:'customer-note-box'});
         noteBox.appendChild(el('p',{class:'label customer-detail-note',text:'ملاحظات العميل'}));
         var noteList=el('div',{class:'customer-notes'});
-        customer.notes.forEach(function(note){var meta=STATE_META[noteState(note)];var card=el('article',{class:'note '+meta.cls});card.appendChild(el('span',{class:'note-state',text:meta.label}));card.appendChild(el('p',{class:'note-text',text:note.text}));noteList.appendChild(card);});
+        customer.notes.forEach(function(note){noteList.appendChild(renderAttachedNote(note,'customer',customer,function(){renderCustomers();}));});
         if (!customer.notes.length) noteList.appendChild(el('p',{class:'hint customer-detail-note',text:'مفيش ملاحظات على الرقم ده.'}));
         noteBox.appendChild(noteList);
         var area=el('textarea',{rows:'3',placeholder:'اكتب ملاحظة على العميل'}); noteBox.appendChild(area);
@@ -1738,12 +1834,9 @@
             if (!matches.length) return;
             host.appendChild(el('p', { class: 'phone-notes-title', text: 'ملاحظات على الرقم ده' }));
             matches.slice(0, 3).forEach(function (note) {
-                var stateKey = noteState(note);
-                var row = el('div', { class: 'phone-note ' + STATE_META[stateKey].cls });
-                row.appendChild(el('span', { class: 'phone-note-state', text: STATE_META[stateKey].label }));
-                row.appendChild(el('span', { class: 'phone-note-text', text: note.text }));
-                var when = noteWhen(note);
-                if (when) row.appendChild(el('span', { class: 'phone-note-when', text: when }));
+                var row=renderAttachedNote(note,'global',null,function(){renderNotes();renderPhoneNotes();renderCustomers();});
+                row.classList.add('phone-note',STATE_META[noteState(note)].cls);
+                var when=noteWhen(note);if(when)row.appendChild(el('span',{class:'phone-note-when',text:when}));
                 host.appendChild(row);
             });
             if (matches.length > 3) host.appendChild(el('p', { class: 'phone-notes-more', text: 'فيه ' + (matches.length - 3) + ' ملاحظات كمان' }));
@@ -1754,7 +1847,7 @@
         return {
             app: 'sendgo', version: 1, exportedAt: new Date().toISOString(),
             day: day, numbers: numbers, autoNumber: autoNumber, notes: notes, log: log,
-            customerStates: customerStates, customerRecords: customerRecords,
+            customerStates: customerStates, customerRecords: customerRecords, customerLeads: customerLeads, deletedCustomers: deletedCustomers,
             customerPhotos: photoMap || {}, report: report, reportMode: reportMode
         };
     }
@@ -1794,6 +1887,9 @@
         saveCustomerStates();
         customerRecords=(data.customerRecords && typeof data.customerRecords==='object' && !Array.isArray(data.customerRecords))?data.customerRecords:{};
         saveCustomerRecords();
+        deletedCustomers=(data.deletedCustomers&&typeof data.deletedCustomers==='object'&&!Array.isArray(data.deletedCustomers))?data.deletedCustomers:{};saveDeletedCustomers();
+        customerLeads=Array.isArray(data.customerLeads)?data.customerLeads.filter(function(lead){return lead&&typeof lead.id==='string'&&typeof lead.phone==='string';}).map(function(lead){return {id:lead.id,name:typeof lead.name==='string'?lead.name:'',phone:normalizeDigits(lead.phone),shop:typeof lead.shop==='string'?lead.shop:'',createdAt:typeof lead.createdAt==='string'?lead.createdAt:new Date().toISOString(),notes:Array.isArray(lead.notes)?lead.notes.filter(function(note){return note&&typeof note.text==='string';}):[]};}):[];
+        saveCustomerLeads();
         var photoPairs=Object.keys(data.customerPhotos||{}).map(function(phone){return [phone,data.customerPhotos[phone]];});
         var restorePhotosPromise=photoDb('clear').then(function(){return Promise.all(photoPairs.map(function(pair){return photoDb('put',photoKey(pair[0]),dataUrlBlob(pair[1]));}));});
         pruneLog();
@@ -1853,27 +1949,28 @@
         reader.onload = function () {
             var data = null;
             try { data = JSON.parse(String(reader.result)); } catch (error) { data = null; }
-            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !data.day && !data.report && !data.customerRecords)) {
+            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !Array.isArray(data.customerLeads) && !data.day && !data.report && !data.customerRecords && !data.deletedCustomers)) {
                 if (hint) hint.textContent = 'الملف ده مش نسخة من sendgo.';
                 return;
             }
             var incomingNotes = Array.isArray(data.notes) ? data.notes.length : 0;
             var incomingLog = Array.isArray(data.log) ? data.log.length : 0;
             var incomingCustomers = data.customerRecords && typeof data.customerRecords==='object' ? Object.keys(data.customerRecords).length : 0;
+            var incomingLeads = Array.isArray(data.customerLeads) ? data.customerLeads.length : 0;
             var incomingDay = !!(data.day && data.day.date);
-            var hasData = notes.length > 0 || log.length > 0 || !!day || Object.keys(customerRecords).length>0;
+            var hasData = notes.length > 0 || log.length > 0 || !!day || Object.keys(customerRecords).length>0 || customerLeads.length>0;
             if (hasData) {
                 var question = 'على الجهاز دلوقتي ' + notes.length + ' ملاحظة و ' + log.length + ' رسالة في السجل'
                     + (day ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
                     + '. النسخة فيها ' + incomingNotes + ' ملاحظة و ' + incomingLog + ' رسالة'
                     + (incomingDay ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
-                    + '. النسخة فيها '+incomingCustomers+' كارت عميل. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
+                    + '. النسخة فيها '+incomingCustomers+' كارت عميل و '+incomingLeads+' مهتم. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
                 if (!window.confirm(question)) {
                     if (hint) hint.textContent = 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';
                     return;
                 }
             }
-            applyBackup(data).then(function(){if(hint)hint.textContent='اترجعت النسخة: '+notes.length+' ملاحظة و '+log.length+' رسالة و '+Object.keys(customerRecords).length+' كارت عميل.';}).catch(function(){if(hint)hint.textContent='رجعت البيانات، بس ماقدرتش أرجّع كل صور العملاء.';});
+            applyBackup(data).then(function(){if(hint)hint.textContent='اترجعت النسخة: '+notes.length+' ملاحظة و '+log.length+' رسالة و '+Object.keys(customerRecords).length+' كارت عميل و '+customerLeads.length+' مهتم.';}).catch(function(){if(hint)hint.textContent='رجعت البيانات، بس ماقدرتش أرجّع كل صور العملاء.';});
         };
         reader.readAsText(file);
     }
@@ -1887,7 +1984,7 @@
         });
         if (name === 'report') { renderReport(); refreshReport(); }
         if (name === 'notes') renderNotes();
-        if (name === 'customers') { customerSort = 'priority'; renderCustomers(); }
+        if (name === 'customers') { customerSort = 'priority'; updateCustomerSectionTabs(); renderCustomers(); }
         if (name === 'log') renderLog();
     }
 
@@ -2329,6 +2426,10 @@
     document.getElementById('tab-report').addEventListener('click', function () { setScreen('report'); });
     document.getElementById('tab-notes').addEventListener('click', function () { setScreen('notes'); });
     document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
+    document.getElementById('customer-section-customers').addEventListener('click',function(){activeCustomerSection='customers';selectedLeadId='';renderCustomers();});
+    document.getElementById('customer-section-leads').addEventListener('click',function(){activeCustomerSection='leads';selectedCustomer='';renderCustomers();});
+    document.getElementById('lead-form').addEventListener('submit',function(event){event.preventDefault();var name=document.getElementById('lead-name').value.trim(),phone=normalizeDigits(document.getElementById('lead-phone').value),shop=document.getElementById('lead-shop').value.trim(),hint=document.getElementById('lead-form-hint');if(!name||!phone){hint.textContent='اكتب الاسم ورقم الموبايل الأول.';return;}customerLeads.unshift({id:newLeadId(),name:name,phone:phone,shop:shop,createdAt:new Date().toISOString(),notes:[]});saveCustomerLeads();this.reset();hint.textContent='اتحفظ المهتم. سجّل اللي بعده.';renderCustomers();});
+    document.getElementById('lead-search').addEventListener('input',function(event){leadQuery=event.target.value;renderCustomers();});
     document.getElementById('customer-new').addEventListener('click',function(){customerDraftPhoto=null;customerEditorMode='new';renderCustomerEditor({name:'',phone:'',shop:'',address:'',location:null,hasPhoto:false},'');});
     document.getElementById('customer-photo-large').addEventListener('click',function(){this.hidden=true;});
     document.getElementById('customer-search').addEventListener('input', function (event) { customerQuery = event.target.value; renderCustomers(); });
