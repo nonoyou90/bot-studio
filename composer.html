@@ -154,21 +154,25 @@
     .customer-list, .customer-history, .customer-notes { display: flex; flex-direction: column; gap: 10px; }
     .customer-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
     .customer-filters .btn { min-width: 0; padding: 7px 5px; font-size: 12px; }
+    .customer-sort { display: flex; gap: 6px; margin: 0 0 10px; }
+    .customer-sort .btn { flex: 1 1 0; min-width: 0; padding: 7px 8px; font-size: 13px; }
     .customer-state-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .customer-state-row .customer-state-chip { appearance: none; font: inherit; min-height: 32px; }
-    .customer-state-row { gap: 5px; }
+    .customer-state-row { gap: 5px; padding-top: 2px; }
     .customer-state-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; line-height: 1.2; cursor: pointer; }
     .customer-state-chip[aria-pressed="true"] { box-shadow: 0 0 0 1px currentColor inset; }
     .customer-state-self { background: rgb(75 123 181 / 0.16); color: #2f527c; }
     .customer-state-actual { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
     .customer-state-refuse { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
     .customer-state-unset { background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
-    .customer-open { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 0; border: 0; background: transparent; text-align: start; cursor: pointer; }
-    .customer-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 12px 14px; text-align: start; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .customer-open { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; text-align: start; cursor: pointer; }
+    .customer-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 12px 14px; text-align: start; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
     .customer-card > .customer-open { appearance: none; color: inherit; font: inherit; }
     .customer-card-number { direction: ltr; text-align: start; font-size: 16px; font-weight: 600; }
     .customer-card-meta { color: var(--ink-2); font-size: 13px; }
-    .customer-card-last { color: var(--ink-3); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 5.2em; overflow: hidden; }
+    .customer-card-last { color: var(--ink-3); font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-height: 5.6em; overflow: hidden; margin: 0; padding-bottom: 3px; }
+    .customer-priority-reason { margin: 0; }
+    .customer-card-note { color: var(--teal); font-size: 12px; }
     .customer-card-note { color: var(--teal); font-size: 12px; }
     .customer-head { display: flex; flex-direction: column; gap: 8px; }
     .customer-detail-note, .customer-detail-last { margin: 0; }
@@ -244,6 +248,7 @@
             <p class="label">العملاء</p>
             <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
             <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
+            <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
             <div id="customer-list" class="customer-list"></div>
             <div id="customer-detail" hidden></div>
         </section>
@@ -429,6 +434,7 @@
     var selectedCustomer = '';
     var customerQuery = '';
     var customerFilter = 'all';
+    var customerSort = 'priority';
     function saveCustomerStates() { store.set(CUSTOMER_STATES_KEY, customerStates); }
     function suggestedCustomerState(customer) {
         var ordered = customer.history.some(function (item) {
@@ -471,6 +477,10 @@
     function customerFilterButton(label,key,count) {
         return el('button',{type:'button',class:'btn','aria-pressed':customerFilter===key?'true':'false',text:label+' '+count,
             onclick:function(){customerFilter=key;renderCustomers();}});
+    }
+    function customerSortButton(label,key) {
+        return el('button',{type:'button',class:'btn','aria-pressed':customerSort===key?'true':'false',text:label,
+            onclick:function(){customerSort=key;renderCustomers();}});
     }
 
     function newNoteId() {
@@ -1031,10 +1041,39 @@
             customer.notes = customerNotes(customer.phone);
             customer.previousPhones.forEach(function(oldPhone){customer.notes=customer.notes.concat(customerNotes(oldPhone).filter(function(note){return customer.notes.indexOf(note)<0;}));});
             customer.classification = customerClass(customer);
+            customer.orderCount = customer.history.reduce(function(count,item){var meta=entryMeta(item);return count + ((meta.kind==='sales' || meta.outcome===ORDER_APP || meta.outcome===ORDER_TELE) ? 1 : 0);},0);
+            customer.lastOrderAt = '';
+            customer.history.forEach(function(item){var meta=entryMeta(item);if(meta.kind==='sales'||meta.outcome===ORDER_APP||meta.outcome===ORDER_TELE){if(!customer.lastOrderAt||new Date(item.at)>new Date(customer.lastOrderAt))customer.lastOrderAt=item.at;}});
+            customer.priorityReason = customer.classification==='actual'
+                ? arabicCount(customer.orderCount)+' '+(customer.orderCount===1?'أوردر':customer.orderCount===2?'أوردرين':'أوردرات')+(customer.lastOrderAt?'، آخرهم '+relativeOrderAge(customer.lastOrderAt):'')
+                : customer.classification==='self' ? 'شغال مع نفسه، لسه مجربش'
+                : customer.classification==='refuse' ? 'مش عايز يتعامل'
+                : 'مفيش حالة لسه';
             return customer;
-        }).sort(function (a,b) { return new Date(b.latest.at)-new Date(a.latest.at); });
+        }).sort(function(a,b){
+            if(customerSort==='recent') return new Date(b.latest.at)-new Date(a.latest.at);
+            var rank={actual:0,self:1,'':2,refuse:3};
+            var ar=Object.prototype.hasOwnProperty.call(rank,a.classification)?rank[a.classification]:2;
+            var br=Object.prototype.hasOwnProperty.call(rank,b.classification)?rank[b.classification]:2;
+            if(ar!==br) return ar-br;
+            if(a.classification==='actual' && b.classification==='actual'){
+                if(a.orderCount!==b.orderCount) return b.orderCount-a.orderCount;
+                if(a.lastOrderAt!==b.lastOrderAt) return new Date(b.lastOrderAt)-new Date(a.lastOrderAt);
+            }
+            return new Date(b.latest.at)-new Date(a.latest.at);
+        });
     }
 
+    function arabicCount(n) { return String(n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(d));}); }
+    function relativeOrderAge(iso) {
+        var elapsed=Math.max(0,Date.now()-new Date(iso).getTime());
+        var days=Math.floor(elapsed/86400000);
+        if(days===0)return 'النهاردة';
+        if(days===1)return 'من يوم';
+        if(days===2)return 'من يومين';
+        if(days<11)return 'من '+arabicCount(days)+' أيام';
+        return 'من '+arabicCount(days)+' يوم';
+    }
 
     function customerDate(iso) {
         var d = new Date(iso);
@@ -1068,6 +1107,7 @@
                 list.hidden = true;
                 if (search && search.parentElement) search.parentElement.hidden = true;
                 if (filters) filters.hidden = true;
+                var sortHost=document.getElementById('customer-sort');if(sortHost)sortHost.hidden=true;
                 detail.hidden = false;
                 renderCustomerDetail(selected, detail);
                 return;
@@ -1077,6 +1117,7 @@
         list.hidden = false;
         if (search && search.parentElement) search.parentElement.hidden = false;
         detail.hidden = true;
+        var sortHost=document.getElementById('customer-sort');if(sortHost)sortHost.hidden=false;
         if (filters) {
             filters.hidden = false;
             filters.textContent = '';
@@ -1087,6 +1128,8 @@
             filters.appendChild(customerFilterButton('عميل فعلي','actual',counts.actual));
             filters.appendChild(customerFilterButton('مش عايز يتعامل','refuse',counts.refuse));
         }
+        var sortHost=document.getElementById('customer-sort');
+        if(sortHost){sortHost.hidden=false;sortHost.textContent='';sortHost.appendChild(customerSortButton('بالأولوية','priority'));sortHost.appendChild(customerSortButton('بالأحدث','recent'));}
         if (!customers.length) { list.appendChild(el('p',{class:'hint',text:'مفيش عملاء لسه. العملاء هيظهروا هنا لما تسجل رسائل.'})); return; }
         var queryDigits=normalizeDigits(customerQuery);
         var queryName=customerQuery.toLowerCase().trim();
@@ -1103,6 +1146,7 @@
             open.appendChild(el('span',{class:'customer-card-number',text:customer.phone}));
             if(customer.previousPhones.length) open.appendChild(el('span',{class:'customer-card-meta',text:'رقم سابق: '+customer.previousPhones.join('، ')}));
             open.appendChild(el('span',{class:'customer-card-meta',text:'آخر نشاط: '+(customer.latest.label||customer.latest.kind)+'، '+customerDate(customer.latest.at)}));
+            open.appendChild(el('span',{class:'customer-card-meta customer-priority-reason',text:customer.priorityReason}));
             open.appendChild(el('span',{class:'customer-card-last',text:customer.latest.text}));
             open.addEventListener('click',function(){selectedCustomer=customer.phone;renderCustomers();});
             card.appendChild(open);
@@ -1676,7 +1720,7 @@
         });
         if (name === 'report') { renderReport(); refreshReport(); }
         if (name === 'notes') renderNotes();
-        if (name === 'customers') renderCustomers();
+        if (name === 'customers') { customerSort = 'priority'; renderCustomers(); }
         if (name === 'log') renderLog();
     }
 
