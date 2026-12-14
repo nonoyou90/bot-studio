@@ -2502,7 +2502,10 @@ function applyPendingBackup() {
         }
 
         photos.catch(function () {}).then(function () {
-            saveBackupMeta({ lastRestoreAt: new Date().toISOString(), lastSafetyAt: safety.savedAt });
+            var meta = saveBackupMeta({ lastRestoreAt: new Date().toISOString(), lastSafetyAt: safety.savedAt });
+            var exported = typeof payload.exportedAt === 'string' ? Date.parse(payload.exportedAt) : NaN;
+            var known = typeof meta.lastExportAt === 'string' ? Date.parse(meta.lastExportAt) : NaN;
+            if (!isNaN(exported) && (isNaN(known) || exported > known)) saveBackupMeta({ lastExportAt: payload.exportedAt, lastExportHow: 'restore' });
             var flash = 'اترجعت النسخة: ' + counts.customers + ' عميل و ' + counts.notes + ' ملاحظة' + (counts.day ? ' ويوم مفتوح' : '') + '.';
             try { sessionStorage.setItem(BACKUP_FLASH_KEY, flash); } catch (error) {}
             pendingBackup = null;
