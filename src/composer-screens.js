@@ -707,6 +707,7 @@ function customerDate(iso) {
 
 /* ---------- his own fields ---------- */
 
+var LOG_KIND_LABELS = { sales: 'بيع', visit: 'زيارة', tele: 'تليفون', followup: 'متابعة', note: 'ملاحظة', order: 'أوردر' };
 var FIELDS_KEY = 'sendgo-customer-fields.v1';
 
 var VALUES_KEY = 'sendgo-customer-values.v1';
@@ -799,9 +800,16 @@ function builtinValue(customer, id) {
         return '';
     }
 
+function formatDateValue(value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+        return m ? m[3] + '/' + m[2] + '/' + m[1] : value;
+    }
+
 function fieldText(customer, field) {
         if (field.builtin) return builtinValue(customer, field.id);
-        return fieldValueFor(customer.phone, field.id);
+        var raw = fieldValueFor(customer.phone, field.id);
+        if (raw && field.type === 'date') return formatDateValue(raw);
+        return raw;
     }
 
 function customerTitle(customer) {
@@ -1067,7 +1075,7 @@ function renderCustomerDetail(customer, host) {
             customer.history.slice(0, 3).forEach(function (item) {
                 var row = S.el('div', { class: 'actrow' });
                 row.appendChild(S.el('span', { class: 'd', text: customerDate(item.at) }));
-                row.appendChild(S.el('span', { class: 'k', text: item.label || item.kind }));
+                row.appendChild(S.el('span', { class: 'k', text: LOG_KIND_LABELS[item.kind] || item.label || item.kind }));
                 row.appendChild(S.el('span', { class: 't', text: String(item.text || '').split('\n').join(' · ') }));
                 rows.appendChild(row);
             });
