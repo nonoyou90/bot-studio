@@ -172,6 +172,24 @@ function noteState(note) {
 
 var confirmActionCallback=null;
 
+
+var toastTimer=null;
+
+function showToast(message,actionLabel,action){
+        var box=document.getElementById('toast');
+        if(!box){return;}
+        var text=document.getElementById('toast-text');
+        var button=document.getElementById('toast-action');
+        if(text)text.textContent=message;
+        if(button){
+            if(actionLabel&&action){button.hidden=false;button.textContent=actionLabel;button.onclick=function(){box.hidden=true;clearTimeout(toastTimer);action();};}
+            else {button.hidden=true;button.onclick=null;}
+        }
+        box.hidden=false;
+        clearTimeout(toastTimer);
+        toastTimer=setTimeout(function(){box.hidden=true;},6000);
+    }
+
 function confirmDestructive(message,onConfirm){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;confirmActionCallback=onConfirm;dialog.hidden=false;}
 
 document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
@@ -897,6 +915,7 @@ function refresh() {
     Object.defineProperty(S, 'noteState', { get: function () { return noteState; } });
     Object.defineProperty(S, 'confirmActionCallback', { get: function () { return confirmActionCallback; }, set: function (value) { confirmActionCallback = value; } });
     Object.defineProperty(S, 'confirmDestructive', { get: function () { return confirmDestructive; } });
+    Object.defineProperty(S, 'toast', { get: function () { return showToast; } });
     Object.defineProperty(S, 'isAndroid', { get: function () { return isAndroid; } });
     Object.defineProperty(S, 'whatsappTargets', { get: function () { return whatsappTargets; } });
     Object.defineProperty(S, 'openWhatsApp', { get: function () { return openWhatsApp; } });

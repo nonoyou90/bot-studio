@@ -151,80 +151,34 @@
     .phone-note-text { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
     .phone-note-when { font-size: 12px; color: var(--ink-3); }
     .phone-notes-more { margin: 0; font-size: 12px; color: var(--ink-3); }
-    .customer-sections { display: flex; gap: 8px; margin: 0 0 16px; }
-    .customer-sections .btn { flex: 1 1 0; min-width: 0; }
-    .customer-sections .btn[aria-selected="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
-    .customer-search { margin-bottom: 14px; }
-    .customer-search[hidden] { display: none; }
-    .customer-search input { height: 48px; width: 100%; padding: 0 14px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
-    .customer-list, .customer-history, .customer-notes { display: flex; flex-direction: column; gap: 10px; }
-    .customer-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
-    .customer-filters .btn { min-width: 0; padding: 7px 5px; font-size: 12px; }
-    .customer-filters[hidden], .customer-sort[hidden] { display: none; }
-    .customer-sort { display: flex; gap: 6px; margin: 0 0 10px; }
-    .customer-sort .btn { flex: 1 1 0; min-width: 0; padding: 7px 8px; font-size: 13px; }
-    .customer-state-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .customer-state-row .customer-state-chip { appearance: none; font: inherit; min-height: 32px; }
-    .customer-state-row { gap: 5px; padding-top: 2px; }
-    .customer-state-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; line-height: 1.2; cursor: pointer; }
-    .customer-state-chip[aria-pressed="true"] { box-shadow: 0 0 0 1px currentColor inset; }
-    .customer-state-self { background: rgb(75 123 181 / 0.16); color: #2f527c; }
-    .customer-state-actual { background: rgb(63 143 107 / 0.2); color: #2c6a4d; }
-    .customer-state-refuse { background: rgb(194 69 63 / 0.18); color: #8f2c27; }
-    .customer-state-unset { background: rgb(0 0 0 / 0.06); color: var(--ink-2); }
-    .customer-state-deferred { background: rgb(201 130 27 / 0.2); color: #8a5909; }
-    .customer-open { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; text-align: start; cursor: pointer; }
-    .customer-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 12px 14px; text-align: start; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
-    .customer-card > .customer-open { appearance: none; color: inherit; font: inherit; }
-    .customer-card-number { direction: ltr; text-align: start; font-size: 16px; font-weight: 600; }
-    .customer-card-meta { color: var(--ink-2); font-size: 13px; }
-    .customer-card-last { color: var(--ink-3); font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-height: 5.6em; overflow: hidden; margin: 0; padding-bottom: 3px; }
-    .customer-priority-reason { margin: 0; }
-    .customer-card-note { color: var(--teal); font-size: 12px; }
-    .customer-card-note { color: var(--teal); font-size: 12px; }
-    .customer-head { display: flex; flex-direction: column; gap: 8px; }
-    .customer-detail-note, .customer-detail-last { margin: 0; }
-    .customer-detail-last { color: var(--ink-3); }
-    .customer-head .btn { min-height: 40px; }
-    .customer-actions { display: flex; gap: 8px; }
-    .customer-actions .btn { flex: 1 1 0; min-width: 0; width: auto; }
-    .customer-note-box { display: flex; flex-direction: column; gap: 8px; }
-    .customer-note-box textarea { width: 100%; min-height: 76px; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
     .customer-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
-    #customer-new[hidden], #lead-form[hidden], #lead-search[hidden], #customer-editor[hidden], #customer-detail[hidden], #customer-list[hidden], #lead-detail[hidden], #lead-list[hidden], #customers-pane[hidden], #leads-pane[hidden] { display: none !important; }
-    .confirm-dialog { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / .48); }
-    .confirm-dialog[hidden] { display: none; }
-    .confirm-dialog-body { width: min(92vw, 420px); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 18px; color: var(--ink); background: var(--page); box-shadow: 0 12px 42px rgb(0 0 0 / .25); display: flex; flex-direction: column; gap: 14px; }
-    .confirm-dialog .label { white-space: pre-line; margin: 0; }
-    .customer-form-actions { display: flex; gap: 8px; }
-    #customer-editor .customer-address { width: 100%; min-height: 48px; padding: 12px 14px; resize: none; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
-    #customer-editor .customer-photo-input { display: none; }
-    .customer-form-actions .btn { flex: 1 1 0; min-width: 0; }
-    .customer-photo { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); cursor: zoom-in; }
+    .customer-photo { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); }
     .customer-photo-large { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 0.82); }
-    .customer-photo-large[hidden] { display: none; }
     .customer-photo-large img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .customer-location { direction: ltr; font-size: 13px; color: var(--ink-2); }
-    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }
-    .log-day { display: flex; flex-direction: column; gap: 10px; }
-    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }
-    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
-    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }
-    .log-kind { font-weight: 500; color: var(--ink); }
-    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }
-    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .date-row { display: flex; gap: 8px; align-items: stretch; }
-    .date-row .field { flex: 1 1 auto; }
-    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
-    .report-modes { margin-bottom: 4px; }
-    .report-modes .btn { flex: 1 1 0; }
-    #report-auto .btn { margin-top: 12px; }
-    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
-    .log-modes { margin-bottom: 12px; }
-    .log-modes .btn { flex: 1 1 0; }
-    .log-date-row { margin-bottom: 2px; }
-    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
+    .customer-photo-large[hidden] { display: none !important; }
+    .customer-form-actions { display: flex; gap: 8px; }
+    .customer-form-actions .btn { flex: 1 1 0; min-width: 0; }
+    .confirm-dialog { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(77 53 51 / 0.35); }
+    .confirm-dialog[hidden] { display: none !important; }
+    .confirm-dialog-body { width: 100%; max-width: 360px; padding: 16px; border-radius: var(--radius); background: #fff; }
+    #confirm-dialog-yes { background: #8a2a24; border-color: #8a2a24; color: #fff; }
+
+    .customer-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .customer-photo { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); }
+    .customer-photo-large { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 0.82); }
+    .customer-photo-large img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .customer-photo-large[hidden] { display: none !important; }
+    .customer-form-actions { display: flex; gap: 8px; }
+    .customer-form-actions .btn { flex: 1 1 0; min-width: 0; }
+    .confirm-dialog { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(77 53 51 / 0.35); }
+    .confirm-dialog[hidden] { display: none !important; }
+    .confirm-dialog-body { width: 100%; max-width: 360px; padding: 16px; border-radius: var(--radius); background: #fff; }
+    #confirm-dialog-yes { background: #8a2a24; border-color: #8a2a24; color: #fff; }
+    #screen-customers [hidden], #screen-customer-fields [hidden] { display: none !important; }
+    .cust textarea { width: 100%; min-height: 64px; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }
+    .btn.wide { width: 100%; }
+    .cust .label { margin-top: 20px; margin-bottom: 8px; }
+    #fields-done { background: var(--ink); border-color: var(--ink); color: #fff; min-height: 40px; padding: 0 14px; }
 </style>
 </head>
 <body>
@@ -267,37 +221,68 @@
     </div>
 
     <div id="screen-customers" role="tabpanel" aria-labelledby="tab-customers" hidden>
-        <section>
-            <p class="label">العملاء</p>
-            <div id="customer-sections" class="customer-sections" role="tablist" aria-label="أقسام العملاء">
+        <section class="cust">
+            <div class="cust-top" id="customers-head">
+                <div class="grow"><h2 class="cust-title">العملاء</h2><p class="cust-sub" id="customer-summary"></p></div>
+                <button type="button" class="icon-btn dark" id="customer-new" aria-label="عميل جديد">+</button>
+            </div>
+            <div class="cust-sections" id="customer-sections" role="tablist" aria-label="أقسام العملاء">
                 <button type="button" class="btn" id="customer-section-customers" role="tab" aria-selected="true">العملاء <span id="customer-section-customer-count">0</span></button>
                 <button type="button" class="btn" id="customer-section-leads" role="tab" aria-selected="false">مهتمين <span id="customer-section-lead-count">0</span></button>
             </div>
             <div id="customers-pane">
-                <button type="button" class="btn primary" id="customer-new">عميل جديد</button>
-                <div id="customer-editor" hidden></div>
-                <div class="field customer-search"><label for="customer-search">ابحث برقم أو اسم</label><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="رقم العميل أو اسم المحل"></div>
-                <div id="customer-filters" class="customer-filters" role="group" aria-label="فلتر العملاء"></div>
-                <div id="customer-sort" class="customer-sort" role="group" aria-label="ترتيب العملاء"></div>
+                <label class="cust-search"><span class="sr">ابحث</span><input id="customer-search" type="search" dir="auto" autocomplete="off" placeholder="دوّر بالاسم أو الرقم أو المحل"></label>
+                <div id="customer-filters" class="chiprow" role="group" aria-label="فلتر العملاء"></div>
+                <div class="cust-listhead"><span id="customer-count" class="cust-count"></span><button type="button" id="customer-sort" class="linkbtn"></button></div>
                 <div id="customer-list" class="customer-list"></div>
                 <div id="customer-detail" hidden></div>
+                <div id="customer-editor" hidden></div>
+                <p class="cust-foot" id="customer-foot"></p>
             </div>
             <div id="leads-pane" hidden>
-                <form id="lead-form" class="customer-form">
-                    <p class="label">مهتم جديد</p>
+                <div class="cust-listhead"><span id="lead-count" class="cust-count"></span><button type="button" class="linkbtn" id="lead-new">+ مهتم جديد</button></div>
+                <form id="lead-form" class="customer-form" hidden>
                     <label class="field"><span class="field-label">الاسم</span><input id="lead-name" type="text" autocomplete="name"></label>
                     <label class="field"><span class="field-label">رقم الموبايل</span><input id="lead-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel"></label>
                     <label class="field"><span class="field-label">اسم المحل</span><input id="lead-shop" type="text" autocomplete="organization"></label>
                     <p id="lead-form-hint" class="hint" aria-live="polite"></p>
-                    <button type="submit" class="btn primary">حفظ المهتم</button>
+                    <div class="cust-actions"><button type="button" class="btn" id="lead-cancel">إلغاء</button><button type="submit" class="btn primary">حفظ المهتم</button></div>
                 </form>
-                <div class="field customer-search"><label for="lead-search">ابحث برقم أو اسم</label><input id="lead-search" type="search" dir="auto" autocomplete="off" placeholder="رقم الموبايل أو الاسم أو المحل"></div>
+                <label class="cust-search"><span class="sr">ابحث</span><input id="lead-search" type="search" dir="auto" autocomplete="off" placeholder="دوّر بالاسم أو الرقم"></label>
                 <div id="lead-list" class="customer-list"></div>
                 <div id="lead-detail" hidden></div>
             </div>
         </section>
     </div>
+    <div id="screen-customer-fields" role="region" aria-label="حقول العميل" hidden>
+        <section class="cust">
+            <div class="cust-top">
+                <button type="button" class="icon-btn" id="fields-back" aria-label="رجوع">›</button>
+                <div class="grow"><h2 class="cust-title">حقول العميل</h2><p class="cust-sub">زي ما تحبها انت، مش زي ما أنا حطيتها</p></div>
+                <button type="button" class="btn" id="fields-done">تم</button>
+            </div>
+            <p class="cust-note" id="fields-preview"></p>
+            <div id="fields-list" class="customer-list"></div>
+            <button type="button" class="addfield" id="field-add">+ ضيف حقل جديد</button>
+            <div id="field-add-form" class="fieldcard" hidden>
+                <label class="field"><span class="field-label">اسم الحقل</span><input id="field-new-name" type="text" autocomplete="off" placeholder="مثلاً: رقم الواتساب"></label>
+                <label class="field"><span class="field-label">نوعه</span>
+                    <select id="field-new-type">
+                        <option value="text">نص</option>
+                        <option value="number">رقم</option>
+                        <option value="date">تاريخ</option>
+                        <option value="choice">اختيار</option>
+                        <option value="longtext">نص طويل</option>
+                    </select>
+                </label>
+                <p class="form-error" id="field-new-error"></p>
+                <div class="cust-actions"><button type="button" class="btn" id="field-new-cancel">إلغاء</button><button type="button" class="btn primary" id="field-new-save">ضيف</button></div>
+            </div>
+            <p class="hint">اسحب من ⠿ عشان ترتّب، ودوس على الاسم عشان تغيّره. أي حقل تشيله، بياناته بتفضل محفوظة.</p>
+        </section>
+    </div>
     <div id="customer-photo-large" class="customer-photo-large" hidden role="button" aria-label="إغلاق الصورة"><img alt="صورة المحل مكبرة"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>
     <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div></div>
 
     <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
