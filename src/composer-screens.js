@@ -1030,6 +1030,12 @@ function renderCustomerDetail(customer, host) {
         actions.appendChild(S.el('a', { class: 'btn', href: 'tel:' + encodeURIComponent(customer.phone), text: 'اتصل' }));
         if (record.location) actions.appendChild(S.el('a', { class: 'btn', href: 'https://maps.google.com/?q=' + encodeURIComponent(record.location.lat + ',' + record.location.lng), target: '_blank', rel: 'noopener noreferrer', text: 'الخريطة' }));
         host.appendChild(actions);
+        var foot = S.el('p', { class: 'cust-foot' });
+        foot.appendChild(S.el('span', { text: 'الحقول دي انت اللي مختارها · ' }));
+        var link = S.el('button', { type: 'button', text: 'تعديل الحقول ›' });
+        link.addEventListener('click', openFieldsScreen);
+        foot.appendChild(link);
+        host.appendChild(foot);
         if (record.hasPhoto) {
             photoDb('get', photoKey(customer.phone)).then(function (blob) {
                 if (!blob) return;
@@ -1089,12 +1095,6 @@ function renderCustomerDetail(customer, host) {
         del.addEventListener('click', function () { deleteCustomer(customer); });
         actions2.appendChild(del);
         host.appendChild(actions2);
-        var foot = S.el('p', { class: 'cust-foot' });
-        foot.appendChild(S.el('span', { text: 'الحقول دي انت اللي مختارها · ' }));
-        var link = S.el('button', { type: 'button', text: 'تعديل الحقول ›' });
-        link.addEventListener('click', openFieldsScreen);
-        foot.appendChild(link);
-        host.appendChild(foot);
     }
 
 /* ---------- editor ---------- */
@@ -2127,6 +2127,8 @@ document.getElementById('lead-form').addEventListener('submit',function(event){e
 document.getElementById('lead-search').addEventListener('input',function(event){leadQuery=event.target.value;renderCustomers();});
 
 document.getElementById('customer-new').addEventListener('click',function(){customerDraftPhoto=null;customerEditorMode='new';renderCustomerEditor({name:'',phone:'',shop:'',address:'',location:null,hasPhoto:false},'');});
+var customerFieldsBtn=document.getElementById('customer-fields-btn');
+if(customerFieldsBtn)customerFieldsBtn.addEventListener('click',function(){openFieldsScreen();});
 
 document.getElementById('customer-photo-large').addEventListener('click',function(){this.hidden=true;});
 
