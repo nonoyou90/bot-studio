@@ -470,7 +470,7 @@ function accountPair(item) {
         return { closed: closed, actual: actual };
     }
 
-var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -15px; padding: 0 15px; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 12px; opacity: 0.7; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n";
+var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -15px; padding: 0 15px; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 12px; opacity: 0.7; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n    /* ---- backup sheet ---- */\n    .sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgb(77 53 51 / 0.4); }\n    .sheet[hidden] { display: none !important; }\n    .sheet-body { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--page); border-radius: 16px 16px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }\n    .sheet-head { display: flex; align-items: center; gap: 10px; }\n    .sheet-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 700; }\n    .sheet-x { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1; }\n    .sheet-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }\n    .sheet-card { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 2px 12px; }\n    .sheet-card .kv { padding: 8px 0; }\n    .sheet-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(194 69 63 / 0.08); border: 1px solid rgb(194 69 63 / 0.25); font-size: 12.5px; line-height: 1.6; color: #8f2c27; }\n    .sheet-safety { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(201 130 27 / 0.1); border: 1px solid rgb(201 130 27 / 0.3); }\n    .sheet-safety p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: #7a4e06; }\n    .sheet-safety .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }\n    .btn.danger { background: #8a2a24; border-color: #8a2a24; color: #fff; }\n    .sheet .cust-actions .btn { min-height: 48px; }\n";
 
 function injectCustomerStyles() {
         if (document.getElementById('sendgo-customer-css')) return;
@@ -2101,18 +2101,6 @@ function backupPayload(photoMap) {
         };
     }
 
-function doBackup() {
-        var hint=document.getElementById('backup-hint');
-        var keys=Object.keys(customerRecords).filter(function(key){return customerRecords[key].hasPhoto;});
-        Promise.all(keys.map(function(key){return photoDb('get',photoKey(key)).then(function(blob){return blob?photoDataUrl(blob).then(function(data){return [key,data];}):[key,null];});})).then(function(rows){
-            var photos={};rows.forEach(function(row){if(row[1])photos[row[0]]=row[1];});
-            var blob=new Blob([JSON.stringify(backupPayload(photos),null,2)],{type:'application/json'});
-            var url=URL.createObjectURL(blob);var link=document.createElement('a');link.href=url;link.download='sendgo-backup-'+S.todayKey()+'.json';
-            document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},20000);
-            if(hint)hint.textContent='نزلت النسخة. فيها بيانات العملاء وصورهم كمان، فممكن حجم الملف يكبر حسب عدد الصور.';
-        }).catch(function(){if(hint)hint.textContent='ماقدرتش أجهز النسخة دلوقتي، جرّب تاني.';});
-    }
-
 function applyBackup(data) {
         S.notes = (Array.isArray(data.notes) ? data.notes : []).filter(function (note) {
             return note && typeof note.id === 'string' && typeof note.text === 'string' && note.text !== '';
@@ -2192,37 +2180,341 @@ function applyBackup(data) {
         return restorePhotosPromise;
     }
 
-function readBackupFile(file) {
-        var hint = document.getElementById('backup-hint');
+/* ---- backup and restore ----
+   One file with every sendgo key, the custom fields and the customer photos.
+   Nothing here talks to a server: the file goes to the phone's share sheet and
+   nowhere else, and a restore keeps a safety copy of what was there before. */
+
+var BACKUP_META_KEY = 'sendgo-backup-meta.v1';
+var BACKUP_SAFETY_KEY = 'sendgo-backup-safety.v1';
+var BACKUP_FLASH_KEY = 'sendgo-backup-flash';
+var BACKUP_OWN_PREFIX = 'sendgo-backup-';
+var BACKUP_KEY_TEST = /^(sendgo|rep)-/;
+
+var pendingBackup = null;
+
+function backupMeta() {
+        var meta = S.store.get(BACKUP_META_KEY, null);
+        return meta && typeof meta === 'object' ? meta : {};
+    }
+
+function saveBackupMeta(patch) {
+        var meta = backupMeta();
+        Object.keys(patch).forEach(function (key) { meta[key] = patch[key]; });
+        S.store.set(BACKUP_META_KEY, meta);
+        if (S.refreshBackupBar) S.refreshBackupBar();
+        return meta;
+    }
+
+function isAppKey(key) { return !!key && BACKUP_KEY_TEST.test(key) && key.indexOf(BACKUP_OWN_PREFIX) !== 0; }
+
+function collectStorage() {
+        var out = {};
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (isAppKey(key)) out[key] = localStorage.getItem(key);
+            }
+        } catch (error) {}
+        return out;
+    }
+
+function backupDateLabel(iso) {
+        var date = new Date(iso);
+        if (isNaN(date.getTime())) return '';
+        return S.pad2(date.getDate()) + '/' + S.pad2(date.getMonth() + 1) + '/' + date.getFullYear();
+    }
+
+function backupAgeLabel(iso) {
+        var time = Date.parse(iso);
+        if (isNaN(time)) return '';
+        var minutes = Math.round((Date.now() - time) / 60000);
+        if (minutes < 2) return 'دلوقتي';
+        if (minutes < 60) return 'من ' + minutes + ' دقيقة';
+        var hours = Math.round(minutes / 60);
+        if (hours < 24) return 'من ' + hours + ' ساعة';
+        var days = Math.round(hours / 24);
+        if (days === 1) return 'من إمبارح';
+        if (days === 2) return 'من يومين';
+        if (days < 30) return 'من ' + days + ' أيام';
+        return 'من ' + Math.round(days / 30) + ' شهر';
+    }
+
+function backupPhotoKeys() {
+        return Object.keys(customerRecords).filter(function (key) { return customerRecords[key] && customerRecords[key].hasPhoto; });
+    }
+
+function collectPhotos() {
+        return Promise.all(backupPhotoKeys().map(function (key) {
+            return photoDb('get', photoKey(key)).then(function (blob) {
+                return blob ? photoDataUrl(blob).then(function (data) { return [key, data]; }) : [key, null];
+            }).catch(function () { return [key, null]; });
+        })).then(function (rows) {
+            var photos = {};
+            rows.forEach(function (row) { if (row[1]) photos[row[0]] = row[1]; });
+            return photos;
+        });
+    }
+
+function backupFileName() {
+        var now = new Date();
+        return 'sendgo-backup-' + now.getFullYear() + '-' + S.pad2(now.getMonth() + 1) + '-' + S.pad2(now.getDate()) + '.json';
+    }
+
+function buildBackup() {
+        return collectPhotos().then(function (photos) {
+            var build = document.querySelector('meta[name="sendgo-build"]');
+            return {
+                app: 'sendgo', kind: 'backup', version: 2,
+                exportedAt: new Date().toISOString(),
+                build: build ? build.getAttribute('content') : '',
+                storage: collectStorage(),
+                photos: photos
+            };
+        });
+    }
+
+function downloadBackupFile(text, name, done) {
+        try {
+            var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+            var link = document.createElement('a');
+            link.href = url; link.download = name;
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+            done('download');
+        } catch (error) {
+            renderBackupSheet('error', 'ماقدرتش أنزّل الملف. جرّب تاني.');
+        }
+    }
+
+function exportBackup() {
+        var button = document.getElementById('backup-do');
+        if (button) { button.disabled = true; button.textContent = 'بنجهّز النسخة…'; }
+        buildBackup().then(function (payload) {
+            var text = JSON.stringify(payload);
+            var name = backupFileName();
+            var file = null;
+            try { file = new File([text], name, { type: 'application/json' }); } catch (error) { file = null; }
+            var done = function (how) {
+                saveBackupMeta({ lastExportAt: new Date().toISOString(), lastExportName: name, lastExportBytes: text.length, lastExportHow: how });
+                renderBackupSheet('main');
+                S.toast(how === 'share' ? 'النسخة اتجهزت، اختار تحفظها فين.' : 'نزلت النسخة في التنزيلات.');
+            };
+            if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: 'نسخة sendgo', text: 'نسخة من بيانات sendgo' }).then(function () {
+                    done('share');
+                }, function (error) {
+                    if (error && error.name === 'AbortError') { renderBackupSheet('main'); S.toast('اتلغت النسخة، مفيش حاجة اتحفظت.'); return; }
+                    downloadBackupFile(text, name, done);
+                });
+            } else {
+                downloadBackupFile(text, name, done);
+            }
+        }).catch(function () { renderBackupSheet('error', 'ماقدرتش أجهّز النسخة دلوقتي، جرّب تاني.'); });
+    }
+
+function summarizeBackup(payload) {
+        var counts = { customers: 0, leads: 0, notes: 0, log: 0, fields: 0, photos: 0, keys: 0, day: false };
+        if (payload.storage && typeof payload.storage === 'object') {
+            var storage = payload.storage;
+            var parse = function (key) { try { return JSON.parse(storage[key]); } catch (error) { return null; } };
+            var records = parse('sendgo-customer-records.v1');
+            if (records && typeof records === 'object') counts.customers = Object.keys(records).length;
+            var leads = parse('sendgo-customer-leads.v1');
+            if (Array.isArray(leads)) counts.leads = leads.length;
+            var notes = parse('sendgo-notes.v1');
+            if (Array.isArray(notes)) counts.notes = notes.length;
+            var log = parse('sendgo-log.v1');
+            if (Array.isArray(log)) counts.log = log.length;
+            var fields = parse('sendgo-customer-fields.v1');
+            if (Array.isArray(fields)) counts.fields = fields.length;
+            var day = parse('rep-day.v1');
+            counts.day = !!(day && day.date);
+            counts.keys = Object.keys(storage).length;
+        } else {
+            counts.customers = payload.customerRecords && typeof payload.customerRecords === 'object' ? Object.keys(payload.customerRecords).length : 0;
+            counts.leads = Array.isArray(payload.customerLeads) ? payload.customerLeads.length : 0;
+            counts.notes = Array.isArray(payload.notes) ? payload.notes.length : 0;
+            counts.log = Array.isArray(payload.log) ? payload.log.length : 0;
+            counts.fields = Array.isArray(payload.customerFields) ? payload.customerFields.length : 0;
+            counts.day = !!(payload.day && payload.day.date);
+            counts.keys = 0;
+        }
+        counts.photos = payload.photos && typeof payload.photos === 'object' ? Object.keys(payload.photos).length : (payload.customerPhotos ? Object.keys(payload.customerPhotos).length : 0);
+        return counts;
+    }
+
+function backupSheetLine(label, value) {
+        var row = S.el('div', { class: 'kv' });
+        row.appendChild(S.el('span', { class: 'k', text: label }));
+        row.appendChild(S.el('span', { class: 'v', text: value }));
+        return row;
+    }
+
+function renderBackupSheet(view, message) {
+        var host = document.getElementById('backup-sheet-body');
+        var title = document.getElementById('backup-sheet-title');
+        if (!host) return;
+        host.textContent = '';
+        if (title) title.textContent = view === 'confirm' ? 'استرجاع من نسخة' : 'نسخة احتياطية';
+
+        if (view === 'confirm' && pendingBackup) {
+            var counts = summarizeBackup(pendingBackup);
+            var card = S.el('div', { class: 'sheet-card' });
+            var when = backupDateLabel(pendingBackup.exportedAt);
+            var age = backupAgeLabel(pendingBackup.exportedAt);
+            card.appendChild(backupSheetLine('تاريخها', when ? when + (age ? ' · ' + age : '') : 'مش مكتوب'));
+            card.appendChild(backupSheetLine('العملاء', String(counts.customers)));
+            card.appendChild(backupSheetLine('مهتمين', String(counts.leads)));
+            card.appendChild(backupSheetLine('ملاحظات', String(counts.notes)));
+            card.appendChild(backupSheetLine('رسايل السجل', String(counts.log)));
+            card.appendChild(backupSheetLine('حقول العميل', String(counts.fields)));
+            card.appendChild(backupSheetLine('صور', String(counts.photos)));
+            card.appendChild(backupSheetLine('يوم مفتوح', counts.day ? 'آه' : 'لأ'));
+            host.appendChild(S.el('p', { class: 'sheet-lead', text: 'دي اللي في الملف. راجعها قبل ما نستبدل اللي على الجهاز.' }));
+            host.appendChild(card);
+            host.appendChild(S.el('p', { class: 'sheet-warn', text: 'هيتم استبدال كل اللي على الجهاز دلوقتي باللي في الملف. هنحفظ نسخة أمان من اللي موجود الأول، وتقدر ترجّعها لو حصل غلط.' }));
+            var confirmRow = S.el('div', { class: 'cust-actions' });
+            var cancel = S.el('button', { type: 'button', class: 'btn', text: 'إلغاء' });
+            cancel.addEventListener('click', function () { pendingBackup = null; renderBackupSheet('main'); });
+            var apply = S.el('button', { type: 'button', class: 'btn danger', text: 'استرجع النسخة' });
+            apply.addEventListener('click', function () { applyPendingBackup(); });
+            confirmRow.appendChild(cancel);
+            confirmRow.appendChild(apply);
+            host.appendChild(confirmRow);
+            return;
+        }
+
+        var meta = backupMeta();
+        var last = typeof meta.lastExportAt === 'string' ? backupDateLabel(meta.lastExportAt) : '';
+        var ageText = typeof meta.lastExportAt === 'string' ? backupAgeLabel(meta.lastExportAt) : '';
+        host.appendChild(S.el('p', { class: 'sheet-lead', text: 'ملف واحد فيه كل حاجة: العملاء وحالاتهم والمهتمين والملاحظات والسجل والحقول اللي عملتها وصور العملاء. بيتحفظ على جهازك أو تبعته لنفسك، ومش بيطلع على أي سيرفر.' }));
+
+        var current = S.el('div', { class: 'sheet-card' });
+        current.appendChild(backupSheetLine('آخر نسخة', last ? last + (ageText ? ' · ' + ageText : '') : 'لسه ما عملتش نسخة'));
+        current.appendChild(backupSheetLine('على الجهاز', Object.keys(customerRecords).length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
+        host.appendChild(current);
+
+        if (message) host.appendChild(S.el('p', { class: 'sheet-warn', text: message }));
+
+        var primary = S.el('button', { type: 'button', class: 'btn primary', id: 'backup-do', text: 'اعمل نسخة' });
+        primary.addEventListener('click', exportBackup);
+        host.appendChild(primary);
+
+        var restore = S.el('button', { type: 'button', class: 'btn wide', text: 'استرجاع من نسخة' });
+        restore.addEventListener('click', pickRestoreFile);
+        host.appendChild(restore);
+        host.appendChild(S.el('p', { class: 'hint', text: 'الاسترجاع بيستبدل اللي على الجهاز باللي في الملف، وبيعمل نسخة أمان من اللي موجود الأول.' }));
+
+        var safety = null;
+        try { safety = JSON.parse(localStorage.getItem(BACKUP_SAFETY_KEY) || 'null'); } catch (error) { safety = null; }
+        if (safety && typeof safety.savedAt === 'string') {
+            var row = S.el('div', { class: 'sheet-safety' });
+            row.appendChild(S.el('p', { text: 'في نسخة أمان من ' + backupDateLabel(safety.savedAt) + ' اتحفظت قبل آخر استرجاع.' }));
+            var back = S.el('button', { type: 'button', class: 'btn', text: 'رجّعها' });
+            back.addEventListener('click', function () { pendingBackup = safety; renderBackupSheet('confirm'); });
+            row.appendChild(back);
+            host.appendChild(row);
+        }
+    }
+
+function buildBackupSheet() {
+        var sheet = document.getElementById('backup-sheet');
+        if (!sheet || sheet.firstChild) return sheet;
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.setAttribute('aria-labelledby', 'backup-sheet-title');
+        var body = S.el('div', { class: 'sheet-body' });
+        var head = S.el('div', { class: 'sheet-head' });
+        head.appendChild(S.el('h2', { id: 'backup-sheet-title', text: 'نسخة احتياطية' }));
+        var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'إغلاق', text: '✕' });
+        close.addEventListener('click', closeBackupSheet);
+        head.appendChild(close);
+        body.appendChild(head);
+        body.appendChild(S.el('div', { id: 'backup-sheet-body' }));
+        sheet.appendChild(body);
+        sheet.addEventListener('click', function (event) { if (event.target === sheet) closeBackupSheet(); });
+        return sheet;
+    }
+
+function openBackupSheet() {
+        var sheet = buildBackupSheet();
+        if (!sheet) return;
+        sheet.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+        renderBackupSheet('main');
+    }
+
+function closeBackupSheet() {
+        var sheet = document.getElementById('backup-sheet');
+        if (sheet) sheet.hidden = true;
+        document.documentElement.style.overflow = '';
+        pendingBackup = null;
+        if (S.refreshBackupBar) S.refreshBackupBar();
+    }
+
+function pickRestoreFile() {
+        var input = document.getElementById('restore-file');
+        if (input) input.click();
+    }
+
+function readRestoreFile(file) {
         if (!file) return;
         var reader = new FileReader();
         reader.onload = function () {
-            var data = null;
-            try { data = JSON.parse(String(reader.result)); } catch (error) { data = null; }
-            if (!data || data.app !== 'sendgo' || (!Array.isArray(data.notes) && !Array.isArray(data.log) && !Array.isArray(data.customerLeads) && !data.day && !data.report && !data.customerRecords && !data.deletedCustomers)) {
-                if (hint) hint.textContent = 'الملف ده مش نسخة من sendgo.';
-                return;
-            }
-            var incomingNotes = Array.isArray(data.notes) ? data.notes.length : 0;
-            var incomingLog = Array.isArray(data.log) ? data.log.length : 0;
-            var incomingCustomers = data.customerRecords && typeof data.customerRecords==='object' ? Object.keys(data.customerRecords).length : 0;
-            var incomingLeads = Array.isArray(data.customerLeads) ? data.customerLeads.length : 0;
-            var incomingDay = !!(data.day && data.day.date);
-            var hasData = S.notes.length > 0 || S.log.length > 0 || !!S.day || Object.keys(customerRecords).length>0 || customerLeads.length>0;
-            if (hasData) {
-                var question = 'على الجهاز دلوقتي ' + S.notes.length + ' ملاحظة و ' + S.log.length + ' رسالة في السجل'
-                    + (S.day ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
-                    + '. النسخة فيها ' + incomingNotes + ' ملاحظة و ' + incomingLog + ' رسالة'
-                    + (incomingDay ? ' ويوم مفتوح' : ' ومفيش يوم مفتوح')
-                    + '. النسخة فيها '+incomingCustomers+' كارت عميل و '+incomingLeads+' مهتم. هيتم استبدال اللي على الجهاز باللي في النسخة. تكمّل؟';
-                if (!window.confirm(question)) {
-                    if (hint) hint.textContent = 'اتلغى الاسترجاع، ومفيش حاجة اتغيرت.';
-                    return;
-                }
-            }
-            applyBackup(data).then(function(){if(hint)hint.textContent='اترجعت النسخة: '+S.notes.length+' ملاحظة و '+S.log.length+' رسالة و '+Object.keys(customerRecords).length+' كارت عميل و '+customerLeads.length+' مهتم.';}).catch(function(){if(hint)hint.textContent='رجعت البيانات، بس ماقدرتش أرجّع كل صور العملاء.';});
+            var payload = null;
+            try { payload = JSON.parse(String(reader.result)); } catch (error) { payload = null; }
+            var usable = payload && payload.app === 'sendgo' && (payload.storage || payload.notes || payload.log || payload.customerRecords || payload.customerLeads || payload.day || payload.report);
+            if (!usable) { renderBackupSheet('main', 'الملف ده مش نسخة من sendgo.'); return; }
+            pendingBackup = payload;
+            renderBackupSheet('confirm');
         };
+        reader.onerror = function () { renderBackupSheet('main', 'ماقدرتش أقرا الملف. جرّب تاني.'); };
         reader.readAsText(file);
+    }
+
+function applyPendingBackup() {
+        var payload = pendingBackup;
+        if (!payload) return;
+        var counts = summarizeBackup(payload);
+        var safety = { app: 'sendgo', kind: 'safety', version: 2, savedAt: new Date().toISOString(), storage: collectStorage(), photoCount: backupPhotoKeys().length };
+        try { localStorage.setItem(BACKUP_SAFETY_KEY, JSON.stringify(safety)); } catch (error) {}
+
+        var photos = Promise.resolve();
+        if (payload.storage) {
+            var storage = payload.storage;
+            var incoming = Object.keys(storage).filter(isAppKey);
+            var stale = [];
+            try {
+                for (var i = 0; i < localStorage.length; i++) {
+                    var key = localStorage.key(i);
+                    if (isAppKey(key) && incoming.indexOf(key) < 0) stale.push(key);
+                }
+            } catch (error) {}
+            stale.forEach(function (key) { try { localStorage.removeItem(key); } catch (error) {} });
+            incoming.forEach(function (key) { try { localStorage.setItem(key, String(storage[key])); } catch (error) {} });
+            var photoPairs = Object.keys(payload.photos || {});
+            photos = Promise.all(photoPairs.map(function (phone) {
+                try { return photoDb('put', photoKey(phone), dataUrlBlob(payload.photos[phone])); } catch (error) { return Promise.resolve(); }
+            }));
+        } else {
+            photos = applyBackup(payload);
+        }
+
+        photos.catch(function () {}).then(function () {
+            saveBackupMeta({ lastRestoreAt: new Date().toISOString(), lastSafetyAt: safety.savedAt });
+            var flash = 'اترجعت النسخة: ' + counts.customers + ' عميل و ' + counts.notes + ' ملاحظة' + (counts.day ? ' ويوم مفتوح' : '') + '.';
+            try { sessionStorage.setItem(BACKUP_FLASH_KEY, flash); } catch (error) {}
+            pendingBackup = null;
+            if (payload.storage) {
+                var body = document.getElementById('backup-sheet-body');
+                if (body) { body.textContent = ''; body.appendChild(S.el('p', { class: 'sheet-lead', text: 'رجعت البيانات. بنعيد تحميل الصفحة عشان كل حاجة تظهر صح.' })); }
+                setTimeout(function () { location.reload(); }, 500);
+            } else {
+                renderBackupSheet('main', flash);
+                S.toast(flash);
+            }
+        });
     }
 
 document.getElementById('customer-section-customers').addEventListener('click',function(){activeCustomerSection='customers';selectedLeadId='';renderCustomers();});
@@ -2254,15 +2546,10 @@ document.getElementById('log-date').addEventListener('input', function (event) {
 
 document.getElementById('note-add').addEventListener('click', addNote);
 
-document.getElementById('backup-btn').addEventListener('click', doBackup);
-
-document.getElementById('restore-btn').addEventListener('click', function () {
-        document.getElementById('restore-file').click();
-    });
-
-document.getElementById('restore-file').addEventListener('change', function (event) {
+var restoreFileInput = document.getElementById('restore-file');
+if (restoreFileInput) restoreFileInput.addEventListener('change', function (event) {
         var input = event.target;
-        readBackupFile(input.files && input.files[0]);
+        readRestoreFile(input.files && input.files[0]);
         input.value = '';
     });
 
@@ -2385,9 +2672,11 @@ return {
     renderReport: renderReport,
     refreshReport: refreshReport,
     backupPayload: backupPayload,
-    doBackup: doBackup,
+    buildBackup: buildBackup,
+    openBackupSheet: openBackupSheet,
+    closeBackupSheet: closeBackupSheet,
     applyBackup: applyBackup,
-    readBackupFile: readBackupFile,
+    readRestoreFile: readRestoreFile,
     openScreen: openScreen
 };
 };

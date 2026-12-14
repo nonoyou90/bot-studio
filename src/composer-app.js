@@ -42,6 +42,10 @@ var AUTO_KEY = 'rep-autonumber.v1';
 
 var DAY_KEY = 'rep-day.v1';
 
+var BACKUP_META_KEY = 'sendgo-backup-meta.v1';
+
+var BACKUP_FLASH_KEY = 'sendgo-backup-flash';
+
 var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 var WARN = 'الترقيم مش بيتحفظ على الجهاز، بيرجع من الأول لو قفلت الصفحة.';
@@ -195,6 +199,29 @@ function confirmDestructive(message,onConfirm){var dialog=document.getElementByI
 document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
 
 document.getElementById('confirm-dialog-yes').addEventListener('click',function(){var callback=confirmActionCallback;confirmActionCallback=null;document.getElementById('confirm-dialog').hidden=true;if(callback)callback();});
+
+function backupDayLabel(iso) {
+        var date = new Date(iso);
+        if (isNaN(date.getTime())) return '';
+        return pad2(date.getDate()) + '/' + pad2(date.getMonth() + 1) + '/' + date.getFullYear();
+    }
+
+function refreshBackupBar() {
+        var bar = document.getElementById('backupbar');
+        var when = document.getElementById('backup-when');
+        if (!bar || !when) return;
+        var meta = null;
+        try { meta = JSON.parse(localStorage.getItem(BACKUP_META_KEY)); } catch (error) { meta = null; }
+        var at = meta && typeof meta.lastExportAt === 'string' ? Date.parse(meta.lastExportAt) : NaN;
+        var days = isNaN(at) ? -1 : Math.floor((Date.now() - at) / 86400000);
+        var due = days < 0 || days >= 7;
+        if (due) bar.classList.add('is-due'); else bar.classList.remove('is-due');
+        if (isNaN(at)) when.textContent = 'لسه ما عملتش نسخة';
+        else if (days < 1) when.textContent = 'آخر نسخة: النهاردة';
+        else if (days === 1) when.textContent = 'آخر نسخة: إمبارح';
+        else if (due) when.textContent = 'بقالك ' + days + ' يوم من غير نسخة';
+        else when.textContent = 'آخر نسخة: ' + backupDayLabel(meta.lastExportAt);
+    }
 
 function isAndroid() {
         return /Android/i.test(navigator.userAgent || '');
@@ -963,6 +990,7 @@ function refresh() {
     Object.defineProperty(S, 'renderDay', { get: function () { return renderDay; } });
     Object.defineProperty(S, 'renderForm', { get: function () { return renderForm; } });
     Object.defineProperty(S, 'refresh', { get: function () { return refresh; } });
+    Object.defineProperty(S, 'refreshBackupBar', { get: function () { return refreshBackupBar; } });
 
     document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
 
@@ -974,6 +1002,8 @@ document.getElementById('tab-notes').addEventListener('click', function () { set
 
 document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
 
+document.getElementById('backup-open').addEventListener('click', function () { ensureScreens(function (module) { module.openBackupSheet(); }); });
+
 if (day && day.date !== todayKey()) beginDay(day.date);
 
 bindKinds();
@@ -981,6 +1011,13 @@ bindKinds();
 renderForm();
 
 refresh();
+
+refreshBackupBar();
+
+try {
+    var backupFlash = sessionStorage.getItem(BACKUP_FLASH_KEY);
+    if (backupFlash) { sessionStorage.removeItem(BACKUP_FLASH_KEY); showToast(backupFlash); }
+} catch (error) {}
 
 try{performance.mark('sendgo-usable');}catch(error){}
 

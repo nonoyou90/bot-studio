@@ -133,7 +133,6 @@
     .note.is-cancelled .note-state { background: rgb(0 0 0 / 0.08); color: #5f5f5f; }
     .note.is-cancelled .note-text { text-decoration: line-through; color: var(--ink-3); }
     .note.is-cancelled .note-meta { color: var(--ink-3); }
-    #backup-hint { margin: 12px 0 0; }
     .phone-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
     .phone-notes-title { margin: 0; font-size: 13px; color: var(--ink-2); }
     .phone-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--control); background: var(--raised); border-inline-start: 3px solid var(--hairline); }
@@ -179,6 +178,11 @@
     .btn.wide { width: 100%; }
     .cust .label { margin-top: 20px; margin-bottom: 8px; }
     #fields-done { background: var(--ink); border-color: var(--ink); color: #fff; min-height: 40px; padding: 0 14px; }
+    .backupbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 8px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .backupbar .btn { min-height: 40px; padding: 6px 12px; font-size: 14px; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.12); color: #2f6455; }
+    .backupbar p { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); text-align: end; }
+    .backupbar.is-due { border-color: rgb(201 130 27 / 0.4); background: rgb(201 130 27 / 0.08); }
+    .backupbar.is-due p { color: #8a5909; }
 </style>
 </head>
 <body>
@@ -197,6 +201,14 @@
     </div>
 
     <div id="screen-messages" role="tabpanel" aria-labelledby="tab-messages">
+
+    <div class="backupbar" id="backupbar">
+        <button type="button" class="btn" id="backup-open">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <span>نسخة احتياطية</span>
+        </button>
+        <p id="backup-when">لسه ما عملتش نسخة</p>
+    </div>
 
     <section id="daybar"><div class="day"><div class="day-row"><button type="button" class="btn">ابدأ يوم</button><p class="day-line">مفيش يوم مفتوح</p></div><p class="hint">ابدأ يوم عشان الترقيم يبدأ من 1، والرسالة تاخد رقمها.</p></div></section>
 
@@ -293,6 +305,9 @@
         </section>
     </div>
     <div id="customer-photo-large" class="customer-photo-large" hidden role="button" aria-label="إغلاق الصورة"><img alt="صورة المحل مكبرة"></div>
+    <div id="backup-sheet" class="sheet" hidden></div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>
+
     <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>
     <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div></div>
 
@@ -342,16 +357,6 @@
         <p class="label">الملاحظات</p>
         <div class="filters" id="note-filters" role="group" aria-label="فلتر الملاحظات"></div>
         <div class="notes" id="notes-list"></div>
-    </section>
-
-    <section>
-        <p class="label">نسخة احتياطية</p>
-        <div class="actions">
-            <button type="button" class="btn" id="backup-btn">نزّل نسخة</button>
-            <button type="button" class="btn" id="restore-btn">استرجع من ملف</button>
-        </div>
-        <p class="hint" id="backup-hint">النسخة فيها الملاحظات واليوم والسجل في ملف واحد. تقدر تبعتها لنفسك على واتساب عشان تفضل معاك بره الموبايل.</p>
-        <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </section>
 
     </div>
