@@ -2305,7 +2305,7 @@ function renderSettings() {
         ownerMain.appendChild(S.el('span', { class: 'settings-row-sub', text: 'المالك · 2026' }));
         ownerRow.appendChild(ownerMain);
         rightsGroup.appendChild(ownerRow);
-        rightsGroup.appendChild(S.el('p', { class: 'settings-note', text: '© 2026 محمد سامي — كل الحقوق محفوظة' }));
+        rightsGroup.appendChild(S.el('p', { class: 'settings-note', dir: 'ltr', style: 'text-align:end', text: '© 2026 Mohamed Sami. All rights reserved.' }));
         body.appendChild(rightsGroup);
     }
 
