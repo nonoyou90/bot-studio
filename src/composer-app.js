@@ -196,7 +196,7 @@ function showToast(message,actionLabel,action){
         toastTimer=setTimeout(function(){box.hidden=true;},6000);
     }
 
-function confirmDestructive(message,onConfirm){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;confirmActionCallback=onConfirm;dialog.hidden=false;}
+function confirmDestructive(message,onConfirm,actionLabel){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;document.getElementById('confirm-dialog-yes').textContent=actionLabel||'تأكيد الحذف';confirmActionCallback=onConfirm;dialog.hidden=false;}
 
 document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
 
@@ -534,6 +534,9 @@ var state = {
 
 var produced = '';
 
+var savedComposerDrafts = {}, pickedCustomers = {};
+var lastPickedCustomer = '';
+
 function onlyDigits(raw) {
         var out = '';
         for (var i = 0; i < raw.length; i++) {
@@ -587,6 +590,7 @@ function timeLabel(iso) {
     }
 
 function beginDay(previousDate) {
+        var startingPick = !day && (state.kind === 'sales' || state.kind === 'visit') ? pickedCustomers[state.kind] : null;
         day = { date: todayKey(), startedAt: new Date().toISOString() };
         store.set(DAY_KEY, day);
         numbers = { sales: 1, visit: 1 };
@@ -595,6 +599,10 @@ function beginDay(previousDate) {
             ? 'اليوم اللي فات (' + dayLabel(previousDate) + ') كان لسه مفتوح، فقفلناه وبدأنا يوم ' + dayLabel(todayKey()) + ' من الأول.'
             : '';
         resetFields();
+        if (startingPick) {
+            pickedCustomers[state.kind] = startingPick;
+            state[state.kind].phone = startingPick.phone;
+        }
     }
 
 function endDay() {
@@ -696,6 +704,7 @@ function markProduced() {
         } else {
             produced = result.text;
         }
+        if (numbered) savedComposerDrafts[state.kind] = JSON.stringify(state[state.kind]);
         addLogEntry(result.text, usedRaw);
         refresh();
     }
@@ -710,6 +719,8 @@ function setKind(kind) {
     }
 
 function resetFields() {
+        delete pickedCustomers[state.kind];
+        delete savedComposerDrafts[state.kind];
         if (state.kind === 'sales') state.sales = { order: '', phone: '', state: '', channel: '', deadYear: '' };
         else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
         else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
@@ -790,6 +801,133 @@ function numberField(labelText, value, onInput) {
         return wrap;
     }
 
+function startFromCustomer(kind, customer) {
+        if (kind !== 'sales' && kind !== 'visit') return;
+        var draft = state[kind], phone = customer.phone;
+        var hasDraft = Object.keys(draft).some(function (key) { return !!draft[key]; });
+        var unsent = hasDraft && savedComposerDrafts[kind] !== JSON.stringify(draft);
+        var continueDraft = unsent && draft.phone === phone;
+        function open() {
+            if (!continueDraft) {
+                state[kind] = kind === 'sales' ? {order:'', phone:'', state:'', channel:'', deadYear:''} : {number:'', phone:'', outcome:''};
+                delete savedComposerDrafts[kind];
+            }
+            state[kind].phone = phone;
+            pickedCustomers[kind] = customer;
+            lastPickedCustomer = phone;
+            setScreen('messages');
+            setKind(kind);
+            window.scrollTo(0, 0);
+        }
+        if (unsent && !continueDraft) {
+            confirmDestructive('في رسالة لسه ما خلصتش. تبدأ رسالة جديدة بالرقم ' + phone + ' بدلها؟', open, 'ابدأ رسالة جديدة');
+        } else open();
+    }
+
+function customerPhoneField(kind) {
+        var draft = state[kind];
+        var field = numberField('رقم العميل', draft.phone, function (value) {
+            draft.phone = value;
+            if (pickedCustomers[kind] && pickedCustomers[kind].phone !== value) {
+                delete pickedCustomers[kind];
+                renderSelection();
+            }
+        });
+        var phoneInput = field.querySelector('input');
+        var header = el('div', {class:'pick-header'});
+        var selected = el('div', {class:'pick-list'});
+        var panelId = phoneInput.id + '-picker';
+        var toggle = el('button', {type:'button', class:'btn pick-toggle', 'aria-expanded':'false', 'aria-controls':panelId});
+        var panel = el('div', {id:panelId, class:'pick-panel'});
+        panel.hidden = true;
+        var searchField = el('label', {class:'pick-search'});
+        searchField.appendChild(el('span', {class:'sr', text:'دوّر على عميل محفوظ'}));
+        var search = el('input', {type:'search', dir:'auto', autocomplete:'off', placeholder:'بالاسم أو جزء من الرقم'});
+        searchField.appendChild(search);
+        panel.appendChild(searchField);
+        var list = el('div', {class:'pick-list'});
+        var status = el('p', {class:'pick-hint', role:'status', 'aria-live':'polite'});
+        panel.appendChild(status);
+        panel.appendChild(list);
+        header.appendChild(toggle);
+        header.appendChild(el('span', {class:'pick-hint', text:'أو اكتب الرقم بإيدك'}));
+        field.appendChild(header);
+        field.appendChild(selected);
+        field.appendChild(panel);
+
+        function card(customer, onPick, isSelected) {
+            var button = el('button', {type:'button', class:'pick-card', 'aria-pressed':isSelected?'true':'false'});
+            var title = customer.title || customer.phone;
+            var initial = el('span', {class:'pick-avatar', text:title.charAt(0), 'aria-hidden':'true'});
+            var details = el('span', {class:'pick-info'});
+            details.appendChild(el('strong', {text:title, dir:'auto'}));
+            var names = [customer.name, customer.shop].filter(function (name) { return name && name !== title; });
+            details.appendChild(el('span', {class:'pick-phone', text:customer.phone, dir:'ltr'}));
+            if (names.length) details.appendChild(el('span', {class:'pick-meta', text:names.join(' · '), dir:'auto'}));
+            if (customer.orderAge) details.appendChild(el('span', {class:'pick-meta', text:'آخر أوردر ' + customer.orderAge}));
+            button.appendChild(initial);
+            button.appendChild(details);
+            if (customer.classLabel) button.appendChild(el('span', {class:'pick-state', text:customer.classLabel}));
+            button.addEventListener('click', onPick);
+            return button;
+        }
+        function renderSelection() {
+            var customer = pickedCustomers[kind];
+            toggle.textContent = customer ? 'غيّر العميل' : 'اختار عميل محفوظ';
+            selected.textContent = '';
+            selected.hidden = !customer;
+            if (customer) {
+                selected.appendChild(card(customer, togglePanel, true));
+                selected.firstChild.setAttribute('aria-controls', panelId);
+                selected.firstChild.setAttribute('aria-expanded', panel.hidden?'false':'true');
+            }
+        }
+        function draw() {
+            if (!field.isConnected || panel.hidden) return;
+            list.textContent = '';
+            if (!screensModule || !screensModule.composerCustomerMatches) {
+                status.textContent = 'قائمة العملاء مش جاهزة دلوقتي. اكتب الرقم بإيدك أو جرّب تفتحها تاني.';
+                return;
+            }
+            var results = screensModule.composerCustomerMatches(search.value, lastPickedCustomer);
+            status.textContent = results.total > 6 ? 'أول ٦ نتايج. اكتب أكتر لو العميل مش ظاهر.'
+                : results.total ? (search.value.trim() ? 'اختار العميل من النتايج' : 'اختار من عملاءك أو دوّر عليهم')
+                : search.value.trim() ? 'مفيش عميل مطابق. جرّب اسم تاني أو اكتب الرقم بإيدك.' : 'مفيش عملاء محفوظين لسه. تقدر تكتب الرقم بإيدك.';
+            results.rows.forEach(function (customer) {
+                var isSelected = !!pickedCustomers[kind] && pickedCustomers[kind].phone === customer.phone;
+                list.appendChild(card(customer, function () {
+                    pickedCustomers[kind] = customer;
+                    lastPickedCustomer = customer.phone;
+                    draft.phone = phoneInput.value = customer.phone;
+                    state.copy = 'idle';
+                    setPanel(false);
+                    refresh();
+                    toggle.focus({preventScroll:true});
+                }, isSelected));
+            });
+        }
+        function setPanel(open) {
+            panel.hidden = !open;
+            toggle.setAttribute('aria-expanded',open?'true':'false');
+            renderSelection();
+            if (open) {
+                if (panel.getBoundingClientRect().top > window.innerHeight * 0.55) header.scrollIntoView({block:'center'});
+                search.value = '';
+                if (screensModule) draw();
+                else {
+                    status.textContent = 'بنفتح قايمة العملاء…';
+                    loadScreens().then(draw).catch(function () { screensLoading = null; draw(); });
+                }
+            } else list.textContent = '';
+        }
+        function togglePanel() { setPanel(panel.hidden); }
+        toggle.addEventListener('click', togglePanel);
+        search.addEventListener('input', draw);
+        panel.addEventListener('keydown', function (event) { if (event.key === 'Escape') { setPanel(false); toggle.focus({preventScroll:true}); } });
+        renderSelection();
+        return field;
+    }
+
 function textField(labelText, value, onInput) {
         var wrap = el('div', { class: 'field' });
         var id = 'f-' + Math.random().toString(36).slice(2);
@@ -847,7 +985,7 @@ function renderForm() {
             if (day && autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
             orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
             host.appendChild(orderWrap);
-            host.appendChild(numberField('رقم العميل', state.sales.phone, function (value) { state.sales.phone = value; }));
+            host.appendChild(customerPhoneField('sales'));
             host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('حالة العميل', STATES, state.sales.state, function (value) { state.sales.state = value; }));
             if (state.sales.state === 'Dead') {
@@ -859,11 +997,11 @@ function renderForm() {
             if (day && autoNumber) visitWrap.appendChild(el('p', { class: 'next', text: 'الزيارة الجاية: ' + numbers.visit }));
             visitWrap.appendChild(numberField('رقم الزيارة', visitNumber(), function (value) { state.visit.number = value; }));
             host.appendChild(visitWrap);
-            host.appendChild(numberField('رقم العميل', state.visit.phone, function (value) { state.visit.phone = value; }));
+            host.appendChild(customerPhoneField('visit'));
             host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('النتيجة', OUTCOMES, state.visit.outcome, function (value) { state.visit.outcome = value; }));
         } else if (state.kind === 'telesales') {
-            host.appendChild(numberField('رقم العميل', state.telesales.phone, function (value) { state.telesales.phone = value; }));
+            host.appendChild(customerPhoneField('telesales'));
             host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('رقم التواصل', CONTACTS, state.telesales.contactShown, function (value) {
                 state.telesales.contactShown = value;
@@ -1074,6 +1212,7 @@ function refresh() {
     Object.defineProperty(S, 'compose', { get: function () { return compose; } });
     Object.defineProperty(S, 'copyText', { get: function () { return copyText; } });
     Object.defineProperty(S, 'markProduced', { get: function () { return markProduced; } });
+    Object.defineProperty(S, 'startFromCustomer', { get: function () { return startFromCustomer; } });
     Object.defineProperty(S, 'setKind', { get: function () { return setKind; } });
     Object.defineProperty(S, 'resetFields', { get: function () { return resetFields; } });
     Object.defineProperty(S, 'toggleAuto', { get: function () { return toggleAuto; } });

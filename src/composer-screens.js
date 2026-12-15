@@ -796,6 +796,34 @@ function customerTitle(customer) {
         return customer.shop || customer.name || customer.phone;
     }
 
+function composerCustomerCard(customer) {
+        return {phone:customer.phone, title:customer.shop||customer.name||customer.phone, shop:customer.shop, name:customer.name,
+            classLabel:customer.classification ? CUSTOMER_STATE_META[customer.classification].label : '',
+            orderAge:customer.lastOrderAt ? relativeOrderAge(customer.lastOrderAt) : ''};
+    }
+
+function composerSearchKey(value) {
+        return String(value || '').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[\u0640\u064b-\u065f\u0670]/g,'').trim();
+    }
+
+function composerCustomerMatches(value, preferred) {
+        var query = composerSearchKey(value);
+        var numeric = /^[+٠-٩۰-۹0-9 ().-]+$/.test(query) ? S.normalizeDigits(query) : '';
+        var matches = getCustomers().filter(function (customer) {
+            if (!query) return true;
+            if (numeric && [customer.phone].concat(customer.previousPhones).some(function (phone) { return phone.indexOf(numeric) >= 0; })) return true;
+            return composerSearchKey([customer.shop,customer.name,customer.phone].join(' ')).indexOf(query) >= 0;
+        });
+        matches.sort(function (left, right) {
+            var leftExact = !!numeric && left.phone === numeric, rightExact = !!numeric && right.phone === numeric;
+            if (leftExact !== rightExact) return leftExact ? -1 : 1;
+            if (left.phone === preferred && right.phone !== preferred) return -1;
+            if (right.phone === preferred && left.phone !== preferred) return 1;
+            return Date.parse(right.latest.at) - Date.parse(left.latest.at);
+        });
+        return {total:matches.length, rows:matches.slice(0,6).map(composerCustomerCard)};
+    }
+
 function whatsappNumber(phone) {
         var digits = S.normalizeDigits(phone);
         return digits.length === 11 && digits.charAt(0) === '0' ? '20' + digits.slice(1) : digits;
@@ -1108,6 +1136,12 @@ function renderCustomerDetail(customer, host) {
         actions.appendChild(S.el('a', { class: 'btn', href: 'tel:' + encodeURIComponent(customer.phone), text: 'اتصل' }));
         if (record.location) actions.appendChild(S.el('a', { class: 'btn', href: 'https://maps.google.com/?q=' + encodeURIComponent(record.location.lat + ',' + record.location.lng), target: '_blank', rel: 'noopener noreferrer', text: 'الخريطة' }));
         host.appendChild(actions);
+        if (S.startFromCustomer) {
+            var quick = S.el('div', {class:'cust-actions customer-compose-actions',role:'group','aria-label':'ابدأ رسالة للعميل'});
+            quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ زيارة',onclick:function () { S.startFromCustomer('visit',composerCustomerCard(customer)); }}));
+            quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ بيع',onclick:function () { S.startFromCustomer('sales',composerCustomerCard(customer)); }}));
+            host.appendChild(quick);
+        }
         var foot = S.el('p', { class: 'cust-foot' });
         foot.appendChild(S.el('span', { text: 'الحقول دي انت اللي مختارها · ' }));
         var link = S.el('button', { type: 'button', text: 'تعديل الحقول ›' });
@@ -2743,6 +2777,7 @@ return {
     saveCustomerRecord: saveCustomerRecord,
     customerProfileRecord: customerProfileRecord,
     getCustomers: getCustomers,
+    composerCustomerMatches: composerCustomerMatches,
     buildCustomers: buildCustomers,
     westernDigits: westernDigits,
     arabicCount: arabicCount,
