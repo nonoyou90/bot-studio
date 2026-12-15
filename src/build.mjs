@@ -1,3 +1,6 @@
+/* sendgo - (c) 2026 Mohamed Sami. All rights reserved.
+   Proprietary and confidential. No copying, reuse, redistribution or
+   derivative work without his written permission. See LICENSE. */
 /* Builds the sendgo page: minifies the JS and the inline CSS, stamps the cache
    version into the service worker, and writes the files that ship.
    Usage: node build.mjs [outDir]  (default ./dist) */

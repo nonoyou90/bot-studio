@@ -1,3 +1,6 @@
+/* sendgo - (c) 2026 Mohamed Sami. All rights reserved.
+   Proprietary and confidential. No copying, reuse, redistribution or
+   derivative work without his written permission. See LICENSE. */
 /* Version this cache on every publish: bump CACHE_VERSION so a new build
    replaces the old one instead of being served from the stale cache.
    The version is filled in by build.mjs. */

@@ -19,3 +19,10 @@ Build (needs node and esbuild):
 
 The core is inlined into composer.html on purpose: one request instead of two.
 The extra round trip cost about 120 ms of first-open time on a 150 ms link.
+
+## Ownership
+
+sendgo and everything in this folder is (c) 2026 Mohamed Sami. All rights
+reserved. Proprietary and confidential: no copying, reuse, redistribution or
+derivative work without his written permission. See the LICENSE file in the
+root of this branch.

@@ -1,3 +1,6 @@
+/* sendgo - (c) 2026 Mohamed Sami. All rights reserved.
+   Proprietary and confidential. No copying, reuse, redistribution or
+   derivative work without his written permission. See LICENSE. */
 /* sendgo - message composer.
    Core: the messages screen, the day counter, notes attached to a phone number,
    the log writer, and the shared helpers. The customers, leads, report, log and
