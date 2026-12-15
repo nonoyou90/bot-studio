@@ -9,7 +9,7 @@ window.__sendgoScreens = function (S) {
 'use strict';
 var CUSTOMER_STATES_KEY = 'sendgo-customer-states.v1';
 
-var DELETED_CUSTOMERS_KEY='sendgo-deleted-customers.v1';
+var DELETED_CUSTOMERS_KEY=S.DELETED_CUSTOMERS_KEY;
 
 var deletedCustomers=S.store.get(DELETED_CUSTOMERS_KEY,{});
 
@@ -45,7 +45,7 @@ var areaPanelOpen = false;
 function saveCustomerStates() { S.store.set(CUSTOMER_STATES_KEY, customerStates);S.invalidateCustomers(); }
 
 function suggestedCustomerState(customer) {
-        var ordered = customer.history.some(function (item) {
+        var ordered = customer.lastOrderAt || customer.history.some(function (item) {
             var meta = S.entryMeta(item);
             return meta.kind === 'sales' || meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE;
         });
@@ -430,31 +430,7 @@ function renderLog() {
         });
     }
 
-function customerNumbersIn(item) {
-        var found = [];
-        function add(value) {
-            var digits = S.normalizeDigits(value);
-            if (digits.length >= 10 && digits.length <= 15 && found.indexOf(digits) < 0) found.push(digits);
-        }
-        function addPhoneLine(line, label) {
-            var value = String(line || '').replace(label, '').trim();
-            if (/^\+?[٠-٩۰-۹0-9][٠-٩۰-۹0-9 ().-]*$/.test(value)) add(value);
-        }
-        add(item.phone || '');
-        var lines = String(item.text || '').split('\n');
-        if (item.kind === 'account-close' || item.label === 'اغلاق حساب عميل') {
-            addPhoneLine(lines[0], /^مغلق\s*/);
-            addPhoneLine(lines[1], /^فعلي\s*/);
-        } else if (item.kind === 'telesales' || item.label === 'Telesales') {
-            lines.forEach(function (line) {
-                addPhoneLine(line, /^رقم العميل\s*/);
-                addPhoneLine(line, /^رقم التواصل\s*/);
-            });
-        } else if (item.kind === 'sales' || item.kind === 'visit' || item.label === 'sales' || item.label === 'Visit') {
-            if (lines.length > 1) addPhoneLine(lines[1], /^\s*/);
-        }
-        return found;
-    }
+var customerNumbersIn = S.customerNumbersIn;
 
 function customerNotes(phone) {
         var digits = S.normalizeDigits(phone);
@@ -464,14 +440,7 @@ function customerNotes(phone) {
         });
     }
 
-function accountPair(item) {
-        if (item.kind !== 'account-close' && item.label !== 'اغلاق حساب عميل') return null;
-        var lines = String(item.text || '').split('\n');
-        var closed = S.normalizeDigits(String(lines[0] || '').replace(/^مغلق\\s*/, ''));
-        var actual = S.normalizeDigits(String(lines[1] || '').replace(/^فعلي\\s*/, ''));
-        if (!closed || !actual || closed === actual) return null;
-        return { closed: closed, actual: actual };
-    }
+var accountPair = S.accountPair;
 
 var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -15px; padding: 0 15px; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 12px; opacity: 0.7; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n    /* ---- backup sheet ---- */\n    .sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgb(77 53 51 / 0.4); }\n    .sheet[hidden] { display: none !important; }\n    .sheet-body { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--page); border-radius: 16px 16px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }\n    .sheet-head { display: flex; align-items: center; gap: 10px; }\n    .sheet-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 700; }\n    .sheet-x { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1; }\n    .sheet-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }\n    .sheet-card { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 2px 12px; }\n    .sheet-card .kv { padding: 8px 0; }\n    .sheet-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(194 69 63 / 0.08); border: 1px solid rgb(194 69 63 / 0.25); font-size: 12.5px; line-height: 1.6; color: #8f2c27; }\n    .sheet-safety { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(201 130 27 / 0.1); border: 1px solid rgb(201 130 27 / 0.3); }\n    .sheet-safety p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: #7a4e06; }\n    .sheet-safety .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }\n    .btn.danger { background: #8a2a24; border-color: #8a2a24; color: #fff; }\n    .sheet .cust-actions .btn { min-height: 48px; }\n    /* ---- settings ---- */\n    .settings { position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: var(--page); }\n    .settings[hidden] { display: none !important; }\n    .settings-inner { max-width: 640px; margin: 0 auto; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }\n    .settings-top { display: flex; align-items: center; gap: 10px; }\n    .settings-title { margin: 0; font-size: 21px; font-weight: 700; }\n    .settings-group { display: flex; flex-direction: column; gap: 8px; }\n    .settings-group-title { margin: 0; font-size: 12.5px; color: var(--ink-2); }\n    .settings-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; text-align: start; font: inherit; color: inherit; }\n    .settings-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n    .settings-row-title { font-size: 15px; font-weight: 600; }\n    .settings-row-sub { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }\n    .settings-row.is-due { border-color: rgb(201 130 27 / 0.4); background: rgb(201 130 27 / 0.06); }\n    .settings-row.is-due .settings-row-sub { color: #8a5909; }\n    .settings-row-arrow { color: var(--ink-4); font-size: 20px; line-height: 1; }\n    .settings-field { display: flex; flex-direction: column; gap: 4px; padding: 9px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .settings-field input { height: 38px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); outline: none; }\n    .settings-note { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }\n    .area-add { margin-top: 6px; min-height: 36px; padding: 4px 12px; font-size: 13px; align-self: flex-start; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }\n    .settings-row.static { cursor: default; }\n";
 
@@ -484,12 +453,6 @@ function injectCustomerStyles() {
     }
 
 injectCustomerStyles();
-
-var CUSTOMER_RECORDS_KEY = 'sendgo-customer-records.v1';
-
-var customerRecords = S.store.get(CUSTOMER_RECORDS_KEY, {});
-
-if (!customerRecords || typeof customerRecords !== 'object' || Array.isArray(customerRecords)) customerRecords = {};
 
 var CUSTOMER_LEADS_KEY = 'sendgo-customer-leads.v1';
 
@@ -525,8 +488,6 @@ var customerEditorPhone = '';
 var customerDraftPhoto = null;
 
 var photoDbPromise = null;
-
-function saveCustomerRecords() { S.store.set(CUSTOMER_RECORDS_KEY, customerRecords);S.invalidateCustomers(); }
 
 function openPhotoDb() {
         if (photoDbPromise) return photoDbPromise;
@@ -580,45 +541,52 @@ function dataUrlBlob(value) {
     }
 
 
-function saveCustomerRecords() { S.store.set(CUSTOMER_RECORDS_KEY, customerRecords);S.invalidateCustomers(); }
+function saveCustomerRecords() { S.saveCustomerRecords(); }
 
 function saveCustomerRecord(record, oldPhone) {
         var phone=S.normalizeDigits(record.phone); if(!phone) return Promise.reject(new Error('missing phone'));
+        var previous = S.customerRecords[phone];
+        if (previous && previous.logIdentity && !record.logIdentity) record.logIdentity = previous.logIdentity;
+        delete record.fromLog;
         record.phone=phone; record.updatedAt=new Date().toISOString();
         var prior=oldPhone?S.normalizeDigits(oldPhone):'';
-        if(prior && prior!==phone && customerRecords[prior]) delete customerRecords[prior];
-        customerRecords[phone]=record; delete deletedCustomers[phone];saveDeletedCustomers();saveCustomerRecords();
+        if(prior && prior!==phone && S.customerRecords[prior]) delete S.customerRecords[prior];
+        S.customerRecords[phone]=record; delete deletedCustomers[phone];saveDeletedCustomers();saveCustomerRecords();
         if(customerDraftPhoto) return photoDb('put',photoKey(phone),customerDraftPhoto).then(function(){if(prior&&prior!==phone)return photoDb('delete',photoKey(prior));});
         if(prior&&prior!==phone){return photoDb('get',photoKey(prior)).then(function(photo){return photo?photoDb('put',photoKey(phone),photo):null;}).then(function(){return photoDb('delete',photoKey(prior));});}
         return Promise.resolve();
     }
 
-function customerProfileRecord(phone) { return customerRecords[S.normalizeDigits(phone)] || null; }
+function customerProfileRecord(phone) { return S.customerRecords[S.normalizeDigits(phone)] || null; }
 
 function getCustomers(){if(S.customerDirty||!S.customerCache){S.customerCache=buildCustomers();S.customerDirty=false;}return S.customerCache;}
 
 function buildCustomers() {
-        var aliases = {};
-        S.log.forEach(function(item){var pair=accountPair(item);if(pair) aliases[pair.closed]=pair.actual;});
+        var aliases = S.customerAliases(S.log);
         Object.keys(aliases).forEach(function(oldPhone){
             var target=canonical(oldPhone);
-            if(oldPhone!==target && customerRecords[oldPhone]){
-                if(!customerRecords[target]) customerRecords[target]=Object.assign({},customerRecords[oldPhone],{phone:target});
-                delete customerRecords[oldPhone];saveCustomerRecords();
+            if(oldPhone!==target && S.customerRecords[oldPhone]){
+                var previous = S.customerRecords[oldPhone], current = S.customerRecords[target];
+                if (!current || (current.fromLog && !previous.fromLog)) {
+                    S.customerRecords[target] = Object.assign({}, previous, {phone:target});
+                    if (current && current.logIdentity) S.customerRecords[target].logIdentity = current.logIdentity;
+                }
+                delete S.customerRecords[oldPhone];saveCustomerRecords();
                 photoDb('get',photoKey(oldPhone)).then(function(blob){return blob?photoDb('put',photoKey(target),blob):null;}).then(function(){return photoDb('delete',photoKey(oldPhone));}).catch(function(){});
             }
             if(oldPhone!==target && customerStates[oldPhone]){if(!customerStates[target])customerStates[target]=customerStates[oldPhone];delete customerStates[oldPhone];saveCustomerStates();}
         });
-        function canonical(phone) {
-            var value=S.normalizeDigits(phone), seen={};
-            while (aliases[value] && !seen[value]) { seen[value]=true; value=aliases[value]; }
-            return value;
-        }
+        function canonical(phone) { return S.canonicalPhone(phone, aliases); }
         var map = {};
-        Object.keys(customerRecords).forEach(function(rawPhone){
-            var record=customerRecords[rawPhone], phone=canonical(rawPhone);
-            if(!phone||deletedCustomers[phone])return;
-            map[phone]={phone:phone,name:record.name||'',shop:record.shop||'',address:record.address||'',location:record.location||null,createdAt:record.createdAt||record.updatedAt||new Date().toISOString(),latest:{id:'manual-'+phone,at:record.updatedAt||record.createdAt||new Date().toISOString(),kind:'manual',label:'عميل جديد',text:''},history:[],previousPhones:[],manual:true};
+        Object.keys(S.customerRecords).forEach(function(rawPhone){
+            var record=S.customerRecords[rawPhone], phone=canonical(rawPhone);
+            if(!record||!phone||deletedCustomers[phone])return;
+            var identity = record.logIdentity || {};
+            var createdAt = record.createdAt || record.updatedAt || identity.at || new Date().toISOString();
+            var latest = record.fromLog
+                ? {id:'saved-'+phone, at:identity.at || createdAt, kind:'saved', label:'عميل محفوظ', text:''}
+                : {id:'manual-'+phone, at:record.updatedAt || createdAt, kind:'manual', label:'عميل جديد', text:''};
+            map[phone]={phone:phone,name:record.name||identity.name||'',nameAt:identity.nameAt,shop:record.shop||'',address:record.address||'',location:record.location||null,createdAt:createdAt,latest:latest,history:[],previousPhones:[],manual:!record.fromLog,lastOrderAt:identity.orderAt||''};
         });
         S.log.forEach(function (item) {
             var name = '';
@@ -635,7 +603,7 @@ function buildCustomers() {
                 var customer = map[phone];
                 customer.history.push(item);
                 if (pair && canonical(pair.actual)===phone && customer.previousPhones.indexOf(pair.closed)<0) customer.previousPhones.push(pair.closed);
-                if (!customer.latest || new Date(item.at).getTime() > new Date(customer.latest.at).getTime()) customer.latest = item;
+                if (!customer.latest || (new Date(item.at).getTime() > new Date(customer.latest.at).getTime() || (customer.latest.kind === 'saved' && item.at === customer.latest.at))) customer.latest = item;
                 if (name && (!customer.name || new Date(item.at).getTime() >= new Date(customer.nameAt || 0).getTime())) {
                     customer.name = name;
                     customer.nameAt = item.at;
@@ -656,15 +624,15 @@ function buildCustomers() {
             if(!customer.latest && customer.manual) customer.latest={at:customer.createdAt||new Date().toISOString(),label:'عميل جديد',kind:'manual',text:''};
             customer.notes = customerNotes(customer.phone);
             customer.previousPhones.forEach(function(oldPhone){customer.notes=customer.notes.concat(customerNotes(oldPhone).filter(function(note){return customer.notes.indexOf(note)<0;}));});
-            customer.classification = customerClass(customer);
             var profile=customerProfileRecord(customer.phone);
-            if(!profile){var oldProfile=customer.previousPhones.filter(function(number){return customerRecords[number];})[0];if(oldProfile)profile=customerRecords[oldProfile];}
-            if(profile){customer.manual=true;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.location=profile.location||null;}
+            if(!profile){var oldProfile=customer.previousPhones.filter(function(number){return S.customerRecords[number];})[0];if(oldProfile)profile=S.customerRecords[oldProfile];}
+            if(profile){customer.manual=!profile.fromLog;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.location=profile.location||null;}
             customer.orderCount = customer.history.reduce(function(count,item){var meta=S.entryMeta(item);return count + ((meta.kind==='sales' || meta.outcome===ORDER_APP || meta.outcome===ORDER_TELE) ? 1 : 0);},0);
-            customer.lastOrderAt = '';
+            customer.lastOrderAt = customer.lastOrderAt || '';
             customer.history.forEach(function(item){var meta=S.entryMeta(item);if(meta.kind==='sales'||meta.outcome===ORDER_APP||meta.outcome===ORDER_TELE){if(!customer.lastOrderAt||new Date(item.at)>new Date(customer.lastOrderAt))customer.lastOrderAt=item.at;}});
+            customer.classification = customerClass(customer);
             customer.priorityReason = customer.classification==='actual'
-                ? arabicCount(customer.orderCount)+' '+(customer.orderCount===1?'أوردر':customer.orderCount===2?'أوردرين':'أوردرات')+(customer.lastOrderAt?'، آخرهم '+relativeOrderAge(customer.lastOrderAt):'')
+                ? (customer.orderCount || !customer.lastOrderAt ? arabicCount(customer.orderCount)+' '+(customer.orderCount===1?'أوردر':customer.orderCount===2?'أوردرين':'أوردرات')+(customer.lastOrderAt?'، آخرهم '+relativeOrderAge(customer.lastOrderAt):'') : 'آخر أوردر '+relativeOrderAge(customer.lastOrderAt))
                 : customer.classification==='self' ? 'شغال مع نفسه، لسه مجربش'
                 : customer.classification==='deferred' ? 'مؤجل'
                 : customer.classification==='refuse' ? 'مش عايز يتعامل'
@@ -1355,8 +1323,8 @@ function renderCustomerEditor(record, oldPhone) {
                 error.textContent = 'اكتب رقم الموبايل.';
                 return;
             }
-            var existing = customerRecords[phone];
-            if (existing && phone !== S.normalizeDigits(oldPhone || '')) {
+            var existing = S.customerRecords[phone];
+            if (existing && !existing.fromLog && phone !== S.normalizeDigits(oldPhone || '')) {
                 error.hidden = false;
                 error.textContent = 'الرقم ده مسجل لعميل تاني: ' + (existing.shop || existing.name || phone);
                 return;
@@ -1374,7 +1342,7 @@ function renderCustomerEditor(record, oldPhone) {
                 setFieldValue(phone, field.id, inputs[field.id].value.trim());
             });
             saveCustomerRecord(next, oldPhone).then(function () {
-                if (!oldPhone && (!customerStates[phone] || !customerStates[phone].manual)) customerStates[phone] = { state: 'deferred', manual: false };
+                if (!oldPhone && !existing && (!customerStates[phone] || !customerStates[phone].manual)) customerStates[phone] = { state: 'deferred', manual: false };
                 saveCustomerStates();
                 customerDraftPhoto = null;
                 customerEditorMode = '';
@@ -1405,7 +1373,7 @@ function deleteCustomer(customer) {
         S.confirmDestructive('تحذف العميل ' + label + '؟\nهتتمسح بيانات الكارت والحالة وملاحظاته، لكن رسائل سجل اليوم هتفضل زي ما هي.', function () {
             var phones = [customer.phone].concat(customer.previousPhones || []);
             phones.forEach(function (phone) {
-                delete customerRecords[phone];
+                delete S.customerRecords[phone];
                 delete customerStates[phone];
                 delete fieldValues[S.normalizeDigits(phone)];
                 deletedCustomers[phone] = true;
@@ -1975,7 +1943,7 @@ function logReport(text) {
             text: text
         });
         S.pruneLog();
-        S.store.set(S.LOG_KEY, S.log);S.logDirty=true;
+        S.store.set(S.LOG_KEY, S.log);S.logDirty=true;S.invalidateCustomers();
         if(S.screenInitialized.log&&!document.getElementById('screen-log').hidden)renderLog();
     }
 
@@ -2109,7 +2077,7 @@ function backupPayload(photoMap) {
         return {
             app: 'sendgo', version: 1, exportedAt: new Date().toISOString(),
             day: S.day, numbers: S.numbers, autoNumber: S.autoNumber, notes: S.notes, log: S.log,
-            customerStates: customerStates, customerRecords: customerRecords, customerLeads: customerLeads, deletedCustomers: deletedCustomers,
+            customerStates: customerStates, customerRecords: S.customerRecords, customerLeads: customerLeads, deletedCustomers: deletedCustomers,
             customerPhotos: photoMap || {}, customerFields: customerFields, customerFieldValues: fieldValues, report: report, reportMode: reportMode
         };
     }
@@ -2136,7 +2104,7 @@ function applyBackup(data) {
             Object.keys(data.customerStates).forEach(function(phone){var row=data.customerStates[phone]; if(row && CUSTOMER_STATE_META[row.state]) customerStates[S.normalizeDigits(phone)]={state:row.state,manual:row.manual!==false};});
         } else customerStates = {};
         saveCustomerStates();
-        customerRecords=(data.customerRecords && typeof data.customerRecords==='object' && !Array.isArray(data.customerRecords))?data.customerRecords:{};
+        S.customerRecords=(data.customerRecords && typeof data.customerRecords==='object' && !Array.isArray(data.customerRecords))?data.customerRecords:{};
         saveCustomerRecords();
         deletedCustomers=(data.deletedCustomers&&typeof data.deletedCustomers==='object'&&!Array.isArray(data.deletedCustomers))?data.deletedCustomers:{};saveDeletedCustomers();
         customerLeads=Array.isArray(data.customerLeads)?data.customerLeads.filter(function(lead){return lead&&typeof lead.id==='string'&&typeof lead.phone==='string';}).map(function(lead){return {id:lead.id,name:typeof lead.name==='string'?lead.name:'',phone:S.normalizeDigits(lead.phone),shop:typeof lead.shop==='string'?lead.shop:'',createdAt:typeof lead.createdAt==='string'?lead.createdAt:new Date().toISOString(),notes:Array.isArray(lead.notes)?lead.notes.filter(function(note){return note&&typeof note.text==='string';}):[]};}):[];
@@ -2146,6 +2114,7 @@ function applyBackup(data) {
         saveCustomerLeads();S.invalidateCustomers();
         var photoPairs=Object.keys(data.customerPhotos||{}).map(function(phone){return [phone,data.customerPhotos[phone]];});
         var restorePhotosPromise=photoDb('clear').then(function(){return Promise.all(photoPairs.map(function(pair){return photoDb('put',photoKey(pair[0]),dataUrlBlob(pair[1]));}));});
+        S.migrateLogCustomers();
         S.pruneLog();
         S.store.set(S.NOTES_KEY, S.notes);S.invalidateNoteIndex();
         S.store.set(S.LOG_KEY, S.log);S.invalidateCustomers();
@@ -2383,7 +2352,7 @@ function backupAgeLabel(iso) {
     }
 
 function backupPhotoKeys() {
-        return Object.keys(customerRecords).filter(function (key) { return customerRecords[key] && customerRecords[key].hasPhoto; });
+        return Object.keys(S.customerRecords).filter(function (key) { return S.customerRecords[key] && S.customerRecords[key].hasPhoto; });
     }
 
 function collectPhotos() {
@@ -2534,7 +2503,7 @@ function renderBackupSheet(view, message) {
 
         var current = S.el('div', { class: 'sheet-card' });
         current.appendChild(backupSheetLine('آخر نسخة', last ? last + (ageText ? ' · ' + ageText : '') : 'لسه ما عملتش نسخة'));
-        current.appendChild(backupSheetLine('على الجهاز', Object.keys(customerRecords).length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
+        current.appendChild(backupSheetLine('على الجهاز', Object.keys(S.customerRecords).length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
         host.appendChild(current);
 
         if (message) host.appendChild(S.el('p', { class: 'sheet-warn', text: message }));
@@ -2750,8 +2719,8 @@ return {
     customerNumbersIn: customerNumbersIn,
     customerNotes: customerNotes,
     accountPair: accountPair,
-    CUSTOMER_RECORDS_KEY: CUSTOMER_RECORDS_KEY,
-    customerRecords: customerRecords,
+    CUSTOMER_RECORDS_KEY: S.CUSTOMER_RECORDS_KEY,
+    customerRecords: S.customerRecords,
     CUSTOMER_LEADS_KEY: CUSTOMER_LEADS_KEY,
     customerLeads: customerLeads,
     activeCustomerSection: activeCustomerSection,

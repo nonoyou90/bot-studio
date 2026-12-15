@@ -73,9 +73,10 @@ var store = (function () {
             set: function (key, value) {
                 try {
                     localStorage.setItem(key, JSON.stringify(value));
-                    return;
+                    return true;
                 } catch (error) {}
                 memory[key] = value;
+                return false;
             }
         };
     })();
@@ -257,6 +258,8 @@ log = log.filter(function (item) {
 var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل', 'account-close': 'اغلاق حساب عميل' };
 
 function pruneLog() {
+        // Never drop the only recoverable copy if localStorage refused the customer write.
+        if (customerWritePending && !migrateLogCustomers()) return;
         var cutoff = Date.now() - LOG_DAYS * 24 * 60 * 60 * 1000;
         log = log.filter(function (item) {
             var when = new Date(item.at).getTime();
@@ -285,6 +288,7 @@ function addLogEntry(text, orderNumber) {
             outcome: state.kind === 'visit' ? (state.visit.outcome || '') : '',
             text: text
         });
+        migrateLogCustomers([log[0]]);
         pruneLog();
         store.set(LOG_KEY, log);logDirty=true;reportDirty=true;invalidateCustomers();
         if(screensModule&&screenInitialized.report) screensModule.renderReportModes();
@@ -376,6 +380,111 @@ function normalizeDigits(text) {
             else if (char >= '0' && char <= '9') out += char;
         }
         return out;
+    }
+
+var CUSTOMER_RECORDS_KEY = 'sendgo-customer-records.v1';
+var DELETED_CUSTOMERS_KEY = 'sendgo-deleted-customers.v1';
+var customerRecords = store.get(CUSTOMER_RECORDS_KEY, {});
+if (!customerRecords || typeof customerRecords !== 'object' || Array.isArray(customerRecords)) customerRecords = {};
+var customerWritePending = false;
+
+function saveCustomerRecords() {
+        customerWritePending = !store.set(CUSTOMER_RECORDS_KEY, customerRecords);
+        invalidateCustomers();
+        return !customerWritePending;
+    }
+
+function customerNumbersIn(item) {
+        var found = [];
+        function add(value) {
+            var digits = normalizeDigits(value);
+            if (digits.length >= 10 && digits.length <= 15 && found.indexOf(digits) < 0) found.push(digits);
+        }
+        function addPhoneLine(line, label) {
+            var value = String(line || '').replace(label, '').trim();
+            if (/^\+?[٠-٩۰-۹0-9][٠-٩۰-۹0-9 ().-]*$/.test(value)) add(value);
+        }
+        add(item.phone || '');
+        var lines = String(item.text || '').split('\n');
+        if (item.kind === 'account-close' || item.label === 'اغلاق حساب عميل') {
+            addPhoneLine(lines[0], /^مغلق\s*/);
+            addPhoneLine(lines[1], /^فعلي\s*/);
+        } else if (item.kind === 'telesales' || item.label === 'Telesales') {
+            lines.forEach(function (line) {
+                addPhoneLine(line, /^رقم العميل\s*/);
+                addPhoneLine(line, /^رقم التواصل\s*/);
+            });
+        } else if (item.kind === 'sales' || item.kind === 'visit' || item.label === 'sales' || item.label === 'Visit') {
+            if (lines.length > 1) addPhoneLine(lines[1], /^\s*/);
+        }
+        return found;
+    }
+
+function accountPair(item) {
+        if (item.kind !== 'account-close' && item.label !== 'اغلاق حساب عميل') return null;
+        var lines = String(item.text || '').split('\n');
+        var closed = normalizeDigits(String(lines[0] || '').replace(/^مغلق\s*/, ''));
+        var actual = normalizeDigits(String(lines[1] || '').replace(/^فعلي\s*/, ''));
+        if (!closed || !actual || closed === actual) return null;
+        return { closed: closed, actual: actual };
+    }
+
+function customerAliases(entries) {
+        var aliases = Object.create(null);
+        Object.keys(customerRecords).forEach(function (phone) {
+            var identity = customerRecords[phone] && customerRecords[phone].logIdentity;
+            if (identity && Array.isArray(identity.previousPhones)) identity.previousPhones.forEach(function (old) { if (old !== phone) aliases[old] = phone; });
+        });
+        entries.slice().reverse().forEach(function (item) {
+            var pair = accountPair(item);
+            if (pair) aliases[pair.closed] = pair.actual;
+        });
+        return aliases;
+    }
+
+function canonicalPhone(phone, aliases) {
+        var value = normalizeDigits(phone), seen = Object.create(null);
+        while (aliases[value] && !seen[value]) { seen[value] = true; value = aliases[value]; }
+        return value;
+    }
+
+// Only the customer identity and a few dates outlive the 30-day message log.
+// Never change manual fields or re-create a customer the user deleted.
+function migrateLogCustomers(entries) {
+        var rows = entries || log;
+        var deleted = store.get(DELETED_CUSTOMERS_KEY, {}) || {};
+        var aliases = customerAliases(entries ? log : rows);
+        var changed = false;
+        function remember(raw, item, name) {
+            var phone = canonicalPhone(raw, aliases);
+            if (!phone || deleted[phone] || (deleted[raw] && raw !== phone) || phone.length < 10 || phone.length > 15) return;
+            var record = customerRecords[phone];
+            if (!record) { record = customerRecords[phone] = {phone:phone, fromLog:true}; changed = true; }
+            var id = record.logIdentity || (record.logIdentity = {});
+            if (item && isFinite(Date.parse(item.at))) {
+                if (!id.at || Date.parse(item.at) > Date.parse(id.at)) { id.at = item.at; changed = true; }
+                var meta = entryMeta(item);
+                if ((meta.kind === 'sales' || meta.outcome === OUTCOMES[0] || meta.outcome === OUTCOMES[1]) && (!id.orderAt || Date.parse(item.at) > Date.parse(id.orderAt))) { id.orderAt = item.at; changed = true; }
+                if (name && (!id.nameAt || Date.parse(item.at) > Date.parse(id.nameAt))) { id.name = name; id.nameAt = item.at; changed = true; }
+            }
+        }
+        rows.forEach(function (item) {
+            var pair = accountPair(item);
+            if (pair) remember(pair.actual, item, String(item.text || '').split('\n').slice(2).join('\n').trim());
+            else customerNumbersIn(item).forEach(function (phone) { remember(phone, item); });
+        });
+        Object.keys(aliases).forEach(function (old) {
+            var phone = canonicalPhone(old, aliases), record = customerRecords[phone];
+            if (old === phone || !record || deleted[old] || deleted[phone]) return;
+            var id = record.logIdentity || (record.logIdentity = {});
+            if (!Array.isArray(id.previousPhones)) id.previousPhones = [];
+            if (id.previousPhones.indexOf(old) < 0) { id.previousPhones.push(old); changed = true; }
+            var prior = customerRecords[old] && customerRecords[old].logIdentity;
+            if (prior) ['at','orderAt'].forEach(function (key) {
+                if (prior[key] && (!id[key] || Date.parse(prior[key]) > Date.parse(id[key]))) { id[key] = prior[key]; changed = true; }
+            });
+        });
+        return changed || customerWritePending ? saveCustomerRecords() : true;
     }
 
 function notesForNumber(phone) {
@@ -925,6 +1034,15 @@ function refresh() {
     Object.defineProperty(S, 'whatsappTargets', { get: function () { return whatsappTargets; } });
     Object.defineProperty(S, 'openWhatsApp', { get: function () { return openWhatsApp; } });
     Object.defineProperty(S, 'LOG_KEY', { get: function () { return LOG_KEY; }, set: function (value) { LOG_KEY = value; } });
+    Object.defineProperty(S, 'CUSTOMER_RECORDS_KEY', { get: function () { return CUSTOMER_RECORDS_KEY; } });
+    Object.defineProperty(S, 'DELETED_CUSTOMERS_KEY', { get: function () { return DELETED_CUSTOMERS_KEY; } });
+    Object.defineProperty(S, 'customerRecords', { get: function () { return customerRecords; }, set: function (value) { customerRecords = value; } });
+    Object.defineProperty(S, 'saveCustomerRecords', { get: function () { return saveCustomerRecords; } });
+    Object.defineProperty(S, 'customerNumbersIn', { get: function () { return customerNumbersIn; } });
+    Object.defineProperty(S, 'accountPair', { get: function () { return accountPair; } });
+    Object.defineProperty(S, 'customerAliases', { get: function () { return customerAliases; } });
+    Object.defineProperty(S, 'canonicalPhone', { get: function () { return canonicalPhone; } });
+    Object.defineProperty(S, 'migrateLogCustomers', { get: function () { return migrateLogCustomers; } });
     Object.defineProperty(S, 'LOG_DAYS', { get: function () { return LOG_DAYS; }, set: function (value) { LOG_DAYS = value; } });
     Object.defineProperty(S, 'log', { get: function () { return log; }, set: function (value) { log = value; } });
     Object.defineProperty(S, 'KIND_LABEL', { get: function () { return KIND_LABEL; }, set: function (value) { KIND_LABEL = value; } });
@@ -982,6 +1100,8 @@ document.getElementById('tab-log').addEventListener('click', function () { setSc
 document.getElementById('settings-open').addEventListener('click', function () { ensureScreens(function (module) { module.openSettings(); }); });
 
 if (day && day.date !== todayKey()) beginDay(day.date);
+
+migrateLogCustomers();
 
 bindKinds();
 
