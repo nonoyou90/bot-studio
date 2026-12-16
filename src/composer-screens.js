@@ -557,30 +557,65 @@ function saveCustomerRecord(record, oldPhone) {
         return Promise.resolve();
     }
 
+var MOVED_KEY = 'sendgo-moved-records.v1';
+
+function canonicalNumber(phone) {
+        return S.canonicalPhone(phone, S.customerAliases(S.log));
+    }
+
+function moveCustomerRecord(oldPhone, newPhone, createdTarget) {
+        var records = S.customerRecords;
+        var record = records[oldPhone];
+        if (!record || !newPhone || oldPhone === newPhone) return;
+        var undo = S.store.get(MOVED_KEY, {}) || {};
+        undo[newPhone] = { at: new Date().toISOString(), oldPhone: oldPhone, record: record, state: customerStates[oldPhone] || null, createdTarget: !!createdTarget };
+        S.store.set(MOVED_KEY, undo);
+        records[newPhone] = Object.assign({}, record, records[newPhone] || {}, { phone: newPhone });
+        delete records[oldPhone];
+        if (customerStates[oldPhone]) { if (!customerStates[newPhone]) customerStates[newPhone] = customerStates[oldPhone]; delete customerStates[oldPhone]; saveCustomerStates(); }
+        saveCustomerRecords();
+        photoDb('get', photoKey(oldPhone)).then(function (blob) {
+            return blob ? photoDb('put', photoKey(newPhone), blob).then(function () { return photoDb('delete', photoKey(oldPhone)); }) : null;
+        }).catch(function () {});
+        S.invalidateCustomers();
+        renderCustomers();
+        S.toast('اتلمت بيانات الرقم القديم في الكارت ده.', 'تراجع', function () { undoMoveCustomerRecord(newPhone); });
+    }
+
+function undoMoveCustomerRecord(newPhone) {
+        var records = S.customerRecords;
+        var undo = S.store.get(MOVED_KEY, {}) || {};
+        var row = undo[newPhone];
+        if (!row) return;
+        records[row.oldPhone] = row.record;
+        if (row.createdTarget) delete records[newPhone];
+        if (row.state) { customerStates[row.oldPhone] = row.state; delete customerStates[newPhone]; saveCustomerStates(); }
+        delete undo[newPhone];
+        S.store.set(MOVED_KEY, undo);
+        saveCustomerRecords();
+        photoDb('get', photoKey(newPhone)).then(function (blob) {
+            return blob ? photoDb('put', photoKey(row.oldPhone), blob).then(function () { return photoDb('delete', photoKey(newPhone)); }) : null;
+        }).catch(function () {});
+        S.invalidateCustomers();
+        renderCustomers();
+        S.toast('رجعت بيانات الرقم القديم زي ما كانت.');
+    }
+
 function customerProfileRecord(phone) { return S.customerRecords[S.normalizeDigits(phone)] || null; }
 
 function getCustomers(){if(S.customerDirty||!S.customerCache){S.customerCache=buildCustomers();S.customerDirty=false;}return S.customerCache;}
 
 function buildCustomers() {
+        /* A closed account is a display link, never a move. The record, the
+           state and the photo stay on the number they were saved on until he
+           asks for them to be brought together (moveCustomerRecord). */
         var aliases = S.customerAliases(S.log);
-        Object.keys(aliases).forEach(function(oldPhone){
-            var target=canonical(oldPhone);
-            if(oldPhone!==target && S.customerRecords[oldPhone]){
-                var previous = S.customerRecords[oldPhone], current = S.customerRecords[target];
-                if (!current || (current.fromLog && !previous.fromLog)) {
-                    S.customerRecords[target] = Object.assign({}, previous, {phone:target});
-                    if (current && current.logIdentity) S.customerRecords[target].logIdentity = current.logIdentity;
-                }
-                delete S.customerRecords[oldPhone];saveCustomerRecords();
-                photoDb('get',photoKey(oldPhone)).then(function(blob){return blob?photoDb('put',photoKey(target),blob):null;}).then(function(){return photoDb('delete',photoKey(oldPhone));}).catch(function(){});
-            }
-            if(oldPhone!==target && customerStates[oldPhone]){if(!customerStates[target])customerStates[target]=customerStates[oldPhone];delete customerStates[oldPhone];saveCustomerStates();}
-        });
         function canonical(phone) { return S.canonicalPhone(phone, aliases); }
         var map = {};
         Object.keys(S.customerRecords).forEach(function(rawPhone){
             var record=S.customerRecords[rawPhone], phone=canonical(rawPhone);
             if(!record||!phone||deletedCustomers[phone])return;
+            if(map[phone] && rawPhone!==phone)return;
             var identity = record.logIdentity || {};
             var createdAt = record.createdAt || record.updatedAt || identity.at || new Date().toISOString();
             var latest = record.fromLog
@@ -1197,6 +1232,17 @@ function renderCustomerDetail(customer, host) {
             host.appendChild(stateChipRow(customer.phone, customer.classification));
         }
         if (customer.previousPhones.length) host.appendChild(S.el('p', { class: 'cust-sub', text: 'رقم سابق: ' + customer.previousPhones.join('، ') }));
+        var movable = customer.previousPhones.filter(function (old) { return !!S.customerRecords[old]; })[0];
+        if (movable) {
+            var moveButton = S.el('button', { type: 'button', class: 'btn wide', text: 'لمّ بيانات الرقم القديم ' + movable + ' في الكارت ده' });
+            moveButton.addEventListener('click', function () {
+                var created = !S.customerRecords[customer.phone];
+                S.confirmDestructive('هننقل اسم المحل والعنوان والصورة من ' + movable + ' على ' + customer.phone + '. الرقم القديم هيفضل في السجل، وتقدر ترجع في أي وقت.', function () {
+                    moveCustomerRecord(movable, customer.phone, created);
+                });
+            });
+            host.appendChild(moveButton);
+        }
         host.appendChild(S.el('p', { class: 'label', text: 'ملاحظات' }));
         var noteList = S.el('div', { class: 'customer-notes' });
         customer.notes.slice(0, 3).forEach(function (note) { noteList.appendChild(S.renderAttachedNote(note, 'customer', customer, function () { renderCustomers(); })); });
