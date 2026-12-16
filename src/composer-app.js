@@ -275,10 +275,11 @@ function currentPhone() {
         return '';
     }
 
-function addLogEntry(text, orderNumber) {
+function addLogEntry(text, orderNumber, delivery) {
         log.unshift({
             id: newNoteId(),
             at: new Date().toISOString(),
+            delivery: delivery === 'opened' ? 'opened' : 'copied',
             kind: state.kind,
             label: KIND_LABEL[state.kind] || state.kind,
             order: orderNumber || '',
@@ -365,6 +366,8 @@ function normalizeLogItem(item) {
             state: meta.state,
             channel: meta.channel,
             outcome: meta.outcome,
+            delivery: typeof item.delivery === 'string' ? item.delivery : '',
+            cancelled: item.cancelled === true ? true : undefined,
             text: item.text
         };
     }
@@ -683,12 +686,20 @@ function copyText(text) {
         ]);
     }
 
-function markProduced() {
+function markProduced(delivery) {
         var numbered = state.kind === 'sales' || state.kind === 'visit';
         if (numbered && !day) return;
         var result = compose();
         if (result.missing.length) return;
         if (produced === result.text) return;
+        /* The same message, same kind, logged minutes ago is a duplicate: the
+           kind switch and the new-message button both clear `produced`. */
+        var now = Date.now();
+        var already = log.some(function (item) {
+            return item && item.text === result.text && item.kind === state.kind &&
+                !item.cancelled && (now - Date.parse(item.at)) < 10 * 60 * 1000;
+        });
+        if (already) return;
         var usedRaw = '';
         if (numbered) {
             usedRaw = state.kind === 'sales' ? salesOrder() : visitNumber();
@@ -705,7 +716,7 @@ function markProduced() {
             produced = result.text;
         }
         if (numbered) savedComposerDrafts[state.kind] = JSON.stringify(state[state.kind]);
-        addLogEntry(result.text, usedRaw);
+        addLogEntry(result.text, usedRaw, delivery);
         refresh();
     }
 
@@ -1057,11 +1068,11 @@ function refresh() {
                 onclick: function (event) {
                     if (isAndroid()) {
                         event.preventDefault();
-                        markProduced();
+                        markProduced('opened');
                         openWhatsApp(result.text, '');
                         return;
                     }
-                    markProduced();
+                    markProduced('opened');
                 }
             }));
         } else {
@@ -1079,7 +1090,7 @@ function refresh() {
                 state.copy = 'copied';
                 refresh();
                 setTimeout(function () { if (state.copy === 'copied') { state.copy = 'idle'; refresh(); } }, 2400);
-                markProduced();
+                markProduced('copied');
             }, function () {
                 state.copy = 'failed';
                 refresh();
@@ -1239,6 +1250,15 @@ document.getElementById('tab-log').addEventListener('click', function () { setSc
 document.getElementById('settings-open').addEventListener('click', function () { ensureScreens(function (module) { module.openSettings(); }); });
 
 if (day && day.date !== todayKey()) beginDay(day.date);
+
+/* An app left open overnight must not keep yesterday's day and counters. */
+function checkDayRollover() {
+    if (day && day.date !== todayKey()) { beginDay(day.date); renderForm(); refresh(); }
+}
+
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDayRollover(); });
+
+window.addEventListener('pageshow', checkDayRollover);
 
 migrateLogCustomers();
 
