@@ -448,7 +448,7 @@ function customerNotes(phone) {
 
 var accountPair = S.accountPair;
 
-var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -15px; padding: 0 15px; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 12px; opacity: 0.7; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n    /* ---- backup sheet ---- */\n    .sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgb(77 53 51 / 0.4); }\n    .sheet[hidden] { display: none !important; }\n    .sheet-body { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--page); border-radius: 16px 16px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }\n    .sheet-head { display: flex; align-items: center; gap: 10px; }\n    .sheet-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 700; }\n    .sheet-x { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1; }\n    .sheet-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }\n    .sheet-card { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 2px 12px; }\n    .sheet-card .kv { padding: 8px 0; }\n    .sheet-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(194 69 63 / 0.08); border: 1px solid rgb(194 69 63 / 0.25); font-size: 12.5px; line-height: 1.6; color: #8f2c27; }\n    .sheet-safety { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(201 130 27 / 0.1); border: 1px solid rgb(201 130 27 / 0.3); }\n    .sheet-safety p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: #7a4e06; }\n    .sheet-safety .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }\n    .btn.danger { background: #8a2a24; border-color: #8a2a24; color: #fff; }\n    .sheet .cust-actions .btn { min-height: 48px; }\n    /* ---- settings ---- */\n    .settings { position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: var(--page); }\n    .settings[hidden] { display: none !important; }\n    .settings-inner { max-width: 640px; margin: 0 auto; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }\n    .settings-top { display: flex; align-items: center; gap: 10px; }\n    .settings-title { margin: 0; font-size: 21px; font-weight: 700; }\n    .settings-group { display: flex; flex-direction: column; gap: 8px; }\n    .settings-group-title { margin: 0; font-size: 12.5px; color: var(--ink-2); }\n    .settings-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; text-align: start; font: inherit; color: inherit; }\n    .settings-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n    .settings-row-title { font-size: 15px; font-weight: 600; }\n    .settings-row-sub { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }\n    .settings-row.is-due { border-color: rgb(201 130 27 / 0.4); background: rgb(201 130 27 / 0.06); }\n    .settings-row.is-due .settings-row-sub { color: #8a5909; }\n    .settings-row-arrow { color: var(--ink-4); font-size: 20px; line-height: 1; }\n    .settings-field { display: flex; flex-direction: column; gap: 4px; padding: 9px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .settings-field input { height: 38px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); outline: none; }\n    .settings-note { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }\n    .area-add { margin-top: 6px; min-height: 36px; padding: 4px 12px; font-size: 13px; align-self: flex-start; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }\n    .settings-row.static { cursor: default; }\n    .log-delivery { font-size: 11px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 1px 7px; }\n    .log-delivery.is-off { color: #8a2a24; background: rgb(194 69 63 / 0.12); }\n    .log-item .linkbtn { align-self: flex-start; }\n";
+var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -15px; padding: 0 15px; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 12px; opacity: 0.7; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n    /* ---- backup sheet ---- */\n    .sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgb(77 53 51 / 0.4); }\n    .sheet[hidden] { display: none !important; }\n    .sheet-body { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--page); border-radius: 16px 16px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }\n    .sheet-head { display: flex; align-items: center; gap: 10px; }\n    .sheet-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 700; }\n    .sheet-x { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1; }\n    .sheet-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }\n    .sheet-card { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 2px 12px; }\n    .sheet-card .kv { padding: 8px 0; }\n    .sheet-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(194 69 63 / 0.08); border: 1px solid rgb(194 69 63 / 0.25); font-size: 12.5px; line-height: 1.6; color: #8f2c27; }\n    .sheet-safety { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(201 130 27 / 0.1); border: 1px solid rgb(201 130 27 / 0.3); }\n    .sheet-safety p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: #7a4e06; }\n    .sheet-safety .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }\n    .btn.danger { background: #8a2a24; border-color: #8a2a24; color: #fff; }\n    .sheet .cust-actions .btn { min-height: 48px; }\n    /* ---- settings ---- */\n    .settings { position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: var(--page); }\n    .settings[hidden] { display: none !important; }\n    .settings-inner { max-width: 640px; margin: 0 auto; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }\n    .settings-top { display: flex; align-items: center; gap: 10px; }\n    .settings-title { margin: 0; font-size: 21px; font-weight: 700; }\n    .settings-group { display: flex; flex-direction: column; gap: 8px; }\n    .settings-group-title { margin: 0; font-size: 12.5px; color: var(--ink-2); }\n    .settings-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; text-align: start; font: inherit; color: inherit; }\n    .settings-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n    .settings-row-title { font-size: 15px; font-weight: 600; }\n    .settings-row-sub { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }\n    .settings-row.is-due { border-color: rgb(201 130 27 / 0.4); background: rgb(201 130 27 / 0.06); }\n    .settings-row.is-due .settings-row-sub { color: #8a5909; }\n    .settings-row-arrow { color: var(--ink-4); font-size: 20px; line-height: 1; }\n    .settings-field { display: flex; flex-direction: column; gap: 4px; padding: 9px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .settings-field input { height: 38px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); outline: none; }\n    .settings-note { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }\n    .area-add { margin-top: 6px; min-height: 36px; padding: 4px 12px; font-size: 13px; align-self: flex-start; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }\n    .settings-row.static { cursor: default; }\n    .log-delivery { font-size: 11px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 1px 7px; }\n    .log-delivery.is-off { color: #8a2a24; background: rgb(194 69 63 / 0.12); }\n    .log-item .linkbtn { align-self: flex-start; }\n    /* ---- area picker ---- */\n    .area-pick { width: 100%; height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); text-align: start; }\n    .area-pick .caret { color: rgb(77 53 51 / 0.4); font-size: 13px; }\n    .area-pick.is-empty { color: var(--ink-3); }\n    .area-warn { margin: 0; font-size: 12.5px; line-height: 1.6; color: #8a5909; }\n    .area-opts { display: flex; flex-direction: column; gap: 5px; }\n    .area-opt { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; font: inherit; font-size: 15.5px; color: var(--ink); text-align: start; }\n    .area-opt[aria-pressed=\"true\"] { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }\n    .area-opt .tick { margin-inline-start: auto; color: var(--teal); font-size: 15px; font-weight: 700; }\n";
 
 function injectCustomerStyles() {
         if (document.getElementById('sendgo-customer-css')) return;
@@ -627,7 +627,7 @@ function buildCustomers() {
             var latest = record.fromLog
                 ? {id:'saved-'+phone, at:identity.at || createdAt, kind:'saved', label:'عميل محفوظ', text:''}
                 : {id:'manual-'+phone, at:record.updatedAt || createdAt, kind:'manual', label:'عميل جديد', text:''};
-            map[phone]={phone:phone,name:record.name||identity.name||'',nameAt:identity.nameAt,shop:record.shop||'',address:record.address||'',location:record.location||null,createdAt:createdAt,latest:latest,history:[],previousPhones:[],manual:!record.fromLog,lastOrderAt:identity.orderAt||''};
+            map[phone]={phone:phone,name:record.name||identity.name||'',nameAt:identity.nameAt,shop:record.shop||'',address:record.address||'',area:record.area||'',location:record.location||null,createdAt:createdAt,latest:latest,history:[],previousPhones:[],manual:!record.fromLog,lastOrderAt:identity.orderAt||''};
         });
         S.log.forEach(function (item) {
             var name = '';
@@ -667,7 +667,7 @@ function buildCustomers() {
             customer.previousPhones.forEach(function(oldPhone){customer.notes=customer.notes.concat(customerNotes(oldPhone).filter(function(note){return customer.notes.indexOf(note)<0;}));});
             var profile=customerProfileRecord(customer.phone);
             if(!profile){var oldProfile=customer.previousPhones.filter(function(number){return S.customerRecords[number];})[0];if(oldProfile)profile=S.customerRecords[oldProfile];}
-            if(profile){customer.manual=!profile.fromLog;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.location=profile.location||null;}
+            if(profile){customer.manual=!profile.fromLog;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.area=profile.area||customer.area||'';customer.location=profile.location||null;}
             /* One order, one count. A sales entry is an order by itself. An
                order-producing visit on the same day is the same order reported
                again, so it folds into the sales entries of that day; a visit
@@ -921,6 +921,8 @@ function emptyState(host, message, actionLabel, action) {
 var AREA_STREET_WORDS = ['شارع', 'ش ', 'بجوار', 'جنب', 'أمام', 'امام', 'خلف', 'عمارة', 'برج', 'ميدان', 'كوبري', 'كوبرى', 'بعد', 'قبل', 'الدور', 'الطابق', 'رقم', 'منزل', 'بيت'];
 
 function areaOf(customer) {
+        var saved = String((customer && customer.area) || '').trim();
+        if (saved) return saved;
         var address = String(builtinValue(customer, 'address') || '').trim();
         if (!address) return '';
         var parts = address.split(/[،,\n]| - |–|—/).map(function (p) { return p.trim(); }).filter(Boolean);
@@ -1318,6 +1320,7 @@ function renderCustomerEditor(record, oldPhone) {
         form.appendChild(S.el('p', { class: 'label', text: oldPhone ? 'تعديل بيانات العميل' : 'عميل جديد' }));
         var inputs = {};
         var state = '';
+        var areaChoice = { value: String(record.area || '').trim() };
         customerFields.forEach(function (field) {
             if (field.id === 'lastOrder' || field.id === 'orderCount' || field.id === 'lastActivity' || field.id === 'notes') return;
             if (field.id === 'state') { state = customerStates[oldPhone] ? customerStates[oldPhone].state : ''; return; }
@@ -1333,17 +1336,8 @@ function renderCustomerEditor(record, oldPhone) {
             wrap.appendChild(input);
             form.appendChild(wrap);
             inputs[field.id] = input;
+            if (field.id === 'address') form.appendChild(areaFieldEl(areaChoice, 'المنطقة', null));
         });
-        var myArea = myProfile().area;
-        if (myArea && inputs.address && customerEditorMode === 'new') {
-            var areaButton = S.el('button', { type: 'button', class: 'btn area-add', text: '+ ' + myArea });
-            areaButton.addEventListener('click', function () {
-                var current = inputs.address.value.trim();
-                inputs.address.value = current ? current + '، ' + myArea : myArea;
-                inputs.address.focus();
-            });
-            inputs.address.parentElement.appendChild(areaButton);
-        }
         if (customerFields.some(function (f) { return f.id === 'state'; })) {
             form.appendChild(S.el('p', { class: 'field-label', text: 'الحالة' }));
             form.appendChild(stateChipRow(oldPhone || '', state));
@@ -1446,6 +1440,7 @@ function renderCustomerEditor(record, oldPhone) {
             if (inputs.shop) next.shop = inputs.shop.value.trim();
             if (inputs.name) next.name = inputs.name.value.trim();
             if (inputs.address) next.address = inputs.address.value.trim();
+            next.area = areaChoice.value;
             customerFields.forEach(function (field) {
                 if (field.builtin || !inputs[field.id]) return;
                 setFieldValue(phone, field.id, inputs[field.id].value.trim());
@@ -2304,6 +2299,128 @@ function saveProfile(patch) {
         return profile;
     }
 
+/* ---- the areas ----
+   The areas live in his own data, not in the code: they start as his eight
+   in his own order, and he renames, adds, removes and reorders them from
+   الإعدادات. A customer keeps the area as text on his record, so nothing done
+   to the list ever blanks a customer; an area that is not on the list still
+   shows on the customer with a quiet note. */
+
+var AREAS_KEY = 'sendgo-areas.v1';
+var AREA_SEED = ['سمالوط', 'شوشة', 'الطيبة', 'بني غني', 'بني حكم', 'العوايسة', 'منقطين', 'دير سمالوط'];
+
+function areaList() {
+        var stored = S.store.get(AREAS_KEY, null);
+        if (stored && typeof stored === 'object' && stored.seeded && Array.isArray(stored.list)) {
+            return stored.list.filter(function (name) { return typeof name === 'string' && name.trim(); });
+        }
+        var seed = { seeded: true, list: AREA_SEED.slice() };
+        S.store.set(AREAS_KEY, seed);
+        return seed.list.slice();
+    }
+
+function saveAreaList(list) {
+        S.store.set(AREAS_KEY, { seeded: true, list: list.slice() });
+    }
+
+function areaOnList(name) {
+        var clean = String(name || '').trim();
+        return !!clean && areaList().indexOf(clean) >= 0;
+    }
+
+/* The row he picks from, in the customer form and in بياناتي. */
+function areaFieldEl(state, label, onChange) {
+        var wrap = S.el('div', { class: 'field' });
+        wrap.appendChild(S.el('span', { class: 'field-label', text: label }));
+        var button = S.el('button', { type: 'button', class: 'area-pick', 'aria-haspopup': 'dialog' });
+        var note = S.el('p', { class: 'area-warn' });
+        function paint() {
+            var value = String(state.value || '').trim();
+            button.textContent = '';
+            button.appendChild(S.el('span', { text: value || 'اختار المنطقة' }));
+            button.appendChild(S.el('span', { class: 'caret', text: '▾', 'aria-hidden': 'true' }));
+            button.className = 'area-pick' + (value ? '' : ' is-empty');
+            button.setAttribute('aria-label', label + ': ' + (value || 'مفيش'));
+            var offList = !!value && !areaOnList(value);
+            note.hidden = !offList;
+            note.textContent = offList ? 'المنطقة دي متسجلة على العميل قبل كده ومش في القايمة. لو سبتها زي ما هي هتفضل «' + value + '» ومش هتتغير.' : '';
+        }
+        button.addEventListener('click', function () {
+            openAreaSheet(String(state.value || '').trim(), function (picked) {
+                state.value = picked;
+                paint();
+                if (onChange) onChange(picked);
+            });
+        });
+        paint();
+        wrap.appendChild(button);
+        wrap.appendChild(note);
+        return wrap;
+    }
+
+function buildAreaSheet() {
+        var host = document.getElementById('area-sheet');
+        if (host) return host;
+        host = S.el('div', { id: 'area-sheet', class: 'sheet' });
+        host.hidden = true;
+        var body = S.el('div', { class: 'sheet-body' });
+        var head = S.el('div', { class: 'sheet-head' });
+        head.appendChild(S.el('h2', { id: 'area-sheet-title', text: 'المنطقة' }));
+        var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'قفل', text: '✕' });
+        close.addEventListener('click', closeAreaSheet);
+        head.appendChild(close);
+        body.appendChild(head);
+        body.appendChild(S.el('div', { class: 'area-opts', id: 'area-opts' }));
+        host.appendChild(body);
+        host.addEventListener('click', function (ev) { if (ev.target === host) closeAreaSheet(); });
+        var page = document.querySelector('main.page') || document.body;
+        page.appendChild(host);
+        return host;
+    }
+
+function openAreaSheet(current, onPick) {
+        var host = buildAreaSheet();
+        var options = document.getElementById('area-opts');
+        var value = String(current || '').trim();
+        options.textContent = '';
+        function option(name, offList) {
+            var button = S.el('button', { type: 'button', class: 'area-opt', 'aria-pressed': name === value ? 'true' : 'false' });
+            button.appendChild(S.el('span', { text: name }));
+            if (offList) button.appendChild(S.el('span', { class: 'ftype', text: 'مش في القايمة' }));
+            if (name === value) button.appendChild(S.el('span', { class: 'tick', text: '✓' }));
+            button.addEventListener('click', function () {
+                closeAreaSheet();
+                if (onPick) onPick(name === value ? '' : name);
+            });
+            return button;
+        }
+        var list = areaList();
+        if (value && list.indexOf(value) < 0) options.appendChild(option(value, true));
+        list.forEach(function (name) { options.appendChild(option(name, false)); });
+        if (!list.length && !value) options.appendChild(S.el('p', { class: 'settings-note', text: 'مفيش مناطق في القايمة. ضيفها من الإعدادات.' }));
+        host.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function closeAreaSheet() {
+        var host = document.getElementById('area-sheet');
+        if (host) host.hidden = true;
+        var settings = document.getElementById('settings-screen');
+        document.documentElement.style.overflow = settings && !settings.hidden ? 'hidden' : '';
+    }
+
+/* Renaming an area carries the customers who were on it to the new name.
+   Nothing else on the record moves, and one tap puts it all back. */
+function renameCustomerArea(from, to) {
+        var moved = 0;
+        Object.keys(S.customerRecords).forEach(function (phone) {
+            var record = S.customerRecords[phone];
+            if (record && String(record.area || '').trim() === from) { record.area = to; moved += 1; }
+        });
+        if (moved) { saveCustomerRecords(); S.invalidateCustomers(); }
+        return moved;
+    }
+
 function settingsRow(id, title, sub, onTap, due) {
         var row = S.el('button', { type: 'button', class: 'settings-row' + (due ? ' is-due' : ''), id: id });
         var main = S.el('span', { class: 'settings-row-main' });
@@ -2354,6 +2471,8 @@ function buildSettings() {
 function renderSettings() {
         var body = document.getElementById('settings-body');
         if (!body) return;
+        var scroller = document.getElementById('settings-screen');
+        var keepScroll = scroller ? scroller.scrollTop : 0;
         body.textContent = '';
         var meta = backupMeta();
         var last = typeof meta.lastExportAt === 'string' ? backupDateLabel(meta.lastExportAt) : '';
@@ -2376,13 +2495,24 @@ function renderSettings() {
         }, false));
         body.appendChild(customerGroup);
 
+        var areasGroup = S.el('div', { class: 'settings-group' });
+        areasGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'المناطق' }));
+        var areasHost = S.el('div', { id: 'settings-areas', style: 'display:flex;flex-direction:column;gap:8px' });
+        areaList().forEach(function (name) { areasHost.appendChild(areaRowEl(name)); });
+        areasGroup.appendChild(areasHost);
+        var addArea = S.el('button', { type: 'button', class: 'addfield', id: 'area-add-btn', text: '+ ضيف منطقة' });
+        addArea.addEventListener('click', addAreaInline);
+        areasGroup.appendChild(addArea);
+        areasGroup.appendChild(S.el('p', { class: 'settings-note', text: 'اسحب من ⠿ عشان ترتّب، ودوس على الاسم عشان تغيّره. لو غيّرت الاسم، العملاء اللي عليها بيتغيّروا معاها. ولو شلت منطقة، العملاء اللي عليها بيفضلوا زي ما هم.' }));
+        body.appendChild(areasGroup);
+
         var profile = myProfile();
         var mineGroup = S.el('div', { class: 'settings-group' });
         mineGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'بياناتي' }));
         mineGroup.appendChild(profileField('الاسم', 'name', profile.name, false));
         mineGroup.appendChild(profileField('رقم الموبايل', 'phone', profile.phone, true));
-        mineGroup.appendChild(profileField('منطقتك', 'area', profile.area, false));
-        mineGroup.appendChild(S.el('p', { class: 'settings-note', text: 'دي بتتحفظ على الموبايل بس ومش بتطلع على أي سيرفر. منطقةك بتظهر كزرار جاهز وانت بتكتب عنوان عميل جديد.' }));
+        mineGroup.appendChild(areaFieldEl({ value: profile.area }, 'منطقتك', function (value) { saveProfile({ area: value }); }));
+        mineGroup.appendChild(S.el('p', { class: 'settings-note', text: 'دي بتتحفظ على الموبايل بس ومش بتطلع على أي سيرفر.' }));
         body.appendChild(mineGroup);
 
         var rightsGroup = S.el('div', { class: 'settings-group' });
@@ -2395,6 +2525,146 @@ function renderSettings() {
         rightsGroup.appendChild(ownerRow);
         rightsGroup.appendChild(S.el('p', { class: 'settings-note', dir: 'ltr', style: 'text-align:end', text: '© 2026 Mohamed Sami. All rights reserved.' }));
         body.appendChild(rightsGroup);
+        if (scroller) scroller.scrollTop = keepScroll;
+    }
+
+function areaRowEl(name) {
+        var row = S.el('div', { class: 'frow', 'data-area': name });
+        var top = S.el('div', { class: 'frow-top' });
+        var handle = S.el('button', { type: 'button', class: 'handle', text: '⠿', 'aria-label': 'اسحب عشان ترتّب ' + name });
+        top.appendChild(handle);
+        var label = S.el('button', { type: 'button', class: 'frow-name' });
+        label.appendChild(S.el('span', { text: name }));
+        label.addEventListener('click', function () { renameAreaInline(top, name); });
+        top.appendChild(label);
+        top.appendChild(S.el('span', { class: 'mini', text: '✎' }));
+        var del = S.el('button', { type: 'button', class: 'frow-del', text: 'حذف' });
+        del.addEventListener('click', function () { removeArea(name); });
+        top.appendChild(del);
+        row.appendChild(top);
+        enableAreaDrag(handle, row);
+        return row;
+    }
+
+function renameAreaInline(top, name) {
+        var label = top.querySelector('.frow-name');
+        if (!label) return;
+        var input = S.el('input', { type: 'text', class: 'frow-rename', dir: 'auto' });
+        input.value = name;
+        top.replaceChild(input, label);
+        input.focus();
+        input.select();
+        var done = false;
+        function commit(save) {
+            if (done) return;
+            done = true;
+            var clean = input.value.trim();
+            if (!save || !clean || clean === name) { renderSettings(); return; }
+            var list = areaList();
+            if (list.indexOf(clean) >= 0) { renderSettings(); S.toast('في منطقة اسمها «' + clean + '» بالفعل.'); return; }
+            var at = list.indexOf(name);
+            if (at < 0) { renderSettings(); return; }
+            list[at] = clean;
+            saveAreaList(list);
+            var moved = renameCustomerArea(name, clean);
+            if (myProfile().area === name) saveProfile({ area: clean });
+            renderSettings();
+            S.toast('بقت «' + clean + '»' + (moved ? '، و' + arabicCount(moved) + (moved === 1 ? ' عميل اتغير معاها' : ' عملاء اتغيروا معاها') : ''), 'رجّعه', function () {
+                var back = areaList();
+                var index = back.indexOf(clean);
+                if (index >= 0) { back[index] = name; saveAreaList(back); }
+                renameCustomerArea(clean, name);
+                if (myProfile().area === clean) saveProfile({ area: name });
+                renderSettings();
+            });
+        }
+        input.addEventListener('blur', function () { commit(true); });
+        input.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+            if (ev.key === 'Escape') { done = true; renderSettings(); }
+        });
+    }
+
+function removeArea(name) {
+        var list = areaList();
+        var at = list.indexOf(name);
+        if (at < 0) return;
+        var next = list.slice();
+        next.splice(at, 1);
+        saveAreaList(next);
+        renderSettings();
+        S.toast('اتشالت: ' + name, 'رجّعها', function () {
+            var back = areaList();
+            back.splice(Math.min(at, back.length), 0, name);
+            saveAreaList(back);
+            renderSettings();
+        });
+    }
+
+function addAreaInline() {
+        var listHost = document.getElementById('settings-areas');
+        if (!listHost) return;
+        var box = S.el('div', { class: 'frow' });
+        var input = S.el('input', { type: 'text', class: 'frow-rename', dir: 'auto', placeholder: 'اسم المنطقة' });
+        box.appendChild(input);
+        listHost.appendChild(box);
+        input.focus();
+        var done = false;
+        function commit(save) {
+            if (done) return;
+            done = true;
+            var clean = input.value.trim();
+            if (!save || !clean) { renderSettings(); return; }
+            var list = areaList();
+            if (list.indexOf(clean) >= 0) { renderSettings(); S.toast('المنطقة دي موجودة في القايمة.'); return; }
+            list.push(clean);
+            saveAreaList(list);
+            renderSettings();
+            S.toast('اتضافت: ' + clean);
+        }
+        input.addEventListener('blur', function () { commit(true); });
+        input.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+            if (ev.key === 'Escape') { done = true; renderSettings(); }
+        });
+    }
+
+function enableAreaDrag(handle, row) {
+        handle.addEventListener('pointerdown', function (ev) {
+            ev.preventDefault();
+            var list = row.parentElement;
+            row.classList.add('dragging');
+            try { handle.setPointerCapture(ev.pointerId); } catch (error) {}
+            function move(event) {
+                var y = event.clientY;
+                var kids = [].slice.call(list.children);
+                for (var i = 0; i < kids.length; i++) {
+                    var target = kids[i];
+                    if (target === row || !target.getAttribute('data-area')) continue;
+                    var box = target.getBoundingClientRect();
+                    if (y >= box.top && y <= box.bottom) {
+                        list.insertBefore(row, y > box.top + box.height / 2 ? target.nextSibling : target);
+                        break;
+                    }
+                }
+            }
+            function up() {
+                handle.removeEventListener('pointermove', move);
+                handle.removeEventListener('pointerup', up);
+                handle.removeEventListener('pointercancel', up);
+                row.classList.remove('dragging');
+                var order = [].slice.call(list.children).map(function (node) { return node.getAttribute('data-area'); });
+                var current = areaList();
+                var next = [];
+                order.forEach(function (name) { if (name && current.indexOf(name) >= 0 && next.indexOf(name) < 0) next.push(name); });
+                current.forEach(function (name) { if (next.indexOf(name) < 0) next.push(name); });
+                saveAreaList(next);
+                renderSettings();
+            }
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', up);
+            handle.addEventListener('pointercancel', up);
+        });
     }
 
 function openSettings() {
