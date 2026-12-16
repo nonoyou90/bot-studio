@@ -627,7 +627,26 @@ function buildCustomers() {
             var profile=customerProfileRecord(customer.phone);
             if(!profile){var oldProfile=customer.previousPhones.filter(function(number){return S.customerRecords[number];})[0];if(oldProfile)profile=S.customerRecords[oldProfile];}
             if(profile){customer.manual=!profile.fromLog;customer.name=profile.name||customer.name;customer.shop=profile.shop||customer.shop;customer.address=profile.address||'';customer.location=profile.location||null;}
-            customer.orderCount = customer.history.reduce(function(count,item){var meta=S.entryMeta(item);return count + ((meta.kind==='sales' || meta.outcome===ORDER_APP || meta.outcome===ORDER_TELE) ? 1 : 0);},0);
+            /* One order, one count. A sales entry is an order by itself. An
+               order-producing visit on the same day is the same order reported
+               again, so it folds into the sales entries of that day; a visit
+               with no sales entry that day is an order of its own. reportCount
+               keeps how many log entries back that number. */
+            var orderDays = {};
+            customer.history.forEach(function (item) {
+                var meta = S.entryMeta(item);
+                var day = String(item.at || '').slice(0, 10);
+                if (!orderDays[day]) orderDays[day] = { sales: 0, visits: 0 };
+                if (meta.kind === 'sales') orderDays[day].sales += 1;
+                else if (meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE) orderDays[day].visits += 1;
+            });
+            customer.orderCount = 0;
+            customer.reportCount = 0;
+            Object.keys(orderDays).forEach(function (day) {
+                var row = orderDays[day];
+                customer.orderCount += row.sales + Math.max(0, row.visits - row.sales);
+                customer.reportCount += row.sales + row.visits;
+            });
             customer.lastOrderAt = customer.lastOrderAt || '';
             customer.history.forEach(function(item){var meta=S.entryMeta(item);if(meta.kind==='sales'||meta.outcome===ORDER_APP||meta.outcome===ORDER_TELE){if(!customer.lastOrderAt||new Date(item.at)>new Date(customer.lastOrderAt))customer.lastOrderAt=item.at;}});
             customer.classification = customerClass(customer);
@@ -1170,6 +1189,9 @@ function renderCustomerDetail(customer, host) {
             shown += 1;
         });
         if (shown) host.appendChild(card);
+        if (customer.reportCount > customer.orderCount) {
+            host.appendChild(S.el('p', { class: 'cust-sub', text: arabicCount(customer.orderCount) + ' أوردر متسجلين في ' + arabicCount(customer.reportCount) + ' تقارير · الزيارة والأوردر لنفس الطلب بيتحسبوا أوردر واحد.' }));
+        }
         if (customerFields.some(function (f) { return f.id === 'state'; })) {
             host.appendChild(S.el('p', { class: 'label', text: 'الحالة' }));
             host.appendChild(stateChipRow(customer.phone, customer.classification));
