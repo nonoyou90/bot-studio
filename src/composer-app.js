@@ -496,6 +496,36 @@ function notesForNumber(phone) {
         return notesForPhoneFast(digits);
     }
 
+/* Who this message is for, on the screen only. It never goes into the text he
+   copies or opens in WhatsApp, and nothing here sends anything. */
+function sendToLine() {
+    var host = document.getElementById('send-to');
+    if (!host) return;
+    var phone = normalizeDigits(currentPhone());
+    host.textContent = '';
+    if (!phone || phone.length < 8) { host.hidden = true; return; }
+    var record = customerRecords[phone] || null;
+    var shop = record ? String(record.shop || '').trim() : '';
+    var name = record ? String(record.name || '').trim() : '';
+    host.hidden = false;
+    host.className = 'send-to' + (shop || name ? '' : ' is-unknown');
+    if (!shop && !name) {
+        host.appendChild(el('span', { class: 'send-to-label', text: 'الرقم ده مش متسجل عندك' }));
+        host.appendChild(el('span', { class: 'send-to-sub', text: phone }));
+        return;
+    }
+    host.appendChild(el('span', { class: 'send-to-label', text: 'بتبعت لـ' }));
+    host.appendChild(el('strong', { class: 'send-to-shop', text: shop || name }));
+    var tail = [];
+    if (shop && name) tail.push(name);
+    tail.push(phone);
+    var states = store.get('sendgo-customer-states.v1', null);
+    var saved = states && states[phone] && states[phone].state;
+    var stateLabels = { actual: 'فعلي', self: 'ش م ن', deferred: 'مؤجل', refuse: 'مش عايز' };
+    if (saved && stateLabels[saved]) tail.push(stateLabels[saved]);
+    host.appendChild(el('span', { class: 'send-to-sub', text: '· ' + tail.join(' · ') }));
+}
+
 function renderPhoneNotes() {
         var hosts = document.querySelectorAll('.phone-notes');
         if (!hosts.length) return;
@@ -1100,6 +1130,7 @@ function refresh() {
         copyRow.appendChild(copyButton);
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
         renderPhoneNotes();
+        sendToLine();
     }
 
 /* ---- the other screens (customers, leads, report, log, notes) ----

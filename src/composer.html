@@ -98,6 +98,11 @@
     .day-note { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
     .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
     .preview { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--radius); background: var(--raised); font-size: 17px; line-height: 1.5; }
+    .send-to { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 0 8px; padding: 9px 12px; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); border-radius: 10px; font-size: 13.5px; color: #2f6455; }
+    .send-to[hidden] { display: none !important; }
+    .send-to-shop { color: var(--ink); font-weight: 700; }
+    .send-to-sub { color: var(--ink-2); font-size: 12.5px; }
+    .send-to.is-unknown { border-color: rgb(201 130 27 / 0.35); background: rgb(201 130 27 / 0.1); color: #8a5909; }
     .line { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
     .line.dim { color: var(--ink-3); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -239,6 +244,7 @@
     <section>
         <p class="label">الرسالة</p>
         <p class="hint" id="hint">ابدأ يوم الأول عشان الرسالة تاخد رقم.</p>
+        <div id="send-to" class="send-to" hidden></div>
         <div class="preview" id="preview"></div>
         <div class="actions" id="send-row"></div>
         <div class="actions" id="copy-row"></div>
