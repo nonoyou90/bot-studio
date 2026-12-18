@@ -1279,6 +1279,7 @@ document.getElementById('tab-notes').addEventListener('click', function () { set
 document.getElementById('tab-log').addEventListener('click', function () { setScreen('log'); });
 
 document.getElementById('settings-open').addEventListener('click', function () { ensureScreens(function (module) { module.openSettings(); }); });
+document.getElementById('prices-open').addEventListener('click', function () { ensureScreens(function (module) { module.openPrices(); }); });
 
 if (day && day.date !== todayKey()) beginDay(day.date);
 

@@ -2533,6 +2533,276 @@ function renameCustomerArea(from, to) {
         return moved;
     }
 
+/* ---- the price list ----
+   His own items and prices, kept on the phone, reachable from the header in
+   one tap. Nothing is fetched and nothing leaves the device. */
+
+var PRICES_KEY = 'sendgo-prices.v1';
+var PRICE_STALE_DAYS = 30;
+var priceQuery = '';
+var priceEditing = '';
+var priceAdding = false;
+
+function priceItems() {
+        var stored = S.store.get(PRICES_KEY, null);
+        var list = stored && Array.isArray(stored.items) ? stored.items : [];
+        return list.filter(function (item) {
+            return item && typeof item.id === 'string' && typeof item.name === 'string';
+        }).map(function (item) {
+            return {
+                id: item.id,
+                name: item.name,
+                price: typeof item.price === 'string' ? item.price : String(item.price == null ? '' : item.price),
+                changedAt: typeof item.changedAt === 'string' ? item.changedAt : ''
+            };
+        });
+    }
+
+function savePriceItems(list) {
+        S.store.set(PRICES_KEY, { items: list });
+    }
+
+function priceDaysOld(item) {
+        var when = Date.parse(item.changedAt || '');
+        if (!isFinite(when)) return null;
+        return Math.floor((Date.now() - when) / 86400000);
+    }
+
+function cleanPrice(value) {
+        var text = westernDigits(String(value || '')).replace(/[^\d.]/g, '');
+        var parts = text.split('.');
+        if (parts.length > 2) text = parts[0] + '.' + parts.slice(1).join('');
+        return text;
+    }
+
+function buildPricesScreen() {
+        var host = document.getElementById('prices-screen');
+        if (host) return host;
+        host = S.el('div', { id: 'prices-screen', class: 'settings' });
+        host.hidden = true;
+        var inner = S.el('div', { class: 'settings-inner' });
+        var top = S.el('div', { class: 'settings-top' });
+        var back = S.el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'رجوع', text: '›' });
+        back.addEventListener('click', closePrices);
+        top.appendChild(back);
+        top.appendChild(S.el('h2', { class: 'settings-title', text: 'الأسعار' }));
+        var add = S.el('button', { type: 'button', class: 'btn', id: 'price-add', text: '+ ضيف صنف' });
+        add.style.cssText = 'min-height:40px;padding:4px 12px;font-size:13px';
+        add.addEventListener('click', function () { priceAdding = true; priceEditing = ''; renderPrices(); });
+        top.appendChild(add);
+        inner.appendChild(top);
+        var search = S.el('label', { class: 'cust-search' });
+        var input = S.el('input', { type: 'search', dir: 'auto', placeholder: 'دوّر على صنف', id: 'price-search' });
+        input.addEventListener('input', function () { priceQuery = input.value; renderPrices(); });
+        search.appendChild(input);
+        inner.appendChild(search);
+        inner.appendChild(S.el('div', { id: 'price-list', style: 'display:flex;flex-direction:column;gap:8px' }));
+        inner.appendChild(S.el('p', { class: 'settings-note', id: 'price-note' }));
+        host.appendChild(inner);
+        (document.querySelector('main.page') || document.body).appendChild(host);
+        return host;
+    }
+
+function renderPrices() {
+        var listHost = document.getElementById('price-list');
+        if (!listHost) return;
+        var query = priceQuery.trim().toLowerCase();
+        var items = priceItems();
+        listHost.textContent = '';
+        if (priceAdding) listHost.appendChild(priceEditorEl(null, items));
+        var shown = items.filter(function (item) { return !query || item.name.toLowerCase().indexOf(query) >= 0; });
+        shown.forEach(function (item) {
+            listHost.appendChild(priceEditing === item.id ? priceEditorEl(item, items) : priceRowEl(item));
+        });
+        if (!shown.length && !priceAdding) {
+            listHost.appendChild(S.el('p', { class: 'settings-note', text: query ? 'مفيش صنف بالاسم ده.' : 'لسه مفيش أصناف. ضيف أول صنف من فوق.' }));
+        }
+        var note = document.getElementById('price-note');
+        if (note) note.textContent = items.length ? 'دوس على الصنف عشان ينسخ، و✎ عشان تغيّره. اسحب من ⠿ عشان ترتّب. والسعر اللي فات عليه ' + arabicCount(PRICE_STALE_DAYS) + ' يوم بيبان بلون غامق عشان تعرف تحدّثه.' : '';
+    }
+
+function priceRowEl(item) {
+        var days = priceDaysOld(item);
+        var stale = days !== null && days > PRICE_STALE_DAYS;
+        var row = S.el('div', { class: 'frow price-row', 'data-price-id': item.id });
+        row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:11px 12px' + (stale ? ';border-color:rgb(201 130 27 / 0.4);background:rgb(201 130 27 / 0.06)' : '');
+        var handle = S.el('button', { type: 'button', class: 'handle', text: '⠿', 'aria-label': 'اسحب عشان ترتّب ' + item.name });
+        row.appendChild(handle);
+        var main = S.el('div', { style: 'flex:1;min-width:0' });
+        main.appendChild(S.el('p', { style: 'margin:0;font-size:15px;font-weight:600', text: item.name }));
+        var when = item.changedAt ? 'آخر تغيير ' + customerDate(item.changedAt) : 'مفيش تاريخ';
+        if (stale) when += ' · قديم';
+        main.appendChild(S.el('p', { style: 'margin:3px 0 0;font-size:12px;color:' + (stale ? '#8a5909' : 'var(--ink-2)'), text: when }));
+        row.appendChild(main);
+        row.appendChild(S.el('span', { style: 'font-size:15.5px;font-weight:700;direction:ltr;white-space:nowrap', text: (item.price || '—') + ' ج.م' }));
+        var pen = S.el('button', { type: 'button', class: 'mini', text: '✎', 'aria-label': 'تعديل ' + item.name });
+        pen.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            priceEditing = item.id;
+            priceAdding = false;
+            renderPrices();
+        });
+        row.appendChild(pen);
+        row.addEventListener('click', function (ev) {
+            if (ev.target === handle || ev.target === pen) return;
+            copyPriceItem(item);
+        });
+        enablePriceDrag(handle, row);
+        return row;
+    }
+
+function priceEditorEl(item, items) {
+        var row = S.el('div', { class: 'frow' });
+        row.style.cssText = 'display:flex;flex-direction:column;gap:8px;border-color:var(--teal)';
+        var nameField = S.el('div', { class: 'field', style: 'gap:6px' });
+        nameField.appendChild(S.el('span', { class: 'field-label', text: 'الصنف' }));
+        var nameInput = S.el('input', { type: 'text', class: 'frow-rename', dir: 'auto', value: item ? item.name : '' });
+        nameField.appendChild(nameInput);
+        row.appendChild(nameField);
+        var priceField = S.el('div', { class: 'field', style: 'gap:6px' });
+        priceField.appendChild(S.el('span', { class: 'field-label', text: 'السعر' }));
+        var priceInput = S.el('input', { type: 'text', inputmode: 'decimal', class: 'frow-rename', dir: 'ltr', value: item ? item.price : '' });
+        priceInput.addEventListener('input', function () { priceInput.value = cleanPrice(priceInput.value); });
+        priceField.appendChild(priceInput);
+        row.appendChild(priceField);
+        var hint = S.el('p', { class: 'settings-note', style: 'margin:0' });
+        hint.textContent = item && item.changedAt
+            ? 'آخر تغيير: ' + customerDate(item.changedAt) + '. لو حفظت، التاريخ هيبقى النهاردة، والرسايل القديمة هتفضل زي ما هي.'
+            : 'هيتحفظ بتاريخ النهاردة.';
+        row.appendChild(hint);
+        var actions = S.el('div', { class: 'cust-actions' });
+        var cancel = S.el('button', { type: 'button', class: 'btn', text: 'إلغاء' });
+        cancel.addEventListener('click', function () { priceAdding = false; priceEditing = ''; renderPrices(); });
+        actions.appendChild(cancel);
+        var save = S.el('button', { type: 'button', class: 'btn primary', text: item ? 'حفظ السعر' : 'حفظ الصنف' });
+        save.addEventListener('click', function () {
+            var name = nameInput.value.trim();
+            if (!name) { S.toast('اكتب اسم الصنف الأول.'); nameInput.focus(); return; }
+            var price = cleanPrice(priceInput.value);
+            if (item) {
+                var next = items.slice();
+                var at = -1;
+                next.forEach(function (row, index) { if (row.id === item.id) at = index; });
+                if (at < 0) return;
+                next[at] = { id: item.id, name: name, price: price, changedAt: new Date().toISOString() };
+                savePriceItems(next);
+                priceEditing = '';
+                renderPrices();
+                S.toast('اتحفظ السعر.');
+                return;
+            }
+            var fresh = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name, price: price, changedAt: new Date().toISOString() };
+            var list = items.slice();
+            list.push(fresh);
+            savePriceItems(list);
+            priceAdding = false;
+            renderPrices();
+            S.toast('اتضاف: ' + name);
+        });
+        actions.appendChild(save);
+        row.appendChild(actions);
+        if (item) {
+            var del = S.el('button', { type: 'button', class: 'frow-del', text: 'حذف الصنف' });
+            del.style.cssText = 'align-self:flex-start;padding:2px 0';
+            del.addEventListener('click', function () { removePriceItem(item); });
+            row.appendChild(del);
+        }
+        return row;
+    }
+
+/* Tapping an item puts «الصنف - السعر» on the clipboard so he can paste it
+   into whatever he is writing. Nothing is sent anywhere. */
+function priceLine(item) {
+        return item.name + ' - ' + (item.price || '') + ' ج.م';
+    }
+
+function copyPriceItem(item) {
+        var line = priceLine(item);
+        S.copyText(line).then(function () {
+            S.toast('اتنسخ: ' + line);
+        }, function () {
+            S.toast('مش قادر أنسخ دلوقتي. جرّب تاني.');
+        });
+    }
+
+function removePriceItem(item) {
+        var list = priceItems();
+        var at = -1;
+        list.forEach(function (row, index) { if (row.id === item.id) at = index; });
+        if (at < 0) return;
+        var next = list.slice();
+        next.splice(at, 1);
+        savePriceItems(next);
+        priceEditing = '';
+        renderPrices();
+        S.toast('اتشال: ' + item.name, 'رجّعه', function () {
+            var back = priceItems();
+            back.splice(Math.min(at, back.length), 0, item);
+            savePriceItems(back);
+            renderPrices();
+        });
+    }
+
+function enablePriceDrag(handle, row) {
+        handle.addEventListener('pointerdown', function (ev) {
+            ev.preventDefault();
+            var list = row.parentElement;
+            row.classList.add('dragging');
+            try { handle.setPointerCapture(ev.pointerId); } catch (error) {}
+            function move(event) {
+                var y = event.clientY;
+                var kids = [].slice.call(list.children);
+                for (var i = 0; i < kids.length; i++) {
+                    var target = kids[i];
+                    if (target === row || !target.getAttribute('data-price-id')) continue;
+                    var box = target.getBoundingClientRect();
+                    if (y >= box.top && y <= box.bottom) {
+                        list.insertBefore(row, y > box.top + box.height / 2 ? target.nextSibling : target);
+                        break;
+                    }
+                }
+            }
+            function up() {
+                handle.removeEventListener('pointermove', move);
+                handle.removeEventListener('pointerup', up);
+                handle.removeEventListener('pointercancel', up);
+                row.classList.remove('dragging');
+                var order = [].slice.call(list.children).map(function (node) { return node.getAttribute('data-price-id'); });
+                var current = priceItems();
+                var next = [];
+                order.forEach(function (id) {
+                    if (!id || next.some(function (item) { return item.id === id; })) return;
+                    current.forEach(function (item) { if (item.id === id) next.push(item); });
+                });
+                current.forEach(function (item) { if (!next.some(function (row) { return row.id === item.id; })) next.push(item); });
+                savePriceItems(next);
+                renderPrices();
+            }
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', up);
+            handle.addEventListener('pointercancel', up);
+        });
+    }
+
+function openPrices() {
+        var host = buildPricesScreen();
+        priceQuery = '';
+        priceEditing = '';
+        priceAdding = false;
+        var input = document.getElementById('price-search');
+        if (input) input.value = '';
+        renderPrices();
+        host.hidden = false;
+        host.scrollTop = 0;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function closePrices() {
+        var host = document.getElementById('prices-screen');
+        if (host) host.hidden = true;
+        document.documentElement.style.overflow = '';
+    }
+
 function settingsRow(id, title, sub, onTap, due) {
         var row = S.el('button', { type: 'button', class: 'settings-row' + (due ? ' is-due' : ''), id: id });
         var main = S.el('span', { class: 'settings-row-main' });
@@ -2596,6 +2866,7 @@ function renderSettings() {
         backupGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخة الاحتياطية' }));
         backupGroup.appendChild(settingsRow('set-backup', 'نسخة احتياطية', when, openBackupSheet, due));
         backupGroup.appendChild(settingsRow('set-restore', 'استرجاع من نسخة', 'بتفتح الملف وتوريك فيه إيه قبل ما تغيّر أي حاجة', pickRestoreFile, false));
+        backupGroup.appendChild(settingsRow('set-export', 'ملف إكسل', 'العملاء والرسايل في جدول على الكمبيوتر', openExportSheet, false));
         body.appendChild(backupGroup);
 
         var customerGroup = S.el('div', { class: 'settings-group' });
@@ -2923,6 +3194,153 @@ function exportBackup() {
                 downloadBackupFile(text, name, done);
             }
         }).catch(function () { renderBackupSheet('error', 'ماقدرتش أجهّز النسخة دلوقتي، جرّب تاني.'); });
+    }
+
+/* ---- the table he can open on a computer ----
+   One CSV with his customers and his messages, written so Excel and Google
+   Sheets open the Arabic correctly. It goes out through the phone's share
+   sheet or the downloads folder, and nothing leaves the phone by itself. */
+
+function csvCell(value) {
+        var text = String(value == null ? '' : value).replace(/\r?\n/g, ' ').replace(/"/g, '""');
+        return '"' + text + '"';
+    }
+
+function csvRow(cells) { return cells.map(csvCell).join(','); }
+
+function exportFileName() {
+        var now = new Date();
+        return 'sendgo-customers-' + now.getFullYear() + '-' + S.pad2(now.getMonth() + 1) + '-' + S.pad2(now.getDate()) + '.csv';
+    }
+
+function exportCsvText() {
+        var customers = getCustomers();
+        var lines = [];
+        lines.push(csvRow(['العملاء']));
+        lines.push(csvRow(['المحل', 'الاسم', 'الموبايل', 'المنطقة', 'العنوان', 'الحالة', 'عدد الأوردرات', 'آخر أوردر', 'تاريخ الإضافة']));
+        customers.forEach(function (customer) {
+            var saved = customerStates[customer.phone] && customerStates[customer.phone].state;
+            lines.push(csvRow([
+                customer.shop || '',
+                customer.name || '',
+                customer.phone,
+                areaOf(customer),
+                builtinValue(customer, 'address') || '',
+                saved && CUSTOMER_STATE_META[saved] ? CUSTOMER_STATE_META[saved].long : '',
+                customer.orderCount || 0,
+                customer.lastOrderAt ? customerDate(customer.lastOrderAt) : '',
+                customer.createdAt ? customerDate(customer.createdAt) : ''
+            ]));
+        });
+        lines.push('');
+        lines.push(csvRow(['سجل الرسايل']));
+        lines.push(csvRow(['التاريخ', 'الوقت', 'النوع', 'رقم الأوردر', 'الموبايل', 'الحالة', 'الطريقة', 'النتيجة', 'ملغية', 'النص']));
+        S.log.forEach(function (item) {
+            var meta = S.entryMeta(item);
+            lines.push(csvRow([
+                customerDate(item.at),
+                clockOf(item.at),
+                item.label || meta.kind || '',
+                item.order || '',
+                item.phone || '',
+                meta.state || '',
+                meta.channel || '',
+                meta.outcome || '',
+                item.cancelled ? 'أيوه' : '',
+                item.text || ''
+            ]));
+        });
+        return '\ufeff' + lines.join('\r\n') + '\r\n';
+    }
+
+function downloadCsvFile(text, name, done) {
+        try {
+            var url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+            if (done) done('download');
+        } catch (error) {
+            if (done) done('error');
+        }
+    }
+
+function sendExportFile() {
+        var text = exportCsvText();
+        var name = exportFileName();
+        var file = null;
+        try { file = new File([text], name, { type: 'text/csv' }); } catch (error) { file = null; }
+        function done(how) {
+            if (how === 'error') { S.toast('ماقدرتش أنزّل الملف. جرّب تاني.'); return; }
+            closeExportSheet();
+            S.toast(how === 'share' ? 'الملف اتجهز، اختار تحفظه فين.' : 'نزل الملف في التنزيلات.');
+        }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'عملاء sendgo', text: 'عملاء ورسايل sendgo' }).then(function () {
+                done('share');
+            }, function (error) {
+                if (error && error.name === 'AbortError') return;
+                downloadCsvFile(text, name, done);
+            });
+            return;
+        }
+        downloadCsvFile(text, name, done);
+    }
+
+function buildExportSheet() {
+        var host = document.getElementById('export-sheet');
+        if (host) return host;
+        host = S.el('div', { id: 'export-sheet', class: 'sheet' });
+        host.hidden = true;
+        var body = S.el('div', { class: 'sheet-body' });
+        var head = S.el('div', { class: 'sheet-head' });
+        head.appendChild(S.el('h2', { text: 'ملف إكسل' }));
+        var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'قفل', text: '✕' });
+        close.addEventListener('click', closeExportSheet);
+        head.appendChild(close);
+        body.appendChild(head);
+        body.appendChild(S.el('p', { class: 'sheet-lead', text: 'كل عملائك ورسايلهم في جدول واحد. يفتح على الكمبيوتر بالإكسل أو جوجل شيتس، وتقدر تبعته لأي حد.' }));
+        body.appendChild(S.el('div', { id: 'export-card', class: 'sheet-card' }));
+        body.appendChild(S.el('p', { class: 'sheet-lead', text: 'ده جدول تقراه، مش نسخة احتياطية. النسخة الاحتياطية هي اللي ترجّع بيها بياناتك.' }));
+        var actions = S.el('div', { class: 'cust-actions' });
+        var go = S.el('button', { type: 'button', class: 'btn primary', id: 'export-go', text: 'نزّل الملف' });
+        go.addEventListener('click', sendExportFile);
+        actions.appendChild(go);
+        body.appendChild(actions);
+        host.appendChild(body);
+        host.addEventListener('click', function (ev) { if (ev.target === host) closeExportSheet(); });
+        (document.querySelector('main.page') || document.body).appendChild(host);
+        return host;
+    }
+
+function renderExportSheet() {
+        var card = document.getElementById('export-card');
+        if (!card) return;
+        var customers = getCustomers();
+        card.textContent = '';
+        card.appendChild(backupSheetLine('العملاء', arabicCount(customers.length)));
+        card.appendChild(backupSheetLine('الرسايل في السجل', arabicCount(S.log.length)));
+        var times = S.log.map(function (item) { return Date.parse(item.at); }).filter(function (time) { return isFinite(time); }).sort(function (a, b) { return a - b; });
+        card.appendChild(backupSheetLine('من أول رسالة', times.length ? customerDate(new Date(times[0]).toISOString()) : 'مفيش'));
+        card.appendChild(backupSheetLine('لآخر رسالة', times.length ? customerDate(new Date(times[times.length - 1]).toISOString()) : 'مفيش'));
+    }
+
+function openExportSheet() {
+        var host = buildExportSheet();
+        renderExportSheet();
+        host.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function closeExportSheet() {
+        var host = document.getElementById('export-sheet');
+        if (host) host.hidden = true;
+        var settings = document.getElementById('settings-screen');
+        document.documentElement.style.overflow = settings && !settings.hidden ? 'hidden' : '';
     }
 
 function summarizeBackup(payload) {
@@ -3298,6 +3716,7 @@ return {
     closeBackupSheet: closeBackupSheet,
     applyBackup: applyBackup,
     readRestoreFile: readRestoreFile,
-    openScreen: openScreen
+    openScreen: openScreen,
+    openPrices: openPrices
 };
 };

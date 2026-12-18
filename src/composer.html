@@ -103,6 +103,7 @@
     .send-to-shop { color: var(--ink); font-weight: 700; }
     .send-to-sub { color: var(--ink-2); font-size: 12.5px; }
     .send-to.is-unknown { border-color: rgb(201 130 27 / 0.35); background: rgb(201 130 27 / 0.1); color: #8a5909; }
+    .prices-btn { flex: 0 0 auto; min-height: 40px; padding: 4px 14px; font-size: 13.5px; font-weight: 600; }
     .line { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
     .line.dim { color: var(--ink-3); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -214,6 +215,7 @@
     <header class="top">
         <div class="grow"><h1>sendgo</h1>
         <p class="intro">اختار النوع، املا الخانات، وانسخ الرسالة زي ما هي.</p></div>
+        <button type="button" class="btn prices-btn" id="prices-open" aria-label="الأسعار">الأسعار</button>
         <button type="button" class="gear" id="settings-open" aria-label="الإعدادات">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.11a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.11A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.11a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.11a1.7 1.7 0 0 0-1.49 1Z"/></svg>
         </button>
