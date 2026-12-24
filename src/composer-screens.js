@@ -4068,6 +4068,14 @@ function renderShortagePreview() {
                     var row = S.el('div', { class: 'sh-prevrow' });
                     row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
                     row.appendChild(S.el('span', { class: 't', text: text }));
+                    var flip = S.el('button', { type: 'button', class: 'x sh-prevflip', text: '⇄', 'aria-label': 'انقل ' + text + ' للمجموعة التانية' });
+                    flip.addEventListener('click', function () {
+                        var other = pair[0] === 'app' ? 'ours' : 'app';
+                        prev[pair[0]].splice(index, 1);
+                        prev[other].push(text);
+                        renderShortagePreview();
+                    });
+                    row.appendChild(flip);
                     var drop = S.el('button', { type: 'button', class: 'x', text: '✕', 'aria-label': 'شيل ' + text });
                     drop.addEventListener('click', function () {
                         prev[pair[0]].splice(index, 1);
