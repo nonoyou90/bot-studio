@@ -120,19 +120,26 @@
     .sh-grouptitle { font-size: 13px; font-weight: 700; }
     .sh-count { font-size: 12px; color: var(--ink-2); }
     .sh-add { display: flex; gap: 8px; }
-    .sh-add input, .sh-edit input { flex: 1; min-width: 0; height: 42px; padding: 0 10px; font: inherit; font-size: 14.5px; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 8px; }
-    .sh-add input:focus, .sh-edit input:focus { border-color: var(--teal); outline: none; }
-    .sh-add .btn { flex: 0 0 auto; min-height: 42px; padding: 0 14px; font-size: 14px; }
+    .sh-add input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 8px; }
+    .sh-add input:focus { border-color: var(--teal); outline: none; }
+    .sh-add .btn { flex: 0 0 auto; min-height: 44px; padding: 0 14px; font-size: 14px; }
     .sh-row { display: flex; align-items: center; gap: 5px; padding: 7px 0; border-top: 1px solid rgb(77 53 51 / 0.07); }
     .sh-row.dragging { opacity: 0.55; }
     .sh-n { flex: 0 0 auto; min-width: 15px; font-size: 11.5px; color: var(--ink-3); }
     .sh-text { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
-    .sh-row .handle { flex: 0 0 auto; padding: 3px 2px; font-size: 15px; }
-    .sh-flip { flex: 0 0 auto; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink-2); padding: 3px 2px; }
-    .sh-del { flex: 0 0 auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 3px 2px; }
-    .sh-row .mini { flex: 0 0 auto; width: 28px; height: 28px; font-size: 12px; }
-    .sh-edit { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid rgb(77 53 51 / 0.07); }
-    .sh-edit .btn { flex: 0 0 auto; min-height: 38px; padding: 0 10px; font-size: 12.5px; }
+    .sh-row .handle { flex: 0 0 auto; width: 26px; min-height: 40px; padding: 0; font-size: 15px; touch-action: none; }
+    .sh-flip { flex: 0 0 auto; width: 34px; min-height: 40px; border: 0; background: none; font: inherit; font-size: 16px; color: #3f7d6d; padding: 0; }
+    .sh-del { flex: 0 0 auto; min-height: 40px; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 0 2px; }
+    .sh-row .mini { flex: 0 0 auto; width: 34px; height: 34px; font-size: 13px; }
+    .sh-text { padding: 4px 0; }
+    .sh-edit { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 10px 12px; border: 1.5px solid var(--teal); border-radius: var(--radius); background: #fff; }
+    .sh-edithead { display: flex; align-items: center; gap: 8px; }
+    .sh-edittitle { font-size: 12px; font-weight: 700; color: #2f6455; }
+    .sh-editbox { width: 100%; min-height: 44px; padding: 9px 10px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 8px; resize: none; overflow: hidden; }
+    .sh-editbox:focus { border-color: var(--teal); outline: none; }
+    .sh-editbtns { display: flex; gap: 8px; }
+    .sh-editbtns .btn { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 8px; font-size: 13px; }
+    .sh-editbtns .sh-editflip { flex: 1.2 1 0; font-size: 12px; }
     .sh-empty { margin: 0; font-size: 12px; color: var(--ink-2); }
     .sh-clear { align-self: center; border: 0; background: none; font: inherit; font-size: 13px; color: #8a2a24; padding: 6px 0; }
     .sh-clear[hidden] { display: none !important; }

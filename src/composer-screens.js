@@ -3602,6 +3602,7 @@ var SHORTAGE_GROUPS = [
 var SHORTAGE_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 var SHORTAGE_SHEETS = ['sh-msg-sheet', 'sh-paste-sheet', 'sh-prev-sheet'];
 var shortageEditing = '';
+var shortageDraft = null;
 var shortagePreview = null;
 
 function shortageToday() {
@@ -3686,7 +3687,9 @@ function shortageRow(group, item, index) {
         var handle = S.el('button', { type: 'button', class: 'handle', text: '⠿', 'aria-label': 'اسحب عشان ترتّب ' + item.text });
         row.appendChild(handle);
         row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
-        row.appendChild(S.el('span', { class: 'sh-text', text: item.text }));
+        var label = S.el('span', { class: 'sh-text', text: item.text, role: 'button', tabindex: '0' });
+        label.addEventListener('click', function () { shortageEditing = item.id; renderShortages(); });
+        row.appendChild(label);
         var flip = S.el('button', { type: 'button', class: 'sh-flip', text: '⇄', 'aria-label': 'انقل ' + item.text + ' للمجموعة التانية' });
         flip.addEventListener('click', function (ev) { ev.stopPropagation(); moveShortageItem(group.key, item); });
         row.appendChild(flip);
@@ -3701,27 +3704,74 @@ function shortageRow(group, item, index) {
     }
 
 function shortageEditRow(group, item, index) {
-        var row = S.el('div', { class: 'sh-edit' });
-        row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
-        var input = S.el('input', { type: 'text', dir: 'auto', value: item.text, 'aria-label': 'تعديل ' + item.text });
-        row.appendChild(input);
+        var row = S.el('div', { class: 'sh-edit', 'data-sh-edit': item.id });
+        var head = S.el('div', { class: 'sh-edithead' });
+        head.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
+        head.appendChild(S.el('span', { class: 'sh-edittitle', text: 'تعديل الصنف' }));
+        row.appendChild(head);
+        var box = S.el('textarea', { class: 'sh-editbox', dir: 'auto', rows: '1', 'aria-label': 'تعديل ' + item.text });
+        box.value = shortageDraft && shortageDraft.id === item.id ? shortageDraft.text : item.text;
+        row.appendChild(box);
+        function grow() {
+            try {
+                box.style.height = 'auto';
+                box.style.height = Math.min(box.scrollHeight, 140) + 'px';
+            } catch (error) {}
+        }
+        box.addEventListener('input', function () {
+            shortageDraft = { id: item.id, text: box.value };
+            grow();
+        });
+        var actions = S.el('div', { class: 'sh-editbtns' });
         var save = S.el('button', { type: 'button', class: 'btn primary', text: 'حفظ' });
         var cancel = S.el('button', { type: 'button', class: 'btn', text: 'إلغاء' });
+        var flip = S.el('button', { type: 'button', class: 'btn sh-editflip', text: 'انقل للتانية ⇄' });
+        function stop() {
+            shortageEditing = '';
+            shortageDraft = null;
+            try { box.blur(); } catch (error) {}
+        }
         function commit() {
-            var text = String(input.value || '').replace(/\s+/g, ' ').trim();
-            if (!text) { S.toast('اكتب الصنف الأول.'); input.focus(); return; }
+            var text = String(box.value || '').replace(/\s+/g, ' ').trim();
+            if (!text) {
+                S.toast('الصنف مش فاضي. اكتب حاجة أو دوس إلغاء.');
+                try { box.focus(); } catch (error) {}
+                return;
+            }
             var state = shortageState();
             state[group.key] = state[group.key].map(function (row2) { return row2.id === item.id ? { id: item.id, text: text } : row2; });
             saveShortages(state);
-            shortageEditing = '';
+            stop();
+            renderShortages();
+            S.toast('اتحفظ التعديل.');
+        }
+        function drop() {
+            stop();
             renderShortages();
         }
         save.addEventListener('click', commit);
-        input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
-        cancel.addEventListener('click', function () { shortageEditing = ''; renderShortages(); });
-        row.appendChild(save);
-        row.appendChild(cancel);
-        setTimeout(function () { try { input.focus(); } catch (error) {} }, 30);
+        cancel.addEventListener('click', drop);
+        flip.addEventListener('click', function () { stop(); moveShortageItem(group.key, item); });
+        box.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); commit(); return; }
+            if (ev.key === 'Escape' || ev.key === 'Esc') { ev.preventDefault(); drop(); }
+        });
+        row.appendChild(actions);
+        actions.appendChild(save);
+        actions.appendChild(cancel);
+        actions.appendChild(flip);
+        function place() {
+            try { box.scrollIntoView({ block: 'center' }); } catch (error) {}
+        }
+        setTimeout(function () {
+            grow();
+            try {
+                box.focus();
+                box.setSelectionRange(box.value.length, box.value.length);
+            } catch (error) {}
+            place();
+        }, 60);
+        setTimeout(function () { grow(); place(); }, 380);
         return row;
     }
 
@@ -3747,7 +3797,7 @@ function renderShortages() {
         var make = document.getElementById('sh-make');
         if (make) {
             make.disabled = !total;
-            make.textContent = total ? 'جهّز الرسالة · ' + arabicCount(total) + ' صنف' : 'جهّز الرسالة';
+            make.textContent = total ? 'جهّز الرسالة · ' + arabicCount(total) + ' ' + shortageCountWord(total) : 'جهّز الرسالة';
         }
         var clear = document.getElementById('sh-clear');
         if (clear) clear.hidden = !total;
@@ -3816,9 +3866,15 @@ function shortageDrag(handle, row, groupKey) {
         handle.addEventListener('pointerdown', function (ev) {
             ev.preventDefault();
             var list = row.parentElement;
-            row.classList.add('dragging');
+            var startY = ev.clientY;
+            var live = false;
             try { handle.setPointerCapture(ev.pointerId); } catch (error) {}
             function move(event) {
+                if (!live) {
+                    if (Math.abs(event.clientY - startY) < 8) return;
+                    live = true;
+                    row.classList.add('dragging');
+                }
                 var y = event.clientY;
                 var kids = [].slice.call(list.children);
                 for (var i = 0; i < kids.length; i++) {
@@ -3836,6 +3892,7 @@ function shortageDrag(handle, row, groupKey) {
                 handle.removeEventListener('pointerup', up);
                 handle.removeEventListener('pointercancel', up);
                 row.classList.remove('dragging');
+                if (!live) return;
                 var order = [].slice.call(list.children).map(function (node) { return node.getAttribute('data-sh-id'); });
                 var state = shortageState();
                 var current = state[groupKey];
@@ -4026,8 +4083,8 @@ function readShortagePaste() {
         var text = box ? box.value : '';
         if (!String(text).trim()) { S.toast('الصق الرسالة الأول.'); return; }
         var parsed = shortageParse(text, shortageState());
-        if (!parsed.app.length && !parsed.ours.length) {
-            S.toast(parsed.skipped ? 'كل الأصناف دي موجودة في القايمة قبل كده.' : 'مفيش أصناف في الرسالة. جرّب تلصقها زي ما هي بالأرقام.');
+        if (!parsed.app.length && !parsed.ours.length && !parsed.skipped) {
+            S.toast('مفيش أصناف في الرسالة. جرّب تلصقها زي ما هي بالأرقام.');
             return;
         }
         shortagePreview = parsed;
@@ -4056,6 +4113,7 @@ function renderShortagePreview() {
         var body = document.getElementById('sh-prev-body');
         if (body) {
             body.textContent = '';
+            if (!total) body.appendChild(S.el('p', { class: 'sh-empty', text: 'مفيش حاجة جديدة. كله موجود في القايمة قبل كده.' }));
             [['app', 'ناقص في التطبيق'], ['ours', 'مطلوب مننا / ناقص عندنا']].forEach(function (pair) {
                 var list = prev[pair[0]];
                 if (!list.length) return;
