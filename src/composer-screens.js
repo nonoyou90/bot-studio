@@ -3588,12 +3588,604 @@ if (restoreFileInput) restoreFileInput.addEventListener('change', function (even
     });
 
 
+/* ---- النواقص ----
+   Two lists he fills from the phone, one line per missing item, and one
+   message he copies or opens in WhatsApp. Nothing is sent by the page,
+   nothing leaves the device, and the list rides in the backup under its own
+   key. A whole message can be pasted and read on the phone: no API, no cost. */
+
+var SHORTAGES_KEY = 'sendgo-shortages.v1';
+var SHORTAGE_GROUPS = [
+        { key: 'app', title: 'ناقص في التطبيق', heading: 'نواقص داخل التطبيق' },
+        { key: 'ours', title: 'مطلوب مننا / ناقص عندنا', heading: 'نواقص مطلوبة مننا' }
+    ];
+var SHORTAGE_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+var SHORTAGE_SHEETS = ['sh-msg-sheet', 'sh-paste-sheet', 'sh-prev-sheet'];
+var shortageEditing = '';
+var shortagePreview = null;
+
+function shortageToday() {
+        var now = new Date();
+        return now.getFullYear() + '-' + S.pad2(now.getMonth() + 1) + '-' + S.pad2(now.getDate());
+    }
+
+function shortageGroupTitle(key) {
+        var title = '';
+        SHORTAGE_GROUPS.forEach(function (group) { if (group.key === key) title = group.title; });
+        return title;
+    }
+
+function shortageState() {
+        var stored = S.store.get(SHORTAGES_KEY, null);
+        var out = { date: '', app: [], ours: [] };
+        if (stored && typeof stored === 'object') {
+            out.date = typeof stored.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(stored.date) ? stored.date : '';
+            SHORTAGE_GROUPS.forEach(function (group) {
+                var list = Array.isArray(stored[group.key]) ? stored[group.key] : [];
+                out[group.key] = list.filter(function (row) {
+                    return row && typeof row.id === 'string' && typeof row.text === 'string' && row.text.trim() !== '';
+                }).map(function (row) { return { id: row.id, text: row.text }; });
+            });
+        }
+        if (!out.date) out.date = shortageToday();
+        return out;
+    }
+
+function saveShortages(next) { S.store.set(SHORTAGES_KEY, next); }
+
+function shortageNewId() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+function arabicNumerals(value) {
+        return String(value).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; });
+    }
+
+function shortageCountWord(n) {
+        if (n === 2) return 'صنفين';
+        if (n >= 3 && n <= 10) return 'أصناف';
+        return 'صنف';
+    }
+
+function shortageDateLine(iso) {
+        var parts = String(iso || '').split('-');
+        var year = Number(parts[0]), month = Number(parts[1]), day = Number(parts[2]);
+        if (!year || !month || !day || month < 1 || month > 12) return '';
+        return arabicNumerals(day) + ' ' + SHORTAGE_MONTHS[month - 1] + ' ' + arabicNumerals(year);
+    }
+
+/* The shape he sends himself: a title, the date, then أولاً and ثانياً with
+   the count of each list, then the total. */
+function shortageMessage(state) {
+        var lines = ['تقرير النواقص', shortageDateLine(state.date), ''];
+        var sections = [];
+        var total = 0;
+        SHORTAGE_GROUPS.forEach(function (group) {
+            if (!state[group.key].length) return;
+            total += state[group.key].length;
+            sections.push({ group: group, items: state[group.key] });
+        });
+        sections.forEach(function (section, index) {
+            var count = section.items.length;
+            lines.push((index === 0 ? 'أولاً' : 'ثانياً') + ': ' + section.group.heading + ' (' + arabicNumerals(count) + ' ' + shortageCountWord(count) + ')');
+            section.items.forEach(function (item, at) {
+                lines.push(arabicNumerals(at + 1) + '. ' + item.text);
+            });
+            lines.push('');
+        });
+        lines.push('الإجمالي: ' + arabicNumerals(total) + ' ' + shortageCountWord(total));
+        return lines.join('\n');
+    }
+
+function shortageKey(text) {
+        return westernDigits(String(text || ''))
+            .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+            .replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+function shortageRow(group, item, index) {
+        var row = S.el('div', { class: 'sh-row', 'data-sh-id': item.id });
+        var handle = S.el('button', { type: 'button', class: 'handle', text: '⠿', 'aria-label': 'اسحب عشان ترتّب ' + item.text });
+        row.appendChild(handle);
+        row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
+        row.appendChild(S.el('span', { class: 'sh-text', text: item.text }));
+        var flip = S.el('button', { type: 'button', class: 'sh-flip', text: '⇄', 'aria-label': 'انقل ' + item.text + ' للمجموعة التانية' });
+        flip.addEventListener('click', function (ev) { ev.stopPropagation(); moveShortageItem(group.key, item); });
+        row.appendChild(flip);
+        var pen = S.el('button', { type: 'button', class: 'mini', text: '✎', 'aria-label': 'تعديل ' + item.text });
+        pen.addEventListener('click', function (ev) { ev.stopPropagation(); shortageEditing = item.id; renderShortages(); });
+        row.appendChild(pen);
+        var del = S.el('button', { type: 'button', class: 'sh-del', text: 'حذف', 'aria-label': 'حذف ' + item.text });
+        del.addEventListener('click', function (ev) { ev.stopPropagation(); removeShortageItem(group.key, item); });
+        row.appendChild(del);
+        shortageDrag(handle, row, group.key);
+        return row;
+    }
+
+function shortageEditRow(group, item, index) {
+        var row = S.el('div', { class: 'sh-edit' });
+        row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
+        var input = S.el('input', { type: 'text', dir: 'auto', value: item.text, 'aria-label': 'تعديل ' + item.text });
+        row.appendChild(input);
+        var save = S.el('button', { type: 'button', class: 'btn primary', text: 'حفظ' });
+        var cancel = S.el('button', { type: 'button', class: 'btn', text: 'إلغاء' });
+        function commit() {
+            var text = String(input.value || '').replace(/\s+/g, ' ').trim();
+            if (!text) { S.toast('اكتب الصنف الأول.'); input.focus(); return; }
+            var state = shortageState();
+            state[group.key] = state[group.key].map(function (row2) { return row2.id === item.id ? { id: item.id, text: text } : row2; });
+            saveShortages(state);
+            shortageEditing = '';
+            renderShortages();
+        }
+        save.addEventListener('click', commit);
+        input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
+        cancel.addEventListener('click', function () { shortageEditing = ''; renderShortages(); });
+        row.appendChild(save);
+        row.appendChild(cancel);
+        setTimeout(function () { try { input.focus(); } catch (error) {} }, 30);
+        return row;
+    }
+
+function renderShortages() {
+        var state = shortageState();
+        var total = 0;
+        SHORTAGE_GROUPS.forEach(function (group) {
+            var list = state[group.key];
+            total += list.length;
+            var host = document.getElementById('sh-rows-' + group.key);
+            var count = document.getElementById('sh-count-' + group.key);
+            if (count) count.textContent = arabicCount(list.length);
+            if (!host) return;
+            host.textContent = '';
+            if (!list.length) {
+                host.appendChild(S.el('p', { class: 'sh-empty', text: 'لسه مفيش حاجة.' }));
+                return;
+            }
+            list.forEach(function (item, index) {
+                host.appendChild(shortageEditing === item.id ? shortageEditRow(group, item, index) : shortageRow(group, item, index));
+            });
+        });
+        var make = document.getElementById('sh-make');
+        if (make) {
+            make.disabled = !total;
+            make.textContent = total ? 'جهّز الرسالة · ' + arabicCount(total) + ' صنف' : 'جهّز الرسالة';
+        }
+        var clear = document.getElementById('sh-clear');
+        if (clear) clear.hidden = !total;
+    }
+
+function addShortageItem(groupKey, raw) {
+        var text = String(raw || '').replace(/\s+/g, ' ').trim();
+        if (!text) return false;
+        var state = shortageState();
+        var key = shortageKey(text);
+        var same = state[groupKey].some(function (row) { return shortageKey(row.text) === key; });
+        if (same) { S.toast('«' + text + '» موجود في القايمة.'); return false; }
+        state[groupKey].push({ id: shortageNewId(), text: text });
+        saveShortages(state);
+        renderShortages();
+        return true;
+    }
+
+function moveShortageItem(fromKey, item) {
+        var toKey = fromKey === 'app' ? 'ours' : 'app';
+        var state = shortageState();
+        state[fromKey] = state[fromKey].filter(function (row) { return row.id !== item.id; });
+        state[toKey].push({ id: item.id, text: item.text });
+        saveShortages(state);
+        shortageEditing = '';
+        renderShortages();
+        S.toast('اتنقل: ' + shortageGroupTitle(toKey));
+    }
+
+function removeShortageItem(groupKey, item) {
+        var state = shortageState();
+        var at = -1;
+        state[groupKey].forEach(function (row, index) { if (row.id === item.id) at = index; });
+        if (at < 0) return;
+        state[groupKey] = state[groupKey].filter(function (row) { return row.id !== item.id; });
+        saveShortages(state);
+        shortageEditing = '';
+        renderShortages();
+        S.toast('اتشال: ' + item.text, 'رجّعه', function () {
+            var back = shortageState();
+            back[groupKey].splice(Math.min(at, back[groupKey].length), 0, item);
+            saveShortages(back);
+            renderShortages();
+        });
+    }
+
+function clearShortages() {
+        var state = shortageState();
+        if (!state.app.length && !state.ours.length) return;
+        var before = { app: state.app.slice(), ours: state.ours.slice() };
+        state.app = [];
+        state.ours = [];
+        saveShortages(state);
+        shortageEditing = '';
+        renderShortages();
+        S.toast('اتفضّت القايمة.', 'رجّعها', function () {
+            var back = shortageState();
+            back.app = before.app;
+            back.ours = before.ours;
+            saveShortages(back);
+            renderShortages();
+        });
+    }
+
+function shortageDrag(handle, row, groupKey) {
+        handle.addEventListener('pointerdown', function (ev) {
+            ev.preventDefault();
+            var list = row.parentElement;
+            row.classList.add('dragging');
+            try { handle.setPointerCapture(ev.pointerId); } catch (error) {}
+            function move(event) {
+                var y = event.clientY;
+                var kids = [].slice.call(list.children);
+                for (var i = 0; i < kids.length; i++) {
+                    var target = kids[i];
+                    if (target === row || !target.getAttribute('data-sh-id')) continue;
+                    var box = target.getBoundingClientRect();
+                    if (y >= box.top && y <= box.bottom) {
+                        list.insertBefore(row, y > box.top + box.height / 2 ? target.nextSibling : target);
+                        break;
+                    }
+                }
+            }
+            function up() {
+                handle.removeEventListener('pointermove', move);
+                handle.removeEventListener('pointerup', up);
+                handle.removeEventListener('pointercancel', up);
+                row.classList.remove('dragging');
+                var order = [].slice.call(list.children).map(function (node) { return node.getAttribute('data-sh-id'); });
+                var state = shortageState();
+                var current = state[groupKey];
+                var next = [];
+                order.forEach(function (id) {
+                    if (!id) return;
+                    current.forEach(function (item) { if (item.id === id) next.push(item); });
+                });
+                current.forEach(function (item) {
+                    if (!next.some(function (row2) { return row2.id === item.id; })) next.push(item);
+                });
+                state[groupKey] = next;
+                saveShortages(state);
+                renderShortages();
+            }
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', up);
+            handle.addEventListener('pointercancel', up);
+        });
+    }
+
+/* ---- reading a pasted message ----
+   Everything happens on the phone: the lines are split, the heading lines
+   say which list, and numbering, bullets, the title, the date and the total
+   are dropped. Nothing is added until he confirms the preview. */
+
+function shortageHeading(line) {
+        var text = westernDigits(line);
+        if (/مطلوب(ة)?\s*مننا|ناقص(ة)?\s*عندنا/.test(text)) return 'ours';
+        if (/داخل\s*التطبيق|في\s*التطبيق/.test(text)) return 'app';
+        if (/^(أولاً|اولاً|أولا|أولًا)/.test(text)) return 'app';
+        if (/^(ثانياً|ثانيا|ثانيًا)/.test(text)) return 'ours';
+        return '';
+    }
+
+function shortageNoise(line) {
+        var text = westernDigits(line).replace(/[:：]\s*$/, '').trim();
+        if (/^تقرير(\s|$)/.test(text)) return true;
+        if (/^(نواقص|النواقص|قايمة النواقص)$/.test(text)) return true;
+        if (/^(الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع)/.test(text)) return true;
+        if (/^[0-9]{1,4}[\/\-][0-9]{1,2}[\/\-][0-9]{1,4}$/.test(text)) return true;
+        if (/^[0-9]{1,2}\s+(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)\s+[0-9]{4}$/.test(text)) return true;
+        return false;
+    }
+
+function shortageCleanLine(line) {
+        var text = String(line).trim();
+        text = text.replace(/^[>*•·–—]+\s*/, '');
+        text = text.replace(/^[\(\[]?\s*[0-9٠-٩]{1,3}\s*[\)\].:\-–—]\s*/, '');
+        text = text.replace(/^[\)\]]\s*/, '');
+        text = text.replace(/^[\-–—]\s*/, '');
+        return text.replace(/\s+/g, ' ').trim();
+    }
+
+function shortageParse(text, state) {
+        var out = { app: [], ours: [], skipped: 0 };
+        var current = 'app';
+        var seen = {};
+        String(text || '').split(/\r?\n/).forEach(function (raw) {
+            var line = String(raw).replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
+            if (!line) return;
+            var heading = shortageHeading(line);
+            if (heading) { current = heading; return; }
+            if (shortageNoise(line)) return;
+            var item = shortageCleanLine(line);
+            if (!item) return;
+            var key = shortageKey(item);
+            var exists = state[current].some(function (row) { return shortageKey(row.text) === key; });
+            if (exists || seen[current + '|' + key]) { out.skipped += 1; return; }
+            seen[current + '|' + key] = true;
+            out[current].push(item);
+        });
+        return out;
+    }
+
+function shortageSheet(id) { return document.getElementById(id); }
+
+function shortageAnySheetOpen() {
+        return SHORTAGE_SHEETS.some(function (id) {
+            var node = shortageSheet(id);
+            return !!node && !node.hidden;
+        });
+    }
+
+function openShortageSheet(id) {
+        var sheet = shortageSheet(id);
+        if (!sheet) return;
+        sheet.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function closeShortageSheet(id) {
+        var sheet = shortageSheet(id);
+        if (sheet) sheet.hidden = true;
+        if (!shortageAnySheetOpen()) document.documentElement.style.overflow = '';
+    }
+
+function buildShortageSheets() {
+        if (document.getElementById('sh-msg-sheet')) return;
+        var host = document.querySelector('main.page') || document.body;
+
+        var msg = S.el('div', { class: 'sheet', id: 'sh-msg-sheet', hidden: 'hidden' });
+        var msgBody = S.el('div', { class: 'sheet-body' });
+        var msgHead = S.el('div', { class: 'sheet-head' });
+        msgHead.appendChild(S.el('h2', { text: 'الرسالة' }));
+        var msgX = S.el('button', { type: 'button', class: 'sheet-x', text: '✕', 'aria-label': 'قفل' });
+        msgX.addEventListener('click', function () { closeShortageSheet('sh-msg-sheet'); });
+        msgHead.appendChild(msgX);
+        msgBody.appendChild(msgHead);
+        msgBody.appendChild(S.el('p', { class: 'sheet-lead', text: 'دي الرسالة زي ما هتتبعت بالظبط. الصفحة مش بتبعت حاجة لوحدها.' }));
+        var dateField = S.el('label', { class: 'settings-field' });
+        dateField.appendChild(S.el('span', { class: 'field-label', text: 'التاريخ' }));
+        var dateInput = S.el('input', { type: 'date', id: 'sh-date' });
+        dateInput.addEventListener('change', function () {
+            var state = shortageState();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) {
+                state.date = dateInput.value;
+                saveShortages(state);
+            }
+            var text = document.getElementById('sh-msg-text');
+            if (text) text.textContent = shortageMessage(shortageState());
+        });
+        dateField.appendChild(dateInput);
+        msgBody.appendChild(dateField);
+        var pre = S.el('pre', { class: 'sh-msg', id: 'sh-msg-text' });
+        msgBody.appendChild(pre);
+        var msgActions = S.el('div', { class: 'cust-actions' });
+        var copy = S.el('button', { type: 'button', class: 'btn primary', id: 'sh-copy', text: 'انسخ الرسالة' });
+        copy.addEventListener('click', copyShortageMessage);
+        var wa = S.el('button', { type: 'button', class: 'btn', id: 'sh-wa', text: 'ابعتها على واتساب' });
+        wa.addEventListener('click', openShortageWhatsApp);
+        msgActions.appendChild(copy);
+        msgActions.appendChild(wa);
+        msgBody.appendChild(msgActions);
+        msg.appendChild(msgBody);
+        host.appendChild(msg);
+
+        var paste = S.el('div', { class: 'sheet', id: 'sh-paste-sheet', hidden: 'hidden' });
+        var pasteBody = S.el('div', { class: 'sheet-body' });
+        var pasteHead = S.el('div', { class: 'sheet-head' });
+        pasteHead.appendChild(S.el('h2', { text: 'الصق الرسالة' }));
+        var pasteX = S.el('button', { type: 'button', class: 'sheet-x', text: '✕', 'aria-label': 'قفل' });
+        pasteX.addEventListener('click', function () { closeShortageSheet('sh-paste-sheet'); });
+        pasteHead.appendChild(pasteX);
+        pasteBody.appendChild(pasteHead);
+        pasteBody.appendChild(S.el('p', { class: 'sheet-lead', text: 'الصق رسالة النواقص زي ما هي، والصفحة تقراها وتطلع الأصناف وتحطها في مكانها. العنوان والتاريخ والإجمالي بيتشالوا لوحدهم، وكل حاجة على الجهاز.' }));
+        pasteBody.appendChild(S.el('textarea', { class: 'sh-pastebox', id: 'sh-paste-text', dir: 'auto', placeholder: 'الصق الرسالة هنا' }));
+        var pasteActions = S.el('div', { class: 'cust-actions' });
+        var read = S.el('button', { type: 'button', class: 'btn primary', id: 'sh-paste-read', text: 'اقرا الرسالة' });
+        read.addEventListener('click', readShortagePaste);
+        var pasteBack = S.el('button', { type: 'button', class: 'btn', text: 'رجوع' });
+        pasteBack.addEventListener('click', function () { closeShortageSheet('sh-paste-sheet'); });
+        pasteActions.appendChild(read);
+        pasteActions.appendChild(pasteBack);
+        pasteBody.appendChild(pasteActions);
+        paste.appendChild(pasteBody);
+        host.appendChild(paste);
+
+        var prev = S.el('div', { class: 'sheet', id: 'sh-prev-sheet', hidden: 'hidden' });
+        var prevBody = S.el('div', { class: 'sheet-body' });
+        var prevHead = S.el('div', { class: 'sheet-head' });
+        prevHead.appendChild(S.el('h2', { id: 'sh-prev-title', text: 'الرسالة' }));
+        var prevX = S.el('button', { type: 'button', class: 'sheet-x', text: '✕', 'aria-label': 'قفل' });
+        prevX.addEventListener('click', function () { closeShortageSheet('sh-prev-sheet'); });
+        prevHead.appendChild(prevX);
+        prevBody.appendChild(prevHead);
+        prevBody.appendChild(S.el('div', { class: 'sh-chips', id: 'sh-prev-chips' }));
+        prevBody.appendChild(S.el('p', { class: 'sheet-lead', text: 'راجعهم قبل ما يتضافوا. دوس ✕ على أي صنف عشان تشيله.' }));
+        prevBody.appendChild(S.el('p', { class: 'sheet-lead', id: 'sh-prev-skipped' }));
+        prevBody.appendChild(S.el('div', { id: 'sh-prev-body', style: 'display:flex;flex-direction:column;gap:10px' }));
+        var prevActions = S.el('div', { class: 'cust-actions' });
+        var prevAdd = S.el('button', { type: 'button', class: 'btn primary', id: 'sh-prev-add', text: 'ضيف' });
+        prevAdd.addEventListener('click', addShortagePreview);
+        var prevBack = S.el('button', { type: 'button', class: 'btn', id: 'sh-prev-back', text: 'رجوع' });
+        prevBack.addEventListener('click', function () {
+            closeShortageSheet('sh-prev-sheet');
+            openShortageSheet('sh-paste-sheet');
+        });
+        prevActions.appendChild(prevAdd);
+        prevActions.appendChild(prevBack);
+        prevBody.appendChild(prevActions);
+        prev.appendChild(prevBody);
+        host.appendChild(prev);
+    }
+
+function readShortagePaste() {
+        var box = document.getElementById('sh-paste-text');
+        var text = box ? box.value : '';
+        if (!String(text).trim()) { S.toast('الصق الرسالة الأول.'); return; }
+        var parsed = shortageParse(text, shortageState());
+        if (!parsed.app.length && !parsed.ours.length) {
+            S.toast(parsed.skipped ? 'كل الأصناف دي موجودة في القايمة قبل كده.' : 'مفيش أصناف في الرسالة. جرّب تلصقها زي ما هي بالأرقام.');
+            return;
+        }
+        shortagePreview = parsed;
+        renderShortagePreview();
+        closeShortageSheet('sh-paste-sheet');
+        openShortageSheet('sh-prev-sheet');
+    }
+
+function renderShortagePreview() {
+        var prev = shortagePreview;
+        if (!prev) return;
+        var total = prev.app.length + prev.ours.length;
+        var title = document.getElementById('sh-prev-title');
+        if (title) title.textContent = 'لقيت ' + arabicCount(total) + ' صنف';
+        var chips = document.getElementById('sh-prev-chips');
+        if (chips) {
+            chips.textContent = '';
+            chips.appendChild(S.el('span', { class: 'sh-chip', text: 'ناقص في التطبيق ' + arabicCount(prev.app.length) }));
+            chips.appendChild(S.el('span', { class: 'sh-chip', text: 'مطلوب مننا ' + arabicCount(prev.ours.length) }));
+        }
+        var skipped = document.getElementById('sh-prev-skipped');
+        if (skipped) {
+            skipped.hidden = !prev.skipped;
+            skipped.textContent = prev.skipped ? 'اتخطى ' + arabicCount(prev.skipped) + ' صنف موجودين قبل كده.' : '';
+        }
+        var body = document.getElementById('sh-prev-body');
+        if (body) {
+            body.textContent = '';
+            [['app', 'ناقص في التطبيق'], ['ours', 'مطلوب مننا / ناقص عندنا']].forEach(function (pair) {
+                var list = prev[pair[0]];
+                if (!list.length) return;
+                var card = S.el('div', { class: 'sh-prevcard' });
+                var head = S.el('div', { class: 'sh-prevhead' });
+                head.appendChild(S.el('span', { text: pair[1] }));
+                head.appendChild(S.el('span', { text: arabicCount(list.length) }));
+                card.appendChild(head);
+                list.forEach(function (text, index) {
+                    var row = S.el('div', { class: 'sh-prevrow' });
+                    row.appendChild(S.el('span', { class: 'sh-n', text: String(index + 1) }));
+                    row.appendChild(S.el('span', { class: 't', text: text }));
+                    var drop = S.el('button', { type: 'button', class: 'x', text: '✕', 'aria-label': 'شيل ' + text });
+                    drop.addEventListener('click', function () {
+                        prev[pair[0]].splice(index, 1);
+                        renderShortagePreview();
+                    });
+                    row.appendChild(drop);
+                    card.appendChild(row);
+                });
+                body.appendChild(card);
+            });
+        }
+        var add = document.getElementById('sh-prev-add');
+        if (add) {
+            add.disabled = !total;
+            add.textContent = total ? 'ضيف ' + arabicCount(total) + ' صنف' : 'ضيف';
+        }
+    }
+
+function addShortagePreview() {
+        var prev = shortagePreview;
+        if (!prev) return;
+        var state = shortageState();
+        var added = 0;
+        SHORTAGE_GROUPS.forEach(function (group) {
+            prev[group.key].forEach(function (text) {
+                var key = shortageKey(text);
+                if (state[group.key].some(function (row) { return shortageKey(row.text) === key; })) return;
+                state[group.key].push({ id: shortageNewId(), text: text });
+                added += 1;
+            });
+        });
+        saveShortages(state);
+        shortagePreview = null;
+        closeShortageSheet('sh-prev-sheet');
+        var box = document.getElementById('sh-paste-text');
+        if (box) box.value = '';
+        renderShortages();
+        S.toast(added ? 'اتضاف ' + arabicCount(added) + ' صنف.' : 'مفيش حاجة جديدة.');
+    }
+
+function openShortageMessage() {
+        buildShortageSheets();
+        var state = shortageState();
+        var date = document.getElementById('sh-date');
+        if (date) date.value = state.date;
+        var text = document.getElementById('sh-msg-text');
+        if (text) text.textContent = shortageMessage(state);
+        openShortageSheet('sh-msg-sheet');
+    }
+
+function shortageMessageNow() {
+        var state = shortageState();
+        var date = document.getElementById('sh-date');
+        if (date && /^\d{4}-\d{2}-\d{2}$/.test(date.value) && date.value !== state.date) {
+            state.date = date.value;
+            saveShortages(state);
+        }
+        return shortageMessage(state);
+    }
+
+function copyShortageMessage() {
+        S.copyText(shortageMessageNow()).then(function () {
+            S.toast('اتنسخت الرسالة.');
+        }, function () {
+            S.toast('مش قادر أنسخ دلوقتي. جرّب تاني.');
+        });
+    }
+
+function openShortageWhatsApp() {
+        var link = document.createElement('a');
+        link.href = 'https://wa.me/?text=' + encodeURIComponent(shortageMessageNow());
+        link.target = '_blank';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        S.toast('فاتح واتساب بالرسالة.');
+    }
+
+function bindShortages() {
+        if (bindShortages.done) return;
+        bindShortages.done = true;
+        SHORTAGE_GROUPS.forEach(function (group) {
+            var input = document.getElementById('sh-input-' + group.key);
+            var button = document.getElementById('sh-add-' + group.key);
+            function commit() {
+                if (!input) return;
+                if (addShortageItem(group.key, input.value)) {
+                    input.value = '';
+                    input.focus();
+                }
+            }
+            if (button) button.addEventListener('click', commit);
+            if (input) input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
+        });
+        var paste = document.getElementById('sh-paste');
+        if (paste) paste.addEventListener('click', function () {
+            buildShortageSheets();
+            openShortageSheet('sh-paste-sheet');
+            setTimeout(function () {
+                var box = document.getElementById('sh-paste-text');
+                try { if (box) box.focus(); } catch (error) {}
+            }, 40);
+        });
+        var make = document.getElementById('sh-make');
+        if (make) make.addEventListener('click', openShortageMessage);
+        var clear = document.getElementById('sh-clear');
+        if (clear) clear.addEventListener('click', clearShortages);
+        buildShortageSheets();
+    }
+
 function openScreen(name) {
     var done = S.screenInitialized;
     if (name === 'report') { if(!done.report){renderReport();renderReportModes();done.report=true;}else if(S.reportDirty)renderReport();refreshReport(); }
     if (name === 'notes') { if(!done.notes||S.notesDirty)renderNotes();done.notes=true; }
     if (name === 'customers') { if(!done.customers||S.customersDirty){customerSort='priority';updateCustomerSectionTabs();renderCustomers();}done.customers=true; }
     if (name === 'log') { if(!done.log||S.logDirty)renderLog();done.log=true; }
+    if (name === 'shortages') { bindShortages(); renderShortages(); done.shortages=true; }
 }
 
 return {

@@ -110,9 +110,45 @@
     .actions .btn { flex: 1 1 auto; min-width: 130px; min-height: 48px; }
     .closing { margin: 0; color: var(--ink-2); font-size: 14px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .tabs { display: flex; flex-wrap: nowrap; gap: 4px; }
-    .tabs .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 3px; font-size: 12px; white-space: nowrap; }
+    .tabs { display: flex; flex-wrap: nowrap; gap: 3px; }
+    .tabs .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 1px; font-size: 11px; white-space: nowrap; }
     .tabs .btn[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    /* ---- النواقص ---- */
+    .sh-paste { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+    .sh-group { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .sh-grouphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sh-grouptitle { font-size: 13px; font-weight: 700; }
+    .sh-count { font-size: 12px; color: var(--ink-2); }
+    .sh-add { display: flex; gap: 8px; }
+    .sh-add input, .sh-edit input { flex: 1; min-width: 0; height: 42px; padding: 0 10px; font: inherit; font-size: 14.5px; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 8px; }
+    .sh-add input:focus, .sh-edit input:focus { border-color: var(--teal); outline: none; }
+    .sh-add .btn { flex: 0 0 auto; min-height: 42px; padding: 0 14px; font-size: 14px; }
+    .sh-row { display: flex; align-items: center; gap: 5px; padding: 7px 0; border-top: 1px solid rgb(77 53 51 / 0.07); }
+    .sh-row.dragging { opacity: 0.55; }
+    .sh-n { flex: 0 0 auto; min-width: 15px; font-size: 11.5px; color: var(--ink-3); }
+    .sh-text { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+    .sh-row .handle { flex: 0 0 auto; padding: 3px 2px; font-size: 15px; }
+    .sh-flip { flex: 0 0 auto; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink-2); padding: 3px 2px; }
+    .sh-del { flex: 0 0 auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 3px 2px; }
+    .sh-row .mini { flex: 0 0 auto; width: 28px; height: 28px; font-size: 12px; }
+    .sh-edit { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid rgb(77 53 51 / 0.07); }
+    .sh-edit .btn { flex: 0 0 auto; min-height: 38px; padding: 0 10px; font-size: 12.5px; }
+    .sh-empty { margin: 0; font-size: 12px; color: var(--ink-2); }
+    .sh-clear { align-self: center; border: 0; background: none; font: inherit; font-size: 13px; color: #8a2a24; padding: 6px 0; }
+    .sh-clear[hidden] { display: none !important; }
+    .sh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sh-chip { font-size: 12px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 999px; padding: 3px 10px; }
+    .sh-prevcard { display: flex; flex-direction: column; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
+    .sh-prevrow { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgb(77 53 51 / 0.07); }
+    .sh-prevrow .t { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+    .sh-prevrow .x { flex: 0 0 auto; border: 0; background: none; color: var(--ink-2); font-size: 15px; padding: 2px 4px; }
+    .sh-prevhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+    .sh-prevhead span:last-child { font-weight: 400; font-size: 12px; color: var(--ink-2); }
+    .sh-pastebox { width: 100%; min-height: 190px; padding: 10px 12px; font: inherit; font-size: 13px; line-height: 1.7; color: var(--ink); background: #fff; border: 1px solid var(--hairline); border-radius: 10px; resize: vertical; }
+    .sh-pastebox:focus { border-color: var(--teal); outline: none; }
+    .sh-msg { margin: 0; padding: 12px 14px; font: inherit; font-size: 14.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); }
+    #screen-shortages[hidden] { display: none; }
+
     #screen-messages, #screen-notes, #screen-customers { display: flex; flex-direction: column; gap: 28px; }
     #screen-messages { min-height: 55vh; }
     #screen-messages[hidden], #screen-notes[hidden], #screen-customers[hidden] { display: none; }
@@ -222,6 +258,7 @@
     </header>
 
     <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
+        <button type="button" class="btn" role="tab" id="tab-shortages" aria-selected="false" aria-controls="screen-shortages">النواقص</button>
         <button type="button" class="btn" role="tab" id="tab-messages" aria-selected="true" aria-controls="screen-messages">الرسائل</button>
         <button type="button" class="btn" role="tab" id="tab-customers" aria-selected="false" aria-controls="screen-customers">العملاء</button>
         <button type="button" class="btn" role="tab" id="tab-notes" aria-selected="false" aria-controls="screen-notes">ملاحظات</button>
@@ -398,6 +435,37 @@
         </div>
         <p class="quiet" id="log-count"></p>
         <div class="log" id="log-list"></div>
+    </section>
+
+    </div>
+
+    <div id="screen-shortages" role="tabpanel" aria-labelledby="tab-shortages" hidden>
+
+    <section>
+        <p class="label">النواقص</p>
+        <p class="hint">اكتب الصنف واضغط ضيف، أو الصق رسالة نواقص جاهزة والصفحة تقراها لوحدها. كل حاجة بتتحفظ على الجهاز ده.</p>
+        <button type="button" class="btn sh-paste" id="sh-paste">📋 الصق رسالة نواقص جاهزة</button>
+
+        <div class="sh-group">
+            <div class="sh-grouphead"><span class="sh-grouptitle">ناقص في التطبيق</span><span class="sh-count" id="sh-count-app">0</span></div>
+            <div class="sh-add">
+                <input type="text" id="sh-input-app" dir="auto" placeholder="اكتب الصنف هنا" autocomplete="off" spellcheck="false">
+                <button type="button" class="btn" id="sh-add-app">ضيف</button>
+            </div>
+            <div id="sh-rows-app"></div>
+        </div>
+
+        <div class="sh-group">
+            <div class="sh-grouphead"><span class="sh-grouptitle">مطلوب مننا / ناقص عندنا</span><span class="sh-count" id="sh-count-ours">0</span></div>
+            <div class="sh-add">
+                <input type="text" id="sh-input-ours" dir="auto" placeholder="اكتب الصنف هنا" autocomplete="off" spellcheck="false">
+                <button type="button" class="btn" id="sh-add-ours">ضيف</button>
+            </div>
+            <div id="sh-rows-ours"></div>
+        </div>
+
+        <button type="button" class="btn primary" id="sh-make" disabled>جهّز الرسالة</button>
+        <button type="button" class="sh-clear" id="sh-clear" hidden>فضّي القايمة</button>
     </section>
 
     </div>

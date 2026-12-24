@@ -545,8 +545,8 @@ function renderPhoneNotes() {
     }
 
 function setScreen(name) {
-    var panels = { messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log' };
-    var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log' };
+    var panels = { messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
+    var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log', shortages: 'tab-shortages' };
     Object.keys(panels).forEach(function (key) {
         document.getElementById(panels[key]).hidden = key !== name;
         document.getElementById(tabs[key]).setAttribute('aria-selected', key === name ? 'true' : 'false');
@@ -1268,7 +1268,9 @@ function refresh() {
     Object.defineProperty(S, 'renderForm', { get: function () { return renderForm; } });
     Object.defineProperty(S, 'refresh', { get: function () { return refresh; } });
 
-    document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
+    document.getElementById('tab-shortages').addEventListener('click', function () { setScreen('shortages'); });
+
+document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
 
 document.getElementById('tab-customers').addEventListener('click', function () { setScreen('customers'); });
 
