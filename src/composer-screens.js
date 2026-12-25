@@ -3170,6 +3170,13 @@ function buildSettings() {
         return host;
     }
 
+function settingsBlock(titleText, group) {
+        var block = S.el('div', { class: 'settings-block' });
+        block.appendChild(S.el('p', { class: 'settings-group-title', text: titleText }));
+        block.appendChild(group);
+        return block;
+    }
+
 function renderSettings() {
         var body = document.getElementById('settings-body');
         if (!body) return;
@@ -3183,19 +3190,17 @@ function renderSettings() {
         var when = last ? 'آخر نسخة: ' + last + (age ? ' · ' + age : '') : 'لسه ما عملتش نسخة';
 
         var backupGroup = S.el('div', { class: 'settings-group s-card' });
-        backupGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخة الاحتياطية' }));
         backupGroup.appendChild(settingsRow('set-backup', 'نسخة احتياطية', when, openBackupSheet, due));
         backupGroup.appendChild(settingsRow('set-restore', 'استرجاع من نسخة', 'بتفتح الملف وتوريك فيه إيه قبل ما تغيّر أي حاجة', pickRestoreFile, false));
         backupGroup.appendChild(settingsRow('set-export', 'تصدير إكسل', 'عملاء وسجل وتقرير في ملف واحد يفتح على الكمبيوتر', openExportSheet, false));
-        body.appendChild(backupGroup);
+        body.appendChild(settingsBlock('النسخة الاحتياطية', backupGroup));
 
         var autoGroup = S.el('div', { class: 'settings-group s-card' });
-        autoGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخ التلقائية' }));
         var autoHost = S.el('div', { id: 'settings-auto', style: 'display:flex;flex-direction:column;gap:8px' });
         autoHost.appendChild(S.el('p', { class: 'settings-note', text: 'بنجيب النسخ…' }));
         autoGroup.appendChild(autoHost);
         autoGroup.appendChild(S.el('p', { class: 'settings-note', text: 'بتتحفظ لوحدها أول ما تفتح الأداة في يوم جديد، وبنسيب آخر ٧. دي بتحمي من الغلط والمسح بالغلط، لكن مش بتحمي لو الموبايل نفسه ضاع — عشان كده سيب نسخة بره الموبايل كمان.' }));
-        body.appendChild(autoGroup);
+        body.appendChild(settingsBlock('النسخ التلقائية', autoGroup));
         listAutoCopies().then(function (rows) {
             if (!autoHost.isConnected) return;
             autoHost.textContent = '';
@@ -3207,16 +3212,14 @@ function renderSettings() {
         });
 
         var customerGroup = S.el('div', { class: 'settings-group s-card' });
-        customerGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'العملاء' }));
         customerGroup.appendChild(settingsRow('set-fields', 'حقول العميل', 'ضيف حقل، غيّر اسمه، رتّب، أو شيله', function () {
             closeSettings();
             S.setScreen('customers');
             setTimeout(openFieldsScreen, 80);
         }, false));
-        body.appendChild(customerGroup);
+        body.appendChild(settingsBlock('العملاء', customerGroup));
 
         var areasGroup = S.el('div', { class: 'settings-group s-card' });
-        areasGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'المناطق' }));
         var areasHost = S.el('div', { id: 'settings-areas', style: 'display:flex;flex-direction:column;gap:8px' });
         areaList().forEach(function (name) { areasHost.appendChild(areaRowEl(name)); });
         areasGroup.appendChild(areasHost);
@@ -3224,19 +3227,17 @@ function renderSettings() {
         addArea.addEventListener('click', addAreaInline);
         areasGroup.appendChild(addArea);
         areasGroup.appendChild(S.el('p', { class: 'settings-note', text: 'اسحب من ⠿ عشان ترتّب، ودوس على الاسم عشان تغيّره. لو غيّرت الاسم، العملاء اللي عليها بيتغيّروا معاها. ولو شلت منطقة، العملاء اللي عليها بيفضلوا زي ما هم.' }));
-        body.appendChild(areasGroup);
+        body.appendChild(settingsBlock('المناطق', areasGroup));
 
         var profile = myProfile();
         var mineGroup = S.el('div', { class: 'settings-group s-card' });
-        mineGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'بياناتي' }));
         mineGroup.appendChild(profileField('الاسم', 'name', profile.name, false));
         mineGroup.appendChild(profileField('رقم الموبايل', 'phone', profile.phone, true));
         mineGroup.appendChild(areaFieldEl({ value: profile.area }, 'منطقتك', function (value) { saveProfile({ area: value }); }));
         mineGroup.appendChild(S.el('p', { class: 'settings-note', text: 'دي بتتحفظ على الموبايل بس ومش بتطلع على أي سيرفر.' }));
-        body.appendChild(mineGroup);
+        body.appendChild(settingsBlock('بياناتي', mineGroup));
 
         var rightsGroup = S.el('div', { class: 'settings-group s-card' });
-        rightsGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'حقوق الملكية' }));
         var ownerRow = S.el('div', { class: 'settings-row static' });
         var ownerMain = S.el('span', { class: 'settings-row-main' });
         ownerMain.appendChild(S.el('span', { class: 'settings-row-title', text: 'محمد سامي' }));
@@ -3244,7 +3245,7 @@ function renderSettings() {
         ownerRow.appendChild(ownerMain);
         rightsGroup.appendChild(ownerRow);
         rightsGroup.appendChild(S.el('p', { class: 'settings-note', dir: 'ltr', style: 'text-align:end', text: '© 2026 Mohamed Sami. All rights reserved.' }));
-        body.appendChild(rightsGroup);
+        body.appendChild(settingsBlock('حقوق الملكية', rightsGroup));
         if (scroller) scroller.scrollTop = keepScroll;
     }
 
