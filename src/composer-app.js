@@ -1185,9 +1185,14 @@ function refresh() {
         };
     }
 
+    function liftLoadState(box) {
+        if (box && box.parentElement && box.parentElement !== document.body) document.body.appendChild(box);
+    }
+
     function showLoading() {
         var u = loadStateEls();
         if (!u.box) return;
+        liftLoadState(u.box);
         if (u.dot) u.dot.hidden = false;
         if (u.retry) u.retry.hidden = true;
         if (u.text) { u.text.classList.remove('is-error'); u.text.textContent = 'بنجهّز الشاشة…'; }
@@ -1197,6 +1202,7 @@ function refresh() {
     function showLoadError() {
         var u = loadStateEls();
         if (!u.box) return;
+        liftLoadState(u.box);
         if (u.dot) u.dot.hidden = true;
         if (u.text) { u.text.classList.add('is-error'); u.text.textContent = 'مش قادر أحمّل شاشات الأداة. بياناتك زي ما هي، بس الشاشة دي محتاجة الملف يتحمّل. اتأكد إن النت شغال وجرّب تاني.'; }
         if (u.retry) u.retry.hidden = false;
@@ -1481,7 +1487,7 @@ function setCount(sec, value) {
 }
 
 function markActive(name) {
-    var items = document.querySelectorAll('.md-nav .mi');
+    var items = document.querySelectorAll('.mi[data-sec]');
     for (var i = 0; i < items.length; i += 1) {
         var sec = items[i].getAttribute('data-sec');
         if (sec === name) items[i].classList.add('on');
