@@ -1465,20 +1465,21 @@ function clockLabel() {
 
 /* The counter is measured from the start time kept in the day record, so a
    closed app shows the true elapsed time, not the time the screen was open.
-   It never prints a negative or a day-long number: a stale day is replaced on
-   open, and anything past a day is treated as not worth showing. */
+   Hours, minutes and seconds, straight from the clock: nothing counts inside
+   the app, it only reads the difference again on every tick. It never prints a
+   negative or a day-long number: a stale day is replaced on open, and anything
+   past a day is treated as not worth showing. */
 function elapsedLabel() {
     if (!day || !day.startedAt) return '';
     var started = new Date(day.startedAt).getTime();
     if (isNaN(started)) return '';
-    var minutes = Math.floor((Date.now() - started) / 60000);
-    if (minutes < 0) minutes = 0;
-    if (minutes > 1440) return '';
-    if (minutes < 1) return 'أقل من دقيقة';
-    var hours = Math.floor(minutes / 60);
-    var rest = minutes % 60;
-    if (!hours) return arNum(rest) + ' د';
-    return arNum(hours) + ' س' + (rest ? ' ' + arNum(rest) + ' د' : '');
+    var total = Math.floor((Date.now() - started) / 1000);
+    if (total < 0) total = 0;
+    if (total > 86400) return '';
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
+    return arNum(hours + ':' + String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0'));
 }
 
 function paintClock() {
@@ -1512,6 +1513,13 @@ function armClock() {
     clockTimer = setTimeout(function () { paintClock(); armClock(); }, wait);
 }
 
+/* The counter ticks on the wall second, one second at a time. */
+function armElapsed() {
+    if (elapsedTimer) clearTimeout(elapsedTimer);
+    var wait = 1000 - (Date.now() % 1000) + 10;
+    elapsedTimer = setTimeout(function () { paintElapsed(); armElapsed(); }, wait);
+}
+
 /* Nothing ticks while the app is in the background. */
 function startTickers() {
     stopTickers();
@@ -1520,7 +1528,7 @@ function startTickers() {
     paintClock();
     paintElapsed();
     armClock();
-    elapsedTimer = setInterval(paintElapsed, 30000);
+    armElapsed();
 }
 
 /* ---------- the drawer ---------- */
