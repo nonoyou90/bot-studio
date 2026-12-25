@@ -12,14 +12,16 @@ import * as esbuild from 'esbuild';
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] || join(here, 'dist');
 
-function stamp(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false
-  }).formatToParts(date).reduce((acc, p) => (acc[p.type] = p.value, acc), {});
-  return `sendgo-${parts.year}-${parts.month}-${parts.day}-${parts.hour}${parts.minute}`;
-}
-const version = process.env.SENDGO_VERSION || stamp();
+/* The stamp is a build number, not a clock reading. A time stamp sorted wrong:
+   a build made at 15:16 read as older than one made at 16:45 the same day, and
+   a phone could not tell which one it was running. The number only ever goes
+   up, and it is kept in build-number.txt so the next build continues from it. */
+const buildFile = join(here, 'build-number.txt');
+let buildNumber = 0;
+try { buildNumber = parseInt((await readFile(buildFile, 'utf8')).trim(), 10); } catch (error) { buildNumber = 0; }
+if (!Number.isFinite(buildNumber) || buildNumber < 0) buildNumber = 0;
+buildNumber += 1;
+const version = process.env.SENDGO_VERSION || `sendgo-${buildNumber}`;
 
 const minifyJs = (file) => esbuild.build({
   entryPoints: [join(here, file)], bundle: false, write: false, minify: true,
@@ -70,6 +72,8 @@ await Promise.all([
   writeFile(join(out, 'sw.js'), swJs),
   writeFile(join(out, 'xlsx.js'), xlsxJs)
 ]);
+
+if (!process.env.SENDGO_VERSION) await writeFile(buildFile, buildNumber + '\n');
 
 const sizes = {
   'composer.html': Buffer.byteLength(html),

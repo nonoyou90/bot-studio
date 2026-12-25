@@ -11,6 +11,9 @@ branch are the built output; edit these, then rebuild.
 - `sw.js` - service worker. `__VERSION__` is replaced by the build.
 - `build.mjs` - minifies the JS and CSS, stamps the cache version, writes the
   built files.
+- `build-number.txt` - the build number the last build used. Every build adds
+  one to it, so the stamp only ever goes up (`sendgo-1651`, `sendgo-1652`) and
+  a newer build can never read as older than the one before it.
 
 Build (needs node and esbuild):
 
