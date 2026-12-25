@@ -3931,7 +3931,12 @@ function writeAutoCopy(payload, withPhotos) {
             savedAt: savedAt,
             day: S.todayKey(),
             withPhotos: !!withPhotos,
-            customers: payload.customerRecords ? Object.keys(payload.customerRecords).length : 0,
+            customers: (function () {
+                var records = null;
+                try { records = JSON.parse((payload.storage || {})['sendgo-customer-records.v1'] || 'null'); } catch (error) { records = null; }
+                if (!records && payload.customerRecords) records = payload.customerRecords;
+                return records && typeof records === 'object' ? Object.keys(records).length : 0;
+            })(),
             payload: JSON.stringify(payload)
         };
         record.bytes = record.payload.length;
