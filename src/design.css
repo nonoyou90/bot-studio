@@ -518,9 +518,9 @@ body[data-screen="shortages"] .toast { bottom: calc(84px + env(safe-area-inset-b
 /* fields editor: the two switches are real 44-high targets */
 .frow-toggles .sw { min-height: var(--ctl-h-secondary) !important; }
 
-/* the sort row: «الأرقام» was clipped, the row may wrap instead */
-#customer-sort { flex-wrap: wrap; }
-#customer-sort .linkbtn { flex: 0 0 auto; white-space: nowrap; }
+/* the list tools row: «الأرقام» was clipped, the row may wrap instead */
+.cust-listtools { flex-wrap: wrap; }
+.cust-listtools .linkbtn { flex: 0 0 auto; white-space: nowrap; }
 
 /* shortage row: two lines below 360, so the item text keeps a usable measure */
 @media (max-width: 359px) {
