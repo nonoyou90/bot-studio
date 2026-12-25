@@ -1514,7 +1514,7 @@ function fillDrawer() {
 function setCount(sec, value) {
     var pill = document.querySelector('.mi[data-sec="' + sec + '"] .cnt');
     if (!pill) return;
-    pill.textContent = value > 0 ? String(value) : '';
+    pill.textContent = value > 0 ? arNum(value) : '';
     pill.hidden = !(value > 0);
 }
 

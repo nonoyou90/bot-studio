@@ -226,7 +226,7 @@ function renderNotes() {
                     type: 'button',
                     class: 'btn',
                     'aria-pressed': noteFilter === filter.key ? 'true' : 'false',
-                    text: filter.label + ' ' + counts[filter.key]
+                    text: filter.label + ' ' + arabicCount(counts[filter.key])
                 });
                 button.addEventListener('click', function () {
                     noteFilter = filter.key;
@@ -499,8 +499,8 @@ function newLeadId(){return 'l'+Date.now().toString(36)+Math.random().toString(3
 
 function updateCustomerSectionTabs(){
         var customersButton=document.getElementById('customer-section-customers'), leadsButton=document.getElementById('customer-section-leads');
-        if(customersButton){customersButton.setAttribute('aria-selected',activeCustomerSection==='customers'?'true':'false');var cc=document.getElementById('customer-section-customer-count');if(cc)cc.textContent=String(getCustomers().length);}
-        if(leadsButton){leadsButton.setAttribute('aria-selected',activeCustomerSection==='leads'?'true':'false');var lc=document.getElementById('customer-section-lead-count');if(lc)lc.textContent=String(customerLeads.length);}
+        if(customersButton){customersButton.setAttribute('aria-selected',activeCustomerSection==='customers'?'true':'false');var cc=document.getElementById('customer-section-customer-count');if(cc)cc.textContent=arabicCount(getCustomers().length);}
+        if(leadsButton){leadsButton.setAttribute('aria-selected',activeCustomerSection==='leads'?'true':'false');var lc=document.getElementById('customer-section-lead-count');if(lc)lc.textContent=arabicCount(customerLeads.length);}
         var cp=document.getElementById('customers-pane'), lp=document.getElementById('leads-pane');
         if(cp)cp.hidden=activeCustomerSection!=='customers';
         if(lp)lp.hidden=activeCustomerSection!=='leads';
@@ -1153,7 +1153,7 @@ function renderCustomers() {
         var customers = getCustomers();
         var summary = document.getElementById('customer-summary');
         var needsVisit = customers.filter(function (c) { return !c.classification; }).length;
-        if (summary) summary.textContent = customers.length ? (customersLabel(customers.length) + ' · ' + (needsVisit ? needsVisit + ' محتاج زيارة' : 'مفيش حد محتاج زيارة')) : 'مفيش عملاء لسه';
+        if (summary) summary.textContent = customers.length ? (customersLabel(customers.length) + ' · ' + (needsVisit ? arabicCount(needsVisit) + ' محتاج زيارة' : 'مفيش حد محتاج زيارة')) : 'مفيش عملاء لسه';
         if (selectedCustomer) {
             var selected = customers.filter(function (c) { return c.phone === selectedCustomer || c.previousPhones.indexOf(selectedCustomer) >= 0; })[0];
             if (selected) {
@@ -1200,7 +1200,7 @@ function renderCustomers() {
             function chip(label, key, count) {
                 var btn = S.el('button', { type: 'button', class: 'btn', 'aria-pressed': customerFilter === key ? 'true' : 'false' });
                 btn.appendChild(S.el('span', { text: label }));
-                btn.appendChild(S.el('span', { class: 'n', text: String(count) }));
+                btn.appendChild(S.el('span', { class: 'n', text: arabicCount(count) }));
                 btn.addEventListener('click', function () { customerFilter = key; renderCustomers(); });
                 return btn;
             }
