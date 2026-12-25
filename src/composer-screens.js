@@ -194,14 +194,14 @@ function reminderBody(note) {
         var day = m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(note.date || '');
         var clock = note.time ? (S.clockLabel ? S.clockLabel(note.time) : note.time) : '';
         var when = (day + ' ' + clock).trim();
-        return 'تذكير: ' + note.text + (when ? ' / ' + when : '');
+        return 'تذكير: ' + note.text + (when ? ' — ' + when : '');
     }
 
 function sendReminder(id) {
         var note = S.notes.filter(function (item) { return item.id === id; })[0];
         if (!note || !S.hasReminder(note)) return;
         S.copyText(reminderBody(note)).then(function () {
-            S.toast('اتنسخ. الصقه في Instinct وأنا هفكرك في الميعاد');
+            S.toast('اتنسخ. الصقه في انستنتك.');
         }, function () {
             S.toast('ماقدرتش أنسخ. جرّب تاني.');
         });
