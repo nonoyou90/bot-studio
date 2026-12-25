@@ -38,7 +38,7 @@
         line-height: 1.5;
         -webkit-text-size-adjust: 100%;
     }
-    .page { max-width: 640px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 28px; }
+    .page { max-width: 640px; margin: 0 auto; padding: 12px 24px 24px; display: flex; flex-direction: column; gap: 28px; }
     h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
     .intro { margin: 10px 0 0; color: var(--ink-2); }
     .label { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
@@ -274,7 +274,7 @@
   --dur:.12s; --ease:cubic-bezier(.2,.7,.3,1);
 }
 .tabs,.top{display:none!important}
-.mbar{position:relative;z-index:60;display:flex;align-items:center;gap:8px;padding:6px 10px 10px 12px;background:var(--s-bg);border-bottom:1px solid var(--s-line)}
+.mbar{position:relative;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 8px 10px 8px;background:var(--s-bg);border-bottom:1px solid var(--s-line)}
 .mburger{width:44px;height:44px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:var(--s-primary);padding:0;cursor:pointer}
 .mburger:active{background:var(--s-accent-soft)}
 .mtitle{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;padding-right:2px}
@@ -282,12 +282,24 @@
 .mtitle b{font-size:17.5px;font-weight:700;color:var(--s-primary);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtitle .mcnt{flex:0 0 auto;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:var(--s-accent-soft);color:var(--s-accent-ink);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 .mtitle .mcnt[hidden]{display:none!important}
-.mtitle span{font-size:11px;color:var(--ink-3);line-height:1.2}
+.mtitle span{font-size:11px;color:var(--ink-3);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mbrand{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--ink-4)}
 .mclock{display:flex;flex-direction:column;align-items:center;gap:1px;flex:0 0 auto}
-.mclock-t{font-size:15px;font-weight:700;line-height:1.15;color:var(--s-primary);font-variant-numeric:tabular-nums;letter-spacing:0;min-width:69px;text-align:center;white-space:nowrap}
+.mclock-t{font-size:15px;font-weight:700;line-height:1.15;color:var(--s-primary);font-variant-numeric:tabular-nums;letter-spacing:0;min-width:74px;text-align:center;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .mclock-t[hidden]{display:none!important}
-@media(max-width:359px){.mclock-t{font-size:12.5px;min-width:57px}}
+.mhome{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:1px solid var(--s-line-2);border-radius:999px;background:var(--s-surface);color:var(--s-primary);position:relative;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
+.mhome svg{width:20px;height:20px}
+.mhome:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;min-width:46px;min-height:46px}
+.mhome[aria-current="page"]{background:var(--s-accent-soft);border-color:var(--s-accent-line);color:var(--s-accent-ink)}
+.mhome:active{transform:scale(.96)}
+html[data-theme=dark] .mhome{background:var(--s-surface-2);border-color:var(--s-line-2);color:var(--s-primary)}
+html[data-theme=dark] .mhome[aria-current="page"]{background:var(--s-accent-soft);border-color:var(--s-accent-line);color:var(--s-accent-ink)}
+@media(max-width:359px){
+  .mclock-t{font-size:12.5px;min-width:62px}
+  .mhome{width:34px;height:34px}
+  .mhome svg{width:18px;height:18px}
+  .mtitle #m-date{display:none}
+}
 .mscrim{position:fixed;inset:0;z-index:95;background:rgba(47,35,33,.42);opacity:0;pointer-events:none;transition:opacity var(--dur) linear}
 body.mopen .mscrim{opacity:1;pointer-events:auto}
 .mdrawer{position:fixed;top:0;right:0;height:100%;width:80%;max-width:320px;z-index:96;display:flex;flex-direction:column;background:var(--s-bg);border-radius:18px 0 0 18px;box-shadow:-14px 0 38px rgba(47,35,33,.24);transform:translateX(103%);transition:transform var(--dur) cubic-bezier(.25,.8,.3,1)}
@@ -324,7 +336,7 @@ body.mopen .mdrawer{transform:none}
 .mnone{margin:14px 12px;font-size:12.5px;color:var(--ink-3)}
 .md-foot{flex:0 0 auto;padding:8px 10px 12px;border-top:1px solid var(--s-line);background:var(--s-bg);border-radius:0 0 0 18px}
 body[data-screen="home"] #daybar{display:none}
-    body[data-screen="home"] main.page{padding-top:12px;padding-bottom:6px}
+    body[data-screen="home"] main.page{padding-bottom:6px}
 #screen-home{display:flex;flex-direction:column;gap:12px}
 #screen-home[hidden]{display:none!important}
 .s-card{background:var(--s-surface);border:1px solid var(--s-line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:14px}
@@ -713,7 +725,10 @@ body.sg-selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px))
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
         </button>
         <div class="mtitle"><div class="row1"><b id="m-title">الرئيسية</b></div><span id="m-date"></span></div>
-        <span class="mclock"><span class="mclock-t" id="m-clock-t" hidden></span><span class="mbrand">sendgo</span></span>
+        <button type="button" class="mhome" id="m-home" aria-label="الرئيسية" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.6 12 4l8 6.6"/><path d="M6.2 9.6V20h11.6V9.6"/><path d="M9.8 20v-5.6h4.4V20"/></svg>
+        </button>
+        <span class="mclock"><span class="mclock-t" id="m-clock-t"></span><span class="mbrand">sendgo</span></span>
     </div>
 
     <section id="screen-home" hidden></section>

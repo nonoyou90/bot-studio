@@ -1460,7 +1460,10 @@ function dayStartedLabel() {
    re-arms itself, never a per-second timer. Coming back to the app repaints
    straight away, so it is never showing the minute he left. */
 function clockLabel() {
-    return timeLabel(new Date().toISOString());
+    var when = new Date();
+    var hours = when.getHours();
+    var hour12 = hours % 12 === 0 ? 12 : hours % 12;
+    return hour12 + ':' + String(when.getMinutes()).padStart(2, '0') + ' ' + (hours < 12 ? 'ص' : 'م');
 }
 
 /* The counter is measured from the start time kept in the day record, so a
@@ -1524,11 +1527,12 @@ function armElapsed() {
 function startTickers() {
     stopTickers();
     if (document.hidden) return;
-    if (typeof currentScreen !== 'undefined' && currentScreen !== 'home') { paintClock(); return; }
     paintClock();
-    paintElapsed();
     armClock();
-    armElapsed();
+    if (typeof currentScreen === 'undefined' || currentScreen === 'home') {
+        paintElapsed();
+        armElapsed();
+    }
 }
 
 /* ---------- the drawer ---------- */
@@ -1797,7 +1801,12 @@ function shellSync(name) {
     if (dateEl) dateEl.textContent = todayLine();
     markActive(name);
     var clock = document.getElementById('m-clock-t');
-    if (clock) clock.hidden = name !== 'home';
+    if (clock) clock.hidden = false;
+    var homeBtn = document.getElementById('m-home');
+    if (homeBtn) {
+        if (name === 'home') homeBtn.setAttribute('aria-current', 'page');
+        else homeBtn.removeAttribute('aria-current');
+    }
     if (name === 'home') renderHome();
     startTickers();
 }
@@ -1936,6 +1945,15 @@ window.addEventListener('pageshow', function () { checkDayRollover(); startTicke
 migrateLogCustomers();
 
 bindKinds();
+
+(function bindHomeButton() {
+    var homeBtn = document.getElementById('m-home');
+    if (!homeBtn) return;
+    homeBtn.addEventListener('click', function () {
+        setScreen('home');
+        fillDrawer();
+    });
+})();
 
 startTickers();
 
