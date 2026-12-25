@@ -4368,7 +4368,11 @@ function addShortageItem(groupKey, raw) {
             var box = added.getBoundingClientRect();
             var bar = document.querySelector('.sh-bar');
             var limit = bar ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
-            if (box.top < 0 || box.bottom > limit) {
+            var offScreen = box.top < 0 || box.bottom > limit;
+            /* Only a short nudge is a help; dragging him a screen or more away from
+               where he is typing is the jump he complained about. Far rows are
+               confirmed by the count chips instead. */
+            if (offScreen && box.top > 0 && box.top < keepY + window.innerHeight) {
                 try { added.scrollIntoView({ block: 'nearest' }); } catch (error2) {}
             }
         }
@@ -4877,7 +4881,8 @@ function bindShortages() {
                 }
                 if (addShortageItem(group.key, input.value)) {
                     input.value = '';
-                    input.focus();
+                    /* preventScroll: focusing the box must not move the page. */
+                    try { input.focus({ preventScroll: true }); } catch (error) { input.focus(); }
                 }
             }
             if (button) button.addEventListener('click', commit);
