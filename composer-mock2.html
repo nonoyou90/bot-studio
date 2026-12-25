@@ -185,6 +185,7 @@ body[data-view="home"] .mockview[data-v="home"]{display:block}
 .cust-return b{font-weight:700}
 .mock-when{margin-inline-start:auto;font-size:12.5px;color:var(--ink-2)}
 .area-opt{justify-content:flex-start}
+.dash-rem-when.is-return{color:#2f6455}
 </style>
 </head>
 <body data-view="sheet" data-screen="home">
@@ -333,50 +334,39 @@ body[data-view="home"] .mockview[data-v="home"]{display:block}
         <span class="mbrand">sendgo</span>
     </div>
     <section id="screen-home">
-      <div class="s-card" style="display:flex;align-items:center;gap:12px">
-        <div style="flex:1 1 auto;min-width:0">
+      <div class="s-card dash-day">
+        <div class="dash-day-main">
           <p class="dh-state" style="margin:0"><em></em>اليوم مفتوح من ١٠:١٣ ص</p>
-          <p class="s-cardtitle" style="margin:3px 0 0;font-weight:600">١ أوردر · ١ زيارة النهاردة</p>
+          <p class="dash-sub">١ أوردر · ١ زيارة النهاردة</p>
         </div>
-        <button type="button" class="btn primary" style="width:auto;min-height:42px;padding:0 16px;font-size:14px">أنهِ اليوم</button>
+        <button type="button" class="btn primary">أنهِ اليوم</button>
       </div>
-
-      <div class="s-card">
-        <div class="s-cardhead" style="margin:0 0 8px"><p class="s-cardtitle">ابدأ رسالة</p><span class="s-link">كل الأنواع</span></div>
-        <div class="chiprow">
-          <button type="button" class="btn">Visit</button>
-          <button type="button" class="btn">sales</button>
-          <button type="button" class="btn">Telesales</button>
-          <button type="button" class="btn">تأجيل</button>
-          <button type="button" class="btn">إغلاق حساب عميل</button>
+      <div class="s-card dash-card">
+        <div class="s-cardhead" style="margin:0"><p class="dash-title">ابدأ رسالة</p><button type="button" class="s-link">شاشة الرسائل</button></div>
+        <div class="dash-kinds"><button type="button" class="btn dash-kind">sales</button><button type="button" class="btn dash-kind">Visit</button><button type="button" class="btn dash-kind">Telesales</button><button type="button" class="btn dash-kind">تأجيل</button><button type="button" class="btn dash-kind">اغلاق حساب عميل</button></div>
+      </div>
+      <div class="s-card dash-card">
+        <div class="s-cardhead" style="margin:0"><p class="dash-title">العملاء</p><span class="cnt">١٠</span></div>
+        <div class="dash-pair">
+          <button type="button" class="btn">عميل جديد</button>
+          <button type="button" class="btn">مهتم جديد</button>
         </div>
+        <button type="button" class="btn wide">كل العملاء · ١٠</button>
       </div>
-
       <div class="s-card">
-        <button type="button" class="btn primary wide" style="display:flex;gap:8px"><span style="width:18px;height:18px;display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3h5v1.5"/><path d="M9.5 10h5"/><path d="M9.5 13.5h5"/></svg></span>الصق رسالة نواقص جاهزة</button>
-        <button type="button" class="btn wide" style="display:flex;gap:8px;min-height:44px;margin-top:8px"><span style="width:18px;height:18px;display:inline-flex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8.5 20v-6"/><path d="M13 20V8"/><path d="M17.5 20v-9"/></svg></span>جهّز التقرير تلقائي</button>
-      </div>
-
-      <div class="s-card">
-        <div class="s-cardhead" style="margin:0 0 8px"><p class="s-cardtitle">ضيف بسرعة</p></div>
-        <div class="cust-actions" style="gap:6px">
-          <button type="button" class="btn" style="min-height:44px;font-size:13.5px;padding:0 6px">عميل جديد</button>
-          <button type="button" class="btn" style="min-height:44px;font-size:13.5px;padding:0 6px">مهتم جديد</button>
-          <button type="button" class="btn" style="min-height:44px;font-size:13.5px;padding:0 6px">ملاحظة جديدة</button>
+        <div class="dash-mini">
+          <button type="button" class="btn">الصق النواقص</button>
+          <button type="button" class="btn">جهّز التقرير</button>
+          <button type="button" class="btn">ملاحظة جديدة</button>
         </div>
       </div>
-
       <div class="s-card">
-        <div class="s-cardhead" style="margin:0"><p class="s-cardtitle">التذكيرات</p><span class="cnt">٢</span></div>
-        <p style="margin:7px 0 0;font-size:13px;display:flex;gap:6px;align-items:baseline"><span style="color:var(--s-accent-ink);font-weight:700;flex:0 0 auto">النهاردة ١٠:٣٠ ص</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">أكلم محل النور على طلبية الكولا</span></p>
-        <p style="margin:5px 0 0;font-size:12.5px;display:flex;gap:6px;align-items:baseline"><span style="color:#2f6455;font-weight:700;flex:0 0 auto">١ يناير</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)">رجّعلي محل النور</span></p>
+        <div class="s-cardhead" style="margin:0"><p class="dash-title">التذكيرات</p><span class="cnt">٢</span></div>
+        <p class="dash-rem"><span class="dash-rem-when">النهاردة ١٠:٣٠ ص</span><span class="dash-rem-text">أكلم محل النور على طلبية الكولا</span></p>
+        <p class="dash-rem"><span class="dash-rem-when is-return">١ يناير</span><span class="dash-rem-text">رجّعلي محل النور</span></p>
       </div>
-
-      <div class="qa-row" style="margin-top:2px">
-        <button type="button" class="qa"><span class="qa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>سجل اليوم</button>
-        <button type="button" class="qa"><span class="qa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2 11 4.7h8.3V13L11.8 20.5z"/><path d="M15.6 8.4h.01"/></svg></span>الأسعار</button>
-        <button type="button" class="qa"><span class="qa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M18 20c0-2.3-.9-4.3-2.3-5.6"/></svg></span>العملاء</button>
-      </div>
+      <div class="qa-row"><button type="button" class="qa"><span class="qa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>سجل اليوم</button>
+        <button type="button" class="qa"><span class="qa-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2 11 4.7h8.3V13L11.8 20.5z"/><path d="M15.6 8.4h.01"/></svg></span>الأسعار</button></div>
     </section>
   </div>
 
