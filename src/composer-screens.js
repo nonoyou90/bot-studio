@@ -3103,6 +3103,23 @@ function renderSettings() {
         backupGroup.appendChild(settingsRow('set-export', 'تصدير إكسل', 'عملاء وسجل وتقرير في ملف واحد يفتح على الكمبيوتر', openExportSheet, false));
         body.appendChild(backupGroup);
 
+        var autoGroup = S.el('div', { class: 'settings-group s-card' });
+        autoGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخ التلقائية' }));
+        var autoHost = S.el('div', { id: 'settings-auto', style: 'display:flex;flex-direction:column;gap:8px' });
+        autoHost.appendChild(S.el('p', { class: 'settings-note', text: 'بنجيب النسخ…' }));
+        autoGroup.appendChild(autoHost);
+        autoGroup.appendChild(S.el('p', { class: 'settings-note', text: 'بتتحفظ لوحدها أول ما تفتح الأداة في يوم جديد، وبنسيب آخر ٧. دي بتحمي من الغلط والمسح بالغلط، لكن مش بتحمي لو الموبايل نفسه ضاع — عشان كده سيب نسخة بره الموبايل كمان.' }));
+        body.appendChild(autoGroup);
+        listAutoCopies().then(function (rows) {
+            if (!autoHost.isConnected) return;
+            autoHost.textContent = '';
+            if (!rows.length) {
+                autoHost.appendChild(S.el('p', { class: 'settings-note', text: 'لسه مفيش نسخة تلقائية. هتتعمل لوحدها أول ما تفتح الأداة.' }));
+                return;
+            }
+            rows.forEach(function (row) { autoHost.appendChild(autoCopyRow(row)); });
+        });
+
         var customerGroup = S.el('div', { class: 'settings-group s-card' });
         customerGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'العملاء' }));
         customerGroup.appendChild(settingsRow('set-fields', 'حقول العميل', 'ضيف حقل، غيّر اسمه، رتّب، أو شيله', function () {
@@ -3850,6 +3867,140 @@ function applyPendingBackup() {
             }
         });
     }
+
+
+/* ---- copies it keeps by itself ----
+   Once a day, the first time he opens the app, it saves one copy of everything
+   inside the phone and keeps the last seven. This is for the mistakes: a wrong
+   delete, a restore gone wrong, a customer that vanished. It is not a copy
+   outside the phone, so losing the phone still needs the file he saves. */
+
+var AUTO_DB = 'sendgo-auto-backups';
+var AUTO_STORE = 'copies';
+var AUTO_KEEP = 7;
+var autoDbPromise = null;
+
+function openAutoDb() {
+        if (autoDbPromise) return autoDbPromise;
+        autoDbPromise = new Promise(function (resolve, reject) {
+            var request = indexedDB.open(AUTO_DB, 1);
+            request.onupgradeneeded = function () { request.result.createObjectStore(AUTO_STORE, { keyPath: 'id' }); };
+            request.onsuccess = function () { resolve(request.result); };
+            request.onerror = function () { reject(request.error || new Error('IndexedDB unavailable')); };
+        });
+        return autoDbPromise;
+    }
+
+function autoDbAction(mode, run) {
+        return openAutoDb().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction(AUTO_STORE, mode);
+                var request = run(tx.objectStore(AUTO_STORE));
+                var result;
+                if (request) request.onsuccess = function () { result = request.result; };
+                tx.oncomplete = function () { resolve(result); };
+                tx.onerror = function () { reject(tx.error || new Error('auto copy failed')); };
+                tx.onabort = function () { reject(tx.error || new Error('auto copy aborted')); };
+            });
+        });
+    }
+
+function listAutoCopies() {
+        return autoDbAction('readonly', function (store) { return store.getAll(); })
+            .then(function (rows) {
+                return (Array.isArray(rows) ? rows : []).sort(function (a, b) { return String(b.savedAt).localeCompare(String(a.savedAt)); });
+            })
+            .catch(function () { return []; });
+    }
+
+function trimAutoCopies() {
+        return listAutoCopies().then(function (rows) {
+            var extra = rows.slice(AUTO_KEEP);
+            if (!extra.length) return rows.length;
+            return autoDbAction('readwrite', function (store) {
+                extra.forEach(function (row) { store.delete(row.id); });
+                return null;
+            }).then(function () { return Math.min(rows.length, AUTO_KEEP); });
+        }).catch(function () { return 0; });
+    }
+
+function writeAutoCopy(payload, withPhotos) {
+        var savedAt = new Date().toISOString();
+        var record = {
+            id: savedAt,
+            savedAt: savedAt,
+            day: S.todayKey(),
+            withPhotos: !!withPhotos,
+            customers: payload.customerRecords ? Object.keys(payload.customerRecords).length : 0,
+            payload: JSON.stringify(payload)
+        };
+        record.bytes = record.payload.length;
+        return autoDbAction('readwrite', function (store) { return store.put(record); }).then(function () { return record; });
+    }
+
+function saveAutoCopy() {
+        return buildBackup().then(function (payload) {
+            return writeAutoCopy(payload, true).catch(function () {
+                var slim = Object.assign({}, payload, { photos: {} });
+                return writeAutoCopy(slim, false);
+            });
+        }).then(function (record) {
+            return trimAutoCopies().then(function () { return record; });
+        });
+    }
+
+function autoCopyToday() {
+        if (!window.indexedDB) return Promise.resolve(null);
+        var stamp = S.todayKey();
+        return listAutoCopies().then(function (rows) {
+            if (rows.some(function (row) { return row.day === stamp; })) return null;
+            return saveAutoCopy();
+        }).catch(function () { return null; });
+    }
+
+function autoCopyWhen(iso) {
+        var at = Date.parse(iso);
+        if (!isFinite(at)) return 'نسخة';
+        var date = new Date(at);
+        var clock = S.pad2(date.getHours()) + ':' + S.pad2(date.getMinutes());
+        var label = clockLabel(clock);
+        return customerDate(iso) + (label ? ' · ' + label : '');
+    }
+
+function autoCopySize(bytes) {
+        var kb = Math.max(1, Math.round((Number(bytes) || 0) / 1024));
+        if (kb < 1024) return arabicCount(kb) + ' كيلو';
+        return arabicCount(Math.round(kb / 1024)) + ' ميجا';
+    }
+
+function restoreAutoCopy(row) {
+        if (!row) return;
+        var when = autoCopyWhen(row.savedAt);
+        S.confirmDestructive('هنرجّع كل حاجة زي ما كانت يوم ' + when + '. أي حاجة عملتها بعد كده هتتشال.', function () {
+            var payload = null;
+            try { payload = JSON.parse(row.payload); } catch (error) { payload = null; }
+            if (!payload) { S.toast('النسخة دي مش مقروءة، جرّب نسخة تانية.'); return; }
+            pendingBackup = payload;
+            applyPendingBackup();
+        });
+    }
+
+function autoCopyRow(row) {
+        var button = S.el('button', { type: 'button', class: 'settings-row' });
+        var main = S.el('span', { class: 'settings-row-main' });
+        main.appendChild(S.el('span', { class: 'settings-row-title', text: autoCopyWhen(row.savedAt) }));
+        main.appendChild(S.el('span', {
+            class: 'settings-row-sub',
+            text: autoCopySize(row.bytes) + ' · ' + arabicCount(row.customers || 0) + ' عميل' + (row.withPhotos ? '' : ' · من غير صور')
+        }));
+        button.appendChild(main);
+        button.appendChild(S.el('span', { class: 'settings-row-arrow', text: '↺' }));
+        button.addEventListener('click', function () { restoreAutoCopy(row); });
+        return button;
+    }
+
+setTimeout(function () { autoCopyToday(); }, 4000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) autoCopyToday(); });
 
 document.getElementById('customer-section-customers').addEventListener('click',function(){activeCustomerSection='customers';selectedLeadId='';renderCustomers();});
 
