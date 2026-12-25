@@ -397,6 +397,17 @@ function saveCustomerRecords() {
         return !customerWritePending;
     }
 
+/* How many customers he added himself. A record the log made on its own
+   (fromLog) is not one: it is history waiting for a card (Dec 25, 2026). */
+function ownedCustomerCount() {
+        var count = 0;
+        Object.keys(customerRecords).forEach(function (phone) {
+            var record = customerRecords[phone];
+            if (record && !record.fromLog) count += 1;
+        });
+        return count;
+    }
+
 function customerNumbersIn(item) {
         var found = [];
         function add(value) {
@@ -462,7 +473,10 @@ function migrateLogCustomers(entries) {
             var phone = canonicalPhone(raw, aliases);
             if (!phone || deleted[phone] || (deleted[raw] && raw !== phone) || phone.length < 10 || phone.length > 15) return;
             var record = customerRecords[phone];
-            if (!record) { record = customerRecords[phone] = {phone:phone, fromLog:true}; changed = true; }
+            /* A number in a message is not a customer. He adds customers himself
+               (Dec 25, 2026): the log keeps the history of the customers he
+               added and never turns a number into one. */
+            if (!record) return;
             var id = record.logIdentity || (record.logIdentity = {});
             if (item && isFinite(Date.parse(item.at))) {
                 if (!id.at || Date.parse(item.at) > Date.parse(id.at)) { id.at = item.at; changed = true; }
@@ -1507,7 +1521,7 @@ function fillDrawer() {
     setCount('shortages', openShortageCount());
     setCount('notes', waitingNoteCount());
     setCount('log', entries.length);
-    setCount('customers', Object.keys(customerRecords).length);
+    setCount('customers', ownedCustomerCount());
     markActive(currentScreen);
 }
 
@@ -1563,7 +1577,7 @@ function renderHome() {
     var entries = todayEntries();
     var visits = countKind(entries, /visit/i);
     var orders = orderCount(entries);
-    var customers = Object.keys(customerRecords).length;
+    var customers = ownedCustomerCount();
     var rem = homeReminderRows();
     var remTotal = rem.upcoming.length + rem.past.length;
     var started = day ? dayStartedLabel() : '';

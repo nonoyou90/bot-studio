@@ -505,7 +505,7 @@ function newLeadId(){return 'l'+Date.now().toString(36)+Math.random().toString(3
 
 function updateCustomerSectionTabs(){
         var customersButton=document.getElementById('customer-section-customers'), leadsButton=document.getElementById('customer-section-leads');
-        if(customersButton){customersButton.setAttribute('aria-selected',activeCustomerSection==='customers'?'true':'false');var cc=document.getElementById('customer-section-customer-count');if(cc)cc.textContent=arabicCount(getCustomers().length);}
+        if(customersButton){customersButton.setAttribute('aria-selected',activeCustomerSection==='customers'?'true':'false');var cc=document.getElementById('customer-section-customer-count');if(cc)cc.textContent=arabicCount(hisCustomers().length);}
         if(leadsButton){leadsButton.setAttribute('aria-selected',activeCustomerSection==='leads'?'true':'false');var lc=document.getElementById('customer-section-lead-count');if(lc)lc.textContent=arabicCount(customerLeads.length);}
         var cp=document.getElementById('customers-pane'), lp=document.getElementById('leads-pane');
         if(cp)cp.hidden=activeCustomerSection!=='customers';
@@ -644,6 +644,11 @@ function customerProfileRecord(phone) { return S.customerRecords[S.normalizeDigi
 
 function getCustomers(){if(S.customerDirty||!S.customerCache){S.customerCache=buildCustomers();S.customerDirty=false;}return S.customerCache;}
 
+/* العملاء = the customers he added himself. A number that only ever showed up
+   in a message he copied is not one (Dec 25, 2026); it keeps its place in the
+   log and joins a card the moment he adds it. */
+function hisCustomers(){return getCustomers().filter(function(customer){return !!customer.owned;});}
+
 var orderLedgerPending = false;
 
 function orderLedgerSignature(days) {
@@ -671,7 +676,7 @@ function buildCustomers() {
             var latest = record.fromLog
                 ? {id:'saved-'+phone, at:identity.at || createdAt, kind:'saved', label:'عميل محفوظ', text:''}
                 : {id:'manual-'+phone, at:record.updatedAt || createdAt, kind:'manual', label:'عميل جديد', text:''};
-            map[phone]={phone:phone,name:record.name||identity.name||'',nameAt:identity.nameAt,shop:record.shop||'',address:record.address||'',area:record.area||'',location:record.location||null,createdAt:createdAt,latest:latest,history:[],previousPhones:[],manual:!record.fromLog,lastOrderAt:identity.orderAt||''};
+            map[phone]={phone:phone,name:record.name||identity.name||'',nameAt:identity.nameAt,shop:record.shop||'',address:record.address||'',area:record.area||'',location:record.location||null,createdAt:createdAt,latest:latest,history:[],previousPhones:[],manual:!record.fromLog,owned:!record.fromLog,lastOrderAt:identity.orderAt||''};
         });
         S.log.forEach(function (item) {
             var name = '';
@@ -684,7 +689,7 @@ function buildCustomers() {
             if (pair) numbers=[pair.actual];
             numbers=numbers.map(canonical).filter(function(phone,index,all){return phone&&!deletedCustomers[phone]&&all.indexOf(phone)===index;});
             numbers.forEach(function (phone) {
-                if (!map[phone]) map[phone] = { phone: phone, name: '', shop:'', address:'', location:null, latest: null, history: [], previousPhones: [], manual:false };
+                if (!map[phone]) map[phone] = { phone: phone, name: '', shop:'', address:'', location:null, latest: null, history: [], previousPhones: [], manual:false, owned:false };
                 var customer = map[phone];
                 customer.history.push(item);
                 if (pair && canonical(pair.actual)===phone && customer.previousPhones.indexOf(pair.closed)<0) customer.previousPhones.push(pair.closed);
@@ -694,6 +699,13 @@ function buildCustomers() {
                     customer.nameAt = item.at;
                 }
             });
+        });
+        /* A row that exists only because of the log keeps the date of the
+           message it came from, so «الأرقام» reads the same as it always has.
+           The row is not in the list; only the numbers read it. */
+        Object.keys(map).forEach(function (phone) {
+            var customer = map[phone];
+            if (!customer.owned && !customer.createdAt && customer.latest && customer.latest.at) customer.createdAt = customer.latest.at;
         });
         Object.keys(aliases).forEach(function(oldPhone){
             var target=canonical(oldPhone), customer=map[target];
@@ -961,7 +973,7 @@ function composerSearchKey(value) {
 function composerCustomerMatches(value, preferred) {
         var query = composerSearchKey(value);
         var numeric = /^[+٠-٩۰-۹0-9 ().-]+$/.test(query) ? S.normalizeDigits(query) : '';
-        var matches = getCustomers().filter(function (customer) {
+        var matches = hisCustomers().filter(function (customer) {
             if (!query) return true;
             if (numeric && [customer.phone].concat(customer.previousPhones).some(function (phone) { return phone.indexOf(numeric) >= 0; })) return true;
             return composerSearchKey([customer.shop,customer.name,customer.phone].join(' ')).indexOf(query) >= 0;
@@ -1156,7 +1168,7 @@ function renderCustomers() {
             renderLeads();
             return;
         }
-        var customers = getCustomers();
+        var customers = hisCustomers();
         var summary = document.getElementById('customer-summary');
         var needsVisit = customers.filter(function (c) { return !c.classification; }).length;
         if (summary) summary.textContent = customers.length ? (customersLabel(customers.length) + ' · ' + (needsVisit ? arabicCount(needsVisit) + ' محتاج زيارة' : 'مفيش حد محتاج زيارة')) : 'مفيش عملاء لسه';
@@ -1854,7 +1866,13 @@ function renderCustomerEditor(record, oldPhone) {
                 setFieldValue(phone, field.id, inputs[field.id].value.trim());
             });
             saveCustomerRecord(next, oldPhone).then(function () {
-                if (!oldPhone && !existing && (!customerStates[phone] || !customerStates[phone].manual)) customerStates[phone] = { state: 'deferred', manual: false };
+                if (!oldPhone && !existing && (!customerStates[phone] || !customerStates[phone].manual)) {
+                    /* Keep what the log already says about this number (a state the
+                       card suggested from his messages); a number with nothing
+                       behind it starts where a new customer always started. */
+                    var suggestedState = customerStates[phone] && customerStates[phone].state;
+                    customerStates[phone] = { state: suggestedState || 'deferred', manual: false };
+                }
                 saveCustomerStates();
                 customerDraftPhoto = null;
                 customerEditorMode = '';
@@ -3591,7 +3609,7 @@ function exportCustomerRows() {
         });
         columns.push({ label: 'تاريخ الإضافة', value: function (c) { return c.createdAt ? customerDate(c.createdAt) : ''; } });
         var rows = [columns.map(function (column) { return column.label; })];
-        getCustomers().forEach(function (customer) {
+        hisCustomers().forEach(function (customer) {
             rows.push(columns.map(function (column) { return column.value(customer); }));
         });
         return rows;
@@ -3635,7 +3653,7 @@ function exportReportRows() {
         rows.push(['أوردرات آخر ٣٠ يوم', S.orderCount(month)]);
         rows.push(['زيارات آخر ٣٠ يوم', S.countKind(month, /visit/i)]);
         rows.push(['رسايل آخر ٣٠ يوم', month.length]);
-        rows.push(['كل العملاء', getCustomers().length]);
+        rows.push(['كل العملاء', hisCustomers().length]);
         rows.push(['المهتمين', customerLeads.length]);
         return rows;
     }
@@ -3726,7 +3744,7 @@ function buildExportSheet() {
 function renderExportSheet() {
         var card = document.getElementById('export-card');
         if (!card) return;
-        var customers = getCustomers();
+        var customers = hisCustomers();
         card.textContent = '';
         card.appendChild(backupSheetLine('العملاء', arabicCount(customers.length)));
         card.appendChild(backupSheetLine('رسايل آخر ٣٠ يوم', arabicCount(S.log.filter(function (item) { var at = Date.parse(item.at); return isFinite(at) && at >= Date.now() - 30 * 86400000; }).length)));
@@ -3828,7 +3846,7 @@ function renderBackupSheet(view, message) {
 
         var current = S.el('div', { class: 'sheet-card' });
         current.appendChild(backupSheetLine('آخر نسخة', last ? last + (ageText ? ' · ' + ageText : '') : 'لسه ما عملتش نسخة'));
-        current.appendChild(backupSheetLine('على الجهاز', Object.keys(S.customerRecords).length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
+        current.appendChild(backupSheetLine('على الجهاز', hisCustomers().length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
         host.appendChild(current);
 
         if (message) host.appendChild(S.el('p', { class: 'sheet-warn', text: message }));
