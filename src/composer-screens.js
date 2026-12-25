@@ -469,6 +469,12 @@ function injectCustomerStyles() {
 
 injectCustomerStyles();
 
+/* the design layer ships in composer.html; move it after the screen CSS so it wins */
+(function () {
+    var design = document.getElementById('sg-design');
+    if (design && design.parentNode) design.parentNode.appendChild(design);
+})();
+
 var CUSTOMER_LEADS_KEY = 'sendgo-customer-leads.v1';
 
 var customerLeads = S.store.get(CUSTOMER_LEADS_KEY, []);
@@ -725,7 +731,7 @@ function buildCustomers() {
 
 function westernDigits(value) { return String(value).replace(/[٠-٩۰-۹]/g,function(digit){var all='٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';var at=all.indexOf(digit);return at<10?String(at):String(at-10);}); }
 
-function arabicCount(n) { return westernDigits(n); }
+function arabicCount(n) { return String(n).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; }); }
 
 function relativeOrderAge(iso) {
         var elapsed=Math.max(0,Date.now()-new Date(iso).getTime());
@@ -749,6 +755,11 @@ function customerDate(iso) {
         if (isNaN(d.getTime())) return '';
         return S.pad2(d.getDate()) + '/' + S.pad2(d.getMonth()+1) + '/' + d.getFullYear();
     }
+
+function easternDigits(text) { return String(text).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; }); }
+
+/* الشاشة بتعرض التاريخ عربي-هندي، والتصدير بيفضل لاتيني عشان الملف يفتح بره */
+function customerDateAr(iso) { return easternDigits(customerDate(iso)); }
 
 /* ---------- his own fields ---------- */
 
@@ -1360,7 +1371,7 @@ function renderCustomerDetail(customer, host) {
             var rows = S.el('div', { class: 'actrows' });
             customer.history.slice(0, 3).forEach(function (item) {
                 var row = S.el('div', { class: 'actrow' });
-                row.appendChild(S.el('span', { class: 'd', text: customerDate(item.at) }));
+                row.appendChild(S.el('span', { class: 'd', text: customerDateAr(item.at) }));
                 row.appendChild(S.el('span', { class: 'k', text: LOG_KIND_LABELS[item.kind] || item.label || item.kind }));
                 row.appendChild(S.el('span', { class: 't', text: String(item.text || '').split('\n').join(' · ') }));
                 rows.appendChild(row);
@@ -2851,7 +2862,7 @@ function priceRowEl(item) {
         row.appendChild(handle);
         var main = S.el('div', { style: 'flex:1;min-width:0' });
         main.appendChild(S.el('p', { style: 'margin:0;font-size:15px;font-weight:600', text: item.name }));
-        var when = item.changedAt ? 'آخر تغيير ' + customerDate(item.changedAt) : 'مفيش تاريخ';
+        var when = item.changedAt ? 'آخر تغيير ' + customerDateAr(item.changedAt) : 'مفيش تاريخ';
         if (stale) when += ' · قديم';
         main.appendChild(S.el('p', { style: 'margin:3px 0 0;font-size:12px;color:' + (stale ? '#8a5909' : 'var(--ink-2)'), text: when }));
         row.appendChild(main);
@@ -2888,7 +2899,7 @@ function priceEditorEl(item, items) {
         row.appendChild(priceField);
         var hint = S.el('p', { class: 'settings-note', style: 'margin:0' });
         hint.textContent = item && item.changedAt
-            ? 'آخر تغيير: ' + customerDate(item.changedAt) + '. لو حفظت، التاريخ هيبقى النهاردة، والرسايل القديمة هتفضل زي ما هي.'
+            ? 'آخر تغيير: ' + customerDateAr(item.changedAt) + '. لو حفظت، التاريخ هيبقى النهاردة، والرسايل القديمة هتفضل زي ما هي.'
             : 'هيتحفظ بتاريخ النهاردة.';
         row.appendChild(hint);
         var actions = S.el('div', { class: 'cust-actions' });
@@ -3364,7 +3375,7 @@ function collectStorage() {
 function backupDateLabel(iso) {
         var date = new Date(iso);
         if (isNaN(date.getTime())) return '';
-        return S.pad2(date.getDate()) + '/' + S.pad2(date.getMonth() + 1) + '/' + date.getFullYear();
+        return easternDigits(S.pad2(date.getDate()) + '/' + S.pad2(date.getMonth() + 1) + '/' + date.getFullYear());
     }
 
 function backupAgeLabel(iso) {
@@ -3969,7 +3980,7 @@ function autoCopyWhen(iso) {
         var date = new Date(at);
         var clock = S.pad2(date.getHours()) + ':' + S.pad2(date.getMinutes());
         var label = S.clockLabel ? S.clockLabel(clock) : clock;
-        return customerDate(iso) + (label ? ' · ' + label : '');
+        return customerDateAr(iso) + (label ? ' · ' + label : '');
     }
 
 function autoCopySize(bytes) {

@@ -145,7 +145,7 @@ function clockLabel(value) {
         if (!isFinite(hours) || !isFinite(minutes)) return '';
         var suffix = hours < 12 ? 'ص' : 'م';
         var hour12 = hours % 12 === 0 ? 12 : hours % 12;
-        return hour12 + ':' + pad2(minutes) + ' ' + suffix;
+        return arNum(hour12 + ':' + pad2(minutes)) + ' ' + suffix;
     }
 
 function noteWhen(note) {
@@ -624,7 +624,7 @@ function todayKey() {
 function dayLabel(date) {
         var parts = String(date).split('-').map(Number);
         if (parts.length !== 3 || !parts[2] || !parts[1]) return String(date);
-        return parts[2] + ' ' + (MONTHS[parts[1] - 1] || '');
+        return arNum(parts[2]) + ' ' + (MONTHS[parts[1] - 1] || '');
     }
 
 function timeLabel(iso) {
@@ -632,7 +632,7 @@ function timeLabel(iso) {
         if (isNaN(when.getTime())) return '';
         var hours = when.getHours();
         var hour12 = hours % 12 === 0 ? 12 : hours % 12;
-        return hour12 + ':' + String(when.getMinutes()).padStart(2, '0') + ' ' + (hours < 12 ? 'ص' : 'م');
+        return arNum(hour12 + ':' + String(when.getMinutes()).padStart(2, '0')) + ' ' + (hours < 12 ? 'ص' : 'م');
     }
 
 function beginDay(previousDate) {
