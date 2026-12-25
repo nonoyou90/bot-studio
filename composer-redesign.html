@@ -128,9 +128,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .row > *{flex:1 1 0}
 
 /* kind chips */
-.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
 .chip{
-  flex:1 1 auto;min-width:76px;height:44px;padding:0 var(--s3);border-radius:var(--r-pill);
+  height:44px;padding:0 var(--s3);border-radius:var(--r-pill);
   border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);
   font-size:var(--t14);font-weight:500;
   transition:transform var(--dur) var(--ease),background var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease);
