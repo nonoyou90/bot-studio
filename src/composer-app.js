@@ -1304,6 +1304,7 @@ function refresh() {
     Object.defineProperty(S, 'notesForNumber', { get: function () { return notesForNumber; } });
     Object.defineProperty(S, 'renderPhoneNotes', { get: function () { return renderPhoneNotes; } });
     Object.defineProperty(S, 'setScreen', { get: function () { return setScreen; } });
+    Object.defineProperty(S, 'renderHome', { get: function () { return renderHome; } });
     Object.defineProperty(S, 'markScreen', { get: function () { return function (name) { currentScreen = name; markActive(name); }; } });
     Object.defineProperty(S, 'state', { get: function () { return state; }, set: function (value) { state = value; } });
     Object.defineProperty(S, 'produced', { get: function () { return produced; }, set: function (value) { produced = value; } });
@@ -1512,7 +1513,7 @@ function homeReminderRows() {
         var parts = String(note.time).split(':');
         var when = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(parts[0] || 0), Number(parts[1] || 0)).getTime();
         if (!isFinite(when)) return;
-        var isReturn = String(note.text || '').indexOf('رجّعلي ') === 0;
+        var isReturn = note.reminder === true || String(note.text || '').indexOf('رجّعلي ') === 0;
         var row = { text: String(note.text || ''), at: when, date: String(note.date), time: String(note.time), day: m[3] + '/' + m[2], dayAr: isReturn ? arNum(dayLabel(String(note.date))) : '', isReturn: isReturn };
         if (when >= now) upcoming.push(row); else past.push(row);
     });
@@ -1616,7 +1617,10 @@ function renderHome() {
         });
     });
     var allCustomers = document.getElementById('home-all-customers');
-    if (allCustomers) allCustomers.addEventListener('click', function () { goTo('customers'); });
+    if (allCustomers) allCustomers.addEventListener('click', function () {
+        if (screensModule && screensModule.showCustomerSection) screensModule.showCustomerSection('customers');
+        goTo('customers');
+    });
     var paste = document.getElementById('home-paste');
     if (paste) paste.addEventListener('click', function () {
         setScreen('shortages');

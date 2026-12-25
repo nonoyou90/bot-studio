@@ -159,34 +159,37 @@ var FILTERS = [
 
 var noteFilter = 'all';
 
+function refreshHomeIfVisible() {
+        if (typeof S.renderHome === 'function' && !document.getElementById('screen-home').hidden) S.renderHome();
+    }
+
 function setNoteStatus(id, status) {
         S.notes = S.notes.map(function (note) {
-            return note.id === id
-                ? { id: note.id, text: note.text, status: status, at: note.at, date: note.date, time: note.time, customerPhone: note.customerPhone || '' }
-                : note;
+            return note.id === id ? Object.assign({}, note, { status: status }) : note;
         });
         S.saveNotes();
         if (S.screenInitialized.notes&&!document.getElementById('screen-notes').hidden) renderNotes();
         if (!document.getElementById('screen-customers').hidden) renderCustomers();
+        refreshHomeIfVisible();
     }
 
 function deleteNote(id) {
         var note=S.notes.filter(function(item){return item.id===id;})[0];if(!note)return;
-        S.confirmDestructive('تحذف الملاحظة دي؟\n\n'+note.text,function(){S.notes=S.notes.filter(function(item){return item.id!==id;});if(S.editingNote===id)S.editingNote='';S.saveNotes();if(S.screenInitialized.notes&&!document.getElementById('screen-notes').hidden)renderNotes();if(!document.getElementById('screen-customers').hidden)renderCustomers();});
+        var ask=isReturnNote(note)?'تحذف التذكير ده؟ هيتشال من التذكيرات كمان.\n\n':'تحذف الملاحظة دي؟\n\n';
+        S.confirmDestructive(ask+note.text,function(){S.notes=S.notes.filter(function(item){return item.id!==id;});if(S.editingNote===id)S.editingNote='';S.saveNotes();if(S.screenInitialized.notes&&!document.getElementById('screen-notes').hidden)renderNotes();if(!document.getElementById('screen-customers').hidden)renderCustomers();refreshHomeIfVisible();});
     }
 
 function saveNoteEdit(id, text, when) {
         var clean = (text || '').trim();
         if (!clean) return;
         S.notes = S.notes.map(function (note) {
-            return note.id === id
-                ? { id: note.id, text: clean, status: note.status || '', at: note.at, date: when.date, time: when.time, customerPhone: note.customerPhone || '' }
-                : note;
+            return note.id === id ? Object.assign({}, note, { text: clean, date: when.date, time: when.time }) : note;
         });
         S.editingNote = '';
         S.saveNotes();
         if(S.screenInitialized.notes&&!document.getElementById('screen-notes').hidden)renderNotes();
         if (!document.getElementById('screen-customers').hidden) renderCustomers();
+        refreshHomeIfVisible();
     }
 
 function reminderBody(note) {
@@ -267,6 +270,7 @@ function renderNotes() {
             } else {
                 var head = S.el('div', { class: 'note-head' });
                 head.appendChild(S.el('span', { class: 'note-state', text: meta.label }));
+                if (isReturnNote(note)) head.appendChild(S.el('span', { class: 'tag', text: 'تذكير' }));
                 var when = S.noteWhen(note);
                 if (when) head.appendChild(S.el('span', { class: 'note-meta', text: when }));
                 card.appendChild(head);
@@ -502,6 +506,14 @@ function updateCustomerSectionTabs(){
         if(lp)lp.hidden=activeCustomerSection!=='leads';
     }
 
+/* From home: «كل العملاء» always means the customers list, whatever section he
+   looked at last. */
+function showCustomerSection(section){
+        activeCustomerSection=section==='leads'?'leads':'customers';
+        selectedLeadId='';selectedCustomer='';
+        updateCustomerSectionTabs();
+    }
+
 var customerEditorMode = '';
 
 var customerEditorPhone = '';
@@ -626,6 +638,17 @@ function customerProfileRecord(phone) { return S.customerRecords[S.normalizeDigi
 
 function getCustomers(){if(S.customerDirty||!S.customerCache){S.customerCache=buildCustomers();S.customerDirty=false;}return S.customerCache;}
 
+var orderLedgerPending = false;
+
+function orderLedgerSignature(days) {
+        return Object.keys(days || {}).sort().map(function (day) {
+            var raw = days[day];
+            var count = raw && typeof raw === 'object' ? Number(raw.n) : Number(raw);
+            var at = raw && typeof raw === 'object' && raw.at ? String(raw.at) : '';
+            return day + ':' + (isFinite(count) ? count : 0) + ':' + at;
+        }).join('|');
+    }
+
 function buildCustomers() {
         /* A closed account is a display link, never a move. The record, the
            state and the photo stay on the number they were saved on until he
@@ -674,7 +697,7 @@ function buildCustomers() {
                 if (customerNumbersIn(item).some(function(number){return canonical(number)===target;}) && customer.history.indexOf(item)<0) customer.history.push(item);
             });
         });
-        return Object.keys(map).filter(function(key){return !deletedCustomers[key];}).map(function (key) {
+        var list = Object.keys(map).filter(function(key){return !deletedCustomers[key];}).map(function (key) {
             var customer = map[key];
             customer.history.sort(function (a,b) { return new Date(b.at)-new Date(a.at); });
             if(!customer.latest && customer.manual) customer.latest={at:customer.createdAt||new Date().toISOString(),label:'عميل جديد',kind:'manual',text:''};
@@ -697,15 +720,54 @@ function buildCustomers() {
                 if (meta.kind === 'sales') orderDays[day].sales += 1;
                 else if (meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE) orderDays[day].visits += 1;
             });
-            customer.orderCount = 0;
             customer.reportCount = 0;
             Object.keys(orderDays).forEach(function (day) {
                 var row = orderDays[day];
-                customer.orderCount += row.sales + Math.max(0, row.visits - row.sales);
                 customer.reportCount += row.sales + row.visits;
             });
-            customer.lastOrderAt = customer.lastOrderAt || '';
-            customer.history.forEach(function(item){if(item.cancelled)return;var meta=S.entryMeta(item);if(meta.kind==='sales'||meta.outcome===ORDER_APP||meta.outcome===ORDER_TELE){if(!customer.lastOrderAt||new Date(item.at)>new Date(customer.lastOrderAt))customer.lastOrderAt=item.at;}});
+            /* One number and one date, both from the same place. The log keeps 30
+               days, so the per-day order count is written onto the customer record
+               and older days stay there; the count and the last-order date are read
+               back from that one ledger and can never disagree. */
+            var orderRecord = S.customerRecords[customer.phone] || null;
+            if (!orderRecord) orderRecord = customer.previousPhones.map(function (number) { return S.customerRecords[number]; }).filter(Boolean)[0] || null;
+            var storedDays = orderRecord && orderRecord.orderDays && typeof orderRecord.orderDays === 'object' ? orderRecord.orderDays : {};
+            var ledger = {};
+            Object.keys(storedDays).forEach(function (day) {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+                var raw = storedDays[day];
+                var count = raw && typeof raw === 'object' ? Number(raw.n) : Number(raw);
+                var at = raw && typeof raw === 'object' && raw.at ? String(raw.at) : '';
+                if (!isFinite(count) || count <= 0) return;
+                ledger[day] = { n: count, at: at || day + 'T12:00:00.000Z' };
+            });
+            Object.keys(orderDays).forEach(function (day) {
+                var row = orderDays[day];
+                var count = row.sales + Math.max(0, row.visits - row.sales);
+                var latestAt = '';
+                customer.history.forEach(function (item) {
+                    if (item.cancelled) return;
+                    if (String(item.at || '').slice(0, 10) !== day) return;
+                    var meta = S.entryMeta(item);
+                    if (!(meta.kind === 'sales' || meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE)) return;
+                    if (!latestAt || new Date(item.at) > new Date(latestAt)) latestAt = item.at;
+                });
+                ledger[day] = { n: count, at: latestAt || (ledger[day] ? ledger[day].at : day + 'T12:00:00.000Z') };
+            });
+            if (!Object.keys(ledger).length && customer.lastOrderAt) {
+                var seedDay = String(customer.lastOrderAt).slice(0, 10);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(seedDay)) ledger[seedDay] = { n: 1, at: customer.lastOrderAt };
+            }
+            if (orderRecord && orderLedgerSignature(storedDays) !== orderLedgerSignature(ledger)) {
+                orderRecord.orderDays = ledger;
+                orderLedgerPending = true;
+            }
+            customer.orderCount = 0;
+            Object.keys(ledger).forEach(function (day) { customer.orderCount += ledger[day].n; });
+            customer.lastOrderAt = Object.keys(ledger).sort().reduce(function (latest, day) {
+                var at = ledger[day].at;
+                return !latest || new Date(at) > new Date(latest) ? at : latest;
+            }, '') || customer.lastOrderAt || '';
             customer.classification = customerClass(customer);
             customer.priorityReason = customer.classification==='actual'
                 ? (customer.orderCount || !customer.lastOrderAt ? arabicCount(customer.orderCount)+' '+(customer.orderCount===1?'أوردر':customer.orderCount===2?'أوردرين':'أوردرات')+(customer.lastOrderAt?'، آخرهم '+relativeOrderAge(customer.lastOrderAt):'') : 'آخر أوردر '+relativeOrderAge(customer.lastOrderAt))
@@ -726,6 +788,8 @@ function buildCustomers() {
             }
             return new Date(b.latest.at)-new Date(a.latest.at);
         });
+        if (orderLedgerPending) { orderLedgerPending = false; saveCustomerRecords(); }
+        return list;
     }
 
 
@@ -1399,7 +1463,7 @@ var RETURN_PREFIX = 'رجّعلي ';
 var RETURN_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5z"/><path d="M10 18.5a2.2 2.2 0 0 0 4 0"/></svg>';
 
 function isReturnNote(note) {
-        return !!note && String(note.text || '').indexOf(RETURN_PREFIX) === 0;
+        return !!note && (note.reminder === true || String(note.text || '').indexOf(RETURN_PREFIX) === 0);
     }
 
 function returnNoteFor(phone) {
@@ -1449,8 +1513,9 @@ function saveReturnNote(phone, title, dateKey, onDone) {
             existing.date = dateKey;
             existing.time = '09:00';
             existing.at = new Date().toISOString();
+            existing.reminder = true;
         } else {
-            S.notes.unshift({ id: S.newNoteId(), text: text, status: '', at: new Date().toISOString(), date: dateKey, time: '09:00', customerPhone: key });
+            S.notes.unshift({ id: S.newNoteId(), text: text, status: '', at: new Date().toISOString(), date: dateKey, time: '09:00', customerPhone: key, reminder: true });
         }
         S.saveNotes();
         if (onDone) onDone();
@@ -1915,6 +1980,8 @@ function renderLeadDetail(lead,host){
         actions.appendChild(S.el('a',{class:'btn',href:'tel:'+encodeURIComponent(lead.phone),text:'اتصل'}));
         actions.appendChild(S.el('button',{type:'button',class:'btn',text:'رجّعلي',onclick:function(){openReturnSheet(lead.phone,lead.name||lead.phone,function(){renderCustomers();});}}));
         host.appendChild(actions);
+        var leadReturn = returnNoteFor(lead.phone);
+        if (leadReturn) host.appendChild(returnLineEl(leadReturn));
         var card=S.el('div',{class:'fieldcard'});
         [['الاسم',lead.name],['رقم الموبايل',lead.phone],['اسم المحل',lead.shop],['اتضاف',leadDate(lead.createdAt)]].forEach(function(pair){
             if(!pair[1])return;
@@ -4908,6 +4975,8 @@ return {
     leadDate: leadDate,
     renderLeads: renderLeads,
     renderLeadDetail: renderLeadDetail,
+    showCustomerSection: showCustomerSection,
+    isReturnNote: isReturnNote,
     convertLeadToCustomer: convertLeadToCustomer,
     renderCustomerEditor: renderCustomerEditor,
     showCustomerPhoto: showCustomerPhoto,
