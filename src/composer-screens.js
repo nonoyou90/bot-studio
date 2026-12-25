@@ -2798,12 +2798,16 @@ function openPrices() {
         host.hidden = false;
         host.scrollTop = 0;
         document.documentElement.style.overflow = 'hidden';
+        var mtitle = document.getElementById('m-title');
+        if (mtitle) mtitle.textContent = 'الأسعار';
     }
 
 function closePrices() {
         var host = document.getElementById('prices-screen');
         if (host) host.hidden = true;
         document.documentElement.style.overflow = '';
+        var screen = document.body.getAttribute('data-screen') || 'home';
+        if (typeof shellSync === 'function') shellSync(screen);
     }
 
 function settingsRow(id, title, sub, onTap, due) {

@@ -1157,7 +1157,9 @@ function refresh() {
         if (screensLoading) return screensLoading;
         screensLoading = new Promise(function (resolve, reject) {
             var script = document.createElement('script');
-            script.src = 'composer-screens.js';
+            var buildMeta = document.querySelector('meta[name="sendgo-build"]');
+            var buildTag = buildMeta ? buildMeta.getAttribute('content') : '';
+            script.src = 'composer-screens.js' + (buildTag ? '?v=' + encodeURIComponent(buildTag) : '');
             script.async = true;
             script.onload = function () {
                 if (!window.__sendgoScreens) { reject(new Error('screens module missing')); return; }
