@@ -2866,7 +2866,10 @@ function renderSettings() {
         backupGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخة الاحتياطية' }));
         backupGroup.appendChild(settingsRow('set-backup', 'نسخة احتياطية', when, openBackupSheet, due));
         backupGroup.appendChild(settingsRow('set-restore', 'استرجاع من نسخة', 'بتفتح الملف وتوريك فيه إيه قبل ما تغيّر أي حاجة', pickRestoreFile, false));
-        backupGroup.appendChild(settingsRow('set-export', 'ملف إكسل', 'العملاء والرسايل في جدول على الكمبيوتر', openExportSheet, false));
+        /* مخفي مؤقتاً بقرار محمد لحد ما يتقرر مصيره: يا يشتغل يا يتشال.
+           الكود بتاعه (openExportSheet والشيت) لسه موجود — رجّع السطر ده لما يشتغل. */
+        var SHOW_EXCEL_EXPORT = false;
+        if (SHOW_EXCEL_EXPORT) backupGroup.appendChild(settingsRow('set-export', 'ملف إكسل', 'العملاء والرسايل في جدول على الكمبيوتر', openExportSheet, false));
         body.appendChild(backupGroup);
 
         var customerGroup = S.el('div', { class: 'settings-group s-card' });
