@@ -1358,6 +1358,19 @@ function customerCardEl(customer) {
             selectedCustomer = customer.phone;
             renderCustomers();
         });
+        card.addEventListener('pointerdown', function (ev) { startLongPress(ev, customer); });
+        card.addEventListener('pointermove', watchLongPressMove);
+        card.addEventListener('pointerup', cancelLongPress);
+        card.addEventListener('pointercancel', cancelLongPress);
+        card.addEventListener('pointerleave', cancelLongPress);
+        /* A press that already turned into a selection must not also open the
+           card, and the release must not land on whatever is under the finger. */
+        card.addEventListener('click', function (ev) {
+            if (!longPressFired) return;
+            longPressFired = false;
+            ev.preventDefault();
+            ev.stopPropagation();
+        }, true);
         card.appendChild(open);
         if (selectionMode) {
             var picked = !!selectedPhones[customer.phone];
@@ -1943,6 +1956,52 @@ function deleteCustomer(customer) {
    bottom. Nothing here writes anything the single-customer paths do not. */
 var selectionMode = false;
 var selectedPhones = {};
+
+/* Long press on a card, the way the apps he uses work (Dec 25, 2026): hold a
+   card still for about half a second and the list goes into selection with
+   that card picked. Moving the finger, scrolling, or pressing a button inside
+   the card cancels it, so nothing changes for a normal tap or a scroll. */
+var LONG_PRESS_MS = 480;
+var LONG_PRESS_SLOP = 10;
+var longPressTimer = null;
+var longPressStart = null;
+var longPressPhone = '';
+var longPressFired = false;
+
+function cancelLongPress() {
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+        longPressStart = null;
+        longPressPhone = '';
+    }
+
+function startLongPress(ev, customer) {
+        if (selectionMode) return;
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        /* The buttons inside the card keep doing their own job. */
+        if (ev.target && ev.target.closest && ev.target.closest('a, .wa-btn, .call-btn, .map-btn')) return;
+        cancelLongPress();
+        longPressFired = false;
+        longPressStart = { x: ev.clientX, y: ev.clientY };
+        longPressPhone = customer.phone;
+        longPressTimer = setTimeout(function () {
+            longPressTimer = null;
+            longPressStart = null;
+            longPressFired = true;
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (error) { /* no vibration here */ }
+            selectionMode = true;
+            selectedPhones = {};
+            if (longPressPhone) selectedPhones[longPressPhone] = true;
+            longPressPhone = '';
+            renderCustomers();
+        }, LONG_PRESS_MS);
+    }
+
+function watchLongPressMove(ev) {
+        if (!longPressStart) return;
+        if (Math.abs(ev.clientX - longPressStart.x) > LONG_PRESS_SLOP || Math.abs(ev.clientY - longPressStart.y) > LONG_PRESS_SLOP) cancelLongPress();
+    }
+
+if (typeof window !== 'undefined') window.addEventListener('scroll', cancelLongPress, { passive: true });
 
 function customerCountText(n) {
         if (n === 1) return 'عميل واحد';
