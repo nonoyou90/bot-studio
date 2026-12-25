@@ -1163,6 +1163,8 @@ function renderCustomers() {
         var headBar = document.getElementById('customers-head');
         var tabsBar = document.getElementById('customer-sections');
         if (activeCustomerSection === 'leads') {
+            if (selectionMode) { selectionMode = false; selectedPhones = {}; }
+            renderSelectionBar([]);
             if (headBar) headBar.hidden = false;
             if (tabsBar) tabsBar.hidden = false;
             renderLeads();
@@ -1173,6 +1175,8 @@ function renderCustomers() {
         var needsVisit = customers.filter(function (c) { return !c.classification; }).length;
         if (summary) summary.textContent = customers.length ? (customersLabel(customers.length) + ' · ' + (needsVisit ? arabicCount(needsVisit) + ' محتاج زيارة' : 'مفيش حد محتاج زيارة')) : 'مفيش عملاء لسه';
         if (selectedCustomer) {
+            if (selectionMode) { selectionMode = false; selectedPhones = {}; }
+            renderSelectionBar([]);
             var selected = customers.filter(function (c) { return c.phone === selectedCustomer || c.previousPhones.indexOf(selectedCustomer) >= 0; })[0];
             if (selected) {
                 if (editor) editor.hidden = true;
@@ -1287,25 +1291,21 @@ function renderCustomers() {
             link.addEventListener('click', openFieldsScreen);
             foot.appendChild(link);
         }
-        var queryDigits = S.normalizeDigits(customerQuery);
-        var queryName = customerQuery.toLowerCase().trim();
-        var filtered = customers.filter(function (c) {
-            var numberMatch = !queryDigits || S.normalizeDigits(c.phone).indexOf(queryDigits) >= 0 || c.previousPhones.some(function (phone) { return S.normalizeDigits(phone).indexOf(queryDigits) >= 0; });
-            var textMatch = !queryName || customerSearchText(c).indexOf(queryName) >= 0;
-            var stateMatch = customerFilter === 'all' || (customerFilter === 'unset' ? !c.classification : c.classification === customerFilter);
-            var areaMatch = !customerArea || areaOf(c) === customerArea;
-            var searchMatch = (!queryDigits && !queryName) || (queryDigits && numberMatch) || (queryName && textMatch);
-            return searchMatch && stateMatch && areaMatch;
-        });
+        var filtered = customers.filter(customerPassesFilters);
         if (countHost) countHost.textContent = filtered.length === customers.length ? customersLabel(customers.length) : filtered.length + ' من ' + customersLabel(customers.length);
+        Object.keys(selectedPhones).forEach(function (phone) {
+            if (!customers.some(function (c) { return c.phone === phone; })) delete selectedPhones[phone];
+        });
         if (!customers.length) {
             list.textContent = '';
+            renderSelectionBar([]);
             emptyState(list, 'مفيش عملاء لسه. ضيف أول عميل وتقدر تظبط حقوله بعدين زي ما تحب.', 'ضيف أول عميل', function () { openCustomerEditor(''); });
             return;
         }
         if (!filtered.length) {
             list.textContent = '';
             var anyFilter = !!(customerQuery.trim() || customerArea || customerFilter !== 'all');
+            renderSelectionBar([]);
             if (anyFilter) {
                 emptyState(list, 'مفيش عميل مطابق للفلاتر دي. شيل حاجة منهم وهتلاقيه.', 'مسح الفلاتر', clearCustomerFilters);
             } else {
@@ -1315,6 +1315,7 @@ function renderCustomers() {
         }
         list.textContent = '';
         filtered.forEach(function (customer) { list.appendChild(customerCardEl(customer)); });
+        renderSelectionBar(filtered);
     }
 
 function customerCardEl(customer) {
@@ -1352,9 +1353,21 @@ function customerCardEl(customer) {
         }
         open.appendChild(avatar);
         open.appendChild(main);
-        open.addEventListener('click', function () { selectedCustomer = customer.phone; renderCustomers(); });
+        open.addEventListener('click', function () {
+            if (selectionMode) { toggleCustomerSelection(customer.phone); return; }
+            selectedCustomer = customer.phone;
+            renderCustomers();
+        });
         card.appendChild(open);
-        card.appendChild(waButton(customer.phone, title));
+        if (selectionMode) {
+            var picked = !!selectedPhones[customer.phone];
+            if (picked) card.classList.add('is-picked');
+            var tick = S.el('button', { type: 'button', class: 'pick-tick', 'aria-pressed': picked ? 'true' : 'false', 'aria-label': (picked ? 'شيل ' : 'اختار ') + title, text: picked ? '✓' : '' });
+            tick.addEventListener('click', function (ev) { ev.stopPropagation(); toggleCustomerSelection(customer.phone); });
+            card.appendChild(tick);
+        } else {
+            card.appendChild(waButton(customer.phone, title));
+        }
         return card;
     }
 
@@ -1676,6 +1689,7 @@ function closeReturnSheet() {
 /* ---------- editor ---------- */
 
 function openCustomerEditor(phone) {
+        if (selectionMode) { selectionMode = false; selectedPhones = {}; renderSelectionBar([]); }
         var customer = phone ? getCustomers().filter(function (c) { return c.phone === phone; })[0] : null;
         var record = phone ? Object.assign({ name: customer ? customer.name : '', shop: customer ? customer.shop : '', address: customer ? customer.address : '' }, customerProfileRecord(phone) || {}) : {};
         selectedCustomer = '';
@@ -1920,6 +1934,213 @@ function deleteCustomer(customer) {
             selectedCustomer = '';
             renderCustomers();
         });
+    }
+
+/* ---------- selecting several customers at once (Dec 25, 2026) ----------
+   He asked to tick as many customers as he wants and run one action on all of
+   them: one status, or one delete. While the mode is on, the tick takes the
+   WhatsApp button's place on the card and the actions sit in a bar at the
+   bottom. Nothing here writes anything the single-customer paths do not. */
+var selectionMode = false;
+var selectedPhones = {};
+
+function customerCountText(n) {
+        if (n === 1) return 'عميل واحد';
+        if (n === 2) return 'عميلين';
+        return arabicCount(n) + ' عملاء';
+    }
+
+/* The list filter, in one place: the list and the bulk action read it the
+   same way, so a customer the filter hides is out of the action too. */
+function customerPassesFilters(c) {
+        var queryDigits = S.normalizeDigits(customerQuery);
+        var queryName = customerQuery.toLowerCase().trim();
+        var numberMatch = !queryDigits || S.normalizeDigits(c.phone).indexOf(queryDigits) >= 0 || c.previousPhones.some(function (phone) { return S.normalizeDigits(phone).indexOf(queryDigits) >= 0; });
+        var textMatch = !queryName || customerSearchText(c).indexOf(queryName) >= 0;
+        var stateMatch = customerFilter === 'all' || (customerFilter === 'unset' ? !c.classification : c.classification === customerFilter);
+        var areaMatch = !customerArea || areaOf(c) === customerArea;
+        var searchMatch = (!queryDigits && !queryName) || (queryDigits && numberMatch) || (queryName && textMatch);
+        return searchMatch && stateMatch && areaMatch;
+    }
+
+function selectionTargets() {
+        return hisCustomers().filter(customerPassesFilters).filter(function (c) { return !!selectedPhones[c.phone]; });
+    }
+
+function toggleCustomerSelection(phone) {
+        if (selectedPhones[phone]) delete selectedPhones[phone];
+        else selectedPhones[phone] = true;
+        renderCustomers();
+    }
+
+function stopSelecting() {
+        selectionMode = false;
+        selectedPhones = {};
+        renderCustomers();
+    }
+
+function buildSelectionBar() {
+        var host = document.getElementById('selection-bar');
+        if (host) return host;
+        host = S.el('div', { id: 'selection-bar', class: 'selection-bar', role: 'region', 'aria-label': 'العملاء المحددين' });
+        var count = S.el('span', { class: 'selection-count', id: 'selection-count' });
+        var status = S.el('button', { type: 'button', class: 'btn', id: 'selection-status', text: 'غيّر الحالة' });
+        var remove = S.el('button', { type: 'button', class: 'btn danger', id: 'selection-delete', text: 'حذف' });
+        var done = S.el('button', { type: 'button', class: 'icon-btn selection-done', id: 'selection-done', 'aria-label': 'إنهاء التحديد', text: '✕' });
+        status.addEventListener('click', openBulkStatusSheet);
+        remove.addEventListener('click', confirmBulkDelete);
+        done.addEventListener('click', stopSelecting);
+        host.appendChild(count);
+        host.appendChild(status);
+        host.appendChild(remove);
+        host.appendChild(done);
+        host.hidden = true;
+        document.body.appendChild(host);
+        return host;
+    }
+
+function renderSelectionBar(list) {
+        var host = buildSelectionBar();
+        var picked = (list || []).filter(function (c) { return !!selectedPhones[c.phone]; });
+        var chip = document.getElementById('customer-select');
+        if (chip) chip.setAttribute('aria-pressed', selectionMode ? 'true' : 'false');
+        document.body.classList.toggle('sg-selecting', !!selectionMode);
+        var screen = document.getElementById('screen-customers');
+        if (screen) screen.classList.toggle('is-selecting', !!selectionMode);
+        if (!selectionMode) { host.hidden = true; return; }
+        host.hidden = false;
+        var countEl = document.getElementById('selection-count');
+        if (countEl) countEl.textContent = picked.length ? arabicCount(picked.length) + (picked.length === 1 ? ' محدد' : ' محددين') : 'مفيش حد محدد';
+        var statusBtn = document.getElementById('selection-status');
+        var deleteBtn = document.getElementById('selection-delete');
+        if (statusBtn) statusBtn.disabled = !picked.length;
+        if (deleteBtn) deleteBtn.disabled = !picked.length;
+    }
+
+function closeBulkStatusSheet() {
+        var host = document.getElementById('bulk-status-sheet');
+        if (host) host.hidden = true;
+        document.documentElement.style.overflow = '';
+    }
+
+function openBulkStatusSheet() {
+        var targets = selectionTargets();
+        if (!targets.length) return;
+        var host = document.getElementById('bulk-status-sheet');
+        if (!host) {
+            host = S.el('div', { id: 'bulk-status-sheet', class: 'sheet' });
+            host.hidden = true;
+            host.addEventListener('click', function (ev) { if (ev.target === host) closeBulkStatusSheet(); });
+            (document.querySelector('main.page') || document.body).appendChild(host);
+        }
+        var body = S.el('div', { class: 'sheet-body' });
+        var head = S.el('div', { class: 'sheet-head' });
+        head.appendChild(S.el('h2', { text: 'حالة ' + customerCountText(targets.length) }));
+        var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'قفل', text: '✕' });
+        close.addEventListener('click', closeBulkStatusSheet);
+        head.appendChild(close);
+        body.appendChild(head);
+        body.appendChild(S.el('p', { class: 'sheet-lead', text: 'الحالة هتتكتب على ' + customerCountText(targets.length) + ' مرة واحدة. بعد الحفظ تقدر ترجعها من «تراجع».' }));
+        var chips = S.el('div', { class: 'sheet-card bulk-chips', role: 'group', 'aria-label': 'الحالة' });
+        var apply = S.el('button', { type: 'button', class: 'btn primary', text: 'طبّق على ' + customerCountText(targets.length), disabled: 'disabled' });
+        var chosen = null;
+        ['actual', 'self', 'deferred', 'refuse', ''].forEach(function (value) {
+            var chip = S.el('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', text: value ? CUSTOMER_STATE_META[value].label : 'من غير حالة' });
+            chip.addEventListener('click', function () {
+                chosen = value;
+                Array.prototype.forEach.call(chips.querySelectorAll('.btn'), function (button) { button.setAttribute('aria-pressed', 'false'); });
+                chip.setAttribute('aria-pressed', 'true');
+                apply.disabled = false;
+            });
+            chips.appendChild(chip);
+        });
+        body.appendChild(chips);
+        apply.addEventListener('click', function () { if (chosen === null) return; applyBulkState(chosen, targets); });
+        body.appendChild(apply);
+        host.textContent = '';
+        host.appendChild(body);
+        host.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function applyBulkState(state, targets) {
+        var before = targets.map(function (c) {
+            var key = S.normalizeDigits(c.phone);
+            return { phone: key, value: customerStates[key] ? Object.assign({}, customerStates[key]) : null };
+        });
+        /* The same write the single-customer status makes, once per customer. */
+        targets.forEach(function (c) {
+            var key = S.normalizeDigits(c.phone);
+            if (state === '') customerStates[key] = { state: '', manual: true };
+            else if (CUSTOMER_STATE_META[state]) customerStates[key] = { state: state, manual: true };
+        });
+        saveCustomerStates();
+        closeBulkStatusSheet();
+        selectionMode = false;
+        selectedPhones = {};
+        renderCustomers();
+        var label = state ? CUSTOMER_STATE_META[state].long : 'من غير حالة';
+        S.toast('الحالة بقت: ' + label + ' لـ ' + customerCountText(targets.length), 'تراجع', function () {
+            before.forEach(function (row) {
+                if (row.value) customerStates[row.phone] = row.value;
+                else delete customerStates[row.phone];
+            });
+            saveCustomerStates();
+            renderCustomers();
+        });
+    }
+
+function deleteCustomers(list) {
+        var count = 0;
+        list.forEach(function (customer) {
+            var phones = [customer.phone].concat(customer.previousPhones || []);
+            phones.forEach(function (phone) {
+                delete S.customerRecords[phone];
+                delete customerStates[phone];
+                delete fieldValues[S.normalizeDigits(phone)];
+                deletedCustomers[phone] = true;
+                S.notes = S.notes.filter(function (note) {
+                    return S.normalizeDigits(note.customerPhone || '') !== S.normalizeDigits(phone) && !(S.normalizeDigits(phone).length >= 8 && S.normalizeDigits(note.text || '').indexOf(S.normalizeDigits(phone)) >= 0);
+                });
+                photoDb('delete', photoKey(phone)).catch(function () {});
+            });
+            count += 1;
+        });
+        saveCustomerRecords();
+        saveCustomerStates();
+        saveFieldValues();
+        saveDeletedCustomers();
+        S.saveNotes();
+        selectedCustomer = '';
+        selectionMode = false;
+        selectedPhones = {};
+        renderCustomers();
+        S.toast('اتمسح ' + customerCountText(count) + '. رسايلهم في سجل اليوم زي ما هي.');
+    }
+
+function confirmBulkDelete() {
+        var targets = selectionTargets();
+        if (!targets.length) return;
+        var countText = customerCountText(targets.length);
+        S.confirmDestructive('تحذف ' + countText + '؟', function () { deleteCustomers(targets); },
+            targets.length === 1 ? 'احذف العميل' : 'احذف ' + arabicCount(targets.length) + ' عملاء');
+        var extra = document.getElementById('confirm-dialog-extra');
+        if (!extra) return;
+        var list = S.el('ul', { class: 'confirm-names' });
+        targets.slice(0, 12).forEach(function (customer) {
+            var row = S.el('li');
+            row.appendChild(S.el('span', { text: customerTitle(customer) }));
+            row.appendChild(S.el('span', { text: customer.phone }));
+            list.appendChild(row);
+        });
+        if (targets.length > 12) {
+            var more = S.el('li');
+            more.appendChild(S.el('span', { text: 'و' + arabicCount(targets.length - 12) + ' كمان' }));
+            more.appendChild(S.el('span', { text: '' }));
+            list.appendChild(more);
+        }
+        extra.appendChild(list);
+        extra.appendChild(S.el('p', { class: 'confirm-note', text: 'الكروت والحالات والملاحظات هتتمسح. رسايلهم في سجل اليوم مش هتتمسح.' }));
     }
 
 function addCustomerNote(phone, textarea, hint) {
@@ -4125,6 +4346,8 @@ var customerAreaBtn=document.getElementById('customer-area');
 if(customerAreaBtn)customerAreaBtn.addEventListener('click',function(){areaPanelOpen=!areaPanelOpen;renderCustomers();});
 var statsBtn=document.getElementById('stats-btn');
 if(statsBtn)statsBtn.addEventListener('click',openStatsSheet);
+var customerSelectBtn=document.getElementById('customer-select');
+if(customerSelectBtn)customerSelectBtn.addEventListener('click',function(){selectionMode=!selectionMode;selectedPhones={};renderCustomers();});
 var customerFieldsBtn=document.getElementById('customer-fields-btn');
 if(customerFieldsBtn)customerFieldsBtn.addEventListener('click',function(){openFieldsScreen();});
 

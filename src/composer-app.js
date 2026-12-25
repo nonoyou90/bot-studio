@@ -196,7 +196,7 @@ function showToast(message,actionLabel,action){
         toastTimer=setTimeout(function(){box.hidden=true;if(text)text.textContent='';if(button)button.hidden=true;},6000);
     }
 
-function confirmDestructive(message,onConfirm,actionLabel){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;document.getElementById('confirm-dialog-yes').textContent=actionLabel||'تأكيد الحذف';confirmActionCallback=onConfirm;dialog.hidden=false;}
+function confirmDestructive(message,onConfirm,actionLabel){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;document.getElementById('confirm-dialog-yes').textContent=actionLabel||'تأكيد الحذف';var extra=document.getElementById('confirm-dialog-extra');if(extra)extra.textContent='';confirmActionCallback=onConfirm;dialog.hidden=false;}
 
 document.getElementById('confirm-dialog-cancel').addEventListener('click',function(){document.getElementById('confirm-dialog').hidden=true;confirmActionCallback=null;});
 
