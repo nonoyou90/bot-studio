@@ -2801,6 +2801,8 @@ function enablePriceDrag(handle, row) {
         });
     }
 
+var overlayReturn = null;
+
 function openPrices() {
         var host = buildPricesScreen();
         priceQuery = '';
@@ -2815,8 +2817,9 @@ function openPrices() {
         host.hidden = false;
         host.scrollTop = 0;
         document.documentElement.style.overflow = 'hidden';
+        if (overlayReturn === null) overlayReturn = document.body.getAttribute('data-screen') || 'home';
         document.body.setAttribute('data-screen', 'prices');
-        if (typeof markActive === 'function') markActive('prices');
+        if (S.markScreen) S.markScreen('prices');
         var mtitle = document.getElementById('m-title');
         if (mtitle) mtitle.textContent = 'الأسعار';
     }
@@ -2825,7 +2828,8 @@ function closePrices() {
         var host = document.getElementById('prices-screen');
         if (host) host.hidden = true;
         document.documentElement.style.overflow = '';
-        var screen = document.body.getAttribute('data-screen') || 'home';
+        var screen = overlayReturn || 'home';
+        overlayReturn = null;
         if (typeof shellSync === 'function') shellSync(screen);
     }
 
@@ -3085,8 +3089,9 @@ function openSettings() {
         document.documentElement.style.overflow = 'hidden';
         host.scrollTop = 0;
         renderSettings();
+        if (overlayReturn === null) overlayReturn = document.body.getAttribute('data-screen') || 'home';
         document.body.setAttribute('data-screen', 'settings');
-        if (typeof markActive === 'function') markActive('settings');
+        if (S.markScreen) S.markScreen('settings');
         var title = document.getElementById('m-title');
         if (title) title.textContent = 'الإعدادات';
     }
@@ -3095,7 +3100,8 @@ function closeSettings() {
         var host = document.getElementById('settings-screen');
         if (host) host.hidden = true;
         document.documentElement.style.overflow = '';
-        var screen = document.body.getAttribute('data-screen') || 'home';
+        var screen = overlayReturn || 'home';
+        overlayReturn = null;
         if (typeof shellSync === 'function') shellSync(screen);
     }
 

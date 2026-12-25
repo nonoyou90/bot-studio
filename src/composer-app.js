@@ -1300,6 +1300,7 @@ function refresh() {
     Object.defineProperty(S, 'notesForNumber', { get: function () { return notesForNumber; } });
     Object.defineProperty(S, 'renderPhoneNotes', { get: function () { return renderPhoneNotes; } });
     Object.defineProperty(S, 'setScreen', { get: function () { return setScreen; } });
+    Object.defineProperty(S, 'markScreen', { get: function () { return function (name) { currentScreen = name; markActive(name); }; } });
     Object.defineProperty(S, 'state', { get: function () { return state; }, set: function (value) { state = value; } });
     Object.defineProperty(S, 'produced', { get: function () { return produced; }, set: function (value) { produced = value; } });
     Object.defineProperty(S, 'onlyDigits', { get: function () { return onlyDigits; } });
