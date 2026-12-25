@@ -262,11 +262,12 @@ html[data-theme="dark"] .confirm-dialog-body { background: var(--s-surface) !imp
 .pill { font-size: 11px; }
 .tag, .log-delivery, .fchip, .paste-phone, .area-add { border-radius: 999px; }
 .note.is-new, .note.is-today, .note.is-late, .note.is-done, .note.is-cancelled { background: var(--s-surface); }
-.note.is-new { border-inline-start: 3px solid #4b7bb5; }
+.note.is-new { border-inline-start: 3px solid var(--s-accent); }
 .note.is-today { border-inline-start: 3px solid #c9821b; }
 .note.is-late { border-inline-start: 3px solid var(--s-danger); }
 .note.is-done { border-inline-start: 3px solid var(--s-accent); }
 .note.is-cancelled { border-inline-start: 3px solid var(--ink-4); }
+#lead-detail .note-state, #customer-detail .note-state, #lead-detail .phone-note-state, #customer-detail .phone-note-state { align-self: flex-start; width: max-content; }
 .swbox { background: var(--s-line-2); }
 
 /* ================= dark mode: one system, nothing left light ================= */
