@@ -190,7 +190,10 @@ function saveNoteEdit(id, text, when) {
     }
 
 function reminderBody(note) {
-        var when = String(S.noteWhen(note) || '').replace(/،\s*/g, ' ').trim();
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(note.date || ''));
+        var day = m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(note.date || '');
+        var clock = note.time ? (S.clockLabel ? S.clockLabel(note.time) : note.time) : '';
+        var when = (day + ' ' + clock).trim();
         return 'تذكير: ' + note.text + (when ? ' / ' + when : '');
     }
 
