@@ -193,7 +193,7 @@ function showToast(message,actionLabel,action){
         }
         box.hidden=false;
         clearTimeout(toastTimer);
-        toastTimer=setTimeout(function(){box.hidden=true;},6000);
+        toastTimer=setTimeout(function(){box.hidden=true;if(text)text.textContent='';if(button)button.hidden=true;},6000);
     }
 
 function confirmDestructive(message,onConfirm,actionLabel){var dialog=document.getElementById('confirm-dialog');document.getElementById('confirm-dialog-text').textContent=message;document.getElementById('confirm-dialog-yes').textContent=actionLabel||'تأكيد الحذف';confirmActionCallback=onConfirm;dialog.hidden=false;}
@@ -1529,7 +1529,7 @@ function renderHome() {
         +   (dayStartedLabel() ? '<p class="dh-date" style="margin:6px 0 0">' + dayStartedLabel() + '</p>' : '')
         +   '<div class="s-stats"><div class="s-stat"><b>' + visits + '</b><span>زيارات</span></div>'
         +   '<div class="s-stat"><b>' + orders + '</b><span>أوردرات</span></div>'
-        +   '<div class="s-stat"><b>' + shorts + '</b><span>نواقص مفتوحة</span></div></div>'
+        +   '</div>'
         +   '<button type="button" class="btn primary wide" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
         + '</div>'
         + '<div class="qa-row">'
@@ -1590,6 +1590,9 @@ function readTheme() {
 function applyTheme(mode) {
     if (mode === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
     else document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.colorScheme = mode === 'dark' ? 'dark' : 'light';
+    var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (schemeMeta) schemeMeta.setAttribute('content', mode === 'dark' ? 'dark' : 'light dark');
     var row = document.getElementById('themerow');
     if (row) row.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
     var meta = document.querySelector('meta[name="theme-color"]');

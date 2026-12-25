@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0c1422">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="sendgo">
@@ -539,6 +539,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
 #loadstate-retry{min-height:44px;padding:0 22px}
 .loadstate-dot{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--s-line);border-top-color:var(--s-primary);animation:lsSpin .9s linear infinite}
 @keyframes lsSpin{to{transform:rotate(360deg)}}
+
+/* ---- toast must be hidden even before the module css loads ---- */
+#toast[hidden]{display:none!important}
 </style>
 </head>
 <body>

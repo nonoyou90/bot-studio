@@ -190,9 +190,8 @@ function saveNoteEdit(id, text, when) {
     }
 
 function reminderBody(note) {
-        return 'تذكير: ' + note.text
-            + '\n' + S.noteWhen(note)
-            + '\n(' + note.date + ' ' + note.time + ')';
+        var when = String(S.noteWhen(note) || '').replace(/،\s*/g, ' ').trim();
+        return 'تذكير: ' + note.text + (when ? ' / ' + when : '');
     }
 
 function sendReminder(id) {
@@ -431,7 +430,7 @@ function renderLog() {
                 card.appendChild(top);
                 if (item.phone) card.appendChild(S.el('p', { class: 'log-phone', text: item.phone }));
                 card.appendChild(S.el('pre', { class: 'log-text', text: item.text }));
-                var cancel = S.el('button', { type: 'button', class: 'linkbtn', text: item.cancelled ? 'رجّعها' : 'ملغية' });
+                var cancel = S.el('button', { type: 'button', class: 'linkbtn', text: item.cancelled ? 'رجّعها' : 'إلغاء' });
                 cancel.addEventListener('click', function () { setLogCancelled(item.id, !item.cancelled); });
                 card.appendChild(cancel);
                 block.appendChild(card);
@@ -2802,6 +2801,7 @@ function openPrices() {
         host.hidden = false;
         host.scrollTop = 0;
         document.documentElement.style.overflow = 'hidden';
+        document.body.setAttribute('data-screen', 'prices');
         var mtitle = document.getElementById('m-title');
         if (mtitle) mtitle.textContent = 'الأسعار';
     }
@@ -3070,6 +3070,7 @@ function openSettings() {
         document.documentElement.style.overflow = 'hidden';
         host.scrollTop = 0;
         renderSettings();
+        document.body.setAttribute('data-screen', 'settings');
         var title = document.getElementById('m-title');
         if (title) title.textContent = 'الإعدادات';
     }
