@@ -4317,6 +4317,19 @@ function bindShortages() {
             }
             if (button) button.addEventListener('click', commit);
             if (input) input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
+            /* A paste is not a typed item: a text field drops the line breaks, so
+               the pasted text goes through the same reading and preview as the
+               «الصق رسالة» sheet, and anything unrecognised is never added. */
+            if (input) input.addEventListener('paste', function (ev) {
+                var data = '';
+                try { data = (ev.clipboardData || window.clipboardData).getData('text') || ''; } catch (error) { data = ''; }
+                if (!data) return;
+                if (!/\r?\n/.test(data.trim()) && shortageLineIsItem(shortageCleanLine(data))) return;
+                ev.preventDefault();
+                buildShortageSheets();
+                var box = document.getElementById('sh-paste-text');
+                if (box) { box.value = data; input.value = ''; readShortagePaste(); }
+            });
         });
         var paste = document.getElementById('sh-paste');
         if (paste) paste.addEventListener('click', function () {
