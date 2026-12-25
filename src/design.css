@@ -433,6 +433,19 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
 .frow-name { min-height: var(--ctl-hit); display: flex; align-items: center; }
 /* the pencil and «حذف» must not share a tap edge: 11px of real space between them */
 #screen-shortages .sh-row .sh-del { margin-inline-start: 6px; }
+/* the toast action (undo) is a tap target too */
+.toast button { position: relative; }
+.toast button::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    height: 100%;
+    min-width: var(--ctl-hit);
+    min-height: var(--ctl-hit);
+}
 .mi { height: 48px !important; }
 
 /* 2 — one height and one radius per control class */
