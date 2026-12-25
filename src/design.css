@@ -165,6 +165,14 @@ html[data-theme="dark"] .btn.danger { background: var(--s-danger) !important; bo
 html[data-theme="dark"] .btn[aria-pressed="true"],
 html[data-theme="dark"] .btn[aria-selected="true"] { background: var(--s-accent-soft) !important; border-color: var(--s-accent-line) !important; color: var(--s-accent-ink) !important; }
 .chiprow .btn { min-height: 36px; border-radius: 999px; font-size: var(--t14); }
+.chip-btn[aria-pressed="true"], .chip-btn[aria-selected="true"],
+#screen-messages .btn[aria-pressed="true"], #screen-messages .btn[aria-selected="true"] {
+    background: var(--s-accent-soft) !important; border-color: var(--s-accent-line) !important; color: var(--s-accent-ink) !important; font-weight: 600;
+}
+html[data-theme="dark"] .chip-btn[aria-pressed="true"],
+html[data-theme="dark"] #screen-messages .btn[aria-pressed="true"] {
+    background: var(--s-accent-soft) !important; border-color: var(--s-accent-line) !important; color: var(--s-accent-ink) !important;
+}
 .chiprow .btn[aria-pressed="true"], .cust-sections .btn[aria-selected="true"] { background: var(--s-accent-soft); border-color: var(--s-accent-line); color: var(--s-accent-ink); }
 
 /* ---------- inputs ---------- */
@@ -219,7 +227,8 @@ html[data-theme="dark"] .sheet-warn { background: var(--s-danger-soft) !importan
 @keyframes sg-screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- empty states ---------- */
-.dash-empty, .mnone, .sh-empty, #screen-log .quiet, .cust-empty, .notes-empty, #customer-list:empty::after {
+#log-list:empty, #screen-log .log:empty { display: none; }
+.dash-empty, .mnone, .sh-empty, #log-count.quiet, .cust-empty, .notes-empty, #customer-list:empty::after {
     border: 1px dashed var(--s-line-2);
     border-radius: var(--r-lg);
     padding: var(--sp4) var(--sp3);
