@@ -544,7 +544,17 @@ function renderPhoneNotes() {
         });
     }
 
+function closeOverlays() {
+    var nodes = document.querySelectorAll('.settings, .sheet, .confirm-dialog, .customer-photo-large');
+    for (var i = 0; i < nodes.length; i += 1) {
+        if (!nodes[i].hidden) nodes[i].hidden = true;
+    }
+    document.documentElement.style.overflow = '';
+    closeDrawer();
+}
+
 function setScreen(name) {
+    closeOverlays();
     var panels = { home: 'screen-home', messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
     var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log', shortages: 'tab-shortages' };
     Object.keys(panels).forEach(function (key) {
@@ -1162,13 +1172,52 @@ function refresh() {
         return screensLoading;
     }
 
+    var loadTimer = null;
+
+    function loadStateEls() {
+        return {
+            box: document.getElementById('loadstate'),
+            text: document.getElementById('loadstate-text'),
+            retry: document.getElementById('loadstate-retry'),
+            dot: document.getElementById('loadstate-dot')
+        };
+    }
+
+    function showLoading() {
+        var u = loadStateEls();
+        if (!u.box) return;
+        if (u.dot) u.dot.hidden = false;
+        if (u.retry) u.retry.hidden = true;
+        if (u.text) { u.text.classList.remove('is-error'); u.text.textContent = 'بنجهّز الشاشة…'; }
+        u.box.hidden = false;
+    }
+
+    function showLoadError() {
+        var u = loadStateEls();
+        if (!u.box) return;
+        if (u.dot) u.dot.hidden = true;
+        if (u.text) { u.text.classList.add('is-error'); u.text.textContent = 'مش قادر أحمّل شاشات الأداة. بياناتك زي ما هي، بس الشاشة دي محتاجة الملف يتحمّل. اتأكد إن النت شغال وجرّب تاني.'; }
+        if (u.retry) u.retry.hidden = false;
+        u.box.hidden = false;
+    }
+
+    function hideLoadState() {
+        var u = loadStateEls();
+        if (loadTimer) { clearTimeout(loadTimer); loadTimer = null; }
+        if (u.box) u.box.hidden = true;
+    }
+
     function ensureScreens(after) {
+        if (screensModule) { if (after) after(screensModule); return; }
+        if (loadTimer) { clearTimeout(loadTimer); loadTimer = null; }
+        loadTimer = setTimeout(showLoading, 180);
         loadScreens().then(function (module) {
+            hideLoadState();
             if (after) after(module);
         }).catch(function () {
             screensLoading = null;
-            var hint = document.getElementById('hint');
-            if (hint) hint.textContent = 'الشاشة دي محتاجة النت أول مرة. جرّب تفتحها تاني.';
+            hideLoadState();
+            showLoadError();
         });
     }
 
@@ -1506,6 +1555,7 @@ function renderHome() {
 }
 
 function goTo(name) {
+    closeOverlays();
     if (name === 'prices') {
         var prices = document.getElementById('prices-open');
         if (prices) prices.click();
@@ -1630,6 +1680,16 @@ document.getElementById('tab-log').addEventListener('click', function () { setSc
 
 document.getElementById('settings-open').addEventListener('click', function () { ensureScreens(function (module) { module.openSettings(); }); });
 document.getElementById('prices-open').addEventListener('click', function () { ensureScreens(function (module) { module.openPrices(); }); });
+
+(function () {
+    var retry = document.getElementById('loadstate-retry');
+    if (!retry) return;
+    retry.addEventListener('click', function () {
+        hideLoadState();
+        screensLoading = null;
+        setScreen(currentScreen === 'home' ? 'shortages' : currentScreen);
+    });
+})();
 
 if (day && day.date !== todayKey()) beginDay(day.date);
 

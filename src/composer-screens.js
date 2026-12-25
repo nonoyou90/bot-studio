@@ -2792,6 +2792,9 @@ function openPrices() {
         var input = document.getElementById('price-search');
         if (input) input.value = '';
         renderPrices();
+        var bar = document.querySelector('.mbar');
+        var barH = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+        host.style.setProperty('--pbar', (barH + 4) + 'px');
         host.hidden = false;
         host.scrollTop = 0;
         document.documentElement.style.overflow = 'hidden';
@@ -3187,7 +3190,7 @@ function exportBackup() {
             try { file = new File([text], name, { type: 'application/json' }); } catch (error) { file = null; }
             var done = function (how) {
                 saveBackupMeta({ lastExportAt: new Date().toISOString(), lastExportName: name, lastExportBytes: text.length, lastExportHow: how });
-                renderBackupSheet('main');
+                closeBackupSheet();
                 S.toast(how === 'share' ? 'النسخة اتجهزت، اختار تحفظها فين.' : 'نزلت النسخة في التنزيلات.');
             };
             if (file && navigator.canShare && navigator.canShare({ files: [file] })) {

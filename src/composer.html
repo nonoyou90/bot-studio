@@ -422,11 +422,11 @@ html[data-theme="dark"] .settings .icon-btn{background:var(--s-surface)!importan
 .preview.report-preview{max-height:none!important;overflow:visible!important;font-size:13px;line-height:1.75}
 
 /* ---------- prices screen ---------- */
-#prices-screen{position:fixed;inset:0;z-index:80;background:var(--s-bg);overflow:auto;padding:0 16px 24px}
+#prices-screen{position:fixed;inset:0;z-index:55;background:var(--s-bg);overflow:auto;padding:var(--pbar,0px) 16px 24px}
 #prices-screen .settings-inner{display:flex;flex-direction:column;gap:10px;padding-top:8px}
-#prices-screen .settings-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:8px 0;background:var(--s-bg)}
+#prices-screen .settings-top{position:sticky;top:var(--pbar,0px);z-index:3;display:flex;align-items:center;gap:10px;padding:8px 0;background:var(--s-bg)}
 #prices-screen .settings-title{font-size:17.5px;font-weight:700;margin:0;flex:1}
-#prices-screen .cust-search{position:sticky;top:56px;z-index:2;background:var(--s-bg);padding-bottom:6px}
+#prices-screen .cust-search{position:sticky;top:calc(var(--pbar,0px) + 56px);z-index:2;background:var(--s-bg);padding-bottom:6px}
 #prices-screen .cust-search input{height:44px}
 .price-chips{display:flex;gap:7px;padding:2px 0 4px}
 .price-chips .btn{min-height:34px;padding:0 12px;border-radius:999px;font-size:12.5px;box-shadow:none}
@@ -528,6 +528,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
 #screen-customers .crow{border-radius:16px;box-shadow:var(--sh-1);border-color:var(--s-line)}
 #screen-report .label{font-size:12px;font-weight:700;color:var(--ink-3);margin:0 2px 8px}
 #screen-report #report-hint{font-size:12px;color:var(--ink-3);line-height:1.6;margin:6px 2px 0}
+
+/* ---- loading / failure state for the module screens ---- */
+.loadstate{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:96px 24px;background:var(--s-bg)}
+.loadstate[hidden]{display:none!important}
+.loadstate-card{max-width:340px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.loadstate-text{margin:0;font-size:14px;line-height:1.75;color:var(--ink-2)}
+.loadstate-text.is-error{color:#8a2a24}
+#loadstate-retry{min-height:44px;padding:0 22px}
+.loadstate-dot{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--s-line);border-top-color:var(--s-primary);animation:lsSpin .9s linear infinite}
+@keyframes lsSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -663,7 +673,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
     <input type="file" id="restore-file" accept=".json,application/json" hidden>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>
-    <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div></div>
+    <div id="confirm-dialog" class="confirm-dialog" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-text"><div class="confirm-dialog-body"><p id="confirm-dialog-text" class="label"></p><div class="customer-form-actions"><button type="button" id="confirm-dialog-cancel" class="btn ghost">إلغاء</button><button type="button" id="confirm-dialog-yes" class="btn primary">تأكيد الحذف</button></div></div>
+<div id="loadstate" class="loadstate" hidden role="status" aria-live="polite"><div class="loadstate-card"><span class="loadstate-dot" id="loadstate-dot" aria-hidden="true"></span><p class="loadstate-text" id="loadstate-text">بنجهّز الشاشة…</p><button type="button" class="btn primary" id="loadstate-retry" hidden>حاول تاني</button></div></div></div>
 
     <div id="screen-report" role="tabpanel" aria-labelledby="tab-report" hidden>
 
