@@ -284,6 +284,10 @@
 .mtitle .mcnt[hidden]{display:none!important}
 .mtitle span{font-size:11px;color:var(--ink-3);line-height:1.2}
 .mbrand{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--ink-4)}
+.mclock{display:flex;flex-direction:column;align-items:center;gap:1px;flex:0 0 auto}
+.mclock-t{font-size:15px;font-weight:700;line-height:1.15;color:var(--s-primary);font-variant-numeric:tabular-nums;letter-spacing:0;min-width:69px;text-align:center;white-space:nowrap}
+.mclock-t[hidden]{display:none!important}
+@media(max-width:359px){.mclock-t{font-size:12.5px;min-width:57px}}
 .mscrim{position:fixed;inset:0;z-index:95;background:rgba(47,35,33,.42);opacity:0;pointer-events:none;transition:opacity var(--dur) linear}
 body.mopen .mscrim{opacity:1;pointer-events:auto}
 .mdrawer{position:fixed;top:0;right:0;height:100%;width:80%;max-width:320px;z-index:96;display:flex;flex-direction:column;background:var(--s-bg);border-radius:18px 0 0 18px;box-shadow:-14px 0 38px rgba(47,35,33,.24);transform:translateX(103%);transition:transform var(--dur) cubic-bezier(.25,.8,.3,1)}
@@ -590,7 +594,16 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
 #screen-home .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #screen-home .card-title{font-size:14px;font-weight:600;color:var(--ink)}
 #screen-home .count{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-#screen-home .state{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--s-accent-ink);font-weight:600;margin:0}
+#screen-home .state{display:flex;align-items:center;gap:5px;flex-wrap:wrap;row-gap:6px;font-size:14px;color:var(--s-accent-ink);font-weight:600;margin:0}
+#screen-home .state .state-text{flex:1 1 auto;min-width:0}
+#screen-home .state .dayelapsed{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:22px;min-width:100px;padding:0 9px;border-radius:999px;background:var(--s-accent-soft);border:1px solid var(--s-accent-line);color:var(--s-accent-ink);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;margin-inline-start:auto;flex:0 0 auto}
+#screen-home .state .dayelapsed svg{width:12px;height:12px;flex:0 0 auto}
+#screen-home .state .dayelapsed[hidden]{display:none!important}
+@media(max-width:359px){
+  #screen-home .state{font-size:13.5px}
+  #screen-home .state .dayelapsed{font-size:12px;padding:0 8px;min-width:78px}
+  #screen-home .state .dayelapsed svg{display:none}
+}
 #screen-home .state .dot{width:6px;height:6px;border-radius:50%;background:var(--s-accent);box-shadow:0 0 0 3px var(--s-accent-soft);flex:0 0 auto}
 #screen-home .muted{margin:0;font-size:14px;color:var(--ink-2)}
 #screen-home .btn{min-height:44px;padding:0 16px;border-radius:14px;border:1px solid var(--s-line-2);background:var(--s-surface)!important;color:var(--ink)!important;font-size:14px;font-weight:500}
@@ -700,7 +713,7 @@ body.sg-selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px))
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
         </button>
         <div class="mtitle"><div class="row1"><b id="m-title">الرئيسية</b></div><span id="m-date"></span></div>
-        <span class="mbrand">sendgo</span>
+        <span class="mclock"><span class="mclock-t" id="m-clock-t" hidden></span><span class="mbrand">sendgo</span></span>
     </div>
 
     <section id="screen-home" hidden></section>

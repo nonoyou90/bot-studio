@@ -1454,6 +1454,75 @@ function dayStartedLabel() {
     return label ? 'مفتوح من ' + arNum(label) : '';
 }
 
+/* ---------- the clock and the day counter ---------- */
+/* The clock reads the phone's own time, formatted like every other time in the
+   app, and repaints once a minute on the minute boundary: one timeout that
+   re-arms itself, never a per-second timer. Coming back to the app repaints
+   straight away, so it is never showing the minute he left. */
+function clockLabel() {
+    return timeLabel(new Date().toISOString());
+}
+
+/* The counter is measured from the start time kept in the day record, so a
+   closed app shows the true elapsed time, not the time the screen was open.
+   It never prints a negative or a day-long number: a stale day is replaced on
+   open, and anything past a day is treated as not worth showing. */
+function elapsedLabel() {
+    if (!day || !day.startedAt) return '';
+    var started = new Date(day.startedAt).getTime();
+    if (isNaN(started)) return '';
+    var minutes = Math.floor((Date.now() - started) / 60000);
+    if (minutes < 0) minutes = 0;
+    if (minutes > 1440) return '';
+    if (minutes < 1) return 'أقل من دقيقة';
+    var hours = Math.floor(minutes / 60);
+    var rest = minutes % 60;
+    if (!hours) return arNum(rest) + ' د';
+    return arNum(hours) + ' س' + (rest ? ' ' + arNum(rest) + ' د' : '');
+}
+
+function paintClock() {
+    var el = document.getElementById('m-clock-t');
+    if (!el) return;
+    var text = clockLabel();
+    if (el.textContent !== text) el.textContent = text;
+}
+
+function paintElapsed() {
+    var el = document.getElementById('home-elapsed');
+    if (!el) return;
+    var text = elapsedLabel();
+    if (!text) { el.hidden = true; return; }
+    var slot = el.querySelector('.t');
+    if (slot && slot.textContent !== text) slot.textContent = text;
+    el.hidden = false;
+}
+
+var clockTimer = null;
+var elapsedTimer = null;
+
+function stopTickers() {
+    if (clockTimer) { clearTimeout(clockTimer); clockTimer = null; }
+    if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+}
+
+function armClock() {
+    if (clockTimer) clearTimeout(clockTimer);
+    var wait = 60000 - (Date.now() % 60000) + 15;
+    clockTimer = setTimeout(function () { paintClock(); armClock(); }, wait);
+}
+
+/* Nothing ticks while the app is in the background. */
+function startTickers() {
+    stopTickers();
+    if (document.hidden) return;
+    if (typeof currentScreen !== 'undefined' && currentScreen !== 'home') { paintClock(); return; }
+    paintClock();
+    paintElapsed();
+    armClock();
+    elapsedTimer = setInterval(paintElapsed, 30000);
+}
+
 /* ---------- the drawer ---------- */
 function drawerRow(sec) {
     return '<button type="button" class="mi" data-sec="' + sec.k + '" data-name="' + sec.n + '">'
@@ -1595,7 +1664,9 @@ function renderHome() {
 
     host.innerHTML = ''
         + '<section class="card">'
-        +   '<p class="state"><em class="dot"></em>' + (day ? (started ? 'اليوم ' + started : 'اليوم مفتوح') : 'مفيش يوم مفتوح') + '</p>'
+        +   '<p class="state"><em class="dot"></em><span class="state-text">' + (day ? (started ? 'اليوم ' + started : 'اليوم مفتوح') : 'مفيش يوم مفتوح') + '</span>'
+        +     (day ? '<span class="dayelapsed" id="home-elapsed" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="t"></span></span>' : '')
+        +   '</p>'
         +   '<p class="muted">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
         +   '<button type="button" class="btn primary" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
         + '</section>'
@@ -1625,6 +1696,8 @@ function renderHome() {
         +   '<button type="button" class="btn" data-go="log">سجل اليوم</button>'
         +   '<button type="button" class="btn" data-go="prices">الأسعار</button>'
         + '</div>';
+
+    paintElapsed();
 
     var dayBtn = document.getElementById('home-day');
     if (dayBtn) dayBtn.addEventListener('click', function () {
@@ -1715,7 +1788,10 @@ function shellSync(name) {
     var dateEl = document.getElementById('m-date');
     if (dateEl) dateEl.textContent = todayLine();
     markActive(name);
+    var clock = document.getElementById('m-clock-t');
+    if (clock) clock.hidden = name !== 'home';
     if (name === 'home') renderHome();
+    startTickers();
 }
 
 /* ---------- night mode ---------- */
@@ -1841,13 +1917,19 @@ function checkDayRollover() {
     if (day && day.date !== todayKey()) { beginDay(day.date); renderForm(); refresh(); }
 }
 
-document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDayRollover(); });
+document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopTickers(); return; }
+    checkDayRollover();
+    startTickers();
+});
 
-window.addEventListener('pageshow', checkDayRollover);
+window.addEventListener('pageshow', function () { checkDayRollover(); startTickers(); });
 
 migrateLogCustomers();
 
 bindKinds();
+
+startTickers();
 
 renderForm();
 
