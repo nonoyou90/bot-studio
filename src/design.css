@@ -30,8 +30,8 @@
     --s-accent-soft: #eaf3ef;
     --s-accent-line: rgba(63, 127, 111, .26);
     --on-primary: #fdfbf9;
-    /* filled primary button: one colour on every screen */
-    --s-primary-btn: #2c211f;
+    /* filled primary button: one colour on every screen (the concept's brown) */
+    --s-primary-btn: #43302d;
     --s-on-primary-btn: #fdfbf9;
     --s-danger: #a3352c;
     --s-danger-soft: #fbeceb;
@@ -370,3 +370,19 @@ html[data-theme="dark"] .settings-group.s-card .settings-field { background: tra
 /* the drawer's «أنهِ اليوم» is the same primary as the home card: filled in both themes */
 .mdaybtn { background: var(--s-primary-btn) !important; border: 1px solid var(--s-primary-btn) !important; color: var(--s-on-primary-btn) !important; }
 html[data-theme="dark"] .mdaybtn { background: var(--s-primary-btn) !important; border: 1px solid var(--s-primary-btn) !important; color: var(--s-on-primary-btn) !important; }
+
+/* dark: the forms and sheets that still painted their own white */
+html[data-theme="dark"] .customer-form,
+html[data-theme="dark"] .pick-card,
+html[data-theme="dark"] .sh-edit,
+html[data-theme="dark"] .sh-editbox,
+html[data-theme="dark"] .sh-prevcard,
+html[data-theme="dark"] .sh-pastebox,
+html[data-theme="dark"] .sh-msg,
+html[data-theme="dark"] .gear {
+    background: var(--s-surface) !important;
+    border-color: var(--s-line) !important;
+    color: var(--s-primary) !important;
+}
+html[data-theme="dark"] .customer-form .label,
+html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !important; }
