@@ -1820,6 +1820,9 @@ try{performance.mark('sendgo-usable');}catch(error){}
 /* نجهّز ملف الشاشات التانية في الخلفية بعد ما الصفحة تبقى جاهزة،
    عشان أول ما تفتح التقرير أو العملاء يفتحوا فورًا من غير انتظار. */
 function warmScreens() {
+    /* The screens file also carries the daily copy of his data, so it is loaded
+       here quietly after the page is ready — not on the way to the first tap. */
+    setTimeout(function () { ensureScreens(function () {}); }, 1200);
     try {
         if (document.querySelector('link[data-screens-prefetch]')) return;
         var link = document.createElement('link');

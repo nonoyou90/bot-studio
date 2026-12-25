@@ -3999,7 +3999,7 @@ function autoCopyRow(row) {
         return button;
     }
 
-setTimeout(function () { autoCopyToday(); }, 4000);
+setTimeout(function () { autoCopyToday(); }, 1500);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) autoCopyToday(); });
 
 document.getElementById('customer-section-customers').addEventListener('click',function(){activeCustomerSection='customers';selectedLeadId='';renderCustomers();});
