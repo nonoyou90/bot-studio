@@ -521,6 +521,7 @@ body[data-screen="shortages"] .toast { bottom: calc(84px + env(safe-area-inset-b
 /* the list tools row: «الأرقام» was clipped, the row may wrap instead */
 .cust-listtools { flex-wrap: wrap; }
 .cust-listtools .linkbtn { flex: 0 0 auto; white-space: nowrap; }
+.cust-listtools #stats-btn { min-width: 42px; }
 
 /* shortage row: two lines below 360, so the item text keeps a usable measure */
 @media (max-width: 359px) {
