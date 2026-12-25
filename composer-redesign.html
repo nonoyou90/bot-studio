@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sendgo — تصور تصميم</title>
+<style>
+/* ============ tokens ============ */
+:root{
+  /* scale: one 4px rhythm */
+  --s1:4px; --s2:8px; --s3:16px; --s4:24px; --s5:32px;
+
+  /* type: 12 / 14 / 16 / 20 / 24 only */
+  --t12:12px; --t14:14px; --t16:16px; --t20:20px; --t24:24px;
+  --lh-body:1.7; --lh-tight:1.25;
+
+  /* light: page < surface < surface-2, hairlines carry the structure */
+  --page:#f8f5f2;
+  --surface:#fffefd;
+  --surface-2:#f2ece7;
+  --line:rgba(60,42,40,.09);
+  --line-strong:rgba(60,42,40,.16);
+  --ink:#2c211f;
+  --ink-2:#6a5854;
+  --ink-3:#9a8a85;
+  --primary:#43302d;
+  --on-primary:#fdfbf9;
+  --accent:#3f7f6f;
+  --accent-ink:#2f6a5c;
+  --accent-soft:#eaf3ef;
+  --accent-line:rgba(63,127,111,.26);
+  --danger:#a3352c;
+  --r-card:18px; --r-row:14px; --r-pill:999px;
+  --sh-card:0 1px 2px rgba(45,33,31,.04), 0 6px 18px rgba(45,33,31,.05);
+  --sh-float:0 14px 40px rgba(45,33,31,.16);
+  --dur:170ms; --ease:cubic-bezier(.2,.7,.3,1);
+  --font:"SF Arabic","Noto Naskh Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+}
+html[data-theme="dark"]{
+  --page:#0f0c0b;
+  --surface:#171312;
+  --surface-2:#201a18;
+  --line:rgba(255,255,255,.07);
+  --line-strong:rgba(255,255,255,.13);
+  --ink:#efe7e2;
+  --ink-2:#b0a29d;
+  --ink-3:#7d706c;
+  --primary:#e6dbd4;
+  --on-primary:#1b1513;
+  --accent:#5d9a8a;
+  --accent-ink:#8ec4b5;
+  --accent-soft:#18241f;
+  --accent-line:rgba(93,154,138,.28);
+  --danger:#e08a80;
+  --sh-card:none;
+  --sh-float:0 18px 44px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font); background:var(--page); color:var(--ink);
+  font-size:var(--t14); line-height:var(--lh-body);
+  -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%;
+  transition:background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ============ top bar ============ */
+.app{min-height:100%;display:flex;flex-direction:column}
+.topbar{
+  display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s3) var(--s3) var(--s2);
+  background:var(--page);
+  border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:5;
+}
+.icon-btn{
+  width:40px;height:40px;flex:0 0 auto;border-radius:var(--r-pill);
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--ink);transition:background var(--dur) var(--ease),transform var(--dur) var(--ease);
+}
+.icon-btn:active{background:var(--surface-2);transform:scale(.96)}
+.icon-btn svg{width:22px;height:22px}
+.titles{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.titles h1{font-size:var(--t20);line-height:var(--lh-tight);font-weight:600;letter-spacing:-.01em}
+.titles .sub{font-size:var(--t12);line-height:1.4;color:var(--ink-3)}
+.brand{font-size:var(--t12);color:var(--ink-3);letter-spacing:.02em}
+
+/* ============ screens ============ */
+.screen{
+  flex:1 1 auto;display:flex;flex-direction:column;gap:var(--s2);
+  padding:var(--s3);padding-bottom:var(--s5);
+  animation:screen-in var(--dur) var(--ease) both;
+}
+.screen[hidden]{display:none}
+@keyframes screen-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
+  padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2);
+  box-shadow:var(--sh-card);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.card-title{font-size:var(--t14);font-weight:600;color:var(--ink)}
+.card-note{font-size:var(--t12);color:var(--ink-3)}
+.count{font-size:var(--t12);color:var(--ink-3);font-variant-numeric:tabular-nums}
+
+/* day state */
+.state{display:flex;align-items:center;gap:var(--s1);font-size:var(--t14);color:var(--accent-ink);font-weight:600}
+.state .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.muted{font-size:var(--t14);color:var(--ink-2)}
+
+/* buttons */
+.btn{
+  min-height:44px;padding:0 var(--s3);border-radius:var(--r-row);
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);
+  font-size:var(--t14);font-weight:500;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+  transition:transform var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.btn:active{transform:scale(.98);background:var(--surface-2)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);min-height:48px;font-size:var(--t16);width:100%}
+.btn.primary:active{opacity:.9}
+.btn.ghost{border-color:transparent;background:var(--surface-2);color:var(--ink-2)}
+.btn.wide{width:100%}
+.row{display:flex;gap:var(--s2)}
+.row > *{flex:1 1 0}
+
+/* kind chips */
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chip{
+  flex:1 1 auto;min-width:76px;height:44px;padding:0 var(--s3);border-radius:var(--r-pill);
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);
+  font-size:var(--t14);font-weight:500;
+  transition:transform var(--dur) var(--ease),background var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.chip:active{transform:scale(.97)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink);font-weight:600}
+
+/* stat */
+.stat{display:flex;align-items:baseline;gap:var(--s1)}
+.stat b{font-size:var(--t24);line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.stat span{font-size:var(--t12);color:var(--ink-3)}
+.link{font-size:var(--t14);color:var(--accent-ink);font-weight:500;padding:var(--s1) 0;text-align:start}
+.link:active{opacity:.7}
+
+/* reminder rows */
+.rem{display:flex;flex-direction:column;gap:2px;padding:var(--s2) 0;border-top:1px solid var(--line)}
+.rem:first-of-type{border-top:0;padding-top:0}
+.rem-when{font-size:var(--t12);color:var(--ink-3);display:flex;align-items:center;gap:var(--s1)}
+.rem-when.now{color:var(--accent-ink)}
+.rem-text{font-size:var(--t14);color:var(--ink)}
+
+/* fields */
+.label{font-size:var(--t12);color:var(--ink-3)}
+.input{
+  height:48px;width:100%;padding:0 var(--s3);font:inherit;font-size:var(--t16);
+  border:1px solid var(--line-strong);border-radius:var(--r-row);
+  background:var(--surface);color:var(--ink);outline:none;
+  transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease);
+}
+.input:focus{border-color:var(--accent)}
+.tag{
+  align-self:flex-start;font-size:var(--t12);font-weight:600;color:var(--accent-ink);
+  background:var(--accent-soft);border:1px solid var(--accent-line);
+  border-radius:var(--r-pill);padding:3px var(--s2);
+}
+.field{display:flex;flex-direction:column;gap:var(--s1)}
+
+/* empty state */
+.empty{
+  border:1px dashed var(--line-strong);border-radius:var(--r-card);
+  padding:var(--s4) var(--s3);text-align:center;display:flex;flex-direction:column;gap:var(--s1);
+}
+.empty b{font-size:var(--t14);font-weight:600;color:var(--ink-2)}
+.empty span{font-size:var(--t12);color:var(--ink-3)}
+
+/* bottom bar */
+.bottombar{
+  position:sticky;bottom:0;padding:var(--s2) var(--s3) var(--s3);
+  background:linear-gradient(to top, var(--page) 72%, transparent);
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn" aria-label="الأقسام">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="titles">
+      <h1 id="ttl">الرئيسية</h1>
+      <p class="sub">الجمعة، ٢٥ ديسمبر</p>
+    </div>
+    <span class="brand">sendgo</span>
+  </header>
+
+  <!-- ================= الرئيسية ================= -->
+  <main class="screen" id="home">
+    <section class="card">
+      <div class="state"><i class="dot"></i> اليوم مفتوح من ٥:١٥ ص</div>
+      <p class="muted">٠ أوردر · ٠ زيارة النهاردة</p>
+      <button class="btn primary">أنهِ اليوم</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="card-title">ابدأ رسالة</span></div>
+      <div class="chips">
+        <button class="chip" aria-pressed="true">sales</button>
+        <button class="chip">Visit</button>
+        <button class="chip">Telesales</button>
+        <button class="chip">تأجيل</button>
+      </div>
+      <button class="btn ghost wide">اغلاق حساب عميل</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">العملاء</span>
+        <span class="count">١٠</span>
+      </div>
+      <div class="row">
+        <button class="btn">عميل جديد</button>
+        <button class="btn">مهتم جديد</button>
+      </div>
+      <button class="link">كل العملاء · ١٠</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">التذكيرات</span>
+        <span class="count">٢</span>
+      </div>
+      <div class="rem">
+        <span class="rem-when now">النهاردة ١٠:٣٠ ص</span>
+        <span class="rem-text">أكلم محل النور على طلبية الكولا</span>
+      </div>
+      <div class="rem">
+        <span class="rem-when">١ يناير</span>
+        <span class="rem-text">رجّعلي سوبر ماركت الأمانة</span>
+      </div>
+    </section>
+
+    <div class="row">
+      <button class="btn">سجل اليوم</button>
+      <button class="btn">الأسعار</button>
+    </div>
+  </main>
+
+  <!-- ================= الرسائل ================= -->
+  <main class="screen" id="messages" hidden>
+    <section class="card">
+      <div class="state"><i class="dot"></i> يوم ٢٥ ديسمبر، مفتوح من ٥:١٥ ص</div>
+      <button class="btn">أنهِ اليوم</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="card-title">نوع الرسالة</span></div>
+      <div class="chips">
+        <button class="chip" aria-pressed="true">sales</button>
+        <button class="chip">Visit</button>
+        <button class="chip">Telesales</button>
+        <button class="chip">تأجيل</button>
+      </div>
+      <button class="btn ghost wide">اغلاق حساب عميل</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">البيانات</span>
+        <span class="tag">ترقيم تلقائي</span>
+      </div>
+      <div class="field">
+        <span class="label">رقم الأوردر · الجاي ١</span>
+        <input class="input" value="١">
+      </div>
+      <div class="field">
+        <span class="label">رقم العميل</span>
+        <input class="input" placeholder="اكتب الرقم بإيدك">
+      </div>
+      <button class="btn">اختار عميل محفوظ</button>
+    </section>
+
+    <div class="empty">
+      <b>لسه مفيش عميل متختار</b>
+      <span>اختار عميل محفوظ، أو اكتب رقمه فوق، عشان تبدأ الرسالة.</span>
+    </div>
+
+    <div class="bottombar">
+      <button class="btn primary">كمّل الرسالة</button>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+  var screen = q.get('screen') === 'messages' ? 'messages' : 'home';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('home').hidden = screen !== 'home';
+  document.getElementById('messages').hidden = screen !== 'messages';
+  document.getElementById('ttl').textContent = screen === 'home' ? 'الرئيسية' : 'الرسائل';
+  var chips = document.querySelectorAll('.chip');
+  for (var i = 0; i < chips.length; i++) {
+    chips[i].addEventListener('click', function () {
+      var group = this.parentNode.querySelectorAll('.chip');
+      for (var j = 0; j < group.length; j++) group[j].setAttribute('aria-pressed', 'false');
+      this.setAttribute('aria-pressed', 'true');
+    });
+  }
+})();
+</script>
+</body>
+</html>
