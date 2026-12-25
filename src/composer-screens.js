@@ -3968,7 +3968,7 @@ function autoCopyWhen(iso) {
         if (!isFinite(at)) return 'نسخة';
         var date = new Date(at);
         var clock = S.pad2(date.getHours()) + ':' + S.pad2(date.getMinutes());
-        var label = clockLabel(clock);
+        var label = S.clockLabel ? S.clockLabel(clock) : clock;
         return customerDate(iso) + (label ? ' · ' + label : '');
     }
 
