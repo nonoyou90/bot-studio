@@ -513,7 +513,7 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
 .crow-meta, .crow-tag { margin: 0 !important; }
 
 /* the toast must not sit on the sticky send bar */
-body[data-screen="shortages"] .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+body[data-screen="shortages"] .toast { bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
 
 /* fields editor: the two switches are real 44-high targets */
 .frow-toggles .sw { min-height: var(--ctl-h-secondary) !important; }
