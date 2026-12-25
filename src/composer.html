@@ -405,6 +405,21 @@ html[data-theme="dark"] .addfield{border-color:rgba(255,255,255,.18)}
 html[data-theme="dark"] .sheet-body{background:var(--s-bg)}
 html[data-theme="dark"] .swbox{background:#3a302d}
 html[data-theme="dark"] .settings .icon-btn{background:var(--s-surface)!important;color:var(--s-primary)!important}
+
+/* ---------- report screen ---------- */
+#screen-report{gap:14px}
+#report-modes{display:flex;gap:4px;padding:4px;background:var(--s-surface-2);border:1px solid var(--s-line);border-radius:var(--r-md)}
+#report-modes .btn{flex:1;border:0;background:transparent;box-shadow:none;min-height:38px;font-size:13.5px;border-radius:9px;color:var(--ink-2)}
+#report-modes .btn[aria-pressed="true"]{background:var(--s-surface);color:var(--s-primary);box-shadow:var(--sh-1)}
+#report-auto{padding:12px 14px;border:1px solid var(--s-line);border-radius:var(--r-lg);background:var(--s-surface);box-shadow:var(--sh-1);display:flex;flex-direction:column;gap:10px}
+#report-auto .btn.primary{min-height:44px;font-size:14px}
+#report-auto .quiet{font-size:12px;color:var(--ink-3);margin:0}
+#report-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;padding:14px;border:1px solid var(--s-line);border-radius:var(--r-lg);background:var(--s-surface);box-shadow:var(--sh-1)}
+#report-form .date-row{grid-column:1 / -1}
+#report-form .field{gap:5px}
+#report-form .field label,#report-form .field .field-label{font-size:11.5px}
+#report-form .field input{height:44px;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.preview.report-preview{max-height:none!important;overflow:visible!important;font-size:13px;line-height:1.75}
 </style>
 </head>
 <body>
