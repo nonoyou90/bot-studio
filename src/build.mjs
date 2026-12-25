@@ -33,6 +33,7 @@ const inlineCore = process.env.SENDGO_INLINE_CORE === '1';
 const appJs = await minifyJs('composer-app.js');
 const screensJs = await minifyJs('composer-screens.js');
 const registerJs = await minifyJs('sw-register.js');
+const xlsxJs = await minifyJs('xlsx.js');
 // The core ships inside composer.html, so it is not a separate precached file.
 let swSource = await readFile(join(here, 'sw.js'), 'utf8');
 if (inlineCore) swSource = swSource.replace(/\s*'\.\/composer-app\.js',/, '');
@@ -66,7 +67,8 @@ await Promise.all([
   writeFile(join(out, 'composer-app.js'), appJs),
   writeFile(join(out, 'composer-screens.js'), screensJs),
   writeFile(join(out, 'sw-register.js'), registerJs),
-  writeFile(join(out, 'sw.js'), swJs)
+  writeFile(join(out, 'sw.js'), swJs),
+  writeFile(join(out, 'xlsx.js'), xlsxJs)
 ]);
 
 const sizes = {
@@ -74,7 +76,8 @@ const sizes = {
   'composer-app.js': Buffer.byteLength(appJs),
   'composer-screens.js': Buffer.byteLength(screensJs),
   'sw-register.js': Buffer.byteLength(registerJs),
-  'sw.js': Buffer.byteLength(swJs)
+  'sw.js': Buffer.byteLength(swJs),
+  'xlsx.js': Buffer.byteLength(xlsxJs)
 };
 console.log(version);
 for (const [k, v] of Object.entries(sizes)) console.log(k.padEnd(22), v);

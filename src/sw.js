@@ -11,6 +11,7 @@ var ASSETS = [
     './composer.html',
     './composer-app.js',
     './composer-screens.js',
+    './xlsx.js',
     './sw-register.js',
     './manifest.webmanifest',
     './icon-192.png',

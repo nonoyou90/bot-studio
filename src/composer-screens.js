@@ -2896,10 +2896,7 @@ function renderSettings() {
         backupGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخة الاحتياطية' }));
         backupGroup.appendChild(settingsRow('set-backup', 'نسخة احتياطية', when, openBackupSheet, due));
         backupGroup.appendChild(settingsRow('set-restore', 'استرجاع من نسخة', 'بتفتح الملف وتوريك فيه إيه قبل ما تغيّر أي حاجة', pickRestoreFile, false));
-        /* مخفي مؤقتاً بقرار محمد لحد ما يتقرر مصيره: يا يشتغل يا يتشال.
-           الكود بتاعه (openExportSheet والشيت) لسه موجود — رجّع السطر ده لما يشتغل. */
-        var SHOW_EXCEL_EXPORT = false;
-        if (SHOW_EXCEL_EXPORT) backupGroup.appendChild(settingsRow('set-export', 'ملف إكسل', 'العملاء والرسايل في جدول على الكمبيوتر', openExportSheet, false));
+        backupGroup.appendChild(settingsRow('set-export', 'تصدير إكسل', 'عملاء وسجل وتقرير في ملف واحد يفتح على الكمبيوتر', openExportSheet, false));
         body.appendChild(backupGroup);
 
         var customerGroup = S.el('div', { class: 'settings-group s-card' });
@@ -3238,47 +3235,68 @@ function exportBackup() {
     }
 
 /* ---- the table he can open on a computer ----
-   One CSV with his customers and his messages, written so Excel and Google
-   Sheets open the Arabic correctly. It goes out through the phone's share
-   sheet or the downloads folder, and nothing leaves the phone by itself. */
+   A real Excel file: three sheets, the customers, the last thirty days of the
+   log, and the day's report. The writer is its own small file and it loads
+   only when he taps download, so opening the app stays as light as it is.
+   Nothing leaves the phone by itself. */
 
-function csvCell(value) {
-        var text = String(value == null ? '' : value).replace(/\r?\n/g, ' ').replace(/"/g, '""');
-        return '"' + text + '"';
+var xlsxRequest = null;
+
+function loadXlsx() {
+        if (window.SendgoXlsx) return Promise.resolve(window.SendgoXlsx);
+        if (xlsxRequest) return xlsxRequest;
+        xlsxRequest = new Promise(function (resolve, reject) {
+            var meta = document.querySelector('meta[name="sendgo-build"]');
+            var script = document.createElement('script');
+            script.src = 'xlsx.js' + (meta ? '?v=' + encodeURIComponent(meta.getAttribute('content')) : '');
+            script.async = true;
+            script.onload = function () {
+                if (window.SendgoXlsx) { resolve(window.SendgoXlsx); return; }
+                xlsxRequest = null;
+                reject(new Error('xlsx missing'));
+            };
+            script.onerror = function () { xlsxRequest = null; reject(new Error('xlsx failed')); };
+            document.head.appendChild(script);
+        });
+        return xlsxRequest;
     }
-
-function csvRow(cells) { return cells.map(csvCell).join(','); }
 
 function exportFileName() {
         var now = new Date();
-        return 'sendgo-customers-' + now.getFullYear() + '-' + S.pad2(now.getMonth() + 1) + '-' + S.pad2(now.getDate()) + '.csv';
+        return 'sendgo-' + now.getFullYear() + '-' + S.pad2(now.getMonth() + 1) + '-' + S.pad2(now.getDate()) + '.xlsx';
     }
 
-function exportCsvText() {
-        var customers = getCustomers();
-        var lines = [];
-        lines.push(csvRow(['العملاء']));
-        lines.push(csvRow(['المحل', 'الاسم', 'الموبايل', 'المنطقة', 'العنوان', 'الحالة', 'عدد الأوردرات', 'آخر أوردر', 'تاريخ الإضافة']));
-        customers.forEach(function (customer) {
-            var saved = customerStates[customer.phone] && customerStates[customer.phone].state;
-            lines.push(csvRow([
-                customer.shop || '',
-                customer.name || '',
-                customer.phone,
-                areaOf(customer),
-                builtinValue(customer, 'address') || '',
-                saved && CUSTOMER_STATE_META[saved] ? CUSTOMER_STATE_META[saved].long : '',
-                customer.orderCount || 0,
-                customer.lastOrderAt ? customerDate(customer.lastOrderAt) : '',
-                customer.createdAt ? customerDate(customer.createdAt) : ''
-            ]));
+function exportCustomerRows() {
+        var columns = [
+            { label: 'اسم المحل', value: function (c) { return c.shop || ''; } },
+            { label: 'الاسم', value: function (c) { return c.name || ''; } },
+            { label: 'رقم الموبايل', value: function (c) { return c.phone; } },
+            { label: 'المنطقة', value: function (c) { return areaOf(c); } },
+            { label: 'العنوان', value: function (c) { return builtinValue(c, 'address'); } },
+            { label: 'الحالة', value: function (c) { return builtinValue(c, 'state'); } },
+            { label: 'عدد الأوردرات', value: function (c) { return c.orderCount || 0; } },
+            { label: 'آخر أوردر', value: function (c) { return c.lastOrderAt ? customerDate(c.lastOrderAt) : ''; } }
+        ];
+        customerFields.forEach(function (field) {
+            if (field.builtin) return;
+            columns.push({ label: field.label, value: function (c) { return fieldText(c, field); } });
         });
-        lines.push('');
-        lines.push(csvRow(['سجل الرسايل']));
-        lines.push(csvRow(['التاريخ', 'الوقت', 'النوع', 'رقم الأوردر', 'الموبايل', 'الحالة', 'الطريقة', 'النتيجة', 'ملغية', 'النص']));
+        columns.push({ label: 'تاريخ الإضافة', value: function (c) { return c.createdAt ? customerDate(c.createdAt) : ''; } });
+        var rows = [columns.map(function (column) { return column.label; })];
+        getCustomers().forEach(function (customer) {
+            rows.push(columns.map(function (column) { return column.value(customer); }));
+        });
+        return rows;
+    }
+
+function exportLogRows() {
+        var cutoff = Date.now() - 30 * 86400000;
+        var rows = [['التاريخ', 'الوقت', 'النوع', 'رقم الأوردر', 'الموبايل', 'الحالة', 'الطريقة', 'النتيجة', 'ملغية', 'النص']];
         S.log.forEach(function (item) {
+            var at = Date.parse(item.at);
+            if (!isFinite(at) || at < cutoff) return;
             var meta = S.entryMeta(item);
-            lines.push(csvRow([
+            rows.push([
                 customerDate(item.at),
                 clockOf(item.at),
                 item.label || meta.kind || '',
@@ -3289,14 +3307,42 @@ function exportCsvText() {
                 meta.outcome || '',
                 item.cancelled ? 'أيوه' : '',
                 item.text || ''
-            ]));
+            ]);
         });
-        return '\ufeff' + lines.join('\r\n') + '\r\n';
+        return rows;
     }
 
-function downloadCsvFile(text, name, done) {
+function exportReportRows() {
+        var cutoff = Date.now() - 30 * 86400000;
+        var today = S.todayEntries();
+        var month = S.log.filter(function (item) {
+            var at = Date.parse(item.at);
+            return isFinite(at) && at >= cutoff;
+        });
+        var rows = [['الحاجة', 'القيمة']];
+        rows.push(['التاريخ', customerDate(new Date().toISOString())]);
+        rows.push(['اليوم', S.dayStartedLabel() || 'مفيش يوم مفتوح']);
+        rows.push(['أوردرات النهاردة', S.orderCount(today)]);
+        rows.push(['زيارات النهاردة', S.countKind(today, /visit/i)]);
+        rows.push(['أوردرات آخر ٣٠ يوم', S.orderCount(month)]);
+        rows.push(['زيارات آخر ٣٠ يوم', S.countKind(month, /visit/i)]);
+        rows.push(['رسايل آخر ٣٠ يوم', month.length]);
+        rows.push(['كل العملاء', getCustomers().length]);
+        rows.push(['المهتمين', customerLeads.length]);
+        return rows;
+    }
+
+function exportSheets() {
+        return [
+            { name: 'العملاء', rows: exportCustomerRows() },
+            { name: 'السجل', rows: exportLogRows() },
+            { name: 'التقرير', rows: exportReportRows() }
+        ];
+    }
+
+function downloadXlsxFile(blob, name, done) {
         try {
-            var url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+            var url = URL.createObjectURL(blob);
             var link = document.createElement('a');
             link.href = url;
             link.download = name;
@@ -3311,25 +3357,36 @@ function downloadCsvFile(text, name, done) {
     }
 
 function sendExportFile() {
-        var text = exportCsvText();
-        var name = exportFileName();
-        var file = null;
-        try { file = new File([text], name, { type: 'text/csv' }); } catch (error) { file = null; }
+        var button = document.getElementById('export-go');
+        var label = button ? button.textContent : '';
+        if (button) { button.disabled = true; button.textContent = 'بنجهّز الملف…'; }
+        function back() { if (button) { button.disabled = false; button.textContent = label; } }
         function done(how) {
+            back();
             if (how === 'error') { S.toast('ماقدرتش أنزّل الملف. جرّب تاني.'); return; }
             closeExportSheet();
             S.toast(how === 'share' ? 'الملف اتجهز، اختار تحفظه فين.' : 'نزل الملف في التنزيلات.');
         }
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: 'عملاء sendgo', text: 'عملاء ورسايل sendgo' }).then(function () {
-                done('share');
-            }, function (error) {
-                if (error && error.name === 'AbortError') return;
-                downloadCsvFile(text, name, done);
-            });
-            return;
-        }
-        downloadCsvFile(text, name, done);
+        loadXlsx().then(function (writer) {
+            return writer.build(exportSheets());
+        }).then(function (blob) {
+            var name = exportFileName();
+            var file = null;
+            try { file = new File([blob], name, { type: blob.type }); } catch (error) { file = null; }
+            if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: 'sendgo إكسل', text: 'عملاء وسجل وتقرير sendgo' }).then(function () {
+                    done('share');
+                }, function (error) {
+                    if (error && error.name === 'AbortError') { back(); return; }
+                    downloadXlsxFile(blob, name, done);
+                });
+                return;
+            }
+            downloadXlsxFile(blob, name, done);
+        }).catch(function () {
+            back();
+            S.toast('ماقدرتش أجهّز ملف الإكسل. جرّب تاني.');
+        });
     }
 
 function buildExportSheet() {
@@ -3339,16 +3396,16 @@ function buildExportSheet() {
         host.hidden = true;
         var body = S.el('div', { class: 'sheet-body' });
         var head = S.el('div', { class: 'sheet-head' });
-        head.appendChild(S.el('h2', { text: 'ملف إكسل' }));
+        head.appendChild(S.el('h2', { text: 'تصدير إكسل' }));
         var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'قفل', text: '✕' });
         close.addEventListener('click', closeExportSheet);
         head.appendChild(close);
         body.appendChild(head);
-        body.appendChild(S.el('p', { class: 'sheet-lead', text: 'كل عملائك ورسايلهم في جدول واحد. يفتح على الكمبيوتر بالإكسل أو جوجل شيتس، وتقدر تبعته لأي حد.' }));
+        body.appendChild(S.el('p', { class: 'sheet-lead', text: 'ملف إكسل واحد فيه ٣ شيتات: العملاء بحقولهم، والسجل بآخر ٣٠ يوم، وملخص التقرير. يفتح على الكمبيوتر على طول.' }));
         body.appendChild(S.el('div', { id: 'export-card', class: 'sheet-card' }));
         body.appendChild(S.el('p', { class: 'sheet-lead', text: 'ده جدول تقراه، مش نسخة احتياطية. النسخة الاحتياطية هي اللي ترجّع بيها بياناتك.' }));
         var actions = S.el('div', { class: 'cust-actions' });
-        var go = S.el('button', { type: 'button', class: 'btn primary', id: 'export-go', text: 'نزّل الملف' });
+        var go = S.el('button', { type: 'button', class: 'btn primary', id: 'export-go', text: 'نزّل ملف الإكسل' });
         go.addEventListener('click', sendExportFile);
         actions.appendChild(go);
         body.appendChild(actions);
@@ -3364,7 +3421,7 @@ function renderExportSheet() {
         var customers = getCustomers();
         card.textContent = '';
         card.appendChild(backupSheetLine('العملاء', arabicCount(customers.length)));
-        card.appendChild(backupSheetLine('الرسايل في السجل', arabicCount(S.log.length)));
+        card.appendChild(backupSheetLine('رسايل آخر ٣٠ يوم', arabicCount(S.log.filter(function (item) { var at = Date.parse(item.at); return isFinite(at) && at >= Date.now() - 30 * 86400000; }).length)));
         var times = S.log.map(function (item) { return Date.parse(item.at); }).filter(function (time) { return isFinite(time); }).sort(function (a, b) { return a - b; });
         card.appendChild(backupSheetLine('من أول رسالة', times.length ? customerDate(new Date(times[0]).toISOString()) : 'مفيش'));
         card.appendChild(backupSheetLine('لآخر رسالة', times.length ? customerDate(new Date(times[times.length - 1]).toISOString()) : 'مفيش'));

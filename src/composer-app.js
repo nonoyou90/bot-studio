@@ -1295,6 +1295,10 @@ function refresh() {
     Object.defineProperty(S, 'renderAttachedNote', { get: function () { return renderAttachedNote; } });
     Object.defineProperty(S, 'parseLogText', { get: function () { return parseLogText; } });
     Object.defineProperty(S, 'entryMeta', { get: function () { return entryMeta; } });
+    Object.defineProperty(S, 'orderCount', { get: function () { return orderCount; } });
+    Object.defineProperty(S, 'countKind', { get: function () { return countKind; } });
+    Object.defineProperty(S, 'todayEntries', { get: function () { return todayEntries; } });
+    Object.defineProperty(S, 'dayStartedLabel', { get: function () { return dayStartedLabel; } });
     Object.defineProperty(S, 'normalizeLogItem', { get: function () { return normalizeLogItem; } });
     Object.defineProperty(S, 'normalizeDigits', { get: function () { return normalizeDigits; } });
     Object.defineProperty(S, 'notesForNumber', { get: function () { return notesForNumber; } });
