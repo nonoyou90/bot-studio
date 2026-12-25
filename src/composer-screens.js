@@ -2122,25 +2122,27 @@ function confirmBulkDelete() {
         var targets = selectionTargets();
         if (!targets.length) return;
         var countText = customerCountText(targets.length);
+        /* The names go in before the dialog is shown: it must appear whole, so
+           nothing moves under his finger after he sees it. */
         S.confirmDestructive('تحذف ' + countText + '؟', function () { deleteCustomers(targets); },
-            targets.length === 1 ? 'احذف العميل' : 'احذف ' + arabicCount(targets.length) + ' عملاء');
-        var extra = document.getElementById('confirm-dialog-extra');
-        if (!extra) return;
-        var list = S.el('ul', { class: 'confirm-names' });
-        targets.slice(0, 12).forEach(function (customer) {
-            var row = S.el('li');
-            row.appendChild(S.el('span', { text: customerTitle(customer) }));
-            row.appendChild(S.el('span', { text: customer.phone }));
-            list.appendChild(row);
-        });
-        if (targets.length > 12) {
-            var more = S.el('li');
-            more.appendChild(S.el('span', { text: 'و' + arabicCount(targets.length - 12) + ' كمان' }));
-            more.appendChild(S.el('span', { text: '' }));
-            list.appendChild(more);
-        }
-        extra.appendChild(list);
-        extra.appendChild(S.el('p', { class: 'confirm-note', text: 'الكروت والحالات والملاحظات هتتمسح. رسايلهم في سجل اليوم مش هتتمسح.' }));
+            targets.length === 1 ? 'احذف العميل' : 'احذف ' + arabicCount(targets.length) + ' عملاء',
+            function (extra) {
+                var list = S.el('ul', { class: 'confirm-names' });
+                targets.slice(0, 12).forEach(function (customer) {
+                    var row = S.el('li');
+                    row.appendChild(S.el('span', { text: customerTitle(customer) }));
+                    row.appendChild(S.el('span', { text: customer.phone }));
+                    list.appendChild(row);
+                });
+                if (targets.length > 12) {
+                    var more = S.el('li');
+                    more.appendChild(S.el('span', { text: 'و' + arabicCount(targets.length - 12) + ' كمان' }));
+                    more.appendChild(S.el('span', { text: '' }));
+                    list.appendChild(more);
+                }
+                extra.appendChild(list);
+                extra.appendChild(S.el('p', { class: 'confirm-note', text: 'الكروت والحالات والملاحظات هتتمسح. رسايلهم في سجل اليوم مش هتتمسح.' }));
+            });
     }
 
 function addCustomerNote(phone, textarea, hint) {
@@ -4346,6 +4348,24 @@ var customerAreaBtn=document.getElementById('customer-area');
 if(customerAreaBtn)customerAreaBtn.addEventListener('click',function(){areaPanelOpen=!areaPanelOpen;renderCustomers();});
 var statsBtn=document.getElementById('stats-btn');
 if(statsBtn)statsBtn.addEventListener('click',openStatsSheet);
+/* Leaving العملاء starts clean: a selection he forgot about must never come
+   back with a حذف button under it (Dec 25, 2026). */
+if (window.MutationObserver) {
+    new MutationObserver(function () {
+        var name = document.body.getAttribute('data-screen');
+        if (name === 'customers' || !selectionMode) return;
+        selectionMode = false;
+        selectedPhones = {};
+        var host = document.getElementById('selection-bar');
+        if (host) host.hidden = true;
+        document.body.classList.remove('sg-selecting');
+        var chip = document.getElementById('customer-select');
+        if (chip) chip.setAttribute('aria-pressed', 'false');
+        var screen = document.getElementById('screen-customers');
+        if (screen) { screen.classList.remove('is-selecting'); renderCustomers(); }
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+}
+
 var customerSelectBtn=document.getElementById('customer-select');
 if(customerSelectBtn)customerSelectBtn.addEventListener('click',function(){selectionMode=!selectionMode;selectedPhones={};renderCustomers();});
 var customerFieldsBtn=document.getElementById('customer-fields-btn');
