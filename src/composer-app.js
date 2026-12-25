@@ -1498,58 +1498,89 @@ function markActive(name) {
 }
 
 /* ---------- the home screen ---------- */
+function homeReminderRows() {
+    var now = Date.now();
+    var upcoming = [], past = [];
+    notes.forEach(function (note) {
+        if (!note || note.status === 'done' || note.status === 'cancelled') return;
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(note.date || ''));
+        if (!m || !note.time) return;
+        var parts = String(note.time).split(':');
+        var when = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(parts[0] || 0), Number(parts[1] || 0)).getTime();
+        if (!isFinite(when)) return;
+        var row = { text: String(note.text || ''), at: when, date: String(note.date), time: String(note.time), day: m[3] + '/' + m[2] };
+        if (when >= now) upcoming.push(row); else past.push(row);
+    });
+    upcoming.sort(function (a, b) { return a.at - b.at; });
+    past.sort(function (a, b) { return b.at - a.at; });
+    return { upcoming: upcoming, past: past };
+}
+
+function homeReminderLine(row, kind) {
+    var clock = clockLabel(row.time);
+    var when = row.date === todayKey() ? 'النهاردة' : row.day;
+    var label = (kind === 'past' ? 'فات · ' : '') + when + (clock ? ' ' + clock : '');
+    return '<p class="dash-rem"><span class="dash-rem-when' + (kind === 'past' ? ' is-past' : '') + '">' + label + '</span>'
+        + '<span class="dash-rem-text">' + row.text + '</span></p>';
+}
+
+/* The home screen is a dashboard: the two things he does most (a message and a
+   customer) get the big blocks, everything else stays small underneath. */
 function renderHome() {
     var host = document.getElementById('screen-home');
     if (!host) return;
     var entries = todayEntries();
     var visits = countKind(entries, /visit/i);
     var orders = orderCount(entries);
-    var shorts = openShortageCount();
-    var waiting = waitingNoteCount();
-
-    var activity = '';
-    if (entries.length) {
-        entries.slice(0, 3).forEach(function (item) {
-            var kind = String(item.label || item.kind || 'رسالة');
-            var text = item.order ? ('أوردر ' + item.order) : '';
-            if (item.phone) text += (text ? ' · ' : '') + item.phone;
-            activity += '<li><span class="act-time">' + arNum(timeLabel(item.at)) + '</span>'
-                + '<span class="act-kind">' + kind + '</span>'
-                + '<span class="act-text">' + (text || '—') + '</span></li>';
-        });
-    } else {
-        activity = '<li><span class="act-text">مفيش رسائل النهاردة لسه.</span></li>';
-    }
-
-    var waitingLine = '';
-    var parts = [];
-    if (shorts > 0) parts.push('<b>' + shorts + '</b> ناقص لسه مفتوح');
-    if (waiting > 0) parts.push('<b>' + waiting + '</b> ملاحظة مستنياك');
-    if (parts.length) {
-        waitingLine = '<div class="s-card wait-row">' + parts.join('<span class="wait-dot">·</span>') + '</div>';
-    }
+    var customers = Object.keys(customerRecords).length;
+    var rem = homeReminderRows();
+    var remTotal = rem.upcoming.length + rem.past.length;
+    var started = day ? dayStartedLabel() : '';
+    var kinds = KINDS.map(function (kind) {
+        return '<button type="button" class="btn dash-kind" data-kind="' + kind.value + '">' + kind.label + '</button>';
+    }).join('');
+    var reminders = '';
+    if (rem.upcoming.length) reminders += homeReminderLine(rem.upcoming[0], 'next');
+    if (rem.past.length) reminders += homeReminderLine(rem.past[0], 'past');
+    if (!remTotal) reminders = '<p class="dash-empty">مفيش تذكيرات دلوقتي.</p>';
 
     host.innerHTML = ''
-        + '<div class="s-card day-hero">'
-        +   '<div class="dh-top"><div><p class="dh-date">' + todayLine() + '</p>'
-        +   '<p class="dh-state"><em></em>' + (day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح') + '</p></div>'
-        +   '<span class="dh-badge">' + (day ? 'شغّال' : 'مقفول') + '</span></div>'
-        +   (dayStartedLabel() ? '<p class="dh-date" style="margin:6px 0 0">' + dayStartedLabel() + '</p>' : '')
-        +   '<div class="s-stats"><div class="s-stat"><b>' + visits + '</b><span>زيارات</span></div>'
-        +   '<div class="s-stat"><b>' + orders + '</b><span>أوردرات</span></div>'
+        + '<div class="s-card dash-day">'
+        +   '<div class="dash-day-main">'
+        +     '<p class="dh-state" style="margin:0"><em></em>' + (day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح') + (started ? ' · ' + started : '') + '</p>'
+        +     '<p class="dash-sub">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
         +   '</div>'
-        +   '<button type="button" class="btn primary wide" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
+        +   '<button type="button" class="btn primary" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
+        + '</div>'
+        + '<div class="s-card dash-card">'
+        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">ابدأ رسالة</p>'
+        +   '<button type="button" class="s-link" data-go="messages">شاشة الرسائل</button></div>'
+        +   '<p class="dash-sub">اختار نوع الرسالة وتفتح على طول</p>'
+        +   '<div class="dash-kinds">' + kinds + '</div>'
+        + '</div>'
+        + '<div class="s-card dash-card">'
+        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">العملاء</p><span class="cnt">' + arNum(customers) + '</span></div>'
+        +   '<div class="dash-pair">'
+        +     '<button type="button" class="btn" id="home-new-customer">عميل جديد</button>'
+        +     '<button type="button" class="btn" id="home-new-lead">مهتم جديد</button>'
+        +   '</div>'
+        +   '<button type="button" class="btn wide" id="home-all-customers">كل العملاء · ' + arNum(customers) + '</button>'
+        + '</div>'
+        + '<div class="s-card">'
+        +   '<div class="dash-mini">'
+        +     '<button type="button" class="btn" id="home-paste">الصق النواقص</button>'
+        +     '<button type="button" class="btn" id="home-report">جهّز التقرير</button>'
+        +     '<button type="button" class="btn" id="home-note">ملاحظة جديدة</button>'
+        +   '</div>'
+        + '</div>'
+        + '<div class="s-card">'
+        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">التذكيرات</p><span class="cnt">' + arNum(remTotal) + '</span></div>'
+        +   reminders
         + '</div>'
         + '<div class="qa-row">'
-        +   '<button type="button" class="qa" data-go="messages"><span class="qa-ico">' + SICO.messages + '</span>رسالة</button>'
-        +   '<button type="button" class="qa" data-go="shortages"><span class="qa-ico">' + SICO.shortages + '</span>نواقص</button>'
-        +   '<button type="button" class="qa" data-go="customers"><span class="qa-ico">' + SICO.plus + '</span>عميل</button>'
-        +   '<button type="button" class="qa" data-go="prices"><span class="qa-ico">' + SICO.prices + '</span>أسعار</button>'
-        + '</div>'
-        + '<div class="s-card"><div class="s-cardhead"><p class="s-cardtitle">آخر نشاط</p>'
-        +   '<button type="button" class="s-link" data-go="log">السجل</button></div>'
-        +   '<ul class="act">' + activity + '</ul></div>'
-        + waitingLine;
+        +   '<button type="button" class="qa" data-go="log"><span class="qa-ico">' + SICO.log + '</span>سجل اليوم</button>'
+        +   '<button type="button" class="qa" data-go="prices"><span class="qa-ico">' + SICO.prices + '</span>الأسعار</button>'
+        + '</div>';
 
     var dayBtn = document.getElementById('home-day');
     if (dayBtn) dayBtn.addEventListener('click', function () {
@@ -1557,6 +1588,53 @@ function renderHome() {
         if (real) real.click();
         renderHome();
         fillDrawer();
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('.dash-kind'), function (button) {
+        button.addEventListener('click', function () {
+            setKind(button.getAttribute('data-kind'));
+            setScreen('messages');
+        });
+    });
+    var newCustomer = document.getElementById('home-new-customer');
+    if (newCustomer) newCustomer.addEventListener('click', function () {
+        setScreen('customers');
+        ensureScreens(function (module) { module.openCustomerEditor(''); });
+    });
+    var newLead = document.getElementById('home-new-lead');
+    if (newLead) newLead.addEventListener('click', function () {
+        setScreen('customers');
+        ensureScreens(function () {
+            var lead = document.getElementById('lead-new');
+            if (lead) lead.click();
+        });
+    });
+    var allCustomers = document.getElementById('home-all-customers');
+    if (allCustomers) allCustomers.addEventListener('click', function () { goTo('customers'); });
+    var paste = document.getElementById('home-paste');
+    if (paste) paste.addEventListener('click', function () {
+        setScreen('shortages');
+        ensureScreens(function () {
+            var button = document.getElementById('sh-paste');
+            if (button) button.click();
+        });
+    });
+    var report = document.getElementById('home-report');
+    if (report) report.addEventListener('click', function () {
+        setScreen('report');
+        ensureScreens(function () {
+            var modes = document.querySelectorAll('#report-modes .btn');
+            if (modes[0] && modes[0].getAttribute('aria-pressed') !== 'true') modes[0].click();
+            var auto = document.querySelector('#report-auto .btn.primary');
+            if (auto) auto.click();
+        });
+    });
+    var note = document.getElementById('home-note');
+    if (note) note.addEventListener('click', function () {
+        setScreen('notes');
+        ensureScreens(function () {
+            var input = document.getElementById('note-input');
+            if (input) { try { input.focus(); } catch (error) {} }
+        });
     });
     var links = host.querySelectorAll('[data-go]');
     for (var i = 0; i < links.length; i += 1) {
