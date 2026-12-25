@@ -507,6 +507,11 @@ html[data-theme=dark] #screen-shortages .sh-row{border-top-color:#ffffff14}
 #screen-messages #daybar .day-note,#screen-messages #daybar .hint{font-size:12px;color:var(--ink-3)}
 html[data-theme=dark] #screen-messages #form .field input{background:var(--s-surface-2)!important;color:var(--s-primary)!important}
 html[data-theme=dark] #screen-messages #kinds .btn[aria-pressed=true]{background:#63a795!important;border-color:#63a795!important;color:#101614!important}
+
+/* ---- مفيش شريط سكرول باين في أي شاشة ---- */
+html{scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollbar,.settings::-webkit-scrollbar,.sheet-body::-webkit-scrollbar{width:0;height:0;display:none}
+#prices-screen,.settings{scrollbar-width:none;-ms-overflow-style:none}
 </style>
 </head>
 <body>
