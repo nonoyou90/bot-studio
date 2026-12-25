@@ -1547,7 +1547,7 @@ function renderHome() {
     host.innerHTML = ''
         + '<div class="s-card dash-day">'
         +   '<div class="dash-day-main">'
-        +     '<p class="dh-state" style="margin:0"><em></em>' + (day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح') + (started ? ' · ' + started : '') + '</p>'
+        +     '<p class="dh-state" style="margin:0"><em></em>' + (day ? (started ? 'اليوم ' + started : 'اليوم مفتوح') : 'مفيش يوم مفتوح') + '</p>'
         +     '<p class="dash-sub">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
         +   '</div>'
         +   '<button type="button" class="btn primary" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
