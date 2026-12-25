@@ -143,6 +143,11 @@
     .sh-empty { margin: 0; font-size: 12px; color: var(--ink-2); }
     .sh-clear { align-self: center; border: 0; background: none; font: inherit; font-size: 13px; color: #8a2a24; padding: 6px 0; }
     .sh-clear[hidden] { display: none !important; }
+    .sh-bar { position: sticky; bottom: 0; z-index: 20; background: var(--s-bg); margin: 0 -24px; padding: 10px 24px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--s-line); }
+    .sh-bar .btn { width: 100%; }
+    .sh-listhead { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+    .sh-listtitle { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+    .sh-listhead .sh-clear { margin-inline-start: auto; }
     .sh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .sh-chip { font-size: 12px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 999px; padding: 3px 10px; }
     .sh-prevcard { display: flex; flex-direction: column; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
@@ -172,7 +177,10 @@
     .note-text { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
     .note.is-done .note-text { text-decoration: line-through; color: var(--ink-3); }
     .note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .note-actions .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; flex: 0 1 auto; }
+    .note-actions .btn { min-height: 38px; padding: 4px 12px; font-size: 13.5px; flex: 0 1 auto; }
+    .note-actions-main { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
+    .note-actions-danger { display: flex; align-items: center; margin-inline-start: auto; padding-inline-start: 10px; border-inline-start: 1px solid var(--s-line); }
+    .note-actions-danger .btn { color: var(--s-danger); }
     .note-actions .btn.primary { width: auto; min-height: 38px; font-size: 14px; }
     .note-when { display: flex; flex-wrap: wrap; gap: 10px; }
     .note-field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px; }
@@ -875,6 +883,12 @@ html[data-theme="dark"] #screen-messages > section{border-color:rgba(255,255,255
         <p class="hint">اكتب الصنف واضغط ضيف، أو الصق رسالة نواقص جاهزة.</p>
         <button type="button" class="btn sh-paste" id="sh-paste">📋 الصق رسالة نواقص جاهزة</button>
 
+        <div class="sh-listhead">
+            <span class="sh-listtitle">القايمة</span>
+            <span class="sh-count" id="sh-total">…</span>
+            <button type="button" class="sh-clear" id="sh-clear" hidden>فضّي القايمة</button>
+        </div>
+
         <div class="sh-group">
             <div class="sh-grouphead"><span class="sh-grouptitle">ناقص في التطبيق</span><span class="sh-count" id="sh-count-app">…</span></div>
             <div class="sh-add">
@@ -893,8 +907,7 @@ html[data-theme="dark"] #screen-messages > section{border-color:rgba(255,255,255
             <div id="sh-rows-ours"></div>
         </div>
 
-        <button type="button" class="btn primary" id="sh-make" disabled>جهّز الرسالة</button>
-        <button type="button" class="sh-clear" id="sh-clear" hidden>فضّي القايمة</button>
+        <div class="sh-bar"><button type="button" class="btn primary" id="sh-make" disabled>جهّز الرسالة</button></div>
     </section>
 
     </div>

@@ -276,35 +276,41 @@ function renderNotes() {
                 card.appendChild(head);
                 card.appendChild(S.el('p', { class: 'note-text', text: note.text }));
 
+                var safe = S.el('div', { class: 'note-actions-main' });
                 if (stateKey === 'done' || stateKey === 'cancelled') {
-                    actions.appendChild(S.el('button', {
+                    safe.appendChild(S.el('button', {
                         type: 'button', class: 'btn', text: 'رجّع',
                         onclick: function () { setNoteStatus(note.id, ''); }
                     }));
                 } else {
-                    actions.appendChild(S.el('button', {
+                    safe.appendChild(S.el('button', {
                         type: 'button', class: 'btn', text: 'تم',
                         onclick: function () { setNoteStatus(note.id, 'done'); }
                     }));
-                    actions.appendChild(S.el('button', {
+                    safe.appendChild(S.el('button', {
                         type: 'button', class: 'btn ghost', text: 'إلغاء',
                         onclick: function () { setNoteStatus(note.id, 'cancelled'); }
                     }));
                 }
                 if (S.hasReminder(note)) {
-                    actions.appendChild(S.el('button', {
+                    safe.appendChild(S.el('button', {
                         type: 'button', class: 'btn remind', text: 'تذكير',
                         onclick: function () { sendReminder(note.id); }
                     }));
                 }
-                actions.appendChild(S.el('button', {
+                safe.appendChild(S.el('button', {
                     type: 'button', class: 'btn ghost', text: 'تعديل',
                     onclick: function () { S.editingNote = note.id; renderNotes(); }
                 }));
-                actions.appendChild(S.el('button', {
+                actions.appendChild(safe);
+                /* «حذف» is the only destructive action: it sits in its own group at
+                   the far end behind a divider, so it is never next to «تم». */
+                var danger = S.el('div', { class: 'note-actions-danger' });
+                danger.appendChild(S.el('button', {
                     type: 'button', class: 'btn ghost', text: 'حذف',
                     onclick: function () { deleteNote(note.id); }
                 }));
+                actions.appendChild(danger);
             }
 
             card.appendChild(actions);
@@ -4336,6 +4342,8 @@ function renderShortages() {
             make.disabled = !total;
             make.textContent = total ? 'جهّز الرسالة · ' + arabicCount(total) + ' ' + shortageCountWord(total) : 'جهّز الرسالة';
         }
+        var totalChip = document.getElementById('sh-total');
+        if (totalChip) totalChip.textContent = arabicCount(total);
         var clear = document.getElementById('sh-clear');
         if (clear) clear.hidden = !total;
     }
@@ -4347,9 +4355,23 @@ function addShortageItem(groupKey, raw) {
         var key = shortageKey(text);
         var same = state[groupKey].some(function (row) { return shortageKey(row.text) === key; });
         if (same) { S.toast('«' + text + '» موجود في القايمة.'); return false; }
-        state[groupKey].push({ id: shortageNewId(), text: text });
+        var newId = shortageNewId();
+        state[groupKey].push({ id: newId, text: text });
         saveShortages(state);
+        /* Adding an item is a small edit, not a jump: he keeps his place, and the
+           new row is only pulled into view when it landed off screen. */
+        var keepY = window.pageYOffset || document.documentElement.scrollTop || 0;
         renderShortages();
+        try { window.scrollTo(0, keepY); } catch (error) {}
+        var added = document.querySelector('[data-sh-id="' + newId + '"]');
+        if (added) {
+            var box = added.getBoundingClientRect();
+            var bar = document.querySelector('.sh-bar');
+            var limit = bar ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
+            if (box.top < 0 || box.bottom > limit) {
+                try { added.scrollIntoView({ block: 'nearest' }); } catch (error2) {}
+            }
+        }
         return true;
     }
 
@@ -4383,19 +4405,23 @@ function removeShortageItem(groupKey, item) {
 
 function clearShortages() {
         var state = shortageState();
-        if (!state.app.length && !state.ours.length) return;
-        var before = { app: state.app.slice(), ours: state.ours.slice() };
-        state.app = [];
-        state.ours = [];
-        saveShortages(state);
-        shortageEditing = '';
-        renderShortages();
-        S.toast('اتفضّت القايمة.', 'رجّعها', function () {
-            var back = shortageState();
-            back.app = before.app;
-            back.ours = before.ours;
-            saveShortages(back);
+        var count = state.app.length + state.ours.length;
+        if (!count) return;
+        S.confirmDestructive('تفضّي القايمة كلها؟\n\n' + arabicCount(count) + ' ' + shortageCountWord(count) + ' هيتشالوا من القايمتين.', function () {
+            var current = shortageState();
+            var before = { app: current.app.slice(), ours: current.ours.slice() };
+            current.app = [];
+            current.ours = [];
+            saveShortages(current);
+            shortageEditing = '';
             renderShortages();
+            S.toast('اتفضّت القايمة.', 'رجّعها', function () {
+                var back = shortageState();
+                back.app = before.app;
+                back.ours = before.ours;
+                saveShortages(back);
+                renderShortages();
+            });
         });
     }
 
