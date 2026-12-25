@@ -3056,12 +3056,16 @@ function openSettings() {
         document.documentElement.style.overflow = 'hidden';
         host.scrollTop = 0;
         renderSettings();
+        var title = document.getElementById('m-title');
+        if (title) title.textContent = 'الإعدادات';
     }
 
 function closeSettings() {
         var host = document.getElementById('settings-screen');
         if (host) host.hidden = true;
         document.documentElement.style.overflow = '';
+        var screen = document.body.getAttribute('data-screen') || 'home';
+        if (typeof shellSync === 'function') shellSync(screen);
     }
 
 /* ---- backup and restore ----
