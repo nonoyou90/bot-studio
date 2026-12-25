@@ -3987,7 +3987,7 @@ function restoreAutoCopy(row) {
             if (!payload) { S.toast('النسخة دي مش مقروءة، جرّب نسخة تانية.'); return; }
             pendingBackup = payload;
             applyPendingBackup();
-        });
+        }, 'استرجع النسخة');
     }
 
 function autoCopyRow(row) {
