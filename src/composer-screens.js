@@ -1405,6 +1405,10 @@ function returnNoteFor(phone) {
         return found;
     }
 
+function returnLabel(dateKey) {
+        return S.dayLabel(dateKey).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; });
+    }
+
 function returnDayFromToday(days) {
         var date = new Date();
         date.setDate(date.getDate() + days);
@@ -1458,7 +1462,7 @@ function returnLineEl(note) {
         line.appendChild(icon);
         var text = S.el('span');
         text.appendChild(document.createTextNode('هرجعله '));
-        text.appendChild(S.el('b', { text: S.dayLabel(note.date) }));
+        text.appendChild(S.el('b', { text: returnLabel(note.date) }));
         line.appendChild(text);
         return line;
     }
@@ -1493,7 +1497,7 @@ function buildReturnSheet() {
             var when = input.value;
             saveReturnNote(returnTarget.phone, returnTarget.title, when, returnTarget.onDone);
             closeReturnSheet();
-            S.toast('اتحفظ. هيفضل في التذكيرات ' + S.dayLabel(when) + '.');
+            S.toast('اتحفظ. هيفضل في التذكيرات ' + returnLabel(when) + '.');
         });
         custom.appendChild(save);
         body.appendChild(custom);
@@ -1510,7 +1514,7 @@ function renderReturnSheet() {
         if (lead) lead.textContent = 'هنحط «' + returnTarget.title + '» في كارت التذكيرات في الرئيسية في اليوم اللي تختاره، ومش هيتبعت أي رسالة لوحده.';
         var note = document.getElementById('return-note');
         var current = returnNoteFor(returnTarget.phone);
-        if (note) note.textContent = current ? 'محدد دلوقتي: ' + S.dayLabel(current.date) + '.' : '';
+        if (note) note.textContent = current ? 'محدد دلوقتي: ' + returnLabel(current.date) + '.' : '';
         var options = document.getElementById('return-options');
         if (!options) return;
         options.textContent = '';
@@ -1522,12 +1526,12 @@ function renderReturnSheet() {
         choices.forEach(function (choice) {
             var btn = S.el('button', { type: 'button', class: 'area-opt' });
             btn.appendChild(S.el('span', { text: choice.label }));
-            btn.appendChild(S.el('span', { class: 'return-when', text: S.dayLabel(choice.date) }));
+            btn.appendChild(S.el('span', { class: 'return-when', text: returnLabel(choice.date) }));
             btn.addEventListener('click', function () {
                 if (!returnTarget) return;
                 saveReturnNote(returnTarget.phone, returnTarget.title, choice.date, returnTarget.onDone);
                 closeReturnSheet();
-                S.toast('اتحفظ. هيفضل في التذكيرات ' + S.dayLabel(choice.date) + '.');
+                S.toast('اتحفظ. هيفضل في التذكيرات ' + returnLabel(choice.date) + '.');
             });
             options.appendChild(btn);
         });

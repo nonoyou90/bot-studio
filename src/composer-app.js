@@ -1544,7 +1544,10 @@ function renderHome() {
         return '<button type="button" class="btn dash-kind" data-kind="' + kind.value + '">' + kind.label + '</button>';
     }).join('');
     var reminders = '';
-    if (rem.upcoming.length) reminders += homeReminderLine(rem.upcoming[0], 'next');
+    var shown = [];
+    if (rem.upcoming.length) { reminders += homeReminderLine(rem.upcoming[0], 'next'); shown.push(rem.upcoming[0]); }
+    var nextReturn = rem.upcoming.filter(function (row) { return row.isReturn && shown.indexOf(row) < 0; })[0];
+    if (nextReturn) { reminders += homeReminderLine(nextReturn, 'next'); shown.push(nextReturn); }
     if (rem.past.length) reminders += homeReminderLine(rem.past[0], 'past');
     if (!remTotal) reminders = '<p class="dash-empty">مفيش تذكيرات دلوقتي.</p>';
 
