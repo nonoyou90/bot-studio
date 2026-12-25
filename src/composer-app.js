@@ -540,7 +540,7 @@ function renderPhoneNotes() {
                 var when=noteWhen(note);if(when)row.appendChild(el('span',{class:'phone-note-when',text:when}));
                 host.appendChild(row);
             });
-            if (matches.length > 3) host.appendChild(el('p', { class: 'phone-notes-more', text: 'فيه ' + (matches.length - 3) + ' ملاحظات كمان' }));
+            if (matches.length > 3) host.appendChild(el('p', { class: 'phone-notes-more', text: 'فيه ' + arWord(matches.length - 3, 'ملاحظة كمان', 'ملاحظتين كمان', 'ملاحظات كمان') }));
         });
     }
 
@@ -1371,6 +1371,19 @@ function arNum(value) {
     return String(value).replace(/[0-9]/g, function (digit) { return EASTERN[Number(digit)]; });
 }
 
+// one word for one, two for two, the plural for the rest — never "١ أوردرات"
+function arWord(n, one, two, many) {
+    n = Number(n) || 0;
+    return arNum(n) + ' ' + (n === 1 ? one : n === 2 ? two : many);
+}
+
+function setWord(id, n, one, two, many) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    n = Number(n) || 0;
+    el.textContent = n === 1 ? one : n === 2 ? two : many;
+}
+
 function localDayKey(iso) {
     var when = new Date(iso);
     if (isNaN(when.getTime())) return '';
@@ -1446,9 +1459,9 @@ function buildDrawer() {
     wrap.innerHTML = '<div class="mscrim" id="mscrim"></div><aside class="mdrawer" id="mdrawer" aria-label="الأقسام">'
         + '<div class="md-head"><div class="mday">'
         + '<div class="mday-top"><span class="dt" id="mday-date"></span><span class="st"><em></em><span id="mday-state"></span></span></div>'
-        + '<div class="mstats"><div class="mstat"><b id="mday-visits">0</b><span>زيارات</span></div>'
-        + '<div class="mstat"><b id="mday-orders">0</b><span>أوردرات</span></div>'
-        + '<div class="mstat"><b id="mday-short">0</b><span>نواقص مفتوحة</span></div></div>'
+        + '<div class="mstats"><div class="mstat"><b id="mday-visits">٠</b><span id="mday-visits-l">زيارات</span></div>'
+        + '<div class="mstat"><b id="mday-orders">٠</b><span id="mday-orders-l">أوردرات</span></div>'
+        + '<div class="mstat"><b id="mday-short">٠</b><span id="mday-short-l">نواقص مفتوحة</span></div></div>'
         + '<button type="button" class="mdaybtn" id="mdaybtn">ابدأ يوم</button></div>'
         + '<div class="msearch" id="msearch"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span>'
         + '<input id="msearchinput" type="search" dir="auto" autocomplete="off" placeholder="دوّر على قسم"><button type="button" class="clr" id="mclear">✕</button></div>'
@@ -1479,12 +1492,18 @@ function fillDrawer() {
     if (stateEl) stateEl.textContent = day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح';
     var btn = document.getElementById('mdaybtn');
     if (btn) btn.textContent = day ? 'أنهِ اليوم' : 'ابدأ يوم';
+    var visitsN = countKind(entries, /visit/i);
     var visits = document.getElementById('mday-visits');
-    if (visits) visits.textContent = countKind(entries, /visit/i);
+    if (visits) visits.textContent = arNum(visitsN);
+    setWord('mday-visits-l', visitsN, 'زيارة', 'زيارتين', 'زيارات');
+    var ordersN = orderCount(entries);
     var orders = document.getElementById('mday-orders');
-    if (orders) orders.textContent = orderCount(entries);
+    if (orders) orders.textContent = arNum(ordersN);
+    setWord('mday-orders-l', ordersN, 'أوردر', 'أوردرين', 'أوردرات');
+    var shortN = openShortageCount();
     var short = document.getElementById('mday-short');
-    if (short) short.textContent = openShortageCount();
+    if (short) short.textContent = arNum(shortN);
+    setWord('mday-short-l', shortN, 'ناقص مفتوح', 'ناقصين مفتوحين', 'نواقص مفتوحة');
     setCount('shortages', openShortageCount());
     setCount('notes', waitingNoteCount());
     setCount('log', entries.length);

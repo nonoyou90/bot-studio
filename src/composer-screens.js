@@ -796,6 +796,7 @@ function buildCustomers() {
 function westernDigits(value) { return String(value).replace(/[٠-٩۰-۹]/g,function(digit){var all='٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';var at=all.indexOf(digit);return at<10?String(at):String(at-10);}); }
 
 function arabicCount(n) { return String(n).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; }); }
+function arWord(n, one, two, many) { n = Number(n) || 0; return arabicCount(n) + ' ' + (n === 1 ? one : n === 2 ? two : many); }
 
 function relativeOrderAge(iso) {
         var elapsed=Math.max(0,Date.now()-new Date(iso).getTime());
@@ -1096,7 +1097,7 @@ function renderStatsSheet() {
         card.appendChild(statsLine('عملاء جداد الشهر ده', arabicCount(stats.fresh)));
         card.appendChild(statsLine('عملاء طلبوا الشهر ده', arabicCount(stats.thisMonth)));
         var note = document.getElementById('stats-note');
-        if (note) note.textContent = stats.ordered ? 'المتوسط على ' + arabicCount(stats.ordered) + ' عميل طلبوا فعلاً، مش على كل العملاء.' : 'المتوسط بيتحسب على العملاء اللي طلبوا فعلاً.';
+        if (note) note.textContent = stats.ordered ? 'المتوسط على ' + arWord(stats.ordered, 'عميل طلب فعلاً', 'عميلين طلبوا فعلاً', 'عميل طلبوا فعلاً') + '، مش على كل العملاء.' : 'المتوسط بيتحسب على العملاء اللي طلبوا فعلاً.';
     }
 
 function openStatsSheet() {
@@ -1400,7 +1401,7 @@ function renderCustomerDetail(customer, host) {
         });
         if (shown) host.appendChild(card);
         if (customer.reportCount > customer.orderCount) {
-            host.appendChild(S.el('p', { class: 'cust-sub', text: arabicCount(customer.orderCount) + ' أوردر متسجلين في ' + arabicCount(customer.reportCount) + ' تقارير · الزيارة والأوردر لنفس الطلب بيتحسبوا أوردر واحد.' }));
+            host.appendChild(S.el('p', { class: 'cust-sub', text: arWord(customer.orderCount, 'أوردر متسجل', 'أوردرين متسجلين', 'أوردر متسجلين') + ' في ' + arWord(customer.reportCount, 'تقرير', 'تقريرين', 'تقارير') + ' · الزيارة والأوردر لنفس الطلب بيتحسبوا أوردر واحد.' }));
         }
         if (customerFields.some(function (f) { return f.id === 'state'; })) {
             host.appendChild(S.el('p', { class: 'label', text: 'الحالة' }));
@@ -1918,7 +1919,7 @@ function renderLeads(){
         var form=document.getElementById('lead-form'), search=document.getElementById('lead-search'), list=document.getElementById('lead-list'), detail=document.getElementById('lead-detail'), count=document.getElementById('lead-count');
         if(!list)return;
         if(search&&document.activeElement!==search)search.value=leadQuery;
-        if(count)count.textContent=customerLeads.length?customerLeads.length+' مهتم':'مفيش مهتمين';
+        if(count)count.textContent=customerLeads.length?(customerLeads.length===1?'١ مهتم':arabicCount(customerLeads.length)+' مهتمين'):'مفيش مهتمين';
         if(selectedLeadId){
             var selected=customerLeads.filter(function(lead){return lead.id===selectedLeadId;})[0];
             if(selected){if(form)form.hidden=true;if(search&&search.parentElement)search.parentElement.hidden=true;list.hidden=true;detail.hidden=false;renderLeadDetail(selected,detail);return;}

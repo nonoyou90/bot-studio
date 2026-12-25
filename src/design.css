@@ -30,6 +30,9 @@
     --s-accent-soft: #eaf3ef;
     --s-accent-line: rgba(63, 127, 111, .26);
     --on-primary: #fdfbf9;
+    /* filled primary button: one colour on every screen */
+    --s-primary-btn: #2c211f;
+    --s-on-primary-btn: #fdfbf9;
     --s-danger: #a3352c;
     --s-danger-soft: #fbeceb;
 
@@ -83,6 +86,9 @@ html[data-theme="dark"] {
     --s-accent-soft: #182620;
     --s-accent-line: rgba(106, 168, 151, .34);
     --on-primary: #0d1210;
+    /* filled primary button in the dark: cream, never mint */
+    --s-primary-btn: #e6dbd4;
+    --s-on-primary-btn: #1b1513;
     --s-danger: #e08a80;
     --s-danger-soft: #2a1a18;
     --sh-1: none;
@@ -157,12 +163,12 @@ html[data-theme="dark"] .settings-group.s-card .settings-field { background: var
     transition: transform var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .btn:active { transform: scale(.98); background: var(--s-surface-2); }
-.btn.primary { background: var(--s-primary); border-color: var(--s-primary); color: var(--on-primary); min-height: 48px; font-size: var(--t16); border-radius: var(--r-md); }
+.btn.primary { background: var(--s-primary-btn); border-color: var(--s-primary-btn); color: var(--s-on-primary-btn); min-height: 48px; font-size: var(--t16); border-radius: var(--r-md); }
 .btn.ghost { background: var(--s-surface-2); border-color: transparent; color: var(--ink-2); }
 .btn.danger { background: var(--s-danger); border-color: var(--s-danger); color: #fff; }
 .btn[aria-pressed="true"], .btn[aria-selected="true"] { background: var(--s-accent-soft); border-color: var(--s-accent-line); color: var(--s-accent-ink); }
 html[data-theme="dark"] .btn { background: var(--s-surface-2) !important; border-color: var(--s-line-2) !important; color: var(--s-primary) !important; }
-html[data-theme="dark"] .btn.primary { background: var(--s-accent) !important; border-color: var(--s-accent) !important; color: var(--on-primary) !important; }
+html[data-theme="dark"] .btn.primary { background: var(--s-primary-btn) !important; border-color: var(--s-primary-btn) !important; color: var(--s-on-primary-btn) !important; }
 html[data-theme="dark"] .btn.ghost { background: var(--s-surface-2) !important; border-color: transparent !important; color: var(--ink-2) !important; }
 html[data-theme="dark"] .btn.danger { background: var(--s-danger) !important; border-color: var(--s-danger) !important; color: #1b1513 !important; }
 html[data-theme="dark"] .btn[aria-pressed="true"],
