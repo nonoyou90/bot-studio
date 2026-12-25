@@ -1512,7 +1512,7 @@ function homeReminderRows() {
         var parts = String(note.time).split(':');
         var when = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(parts[0] || 0), Number(parts[1] || 0)).getTime();
         if (!isFinite(when)) return;
-        var row = { text: String(note.text || ''), at: when, date: String(note.date), time: String(note.time), day: m[3] + '/' + m[2] };
+        var row = { text: String(note.text || ''), at: when, date: String(note.date), time: String(note.time), day: m[3] + '/' + m[2], isReturn: String(note.text || '').indexOf('رجّعلي ') === 0 };
         if (when >= now) upcoming.push(row); else past.push(row);
     });
     upcoming.sort(function (a, b) { return a.at - b.at; });
@@ -1521,7 +1521,7 @@ function homeReminderRows() {
 }
 
 function homeReminderLine(row, kind) {
-    var clock = clockLabel(row.time);
+    var clock = row.isReturn ? '' : clockLabel(row.time);
     var when = row.date === todayKey() ? 'النهاردة' : row.day;
     var label = (kind === 'past' ? 'فات · ' : '') + when + (clock ? ' ' + clock : '');
     return '<p class="dash-rem"><span class="dash-rem-when' + (kind === 'past' ? ' is-past' : '') + '">' + label + '</span>'

@@ -1286,7 +1286,10 @@ function renderCustomerDetail(customer, host) {
         actions.appendChild(S.el('a', { class: 'btn', href: waLink(customer.phone), target: '_blank', rel: 'noopener noreferrer', text: 'واتساب' }));
         actions.appendChild(S.el('a', { class: 'btn', href: 'tel:' + encodeURIComponent(customer.phone), text: 'اتصل' }));
         if (record.location) actions.appendChild(S.el('a', { class: 'btn', href: 'https://maps.google.com/?q=' + encodeURIComponent(record.location.lat + ',' + record.location.lng), target: '_blank', rel: 'noopener noreferrer', text: 'الخريطة' }));
+        actions.appendChild(S.el('button', { type: 'button', class: 'btn', text: 'رجّعلي', onclick: function () { openReturnSheet(customer.phone, customerTitle(customer), function () { renderCustomers(); }); } }));
         host.appendChild(actions);
+        var returnNote = returnNoteFor(customer.phone);
+        if (returnNote) host.appendChild(returnLineEl(returnNote));
         if (S.startFromCustomer) {
             var quick = S.el('div', {class:'cust-actions customer-compose-actions',role:'group','aria-label':'ابدأ رسالة للعميل'});
             quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ زيارة',onclick:function () { S.startFromCustomer('visit',composerCustomerCard(customer)); }}));
@@ -1372,6 +1375,202 @@ function renderCustomerDetail(customer, host) {
         del.addEventListener('click', function () { deleteCustomer(customer); });
         actions2.appendChild(del);
         host.appendChild(actions2);
+    }
+
+
+/* ---------- رجّعلي: the customer he wants to come back to ----------
+   It is a normal reminder note with a date and the hour 9, so it shows up in
+   the reminders card on the home screen by itself and rides in the backup. The
+   text starts with «رجّعلي » so the card knows to show the date without a
+   clock, and so it survives a restore that rebuilds the notes. */
+
+var RETURN_PREFIX = 'رجّعلي ';
+var RETURN_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5z"/><path d="M10 18.5a2.2 2.2 0 0 0 4 0"/></svg>';
+
+function isReturnNote(note) {
+        return !!note && String(note.text || '').indexOf(RETURN_PREFIX) === 0;
+    }
+
+function returnNoteFor(phone) {
+        var key = S.normalizeDigits(phone);
+        var today = S.todayKey();
+        var found = null;
+        (S.notes || []).forEach(function (note) {
+            if (!note || note.status === 'done' || note.status === 'cancelled') return;
+            if (!isReturnNote(note)) return;
+            if (S.normalizeDigits(note.customerPhone || '') !== key) return;
+            if (!note.date || note.date < today) return;
+            if (!found || note.date < found.date) found = note;
+        });
+        return found;
+    }
+
+function returnDayFromToday(days) {
+        var date = new Date();
+        date.setDate(date.getDate() + days);
+        return date.getFullYear() + '-' + S.pad2(date.getMonth() + 1) + '-' + S.pad2(date.getDate());
+    }
+
+function returnDayAfterMonth() {
+        var date = new Date();
+        var day = date.getDate();
+        date.setMonth(date.getMonth() + 1);
+        if (date.getDate() < day) date.setDate(0);
+        return date.getFullYear() + '-' + S.pad2(date.getMonth() + 1) + '-' + S.pad2(date.getDate());
+    }
+
+function saveReturnNote(phone, title, dateKey, onDone) {
+        var key = S.normalizeDigits(phone);
+        var text = RETURN_PREFIX + title;
+        var existing = null;
+        (S.notes || []).forEach(function (note) {
+            if (!note || note.status === 'done' || note.status === 'cancelled') return;
+            if (!isReturnNote(note)) return;
+            if (S.normalizeDigits(note.customerPhone || '') !== key) return;
+            existing = note;
+        });
+        if (existing) {
+            existing.text = text;
+            existing.date = dateKey;
+            existing.time = '09:00';
+            existing.at = new Date().toISOString();
+        } else {
+            S.notes.unshift({ id: S.newNoteId(), text: text, status: '', at: new Date().toISOString(), date: dateKey, time: '09:00', customerPhone: key });
+        }
+        S.saveNotes();
+        if (onDone) onDone();
+    }
+
+function clearReturnNote(phone, onDone) {
+        var key = S.normalizeDigits(phone);
+        S.notes = (S.notes || []).filter(function (note) {
+            if (!isReturnNote(note)) return true;
+            return S.normalizeDigits(note.customerPhone || '') !== key;
+        });
+        S.saveNotes();
+        if (onDone) onDone();
+    }
+
+function returnLineEl(note) {
+        var line = S.el('p', { class: 'cust-return' });
+        var icon = S.el('span', { style: 'display:inline-flex;width:16px;height:16px;flex:0 0 auto' });
+        icon.innerHTML = RETURN_BELL;
+        line.appendChild(icon);
+        var text = S.el('span');
+        text.appendChild(document.createTextNode('هرجعله '));
+        text.appendChild(S.el('b', { text: S.dayLabel(note.date) }));
+        line.appendChild(text);
+        return line;
+    }
+
+var returnTarget = null;
+
+function buildReturnSheet() {
+        var host = document.getElementById('return-sheet');
+        if (host) return host;
+        host = S.el('div', { id: 'return-sheet', class: 'sheet' });
+        host.hidden = true;
+        var body = S.el('div', { class: 'sheet-body' });
+        var head = S.el('div', { class: 'sheet-head' });
+        head.appendChild(S.el('h2', { text: 'رجّعلي بعد…' }));
+        var close = S.el('button', { type: 'button', class: 'sheet-x', 'aria-label': 'قفل', text: '✕' });
+        close.addEventListener('click', closeReturnSheet);
+        head.appendChild(close);
+        body.appendChild(head);
+        body.appendChild(S.el('p', { class: 'sheet-lead', id: 'return-lead' }));
+        body.appendChild(S.el('div', { class: 'area-opts', id: 'return-options' }));
+        var custom = S.el('div', { id: 'return-custom', class: 'date-row' });
+        custom.hidden = true;
+        var field = S.el('label', { class: 'field' });
+        field.appendChild(S.el('span', { class: 'field-label', text: 'التاريخ' }));
+        var input = S.el('input', { type: 'date', id: 'return-date' });
+        field.appendChild(input);
+        custom.appendChild(field);
+        var save = S.el('button', { type: 'button', class: 'btn primary', text: 'احفظ' });
+        save.addEventListener('click', function () {
+            if (!returnTarget) return;
+            if (!input.value) { input.focus(); return; }
+            var when = input.value;
+            saveReturnNote(returnTarget.phone, returnTarget.title, when, returnTarget.onDone);
+            closeReturnSheet();
+            S.toast('اتحفظ. هيفضل في التذكيرات ' + S.dayLabel(when) + '.');
+        });
+        custom.appendChild(save);
+        body.appendChild(custom);
+        body.appendChild(S.el('p', { class: 'sheet-lead', id: 'return-note' }));
+        host.appendChild(body);
+        host.addEventListener('click', function (ev) { if (ev.target === host) closeReturnSheet(); });
+        (document.querySelector('main.page') || document.body).appendChild(host);
+        return host;
+    }
+
+function renderReturnSheet() {
+        if (!returnTarget) return;
+        var lead = document.getElementById('return-lead');
+        if (lead) lead.textContent = 'هنحط «' + returnTarget.title + '» في كارت التذكيرات في الرئيسية في اليوم اللي تختاره، ومش هيتبعت أي رسالة لوحده.';
+        var note = document.getElementById('return-note');
+        var current = returnNoteFor(returnTarget.phone);
+        if (note) note.textContent = current ? 'محدد دلوقتي: ' + S.dayLabel(current.date) + '.' : '';
+        var options = document.getElementById('return-options');
+        if (!options) return;
+        options.textContent = '';
+        var choices = [
+            { label: 'بعد أسبوع', date: returnDayFromToday(7) },
+            { label: 'بعد أسبوعين', date: returnDayFromToday(14) },
+            { label: 'بعد شهر', date: returnDayAfterMonth() }
+        ];
+        choices.forEach(function (choice) {
+            var btn = S.el('button', { type: 'button', class: 'area-opt' });
+            btn.appendChild(S.el('span', { text: choice.label }));
+            btn.appendChild(S.el('span', { class: 'return-when', text: S.dayLabel(choice.date) }));
+            btn.addEventListener('click', function () {
+                if (!returnTarget) return;
+                saveReturnNote(returnTarget.phone, returnTarget.title, choice.date, returnTarget.onDone);
+                closeReturnSheet();
+                S.toast('اتحفظ. هيفضل في التذكيرات ' + S.dayLabel(choice.date) + '.');
+            });
+            options.appendChild(btn);
+        });
+        var pick = S.el('button', { type: 'button', class: 'area-opt' });
+        pick.appendChild(S.el('span', { text: 'تاريخ أحدده' }));
+        pick.appendChild(S.el('span', { class: 'return-when', text: '⌄' }));
+        pick.addEventListener('click', function () {
+            var custom = document.getElementById('return-custom');
+            if (!custom) return;
+            custom.hidden = !custom.hidden;
+            if (!custom.hidden) {
+                var input = document.getElementById('return-date');
+                if (input) { if (!input.value) input.value = returnDayFromToday(7); try { input.focus(); } catch (error) {} }
+            }
+        });
+        options.appendChild(pick);
+        if (current) {
+            var drop = S.el('button', { type: 'button', class: 'btn wide', text: 'شيل الرجوع', style: 'color:#8a2a24' });
+            drop.addEventListener('click', function () {
+                if (!returnTarget) return;
+                clearReturnNote(returnTarget.phone, returnTarget.onDone);
+                closeReturnSheet();
+                S.toast('الرجوع اتشال.');
+            });
+            options.appendChild(drop);
+        }
+    }
+
+function openReturnSheet(phone, title, onDone) {
+        returnTarget = { phone: S.normalizeDigits(phone), title: title || phone, onDone: onDone || function () {} };
+        var host = buildReturnSheet();
+        var custom = document.getElementById('return-custom');
+        if (custom) custom.hidden = true;
+        renderReturnSheet();
+        host.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+    }
+
+function closeReturnSheet() {
+        var host = document.getElementById('return-sheet');
+        if (host) host.hidden = true;
+        var settings = document.getElementById('settings-screen');
+        document.documentElement.style.overflow = settings && !settings.hidden ? 'hidden' : '';
     }
 
 /* ---------- editor ---------- */
@@ -1699,6 +1898,7 @@ function renderLeadDetail(lead,host){
         var actions=S.el('div',{class:'cust-actions'});
         actions.appendChild(S.el('a',{class:'btn primary',href:waLink(lead.phone),target:'_blank',rel:'noopener noreferrer',text:'واتساب'}));
         actions.appendChild(S.el('a',{class:'btn',href:'tel:'+encodeURIComponent(lead.phone),text:'اتصل'}));
+        actions.appendChild(S.el('button',{type:'button',class:'btn',text:'رجّعلي',onclick:function(){openReturnSheet(lead.phone,lead.name||lead.phone,function(){renderCustomers();});}}));
         host.appendChild(actions);
         var card=S.el('div',{class:'fieldcard'});
         [['الاسم',lead.name],['رقم الموبايل',lead.phone],['اسم المحل',lead.shop],['اتضاف',leadDate(lead.createdAt)]].forEach(function(pair){
