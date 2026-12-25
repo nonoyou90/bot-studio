@@ -371,7 +371,10 @@ function renderLogFilter() {
             }
         }));
         var input = document.getElementById('log-date');
-        if (input && document.activeElement !== input && input.value !== logFilter.date) input.value = logFilter.date;
+        if (input && document.activeElement !== input) {
+            var iso = isoFromDmy(logFilter.date);
+            if (input.value !== iso) input.value = iso;
+        }
     }
 
 function renderLog() {
@@ -2147,6 +2150,16 @@ function cleanReportDate(raw) {
         return digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
     }
 
+function dmyFromIso(value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+        return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+    }
+
+function isoFromDmy(value) {
+        var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value || ''));
+        return m ? (m[3] + '-' + m[2] + '-' + m[1]) : '';
+    }
+
 function reportDateOk() {
         return /^\d{2}\/\d{2}\/\d{4}$/.test(reportValue('date'));
     }
@@ -2191,11 +2204,9 @@ function renderReport() {
                 var row = S.el('div', { class: 'date-row' });
                 var inner = S.el('div', { class: 'field' });
                 inner.appendChild(S.el('label', { for: id, text: field.label }));
-                input = S.el('input', { id: id, class: 'num', type: 'text', inputmode: 'numeric', dir: 'ltr', autocomplete: 'off', spellcheck: 'false', value: reportValue('date') });
+                input = S.el('input', { id: id, class: 'num', type: 'date', dir: 'ltr', autocomplete: 'off', value: isoFromDmy(reportValue('date')) });
                 input.addEventListener('input', function () {
-                    var clean = cleanReportDate(input.value);
-                    if (clean !== input.value) input.value = clean;
-                    report.date = clean;
+                    report.date = dmyFromIso(input.value);
                     saveReport();
                     refreshReport();
                 });
@@ -2206,7 +2217,7 @@ function renderReport() {
                     onclick: function () {
                         report.date = reportToday();
                         saveReport();
-                        input.value = report.date;
+                        input.value = isoFromDmy(report.date);
                         refreshReport();
                     }
                 }));
@@ -3593,10 +3604,9 @@ document.getElementById('customer-search').addEventListener('input', function (e
 
 document.getElementById('log-date').addEventListener('input', function (event) {
         var input = event.target;
-        var clean = cleanReportDate(input.value);
-        if (clean !== input.value) input.value = clean;
+        var dmy = dmyFromIso(input.value);
         logFilter.mode = 'day';
-        logFilter.date = clean;
+        logFilter.date = dmy || reportToday();
         renderLog();
     });
 
