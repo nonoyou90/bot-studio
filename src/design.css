@@ -282,3 +282,4 @@ html[data-theme="dark"] .pick-state { background: var(--s-surface-2) !important;
 html[data-theme="dark"] .btn.pick-toggle[aria-expanded="true"] { background: var(--s-accent-soft) !important; color: var(--s-accent-ink) !important; }
 html[data-theme="dark"] .sheet-safety { background: #241d14 !important; border-color: rgba(201,130,27,.34) !important; }
 html[data-theme="dark"] .swbox { background: #3a302d !important; }
+html[data-theme="dark"] #confirm-dialog-yes { background: var(--s-danger) !important; border-color: var(--s-danger) !important; color: #1b1513 !important; }
