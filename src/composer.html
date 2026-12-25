@@ -443,6 +443,22 @@ html[data-theme="dark"] .settings .icon-btn{background:var(--s-surface)!importan
 /* dark: price hairline and chip */
 html[data-theme="dark"] .price-row{border-top-color:rgba(255,255,255,.08)!important}
 html[data-theme="dark"] .price-chip{background:#2a2118;color:#e0b26a}
+
+/* ---------- settings screen: one header bar, five cards ---------- */
+#settings-screen .settings-top{display:none!important}
+#settings-screen .settings-inner{padding-top:74px!important;gap:14px!important}
+.settings-group.s-card{background:#fff!important;border:1px solid rgba(28,18,14,.10)!important;border-radius:18px!important;padding:14px!important;margin:0!important;gap:8px!important;box-shadow:0 1px 2px rgba(28,18,14,.05)!important}
+.settings-group.s-card .settings-group-title{font-size:13px!important;font-weight:700!important;color:#6d5f5b!important;margin:0 0 2px!important}
+.settings-group.s-card .settings-row{background:#fbf9f7!important;border-color:rgba(28,18,14,.08)!important}
+.settings-group.s-card .settings-field{background:#fbf9f7!important;border-color:rgba(28,18,14,.08)!important}
+html[data-theme="dark"] .settings-group.s-card{background:var(--s-surface)!important;border-color:var(--s-line)!important;box-shadow:none!important}
+html[data-theme="dark"] .settings-group.s-card .settings-group-title{color:var(--ink-2)!important}
+html[data-theme="dark"] .settings-group.s-card .settings-row,
+html[data-theme="dark"] .settings-group.s-card .settings-field{background:var(--s-surface-2)!important;border-color:var(--s-line)!important}
+/* prices: comfier taps */
+.price-row{min-height:56px}
+.price-row .mini{width:40px;height:40px;border-radius:50%}
+.price-row .handle{padding:8px}
 </style>
 </head>
 <body>

@@ -2862,14 +2862,14 @@ function renderSettings() {
         var due = !last || (Date.now() - Date.parse(meta.lastExportAt)) > 7 * 86400000;
         var when = last ? 'آخر نسخة: ' + last + (age ? ' · ' + age : '') : 'لسه ما عملتش نسخة';
 
-        var backupGroup = S.el('div', { class: 'settings-group' });
+        var backupGroup = S.el('div', { class: 'settings-group s-card' });
         backupGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'النسخة الاحتياطية' }));
         backupGroup.appendChild(settingsRow('set-backup', 'نسخة احتياطية', when, openBackupSheet, due));
         backupGroup.appendChild(settingsRow('set-restore', 'استرجاع من نسخة', 'بتفتح الملف وتوريك فيه إيه قبل ما تغيّر أي حاجة', pickRestoreFile, false));
         backupGroup.appendChild(settingsRow('set-export', 'ملف إكسل', 'العملاء والرسايل في جدول على الكمبيوتر', openExportSheet, false));
         body.appendChild(backupGroup);
 
-        var customerGroup = S.el('div', { class: 'settings-group' });
+        var customerGroup = S.el('div', { class: 'settings-group s-card' });
         customerGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'العملاء' }));
         customerGroup.appendChild(settingsRow('set-fields', 'حقول العميل', 'ضيف حقل، غيّر اسمه، رتّب، أو شيله', function () {
             closeSettings();
@@ -2878,7 +2878,7 @@ function renderSettings() {
         }, false));
         body.appendChild(customerGroup);
 
-        var areasGroup = S.el('div', { class: 'settings-group' });
+        var areasGroup = S.el('div', { class: 'settings-group s-card' });
         areasGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'المناطق' }));
         var areasHost = S.el('div', { id: 'settings-areas', style: 'display:flex;flex-direction:column;gap:8px' });
         areaList().forEach(function (name) { areasHost.appendChild(areaRowEl(name)); });
@@ -2890,7 +2890,7 @@ function renderSettings() {
         body.appendChild(areasGroup);
 
         var profile = myProfile();
-        var mineGroup = S.el('div', { class: 'settings-group' });
+        var mineGroup = S.el('div', { class: 'settings-group s-card' });
         mineGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'بياناتي' }));
         mineGroup.appendChild(profileField('الاسم', 'name', profile.name, false));
         mineGroup.appendChild(profileField('رقم الموبايل', 'phone', profile.phone, true));
@@ -2898,7 +2898,7 @@ function renderSettings() {
         mineGroup.appendChild(S.el('p', { class: 'settings-note', text: 'دي بتتحفظ على الموبايل بس ومش بتطلع على أي سيرفر.' }));
         body.appendChild(mineGroup);
 
-        var rightsGroup = S.el('div', { class: 'settings-group' });
+        var rightsGroup = S.el('div', { class: 'settings-group s-card' });
         rightsGroup.appendChild(S.el('p', { class: 'settings-group-title', text: 'حقوق الملكية' }));
         var ownerRow = S.el('div', { class: 'settings-row static' });
         var ownerMain = S.el('span', { class: 'settings-row-main' });
