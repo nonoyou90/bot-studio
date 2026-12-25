@@ -4022,22 +4022,27 @@ function shortageLineIsItem(line) {
     }
 
 function shortageParse(text, state) {
-        var out = { app: [], ours: [], skipped: 0, unknown: 0 };
+        var out = { app: [], ours: [], skipped: 0, unknown: 0, unknownLines: [] };
         var current = 'app';
         var muted = false;
         var seen = {};
+        function markUnknown(text) {
+            out.unknown += 1;
+            var clean = shortageCleanLine(text);
+            if (clean) out.unknownLines.push({ group: current, text: clean });
+        }
         String(text || '').split(/\r?\n/).forEach(function (raw) {
             var line = String(raw).replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
             if (!line) return;
             var heading = shortageHeading(line);
             if (heading) { current = heading; muted = false; return; }
             if (shortageNoise(line)) return;
-            if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { out.unknown += 1; muted = true; return; }
-            if (/^(ملاحظات|ملاحظه|ملحوظة|نوت|نوتة|تنبيه|شكرا|شكراً|وشكرا|وشكراً|الخ|آخر تحديث|اخر تحديث)(\s|$)/.test(line)) { out.unknown += 1; muted = true; return; }
-            if (muted) { out.unknown += 1; return; }
+            if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { markUnknown(line); muted = true; return; }
+            if (/^(ملاحظات|ملاحظه|ملحوظة|نوت|نوتة|تنبيه|شكرا|شكراً|وشكرا|وشكراً|الخ|آخر تحديث|اخر تحديث)(\s|$)/.test(line)) { markUnknown(line); muted = true; return; }
+            if (muted) { markUnknown(line); return; }
             var item = shortageCleanLine(line);
             if (!item) return;
-            if (!shortageLineIsItem(item)) { out.unknown += 1; return; }
+            if (!shortageLineIsItem(item)) { markUnknown(item); return; }
             var key = shortageKey(item);
             var exists = state[current].some(function (row) { return shortageKey(row.text) === key; });
             if (exists || seen[current + '|' + key]) { out.skipped += 1; return; }
@@ -4141,6 +4146,9 @@ function buildShortageSheets() {
         prevBody.appendChild(S.el('div', { class: 'sh-chips', id: 'sh-prev-chips' }));
         prevBody.appendChild(S.el('p', { class: 'sheet-lead', text: 'راجعهم قبل ما يتضافوا. دوس ✕ على أي صنف عشان تشيله.' }));
         prevBody.appendChild(S.el('p', { class: 'sheet-lead', id: 'sh-prev-skipped' }));
+        var prevUnknown = S.el('button', { type: 'button', class: 'btn', id: 'sh-prev-unknown-add', hidden: 'hidden', style: 'align-self:flex-start;min-height:36px;padding:4px 12px;font-size:13px;border-color:rgb(201 130 27 / 0.45);background:rgb(201 130 27 / 0.08);color:#7a4e06' });
+        prevUnknown.addEventListener('click', addShortageUnknown);
+        prevBody.appendChild(prevUnknown);
         prevBody.appendChild(S.el('div', { id: 'sh-prev-body', style: 'display:flex;flex-direction:column;gap:10px' }));
         var prevActions = S.el('div', { class: 'cust-actions' });
         var prevAdd = S.el('button', { type: 'button', class: 'btn primary', id: 'sh-prev-add', text: 'ضيف' });
@@ -4191,6 +4199,12 @@ function renderShortagePreview() {
             if (prev.unknown) bits.push('واتساب ' + arabicCount(prev.unknown) + ' سطر مش مفهوم.');
             skipped.hidden = !bits.length;
             skipped.textContent = bits.join(' ');
+        }
+        var unkAdd = document.getElementById('sh-prev-unknown-add');
+        if (unkAdd) {
+            var unkCount = (prev.unknownLines || []).length;
+            unkAdd.hidden = !unkCount;
+            unkAdd.textContent = unkCount ? 'ضيفهم برضه (' + arabicCount(unkCount) + ')' : '';
         }
         var body = document.getElementById('sh-prev-body');
         if (body) {
@@ -4246,6 +4260,28 @@ function addShortagePreview() {
                 state[group.key].push({ id: shortageNewId(), text: text });
                 added += 1;
             });
+        });
+        saveShortages(state);
+        shortagePreview = null;
+        closeShortageSheet('sh-prev-sheet');
+        var box = document.getElementById('sh-paste-text');
+        if (box) box.value = '';
+        renderShortages();
+        S.toast(added ? 'اتضاف ' + arabicCount(added) + ' صنف.' : 'مفيش حاجة جديدة.');
+    }
+
+function addShortageUnknown() {
+        var prev = shortagePreview;
+        if (!prev || !prev.unknownLines || !prev.unknownLines.length) return;
+        var state = shortageState();
+        var added = 0;
+        prev.unknownLines.forEach(function (row) {
+            var text = String(row.text || '').trim();
+            if (!text) return;
+            var key = shortageKey(text);
+            if (state[row.group].some(function (item) { return shortageKey(item.text) === key; })) return;
+            state[row.group].push({ id: shortageNewId(), text: text });
+            added += 1;
         });
         saveShortages(state);
         shortagePreview = null;

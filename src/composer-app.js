@@ -1477,6 +1477,7 @@ function fillDrawer() {
     setCount('shortages', openShortageCount());
     setCount('notes', waitingNoteCount());
     setCount('log', entries.length);
+    setCount('customers', Object.keys(customerRecords).length);
     markActive(currentScreen);
 }
 
