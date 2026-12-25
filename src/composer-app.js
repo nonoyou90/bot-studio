@@ -1555,7 +1555,6 @@ function renderHome() {
         + '<div class="s-card dash-card">'
         +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">ابدأ رسالة</p>'
         +   '<button type="button" class="s-link" data-go="messages">شاشة الرسائل</button></div>'
-        +   '<p class="dash-sub">اختار نوع الرسالة وتفتح على طول</p>'
         +   '<div class="dash-kinds">' + kinds + '</div>'
         + '</div>'
         + '<div class="s-card dash-card">'
