@@ -1546,15 +1546,15 @@ function applyTheme(mode) {
 
 applyTheme(readTheme());
 
+buildDrawer();
+applyTheme(readTheme());
+
 var themeRow = document.getElementById('themerow');
 if (themeRow) themeRow.addEventListener('click', function () {
     var next = readTheme() === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
     applyTheme(next);
 });
-
-buildDrawer();
-applyTheme(readTheme());
 
 document.getElementById('mburger').addEventListener('click', openDrawer);
 document.getElementById('mscrim').addEventListener('click', closeDrawer);
