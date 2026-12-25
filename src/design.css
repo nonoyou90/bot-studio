@@ -431,6 +431,8 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
 #screen-shortages .sh-flip { width: var(--ctl-hit) !important; height: var(--ctl-hit) !important; }
 .sh-text { min-height: var(--ctl-h-secondary); display: flex; align-items: center; }
 .frow-name { min-height: var(--ctl-hit); display: flex; align-items: center; }
+/* the pencil and «حذف» must not share a tap edge: 11px of real space between them */
+#screen-shortages .sh-row .sh-del { margin-inline-start: 6px; }
 .mi { height: 48px !important; }
 
 /* 2 — one height and one radius per control class */
