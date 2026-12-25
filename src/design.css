@@ -369,3 +369,4 @@ html[data-theme="dark"] .settings-group.s-card .settings-field { background: tra
 
 /* the drawer's «أنهِ اليوم» is the same primary as the home card: filled in both themes */
 .mdaybtn { background: var(--s-primary-btn) !important; border: 1px solid var(--s-primary-btn) !important; color: var(--s-on-primary-btn) !important; }
+html[data-theme="dark"] .mdaybtn { background: var(--s-primary-btn) !important; border: 1px solid var(--s-primary-btn) !important; color: var(--s-on-primary-btn) !important; }
