@@ -393,27 +393,29 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
    Sizes, radii and gaps only. No behaviour changes.
    ========================================================================== */
 :root {
-    --tap: 44px;            /* every hit area */
-    --h-primary: 48px;      /* filled primary button */
-    --h-secondary: 44px;    /* outlined / secondary button */
-    --h-chip: 44px;         /* filter chip and segmented tab */
-    --h-input: 48px;        /* text, number, date, search */
-    --h-row: 56px;          /* list row that is a card */
-    --r-primary: 14px;
-    --r-secondary: 14px;
-    --r-chip: 999px;
-    --r-input: 12px;
-    --r-row: 16px;
-    --gap-block: 16px;      /* between blocks on a screen */
-    --gap-card: 10px;       /* inside a card */
+    --ctl-hit: 44px;            /* every hit area */
+    --ctl-h-primary: 48px;      /* filled primary button */
+    --ctl-h-secondary: 44px;    /* outlined / secondary button */
+    --ctl-h-chip: 44px;         /* filter chip and segmented tab */
+    --ctl-h-input: 48px;        /* text, number, date, search */
+    --ctl-h-row: 56px;          /* list row that is a card */
+    --ctl-r-primary: 14px;
+    --ctl-r-secondary: 14px;
+    --ctl-r-chip: 999px;
+    --ctl-r-input: 12px;
+    --ctl-r-row: 16px;
+    --ctl-gap-block: 16px;      /* between blocks on a screen */
+    --ctl-gap-card: 10px;       /* inside a card */
 }
 
 /* 1 — tap targets: the look stays, the hit area becomes 44x44 */
 .mburger, .sheet-x, .mini, .handle, .sh-flip, .sh-del, .frow-del, .link,
-.sh-clear, .addfield, .icon-btn, .linkbtn, .wa-btn { position: relative; }
+.sh-clear, .addfield, .icon-btn, .linkbtn, .wa-btn, .cust-foot button,
+.note-actions .btn, .sh-text { position: relative; }
 .mburger::after, .sheet-x::after, .mini::after, .handle::after, .sh-flip::after,
 .sh-del::after, .frow-del::after, .link::after, .sh-clear::after,
-.addfield::after, .icon-btn::after, .linkbtn::after {
+.addfield::after, .icon-btn::after, .linkbtn::after, .cust-foot button::after,
+.note-actions .btn::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -421,42 +423,43 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
     transform: translate(-50%, -50%);
     width: 100%;
     height: 100%;
-    min-width: var(--tap);
-    min-height: var(--tap);
+    min-width: var(--ctl-hit);
+    min-height: var(--ctl-hit);
 }
-.sheet-x { width: var(--tap) !important; height: var(--tap) !important; }
+.sheet-x { width: var(--ctl-hit) !important; height: var(--ctl-hit) !important; }
+.sh-text { min-height: var(--ctl-h-secondary); display: flex; align-items: center; }
 .mi { height: 48px !important; }
 
 /* 2 — one height and one radius per control class */
-.btn { min-height: var(--h-secondary) !important; border-radius: var(--r-secondary) !important; }
-.btn.primary { min-height: var(--h-primary) !important; border-radius: var(--r-primary) !important; }
+.btn { min-height: var(--ctl-h-secondary) !important; border-radius: var(--ctl-r-secondary) !important; }
+.btn.primary { min-height: var(--ctl-h-primary) !important; border-radius: var(--ctl-r-primary) !important; }
 
 .filters .btn, .chiprow .btn, .cust-sections .btn, .price-chips .btn,
 .log-modes .btn, #report-modes .btn, #screen-messages #kinds .btn,
 #screen-messages .toggle .btn, #screen-messages #form .row .btn, .day-row .btn {
-    min-height: var(--h-chip) !important;
-    border-radius: var(--r-chip) !important;
+    min-height: var(--ctl-h-chip) !important;
+    border-radius: var(--ctl-r-chip) !important;
     padding: 0 14px !important;
     font-size: var(--t14) !important;
 }
 .filters, .chiprow, .cust-sections, .price-chips, .log-modes, #report-modes, #screen-messages #kinds { gap: 8px !important; }
-.cust-sections, #report-modes, .log-modes { padding: 3px !important; border-radius: var(--r-chip) !important; }
+.cust-sections, #report-modes, .log-modes { padding: 3px !important; border-radius: var(--ctl-r-chip) !important; }
 
 .field input, .field select, .note-field input, .sh-add input, .cust-search input,
 .settings-field input, .msearch input, .sh-editbox, #note-input, .note textarea, .cust textarea {
-    min-height: var(--h-input) !important;
-    border-radius: var(--r-input) !important;
+    min-height: var(--ctl-h-input) !important;
+    border-radius: var(--ctl-r-input) !important;
 }
 
-.crow, .settings-row, .sh-row, .frow, .area-pick, .pick-card, .price-row, .log-item { min-height: var(--h-row) !important; }
-.crow, .settings-row, .frow, .area-pick, .pick-card { border-radius: var(--r-row) !important; }
+.crow, .settings-row, .sh-row, .frow, .area-pick, .pick-card, .price-row, .log-item { min-height: var(--ctl-h-row) !important; }
+.crow, .settings-row, .frow, .area-pick, .pick-card { border-radius: var(--ctl-r-row) !important; }
 
 /* 3 — one gap between blocks, one gap inside a card */
-.page { gap: var(--gap-block) !important; }
+.page { gap: var(--ctl-gap-block) !important; }
 #screen-home, #screen-messages, #screen-notes, #screen-customers, #screen-report,
-#screen-shortages, #screen-log, #customer-detail, #lead-detail { gap: var(--gap-block) !important; }
+#screen-shortages, #screen-log, #customer-detail, #lead-detail { gap: var(--ctl-gap-block) !important; }
 .s-card, .note, .note-box, .sh-group, .settings-group.s-card, .customer-form,
-#report-auto, #report-form, #screen-messages #form { gap: var(--gap-card) !important; }
+#report-auto, #report-form, #screen-messages #form { gap: var(--ctl-gap-card) !important; }
 
 /* 4 — settings: the label becomes a section header above its card */
 .settings-block { display: flex; flex-direction: column; gap: 8px; }
@@ -472,7 +475,7 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
 
 /* 5 — the report date row: the button matches the field beside it */
 .date-row { align-items: flex-end; gap: 10px; }
-.date-row .btn { height: var(--h-input) !important; min-height: var(--h-input) !important; padding: 0 16px !important; }
+.date-row .btn { height: var(--ctl-h-input) !important; min-height: var(--ctl-h-input) !important; padding: 0 16px !important; }
 
 /* 7 — customers at 320: the chips wrap instead of being cut */
 @media (max-width: 360px) {
