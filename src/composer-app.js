@@ -1142,6 +1142,12 @@ function refresh() {
         });
         copyRow.appendChild(copyButton);
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
+        var emptyBox = document.getElementById('msg-empty');
+        if (emptyBox) {
+            var needsCustomer = state.kind === 'sales' || state.kind === 'visit' || state.kind === 'telesales';
+            var picked = !!pickedCustomers[state.kind] || !!(state[state.kind] && state[state.kind].phone);
+            emptyBox.hidden = !needsCustomer || picked;
+        }
         renderPhoneNotes();
         sendToLine();
     }
@@ -1573,6 +1579,11 @@ function renderHome() {
         +   '</div>'
         +   '<button type="button" class="link" id="home-all-customers">كل العملاء · ' + arNum(customers) + '</button>'
         + '</section>'
+        + '<div class="row ghost3">'
+        +   '<button type="button" class="btn ghost" id="home-paste">الصق النواقص</button>'
+        +   '<button type="button" class="btn ghost" id="home-report">جهّز التقرير</button>'
+        +   '<button type="button" class="btn ghost" id="home-note">ملاحظة جديدة</button>'
+        + '</div>'
         + '<section class="card">'
         +   '<div class="card-head"><span class="card-title">التذكيرات</span><span class="count">' + arNum(remTotal) + '</span></div>'
         +   reminders

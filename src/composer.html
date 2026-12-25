@@ -595,6 +595,8 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
 #screen-home .chip[aria-pressed="true"]{background:var(--s-accent-soft);border-color:var(--s-accent-line);color:var(--s-accent-ink);font-weight:600}
 #screen-home .row{display:flex;gap:8px}
 #screen-home .row > *{flex:1 1 0;min-width:0}
+#screen-home .row.ghost3{gap:8px;margin:0}
+#screen-home .row.ghost3 .btn{min-height:40px;font-size:12.5px;padding:0 6px;border-radius:12px;background:var(--s-surface-2)!important;border-color:transparent!important;color:var(--ink-2)!important;font-weight:500}
 #screen-home .link{font-size:14px;color:var(--s-accent-ink);font-weight:500;padding:4px 0;text-align:start;background:none;border:0;font-family:inherit;cursor:pointer}
 #screen-home .rem{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--s-line)}
 #screen-home .card-head + .rem{border-top:0;padding-top:0}
@@ -602,6 +604,54 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
 #screen-home .rem-when.now{color:var(--s-accent-ink)}
 #screen-home .rem-text{font-size:14px;color:var(--ink)}
 #screen-home .dash-empty{margin:0;padding:0;border:0;background:none;font-size:14px;color:var(--ink-2);text-align:start}
+
+/* ---------- الرسائل: نفس ملف التصور بالحرف ---------- */
+#screen-messages{display:flex;flex-direction:column;gap:10px;padding:16px 16px 24px;margin:-12px -24px 0;--h-primary:#43302d;--h-on-primary:#fdfbf9}
+html[data-theme="dark"] #screen-messages{--h-primary:#e6dbd4;--h-on-primary:#1b1513}
+#screen-messages > section{background:var(--s-surface);border:1px solid var(--s-line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:none;margin:0}
+html[data-theme="dark"] #screen-messages > section{border-color:rgba(255,255,255,.06)}
+#screen-messages > section > .label{font-size:14px;font-weight:600;color:var(--ink);margin:0}
+#screen-messages .btn{border-radius:14px;font-size:14px;font-weight:500}
+#screen-messages .btn.primary{background:var(--h-primary)!important;border-color:var(--h-primary)!important;color:var(--h-on-primary)!important;min-height:48px;font-size:16px;width:100%}
+#screen-messages .btn.ghost{background:var(--s-surface-2)!important;border-color:transparent!important;color:var(--ink-2)!important}
+/* اليوم */
+#daybar .day{display:flex;flex-direction:column;gap:8px}
+#daybar .day-row{display:flex;flex-direction:column;gap:8px}
+#daybar .day-line{order:-1;margin:0;font-size:14px;font-weight:600;color:var(--s-accent-ink);display:flex;align-items:center;gap:5px}
+#daybar .day-line::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--s-accent);box-shadow:0 0 0 3px var(--s-accent-soft);flex:0 0 auto}
+#daybar .btn{width:100%;min-height:48px;font-size:16px;background:var(--s-surface)!important;border:1px solid var(--s-line-2)!important;color:var(--ink)!important}
+#daybar .hint,#daybar .day-note{margin:0;font-size:12px;color:var(--ink-3);line-height:1.6}
+/* أنواع الرسالة */
+#kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#kinds .btn{height:44px;min-height:44px;border-radius:999px!important;background:var(--s-surface)!important;border:1px solid var(--s-line-2)!important;color:var(--ink-2)!important;font-size:14px;padding:0 16px}
+#kinds .btn[aria-pressed="true"]{background:var(--s-accent-soft)!important;border-color:var(--s-accent-line)!important;color:var(--s-accent-ink)!important;font-weight:600}
+#kinds .btn:last-child{grid-column:1/-1;background:var(--s-surface-2)!important;border-color:transparent!important;color:var(--ink-2)!important;font-weight:500}
+#kinds .btn:last-child[aria-pressed="true"]{background:var(--s-accent-soft)!important;border-color:var(--s-accent-line)!important;color:var(--s-accent-ink)!important}
+/* البيانات */
+#form{display:flex;flex-direction:column;gap:10px}
+#form .field{gap:4px}
+#form .field label,#form .field-label{font-size:12px;color:var(--ink-3);font-weight:500}
+#form .field input{height:48px;border-radius:14px;border:1px solid var(--s-line-2)!important;background:var(--s-surface)!important;color:var(--ink)!important;font-size:16px;padding:0 16px}
+#form .field input:focus{border-color:var(--s-accent)!important}
+#form .toggle{margin:0}
+#form .toggle .btn{height:28px;min-height:28px;border-radius:999px!important;padding:0 10px;font-size:12px;font-weight:600;background:var(--s-accent-soft)!important;border:1px solid var(--s-accent-line)!important;color:var(--s-accent-ink)!important}
+#form .toggle .btn[aria-pressed="false"]{background:var(--s-surface-2)!important;border-color:var(--s-line)!important;color:var(--ink-3)!important}
+#form .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#form .row .btn{min-height:44px;border-radius:14px!important;background:var(--s-surface)!important;border:1px solid var(--s-line-2)!important;color:var(--ink-2)!important;font-size:13px;padding:4px 8px;line-height:1.3}
+#form .row .btn[aria-pressed="true"]{background:var(--s-accent-soft)!important;border-color:var(--s-accent-line)!important;color:var(--s-accent-ink)!important}
+#form .row .chip{display:flex;flex-direction:column;gap:1px}
+#form .row .chip-hint{font-size:11px;color:var(--ink-3)}
+#form .row .btn[aria-pressed="true"] .chip-hint{color:var(--s-accent-ink);opacity:.85}
+/* الرسالة */
+#screen-messages .hint{margin:0;font-size:12px;color:var(--ink-3)}
+#screen-messages .send-to{margin:0;font-size:12px;color:var(--ink-2)}
+#screen-messages .preview{background:var(--s-surface-2)!important;border:1px solid var(--s-line)!important;border-radius:14px!important;padding:14px!important;color:var(--ink)}
+#screen-messages #send-row{margin:0}
+#screen-messages #copy-row{display:flex;gap:8px;margin:0}
+#screen-messages #copy-row .btn{flex:1 1 0;min-height:44px}
+#screen-messages .empty{border:1px dashed var(--s-line-2);border-radius:18px;padding:20px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}
+#screen-messages .empty b{font-size:14px;font-weight:600;color:var(--ink-2)}
+#screen-messages .empty span{font-size:12px;color:var(--ink-3)}
 
 /* رجّعلي */
 .cust-return{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:10px;background:rgb(115 168 154 / .13);border:1px solid rgb(115 168 154 / .38);font-size:13.5px;color:#2f6455}
@@ -654,6 +704,8 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
         <p class="label">البيانات</p>
         <div class="form" id="form"><div class="toggle"><button type="button" class="btn" aria-pressed="true">ترقيم تلقائي</button></div><div class="field"><label>رقم الأوردر</label><input class="num" type="tel" inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false"></div><div class="field"><label>رقم العميل</label><input class="num" type="tel" inputmode="numeric" dir="ltr" autocomplete="off" spellcheck="false"></div><div class="phone-notes"></div><div class="field"><span class="field-label">حالة العميل</span><div class="row" role="group" aria-label="حالة العميل"><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Acquisition</span><span class="chip-hint">عميل جديد</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Retention</span><span class="chip-hint">من شهر</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Returning</span><span class="chip-hint">من شهرين لـ ٤</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Dying</span><span class="chip-hint">من ٥ شهور أو أكتر</span></span></button><button type="button" class="btn chip-btn"><span class="chip"><span class="chip-word">Dead</span><span class="chip-hint">من سنة أو أكتر</span></span></button></div></div><div class="field"><span class="field-label">طريقة الطلب</span><div class="row" role="group" aria-label="طريقة الطلب"><button type="button" class="btn">App</button><button type="button" class="btn">tele</button></div></div></div>
     </section>
+
+    <div class="empty" id="msg-empty" hidden><b>لسه مفيش عميل متختار</b><span>اختار عميل محفوظ، أو اكتب رقمه فوق، عشان تبدأ الرسالة.</span></div>
 
     <section>
         <p class="label">الرسالة</p>
