@@ -543,7 +543,7 @@ body[data-screen="shortages"] .toast { bottom: calc(84px + env(safe-area-inset-b
     #screen-shortages .sh-row > .sh-del { grid-area: del; justify-self: end; margin-inline-start: 0; }
 }
 
-/* 360–374: no room for the row number and a readable item, so drop the number */
-@media (min-width: 360px) and (max-width: 374px) {
+/* 360-375: no room for the row number and a readable item, so drop the number */
+@media (min-width: 360px) and (max-width: 375px) {
     #screen-shortages .sh-row .sh-n { display: none !important; }
 }
