@@ -545,13 +545,16 @@ function renderPhoneNotes() {
     }
 
 function setScreen(name) {
-    var panels = { messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
+    var panels = { home: 'screen-home', messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
     var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log', shortages: 'tab-shortages' };
     Object.keys(panels).forEach(function (key) {
-        document.getElementById(panels[key]).hidden = key !== name;
-        document.getElementById(tabs[key]).setAttribute('aria-selected', key === name ? 'true' : 'false');
+        var panel = document.getElementById(panels[key]);
+        if (panel) panel.hidden = key !== name;
+        var tab = tabs[key] ? document.getElementById(tabs[key]) : null;
+        if (tab) tab.setAttribute('aria-selected', key === name ? 'true' : 'false');
     });
-    if (name === 'messages') return;
+    shellSync(name);
+    if (name === 'messages' || name === 'home') return;
     ensureScreens(function () { screensModule.openScreen(name); });
 }
 
@@ -1268,7 +1271,326 @@ function refresh() {
     Object.defineProperty(S, 'renderForm', { get: function () { return renderForm; } });
     Object.defineProperty(S, 'refresh', { get: function () { return refresh; } });
 
-    document.getElementById('tab-shortages').addEventListener('click', function () { setScreen('shortages'); });
+    /* ---------- shell: the bar, the drawer, the home screen ----------
+   The home screen reads only what the core already keeps: the day, the log,
+   the notes and the shortages file. Nothing is written here. */
+var SECS = [
+    { k: 'home', n: 'الرئيسية', g: 'home' },
+    { k: 'messages', n: 'الرسائل', g: 'work' },
+    { k: 'shortages', n: 'النواقص', g: 'work' },
+    { k: 'customers', n: 'العملاء', g: 'work' },
+    { k: 'log', n: 'سجل اليوم', g: 'work' },
+    { k: 'notes', n: 'ملاحظاتي', g: 'data' },
+    { k: 'report', n: 'التقرير', g: 'data' },
+    { k: 'prices', n: 'الأسعار', g: 'data' }
+];
+
+var SICO = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg>',
+    messages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H9.5L4 20.5z"/></svg>',
+    shortages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20H2z"/><path d="M12 9.5v4.5"/><path d="M12 17h.01"/></svg>',
+    customers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M18 20c0-2.3-.9-4.3-2.3-5.6"/></svg>',
+    log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h4.5"/><path d="M9 12h7"/><path d="M9 15.5h5"/></svg>',
+    report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8.5 20v-6"/><path d="M13 20V8"/><path d="M17.5 20v-9"/></svg>',
+    prices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2 11 4.7h8.3V13L11.8 20.5z"/><path d="M15.6 8.4h.01"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.11a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.11A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.11a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.11a1.7 1.7 0 0 0-1.49 1Z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>'
+};
+
+function arNum(value) {
+    return String(value).replace(/[0-9]/g, function (digit) { return EASTERN[Number(digit)]; });
+}
+
+function localDayKey(iso) {
+    var when = new Date(iso);
+    if (isNaN(when.getTime())) return '';
+    return when.getFullYear() + '-' + pad2(when.getMonth() + 1) + '-' + pad2(when.getDate());
+}
+
+function todayEntries() {
+    var key = todayKey(), list = [];
+    (log || []).forEach(function (item) { if (localDayKey(item.at) === key) list.push(item); });
+    list.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    return list;
+}
+
+function orderCount(list) {
+    var total = 0;
+    list.forEach(function (item) {
+        var kind = String(item.kind || item.label || '');
+        if (/sales/i.test(kind) && !/tele/i.test(kind)) total += 1;
+    });
+    return total;
+}
+
+function countKind(list, pattern) {
+    var total = 0;
+    list.forEach(function (item) { if (pattern.test(String(item.kind || item.label || ''))) total += 1; });
+    return total;
+}
+
+function openShortageCount() {
+    var stored = store.get('sendgo-shortages.v1', null);
+    if (!stored || typeof stored !== 'object') return 0;
+    var app = Array.isArray(stored.app) ? stored.app.length : 0;
+    var ours = Array.isArray(stored.ours) ? stored.ours.length : 0;
+    return app + ours;
+}
+
+function waitingNoteCount() {
+    var total = 0;
+    (notes || []).forEach(function (note) {
+        if (note.status !== 'done' && note.status !== 'cancelled') total += 1;
+    });
+    return total;
+}
+
+function todayLine() {
+    try {
+        return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+    } catch (error) { return dayLabel(todayKey()); }
+}
+
+function dayStartedLabel() {
+    if (!day || !day.startedAt) return '';
+    var label = timeLabel(day.startedAt);
+    return label ? 'مفتوح من ' + arNum(label) : '';
+}
+
+/* ---------- the drawer ---------- */
+function drawerRow(sec) {
+    return '<button type="button" class="mi" data-sec="' + sec.k + '" data-name="' + sec.n + '">'
+        + '<span class="ico">' + SICO[sec.k] + '</span><span class="lab">' + sec.n + '</span>'
+        + '<span class="cnt" data-cnt="' + sec.k + '" hidden></span></button>';
+}
+
+function buildDrawer() {
+    var nav = drawerRow(SECS[0]) + '<p class="mgrp">الشغل اليومي</p>';
+    SECS.filter(function (sec) { return sec.g === 'work'; }).forEach(function (sec) { nav += drawerRow(sec); });
+    nav += '<p class="mgrp">بياناتك</p>';
+    SECS.filter(function (sec) { return sec.g === 'data'; }).forEach(function (sec) { nav += drawerRow(sec); });
+    nav += '<p class="mnone" id="mnone" hidden>مفيش قسم بالاسم ده.</p>';
+
+    var wrap = document.createElement('div');
+    wrap.id = 'mwrap';
+    wrap.innerHTML = '<div class="mscrim" id="mscrim"></div><aside class="mdrawer" id="mdrawer" aria-label="الأقسام">'
+        + '<div class="md-head"><div class="mday">'
+        + '<div class="mday-top"><span class="dt" id="mday-date"></span><span class="st"><em></em><span id="mday-state"></span></span></div>'
+        + '<div class="mstats"><div class="mstat"><b id="mday-visits">0</b><span>زيارات</span></div>'
+        + '<div class="mstat"><b id="mday-orders">0</b><span>أوردرات</span></div>'
+        + '<div class="mstat"><b id="mday-short">0</b><span>نواقص مفتوحة</span></div></div>'
+        + '<button type="button" class="mdaybtn" id="mdaybtn">ابدأ يوم</button></div>'
+        + '<div class="msearch" id="msearch"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span>'
+        + '<input id="msearchinput" type="search" dir="auto" autocomplete="off" placeholder="دوّر على قسم"><button type="button" class="clr" id="mclear">✕</button></div>'
+        + '</div><div class="md-nav" id="mdnav">' + nav + '</div>'
+        + '<div class="md-foot"><button type="button" class="mi" data-sec="settings" data-name="الإعدادات"><span class="ico">' + SICO.settings + '</span><span class="lab">الإعدادات</span></button></div>'
+        + '</aside>';
+    document.body.appendChild(wrap);
+}
+
+function openDrawer() {
+    document.body.classList.add('mopen');
+    var burger = document.getElementById('mburger');
+    if (burger) burger.setAttribute('aria-expanded', 'true');
+    fillDrawer();
+}
+
+function closeDrawer() {
+    document.body.classList.remove('mopen');
+    var burger = document.getElementById('mburger');
+    if (burger) burger.setAttribute('aria-expanded', 'false');
+}
+
+function fillDrawer() {
+    var entries = todayEntries();
+    var dateEl = document.getElementById('mday-date');
+    if (dateEl) dateEl.textContent = todayLine();
+    var stateEl = document.getElementById('mday-state');
+    if (stateEl) stateEl.textContent = day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح';
+    var btn = document.getElementById('mdaybtn');
+    if (btn) btn.textContent = day ? 'أنهِ اليوم' : 'ابدأ يوم';
+    var visits = document.getElementById('mday-visits');
+    if (visits) visits.textContent = countKind(entries, /visit/i);
+    var orders = document.getElementById('mday-orders');
+    if (orders) orders.textContent = orderCount(entries);
+    var short = document.getElementById('mday-short');
+    if (short) short.textContent = openShortageCount();
+    setCount('shortages', openShortageCount());
+    setCount('notes', waitingNoteCount());
+    setCount('log', entries.length);
+    markActive(currentScreen);
+}
+
+function setCount(sec, value) {
+    var pill = document.querySelector('.mi[data-sec="' + sec + '"] .cnt');
+    if (!pill) return;
+    pill.textContent = value > 0 ? String(value) : '';
+    pill.hidden = !(value > 0);
+}
+
+function markActive(name) {
+    var items = document.querySelectorAll('.md-nav .mi');
+    for (var i = 0; i < items.length; i += 1) {
+        var sec = items[i].getAttribute('data-sec');
+        if (sec === name) items[i].classList.add('on');
+        else items[i].classList.remove('on');
+    }
+}
+
+/* ---------- the home screen ---------- */
+function renderHome() {
+    var host = document.getElementById('screen-home');
+    if (!host) return;
+    var entries = todayEntries();
+    var visits = countKind(entries, /visit/i);
+    var orders = orderCount(entries);
+    var shorts = openShortageCount();
+    var waiting = waitingNoteCount();
+
+    var activity = '';
+    if (entries.length) {
+        entries.slice(0, 3).forEach(function (item) {
+            var kind = String(item.label || item.kind || 'رسالة');
+            var text = item.order ? ('أوردر ' + item.order) : '';
+            if (item.phone) text += (text ? ' · ' : '') + item.phone;
+            activity += '<li><span class="act-time">' + arNum(timeLabel(item.at)) + '</span>'
+                + '<span class="act-kind">' + kind + '</span>'
+                + '<span class="act-text">' + (text || '—') + '</span></li>';
+        });
+    } else {
+        activity = '<li><span class="act-text">مفيش رسائل النهاردة لسه.</span></li>';
+    }
+
+    var waitingLine = '';
+    var parts = [];
+    if (shorts > 0) parts.push('<b>' + shorts + '</b> ناقص لسه مفتوح');
+    if (waiting > 0) parts.push('<b>' + waiting + '</b> ملاحظة مستنياك');
+    if (parts.length) {
+        waitingLine = '<div class="s-card wait-row">' + parts.join('<span class="wait-dot">·</span>') + '</div>';
+    }
+
+    host.innerHTML = ''
+        + '<div class="s-card day-hero">'
+        +   '<div class="dh-top"><div><p class="dh-date">' + todayLine() + '</p>'
+        +   '<p class="dh-state"><em></em>' + (day ? 'اليوم مفتوح' : 'مفيش يوم مفتوح') + '</p></div>'
+        +   '<span class="dh-badge">' + (day ? 'شغّال' : 'مقفول') + '</span></div>'
+        +   (dayStartedLabel() ? '<p class="dh-date" style="margin:6px 0 0">' + dayStartedLabel() + '</p>' : '')
+        +   '<div class="s-stats"><div class="s-stat"><b>' + visits + '</b><span>زيارات</span></div>'
+        +   '<div class="s-stat"><b>' + orders + '</b><span>أوردرات</span></div>'
+        +   '<div class="s-stat"><b>' + shorts + '</b><span>نواقص مفتوحة</span></div></div>'
+        +   '<button type="button" class="btn primary wide" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
+        + '</div>'
+        + '<div class="qa-row">'
+        +   '<button type="button" class="qa" data-go="messages"><span class="qa-ico">' + SICO.messages + '</span>رسالة</button>'
+        +   '<button type="button" class="qa" data-go="shortages"><span class="qa-ico">' + SICO.shortages + '</span>نواقص</button>'
+        +   '<button type="button" class="qa" data-go="customers"><span class="qa-ico">' + SICO.plus + '</span>عميل</button>'
+        +   '<button type="button" class="qa" data-go="prices"><span class="qa-ico">' + SICO.prices + '</span>أسعار</button>'
+        + '</div>'
+        + '<div class="s-card"><div class="s-cardhead"><p class="s-cardtitle">آخر نشاط</p>'
+        +   '<button type="button" class="s-link" data-go="log">السجل</button></div>'
+        +   '<ul class="act">' + activity + '</ul></div>'
+        + waitingLine;
+
+    var dayBtn = document.getElementById('home-day');
+    if (dayBtn) dayBtn.addEventListener('click', function () {
+        var real = document.querySelector('#daybar button');
+        if (real) real.click();
+        renderHome();
+        fillDrawer();
+    });
+    var links = host.querySelectorAll('[data-go]');
+    for (var i = 0; i < links.length; i += 1) {
+        links[i].addEventListener('click', function () { goTo(this.getAttribute('data-go')); });
+    }
+}
+
+function goTo(name) {
+    if (name === 'prices') {
+        var prices = document.getElementById('prices-open');
+        if (prices) prices.click();
+        return;
+    }
+    setScreen(name);
+}
+
+var currentScreen = 'home';
+
+function shellSync(name) {
+    currentScreen = name;
+    document.body.setAttribute('data-screen', name);
+    var title = document.getElementById('m-title');
+    var sec = SECS.filter(function (item) { return item.k === name; })[0];
+    if (title) title.textContent = sec ? sec.n : 'sendgo';
+    var dateEl = document.getElementById('m-date');
+    if (dateEl) dateEl.textContent = todayLine();
+    markActive(name);
+    if (name === 'home') renderHome();
+}
+
+buildDrawer();
+
+document.getElementById('mburger').addEventListener('click', openDrawer);
+document.getElementById('mscrim').addEventListener('click', closeDrawer);
+document.querySelectorAll('.md-nav .mi, .md-foot .mi').forEach(function (button) {
+    button.addEventListener('click', function () {
+        var sec = button.getAttribute('data-sec');
+        closeDrawer();
+        if (sec === 'settings') {
+            var gear = document.getElementById('settings-open');
+            if (gear) gear.click();
+            return;
+        }
+        goTo(sec);
+    });
+});
+document.getElementById('mdaybtn').addEventListener('click', function () {
+    var real = document.querySelector('#daybar button');
+    if (real) real.click();
+    fillDrawer();
+    if (currentScreen === 'home') renderHome();
+});
+document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && document.body.classList.contains('mopen')) closeDrawer();
+});
+(function bindSearch() {
+    var input = document.getElementById('msearchinput');
+    var box = document.getElementById('msearch');
+    var none = document.getElementById('mnone');
+    var clear = document.getElementById('mclear');
+    if (!input) return;
+    input.addEventListener('input', function () {
+        var query = input.value.trim();
+        box.classList.toggle('has', !!query);
+        var shown = 0;
+        var items = document.querySelectorAll('.md-nav .mi');
+        for (var i = 0; i < items.length; i += 1) {
+            var name = items[i].getAttribute('data-name') || '';
+            var hit = query.length < 2 || name.indexOf(query) > -1;
+            items[i].hidden = !hit;
+            if (hit) shown += 1;
+        }
+        var groups = document.querySelectorAll('.mgrp');
+        for (var g = 0; g < groups.length; g += 1) {
+            var next = groups[g].nextElementSibling, any = false;
+            while (next && !next.classList.contains('mgrp')) {
+                if (next.classList.contains('mi') && !next.hidden) any = true;
+                next = next.nextElementSibling;
+            }
+            groups[g].hidden = !any;
+        }
+        if (none) none.hidden = shown > 0;
+    });
+    clear.addEventListener('click', function () {
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    });
+})();
+
+window.addEventListener('pageshow', function () { if (currentScreen === 'home') { renderHome(); fillDrawer(); } });
+
+document.getElementById('tab-shortages').addEventListener('click', function () { setScreen('shortages'); });
 
 document.getElementById('tab-messages').addEventListener('click', function () { setScreen('messages'); });
 
@@ -1301,6 +1623,8 @@ bindKinds();
 renderForm();
 
 refresh();
+
+setScreen('home');
 
 
 try {
