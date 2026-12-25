@@ -574,6 +574,35 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
         .dash-day .btn.primary{width:100%}
     }
 
+/* ---------- الرئيسية: نفس ملف التصور بالحرف ---------- */
+#screen-home{display:flex;flex-direction:column;gap:10px;padding:16px 16px 24px;--h-primary:#43302d;--h-on-primary:#fdfbf9}
+html[data-theme="dark"] #screen-home{--h-primary:#e6dbd4;--h-on-primary:#1b1513}
+#screen-home .card{background:var(--s-surface);border:1px solid var(--s-line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:none}
+html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
+#screen-home .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#screen-home .card-title{font-size:14px;font-weight:600;color:var(--ink)}
+#screen-home .count{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+#screen-home .state{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--s-accent-ink);font-weight:600;margin:0}
+#screen-home .state .dot{width:6px;height:6px;border-radius:50%;background:var(--s-accent);box-shadow:0 0 0 3px var(--s-accent-soft);flex:0 0 auto}
+#screen-home .muted{margin:0;font-size:14px;color:var(--ink-2)}
+#screen-home .btn{min-height:44px;padding:0 16px;border-radius:14px;border:1px solid var(--s-line-2);background:var(--s-surface)!important;color:var(--ink)!important;font-size:14px;font-weight:500}
+#screen-home .btn.primary{background:var(--h-primary)!important;border-color:var(--h-primary)!important;color:var(--h-on-primary)!important;min-height:48px;font-size:16px;width:100%}
+#screen-home .btn.ghost{background:var(--s-surface-2)!important;border-color:transparent!important;color:var(--ink-2)!important}
+#screen-home .btn.wide{width:100%}
+#screen-home .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#screen-home .chip{height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--s-line-2);background:var(--s-surface);color:var(--ink-2);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;transition:background 170ms var(--ease),color 170ms var(--ease),border-color 170ms var(--ease),transform 170ms var(--ease)}
+#screen-home .chip:active{transform:scale(.97)}
+#screen-home .chip[aria-pressed="true"]{background:var(--s-accent-soft);border-color:var(--s-accent-line);color:var(--s-accent-ink);font-weight:600}
+#screen-home .row{display:flex;gap:8px}
+#screen-home .row > *{flex:1 1 0;min-width:0}
+#screen-home .link{font-size:14px;color:var(--s-accent-ink);font-weight:500;padding:4px 0;text-align:start;background:none;border:0;font-family:inherit;cursor:pointer}
+#screen-home .rem{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--s-line)}
+#screen-home .card-head + .rem{border-top:0;padding-top:0}
+#screen-home .rem-when{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:4px}
+#screen-home .rem-when.now{color:var(--s-accent-ink)}
+#screen-home .rem-text{font-size:14px;color:var(--ink)}
+#screen-home .dash-empty{margin:0;padding:0;border:0;background:none;font-size:14px;color:var(--ink-2);text-align:start}
+
 /* رجّعلي */
 .cust-return{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:10px;background:rgb(115 168 154 / .13);border:1px solid rgb(115 168 154 / .38);font-size:13.5px;color:#2f6455}
 .cust-return b{font-weight:700}

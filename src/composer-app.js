@@ -1526,8 +1526,8 @@ function homeReminderLine(row, kind) {
     var clock = row.isReturn ? '' : clockLabel(row.time);
     var when = row.date === todayKey() ? 'النهاردة' : (row.isReturn && row.dayAr ? row.dayAr : row.day);
     var label = (kind === 'past' ? 'فات · ' : '') + when + (clock ? ' ' + clock : '');
-    return '<p class="dash-rem"><span class="dash-rem-when' + (kind === 'past' ? ' is-past' : '') + '">' + label + '</span>'
-        + '<span class="dash-rem-text">' + row.text + '</span></p>';
+    return '<div class="rem"><span class="rem-when' + (kind === 'past' ? '' : ' now') + '">' + label + '</span>'
+        + '<span class="rem-text">' + row.text + '</span></div>';
 }
 
 /* The home screen is a dashboard: the two things he does most (a message and a
@@ -1542,8 +1542,9 @@ function renderHome() {
     var rem = homeReminderRows();
     var remTotal = rem.upcoming.length + rem.past.length;
     var started = day ? dayStartedLabel() : '';
-    var kinds = KINDS.map(function (kind) {
-        return '<button type="button" class="btn dash-kind" data-kind="' + kind.value + '">' + kind.label + '</button>';
+    var activeKind = state && state.kind ? state.kind : 'sales';
+    var kinds = KINDS.filter(function (kind) { return kind.value !== 'account-close'; }).map(function (kind) {
+        return '<button type="button" class="chip" aria-pressed="' + (kind.value === activeKind ? 'true' : 'false') + '" data-kind="' + kind.value + '">' + kind.label + '</button>';
     }).join('');
     var reminders = '';
     var shown = [];
@@ -1554,40 +1555,31 @@ function renderHome() {
     if (!remTotal) reminders = '<p class="dash-empty">مفيش تذكيرات دلوقتي.</p>';
 
     host.innerHTML = ''
-        + '<div class="s-card dash-day">'
-        +   '<div class="dash-day-main">'
-        +     '<p class="dh-state" style="margin:0"><em></em>' + (day ? (started ? 'اليوم ' + started : 'اليوم مفتوح') : 'مفيش يوم مفتوح') + '</p>'
-        +     '<p class="dash-sub">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
-        +   '</div>'
+        + '<section class="card">'
+        +   '<p class="state"><em class="dot"></em>' + (day ? (started ? 'اليوم ' + started : 'اليوم مفتوح') : 'مفيش يوم مفتوح') + '</p>'
+        +   '<p class="muted">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
         +   '<button type="button" class="btn primary" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
-        + '</div>'
-        + '<div class="s-card dash-card">'
-        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">ابدأ رسالة</p>'
-        +   '<button type="button" class="s-link" data-go="messages">شاشة الرسائل</button></div>'
-        +   '<div class="dash-kinds">' + kinds + '</div>'
-        + '</div>'
-        + '<div class="s-card dash-card">'
-        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">العملاء</p><span class="cnt">' + arNum(customers) + '</span></div>'
-        +   '<div class="dash-pair">'
+        + '</section>'
+        + '<section class="card">'
+        +   '<div class="card-head"><span class="card-title">ابدأ رسالة</span></div>'
+        +   '<div class="chips">' + kinds + '</div>'
+        +   '<button type="button" class="btn ghost wide" id="home-close-account">اغلاق حساب عميل</button>'
+        + '</section>'
+        + '<section class="card">'
+        +   '<div class="card-head"><span class="card-title">العملاء</span><span class="count">' + arNum(customers) + '</span></div>'
+        +   '<div class="row">'
         +     '<button type="button" class="btn" id="home-new-customer">عميل جديد</button>'
         +     '<button type="button" class="btn" id="home-new-lead">مهتم جديد</button>'
         +   '</div>'
-        +   '<button type="button" class="btn wide" id="home-all-customers">كل العملاء · ' + arNum(customers) + '</button>'
-        + '</div>'
-        + '<div class="s-card">'
-        +   '<div class="dash-mini">'
-        +     '<button type="button" class="btn" id="home-paste">الصق النواقص</button>'
-        +     '<button type="button" class="btn" id="home-report">جهّز التقرير</button>'
-        +     '<button type="button" class="btn" id="home-note">ملاحظة جديدة</button>'
-        +   '</div>'
-        + '</div>'
-        + '<div class="s-card">'
-        +   '<div class="s-cardhead" style="margin:0"><p class="dash-title">التذكيرات</p><span class="cnt">' + arNum(remTotal) + '</span></div>'
+        +   '<button type="button" class="link" id="home-all-customers">كل العملاء · ' + arNum(customers) + '</button>'
+        + '</section>'
+        + '<section class="card">'
+        +   '<div class="card-head"><span class="card-title">التذكيرات</span><span class="count">' + arNum(remTotal) + '</span></div>'
         +   reminders
-        + '</div>'
-        + '<div class="qa-row">'
-        +   '<button type="button" class="qa" data-go="log"><span class="qa-ico">' + SICO.log + '</span>سجل اليوم</button>'
-        +   '<button type="button" class="qa" data-go="prices"><span class="qa-ico">' + SICO.prices + '</span>الأسعار</button>'
+        + '</section>'
+        + '<div class="row">'
+        +   '<button type="button" class="btn" data-go="log">سجل اليوم</button>'
+        +   '<button type="button" class="btn" data-go="prices">الأسعار</button>'
         + '</div>';
 
     var dayBtn = document.getElementById('home-day');
@@ -1597,11 +1589,16 @@ function renderHome() {
         renderHome();
         fillDrawer();
     });
-    Array.prototype.forEach.call(host.querySelectorAll('.dash-kind'), function (button) {
+    Array.prototype.forEach.call(host.querySelectorAll('.chip'), function (button) {
         button.addEventListener('click', function () {
             setKind(button.getAttribute('data-kind'));
             setScreen('messages');
         });
+    });
+    var closeAccount = document.getElementById('home-close-account');
+    if (closeAccount) closeAccount.addEventListener('click', function () {
+        setKind('account-close');
+        setScreen('messages');
     });
     var newCustomer = document.getElementById('home-new-customer');
     if (newCustomer) newCustomer.addEventListener('click', function () {
