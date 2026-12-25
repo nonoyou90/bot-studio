@@ -3939,10 +3939,9 @@ function shortageDrag(handle, row, groupKey) {
 
 function shortageHeading(line) {
         var text = westernDigits(line).replace(/[:：]\s*$/, '').trim();
+        if (/داخل\s*التطبيق|في\s*التطبيق/.test(text)) return 'app';
         if (/مطلوب(ة)?\s*مننا|ناقص(ة)?\s*عندنا/.test(text)) return 'ours';
         if (/^(ال)?(موجود|متوفر|متاح|عندنا)$/.test(text)) return 'ours';
-        if (/^(ال)?(مطلوب|ناقص)(\s|$)/.test(text)) return 'ours';
-        if (/داخل\s*التطبيق|في\s*التطبيق/.test(text)) return 'app';
         if (/^(أولاً|اولاً|أولا|أولًا)/.test(text)) return 'app';
         if (/^(ثانياً|ثانيا|ثانيًا)/.test(text)) return 'ours';
         return '';
@@ -3970,14 +3969,16 @@ function shortageCleanLine(line) {
 function shortageParse(text, state) {
         var out = { app: [], ours: [], skipped: 0, unknown: 0 };
         var current = 'app';
+        var muted = false;
         var seen = {};
         String(text || '').split(/\r?\n/).forEach(function (raw) {
             var line = String(raw).replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
             if (!line) return;
             var heading = shortageHeading(line);
-            if (heading) { current = heading; return; }
+            if (heading) { current = heading; muted = false; return; }
             if (shortageNoise(line)) return;
-            if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { out.unknown += 1; return; }
+            if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { out.unknown += 1; muted = true; return; }
+            if (muted) { out.unknown += 1; return; }
             var item = shortageCleanLine(line);
             if (!item) return;
             var key = shortageKey(item);
