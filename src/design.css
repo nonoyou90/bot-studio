@@ -503,3 +503,47 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
     .crow-tag { flex-wrap: wrap !important; }
     .crow-meta { -webkit-line-clamp: 3 !important; }
 }
+
+/* ==========================================================================
+   batch 2 — the remaining tap targets, the toast, the narrow shortage row
+   ========================================================================== */
+
+/* customer rows: the label block was pulled up by an asymmetric margin */
+.crow-main { display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.crow-meta, .crow-tag { margin: 0 !important; }
+
+/* the toast must not sit on the sticky send bar */
+body[data-screen="shortages"] .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* fields editor: the two switches are real 44-high targets */
+.frow-toggles .sw { min-height: var(--ctl-h-secondary) !important; }
+
+/* the sort row: «الأرقام» was clipped, the row may wrap instead */
+#customer-sort { flex-wrap: wrap; }
+#customer-sort .linkbtn { flex: 0 0 auto; white-space: nowrap; }
+
+/* shortage row: two lines below 360, so the item text keeps a usable measure */
+@media (max-width: 359px) {
+    #screen-shortages .sh-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto auto auto;
+        grid-template-areas:
+            "handle text text text text"
+            "handle n flip mini del";
+        column-gap: 8px;
+        row-gap: 2px;
+        align-items: center;
+        min-height: 0;
+    }
+    #screen-shortages .sh-row > .handle { grid-area: handle; align-self: center; }
+    #screen-shortages .sh-row > .sh-text { grid-area: text; min-height: 0; padding: 2px 0; }
+    #screen-shortages .sh-row > .sh-n { grid-area: n; align-self: center; }
+    #screen-shortages .sh-row > .sh-flip { grid-area: flip; justify-self: end; }
+    #screen-shortages .sh-row > .mini { grid-area: mini; }
+    #screen-shortages .sh-row > .sh-del { grid-area: del; justify-self: end; margin-inline-start: 0; }
+}
+
+/* 360–374: no room for the row number and a readable item, so drop the number */
+@media (min-width: 360px) and (max-width: 374px) {
+    #screen-shortages .sh-row .sh-n { display: none !important; }
+}
