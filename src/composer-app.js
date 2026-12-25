@@ -1660,5 +1660,24 @@ try {
 
 try{performance.mark('sendgo-usable');}catch(error){}
 
+/* نجهّز ملف الشاشات التانية في الخلفية بعد ما الصفحة تبقى جاهزة،
+   عشان أول ما تفتح التقرير أو العملاء يفتحوا فورًا من غير انتظار. */
+function warmScreens() {
+    try {
+        if (document.querySelector('link[data-screens-prefetch]')) return;
+        var link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'script';
+        link.href = 'composer-screens.js';
+        link.setAttribute('data-screens-prefetch', '1');
+        document.head.appendChild(link);
+    } catch (error) {}
+}
+if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(warmScreens, { timeout: 2500 });
+} else {
+    setTimeout(warmScreens, 2000);
+}
+
 
 })();
