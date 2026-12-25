@@ -47,7 +47,15 @@ self.addEventListener('fetch', function (event) {
     var request = event.request;
     if (request.method !== 'GET') return;
 
+    var path = '';
+    try { path = new URL(request.url).pathname; } catch (error) { path = ''; }
+    var isAppPage = /\/composer\.html$/.test(path);
+
     if (request.mode === 'navigate') {
+        // Only the app page is served from the cache. Any other page in this
+        // folder goes to the network, so opening one can never be stored as
+        // the app and take its place on the next open.
+        if (!isAppPage) return;
         // Open from the cache straight away and refresh it in the background,
         // so a warm start costs nothing on the network.
         event.respondWith(
