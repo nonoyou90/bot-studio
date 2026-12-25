@@ -2816,6 +2816,7 @@ function openPrices() {
         host.scrollTop = 0;
         document.documentElement.style.overflow = 'hidden';
         document.body.setAttribute('data-screen', 'prices');
+        if (typeof markActive === 'function') markActive('prices');
         var mtitle = document.getElementById('m-title');
         if (mtitle) mtitle.textContent = 'الأسعار';
     }
@@ -3085,6 +3086,7 @@ function openSettings() {
         host.scrollTop = 0;
         renderSettings();
         document.body.setAttribute('data-screen', 'settings');
+        if (typeof markActive === 'function') markActive('settings');
         var title = document.getElementById('m-title');
         if (title) title.textContent = 'الإعدادات';
     }
@@ -3992,7 +3994,7 @@ function shortageParse(text, state) {
             if (heading) { current = heading; muted = false; return; }
             if (shortageNoise(line)) return;
             if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { out.unknown += 1; muted = true; return; }
-            if (/^(ملاحظات|ملاحظه|ملحوظة|نوت|نوتة|تنبيه|شكرا|شكراً|وشكرا|وشكراً|الخ|آخر تحديث|اخر تحديث)\b/.test(line)) { out.unknown += 1; muted = true; return; }
+            if (/^(ملاحظات|ملاحظه|ملحوظة|نوت|نوتة|تنبيه|شكرا|شكراً|وشكرا|وشكراً|الخ|آخر تحديث|اخر تحديث)(\s|$)/.test(line)) { out.unknown += 1; muted = true; return; }
             if (muted) { out.unknown += 1; return; }
             var item = shortageCleanLine(line);
             if (!item) return;
