@@ -427,7 +427,10 @@ html[data-theme="dark"] .customer-form .field-label { color: var(--ink-2) !impor
     min-height: var(--ctl-hit);
 }
 .sheet-x { width: var(--ctl-hit) !important; height: var(--ctl-hit) !important; }
+.mini { width: var(--ctl-hit) !important; height: var(--ctl-hit) !important; }
+#screen-shortages .sh-flip { width: var(--ctl-hit) !important; height: var(--ctl-hit) !important; }
 .sh-text { min-height: var(--ctl-h-secondary); display: flex; align-items: center; }
+.frow-name { min-height: var(--ctl-hit); display: flex; align-items: center; }
 .mi { height: 48px !important; }
 
 /* 2 — one height and one radius per control class */
