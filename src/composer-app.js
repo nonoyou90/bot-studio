@@ -1064,7 +1064,7 @@ function renderForm() {
             if (state.telesales.contactShown === 'yes') {
                 host.appendChild(numberField('رقم التواصل', state.telesales.contact, function (value) { state.telesales.contact = value; }));
             }
-            host.appendChild(numberField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
+            host.appendChild(textField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
         } else if (state.kind === 'postpone') {
             host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
             host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));

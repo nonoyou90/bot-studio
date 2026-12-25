@@ -198,7 +198,11 @@ function reminderBody(note) {
 function sendReminder(id) {
         var note = S.notes.filter(function (item) { return item.id === id; })[0];
         if (!note || !S.hasReminder(note)) return;
-        S.openWhatsApp(reminderBody(note), '16506401551');
+        S.copyText(reminderBody(note)).then(function () {
+            S.toast('اتنسخ. الصقه في Instinct وأنا هفكرك في الميعاد');
+        }, function () {
+            S.toast('ماقدرتش أنسخ. جرّب تاني.');
+        });
     }
 
 function renderNotes() {
@@ -3934,8 +3938,10 @@ function shortageDrag(handle, row, groupKey) {
    are dropped. Nothing is added until he confirms the preview. */
 
 function shortageHeading(line) {
-        var text = westernDigits(line);
+        var text = westernDigits(line).replace(/[:：]\s*$/, '').trim();
         if (/مطلوب(ة)?\s*مننا|ناقص(ة)?\s*عندنا/.test(text)) return 'ours';
+        if (/^(ال)?(موجود|متوفر|متاح|عندنا)$/.test(text)) return 'ours';
+        if (/^(ال)?(مطلوب|ناقص)(\s|$)/.test(text)) return 'ours';
         if (/داخل\s*التطبيق|في\s*التطبيق/.test(text)) return 'app';
         if (/^(أولاً|اولاً|أولا|أولًا)/.test(text)) return 'app';
         if (/^(ثانياً|ثانيا|ثانيًا)/.test(text)) return 'ours';
@@ -3962,7 +3968,7 @@ function shortageCleanLine(line) {
     }
 
 function shortageParse(text, state) {
-        var out = { app: [], ours: [], skipped: 0 };
+        var out = { app: [], ours: [], skipped: 0, unknown: 0 };
         var current = 'app';
         var seen = {};
         String(text || '').split(/\r?\n/).forEach(function (raw) {
@@ -3971,6 +3977,7 @@ function shortageParse(text, state) {
             var heading = shortageHeading(line);
             if (heading) { current = heading; return; }
             if (shortageNoise(line)) return;
+            if (/[:：]\s*$/.test(line) && !/[0-9]/.test(line)) { out.unknown += 1; return; }
             var item = shortageCleanLine(line);
             if (!item) return;
             var key = shortageKey(item);
@@ -4097,7 +4104,7 @@ function readShortagePaste() {
         var text = box ? box.value : '';
         if (!String(text).trim()) { S.toast('الصق الرسالة الأول.'); return; }
         var parsed = shortageParse(text, shortageState());
-        if (!parsed.app.length && !parsed.ours.length && !parsed.skipped) {
+        if (!parsed.app.length && !parsed.ours.length && !parsed.skipped && !parsed.unknown) {
             S.toast('مفيش أصناف في الرسالة. جرّب تلصقها زي ما هي بالأرقام.');
             return;
         }
@@ -4121,8 +4128,11 @@ function renderShortagePreview() {
         }
         var skipped = document.getElementById('sh-prev-skipped');
         if (skipped) {
-            skipped.hidden = !prev.skipped;
-            skipped.textContent = prev.skipped ? 'اتخطى ' + arabicCount(prev.skipped) + ' صنف موجودين قبل كده.' : '';
+            var bits = [];
+            if (prev.skipped) bits.push('اتخطى ' + arabicCount(prev.skipped) + ' صنف موجودين قبل كده.');
+            if (prev.unknown) bits.push('واتساب ' + arabicCount(prev.unknown) + ' سطر مش مفهوم.');
+            skipped.hidden = !bits.length;
+            skipped.textContent = bits.join(' ');
         }
         var body = document.getElementById('sh-prev-body');
         if (body) {
