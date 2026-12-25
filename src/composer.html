@@ -348,6 +348,32 @@ body[data-screen="home"] #daybar{display:none}
 
 body[data-screen="home"] .closing,body[data-screen="home"] .rights{display:none}
 .mi .cnt[hidden]{display:none!important}
+
+/* drawer: no scrollbar, and the footer clears the phone's bottom bar */
+.mdrawer{height:100dvh}
+.md-nav{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.md-nav::-webkit-scrollbar{width:0;height:0}
+.md-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.md-foot .mi{height:50px}
+/* the night-mode switch */
+.mi .tsw{flex:0 0 auto;width:38px;height:22px;border-radius:999px;background:var(--s-surface-2);border:1px solid var(--s-line);position:relative;transition:background .18s,border-color .18s}
+.mi .tsw::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s,background .18s}
+.mi[aria-pressed="true"] .tsw{background:var(--s-accent);border-color:var(--s-accent)}
+.mi[aria-pressed="true"] .tsw::after{transform:translateX(-16px);background:#0f1512}
+/* ---------- night mode ---------- */
+html[data-theme="dark"]{--page:#14100f;--raised:#201a19;--hairline:rgba(255,255,255,.1);--ink:#f3ede9;--ink-2:#c0b2ad;--ink-3:#948580;--ink-4:#6d5f5b;--teal:#63a795;
+ --s-bg:#14100f;--s-surface:#1d1817;--s-surface-2:#251e1c;--s-line:rgba(255,255,255,.1);--s-line-2:rgba(255,255,255,.18);
+ --s-primary:#f0e7e2;--s-accent:#63a795;--s-accent-ink:#8fd0bd;--s-accent-soft:#1f322d;--s-accent-line:rgba(99,167,149,.4);
+ --s-danger:#ef8a7f;--s-danger-soft:#33201e;--sh-1:0 1px 2px rgba(0,0,0,.45);--sh-2:0 12px 30px rgba(0,0,0,.55)}
+html[data-theme="dark"] body{background:var(--s-bg);color:var(--s-primary)}
+html[data-theme="dark"] .btn.primary{background:#e8ded8;border-color:#e8ded8;color:#221b19;box-shadow:none}
+html[data-theme="dark"] .preview{background:#221c1a;border-color:var(--s-line)}
+html[data-theme="dark"] .field input,html[data-theme="dark"] .sh-add input,html[data-theme="dark"] textarea{background:#221c1a;color:var(--s-primary);border-color:var(--s-line)}
+html[data-theme="dark"] .chip-btn[aria-pressed="true"]{background:var(--s-accent-soft);color:var(--s-accent-ink);border-color:var(--s-accent-line)}
+html[data-theme="dark"] .toast{background:#f3ede9;color:#1a1513}
+html[data-theme="dark"] .day-hero,html[data-theme="dark"] .s-card{background:var(--s-surface)}
+html[data-theme="dark"] .btn[aria-pressed="true"]{background:#63a795!important;color:#101614!important;border-color:#63a795!important}
+html[data-theme="dark"] .btn:not(.primary):not([aria-pressed="true"]){background:#241d1b!important;color:#f3ede9!important;border-color:rgba(255,255,255,.12)!important}
 </style>
 </head>
 <body>

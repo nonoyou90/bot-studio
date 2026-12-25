@@ -1384,7 +1384,7 @@ function buildDrawer() {
         + '<div class="msearch" id="msearch"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span>'
         + '<input id="msearchinput" type="search" dir="auto" autocomplete="off" placeholder="دوّر على قسم"><button type="button" class="clr" id="mclear">✕</button></div>'
         + '</div><div class="md-nav" id="mdnav">' + nav + '</div>'
-        + '<div class="md-foot"><button type="button" class="mi" data-sec="settings" data-name="الإعدادات"><span class="ico">' + SICO.settings + '</span><span class="lab">الإعدادات</span></button></div>'
+        + '<div class="md-foot"><button type="button" class="mi" id="themerow" aria-pressed="false"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg></span><span class="lab">الوضع الليلي</span><span class="tsw" aria-hidden="true"></span></button><button type="button" class="mi" data-sec="settings" data-name="الإعدادات"><span class="ico">' + SICO.settings + '</span><span class="lab">الإعدادات</span></button></div>'
         + '</aside>';
     document.body.appendChild(wrap);
 }
@@ -1528,11 +1528,37 @@ function shellSync(name) {
     if (name === 'home') renderHome();
 }
 
+/* ---------- night mode ---------- */
+var THEME_KEY = 'sendgo-theme.v1';
+
+function readTheme() {
+    try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+}
+
+function applyTheme(mode) {
+    if (mode === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    var row = document.getElementById('themerow');
+    if (row) row.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', mode === 'dark' ? '#14100f' : '#faf7f4');
+}
+
+applyTheme(readTheme());
+
+var themeRow = document.getElementById('themerow');
+if (themeRow) themeRow.addEventListener('click', function () {
+    var next = readTheme() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    applyTheme(next);
+});
+
 buildDrawer();
+applyTheme(readTheme());
 
 document.getElementById('mburger').addEventListener('click', openDrawer);
 document.getElementById('mscrim').addEventListener('click', closeDrawer);
-document.querySelectorAll('.md-nav .mi, .md-foot .mi').forEach(function (button) {
+document.querySelectorAll('.md-nav .mi, .md-foot .mi[data-sec]').forEach(function (button) {
     button.addEventListener('click', function () {
         var sec = button.getAttribute('data-sec');
         closeDrawer();
