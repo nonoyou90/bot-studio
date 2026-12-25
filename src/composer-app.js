@@ -887,6 +887,7 @@ function customerPhoneField(kind) {
                 renderSelection();
             }
         });
+        field.insertBefore(el('span', {class:'pick-above', text:'أو اكتب الرقم بإيدك'}), field.firstChild);
         var phoneInput = field.querySelector('input');
         var header = el('div', {class:'pick-header'});
         var selected = el('div', {class:'pick-list'});
@@ -904,7 +905,6 @@ function customerPhoneField(kind) {
         panel.appendChild(status);
         panel.appendChild(list);
         header.appendChild(toggle);
-        header.appendChild(el('span', {class:'pick-hint', text:'أو اكتب الرقم بإيدك'}));
         field.appendChild(header);
         field.appendChild(selected);
         field.appendChild(panel);

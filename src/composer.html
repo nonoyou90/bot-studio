@@ -542,6 +542,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
 
 /* ---- toast must be hidden even before the module css loads ---- */
 #toast[hidden]{display:none!important}
+
+/* ---- small label above the phone field, short report hint ---- */
+.pick-above{display:block;margin:0 0 3px;font-size:12px;color:var(--ink-3);text-align:start}
+#screen-report .report-hint-line{margin:0 0 10px;font-size:12.5px;line-height:1.7;color:var(--ink-2);text-align:start;max-width:34em}
 </style>
 </head>
 <body>
@@ -689,8 +693,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,#prices-screen::-webkit-scrollba
     </section>
 
     <section>
-        <p class="label">تقرير اليوم</p>
-        <p class="hint">املا الأرقام زي ما بتكتبها في التقرير. أي خانة تسيبها فاضية بتفضل فاضية في الرسالة.</p>
+        <p class="hint report-hint-line">اكتب الأرقام زي ما بتكتبها في تقرير الشركة. أي خانة تسيبها فاضية تفضل فاضية.</p>
         <div class="form" id="report-form"></div>
     </section>
 
