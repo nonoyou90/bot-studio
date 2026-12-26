@@ -1111,7 +1111,7 @@ function renderStatsSheet() {
         var stats = statsSummary();
         card.textContent = '';
         card.appendChild(statsLine('أكتر محل بيطلب', stats.top ? stats.top + ' · ' + arabicCount(stats.topOrders) + ' أوردر' : 'لسه مفيش أوردر'));
-        card.appendChild(statsLine('متوسط الأوردرات للعميل', stats.ordered ? stats.average.toFixed(1) : '0'));
+        card.appendChild(statsLine('متوسط الأوردرات للعميل', easternDigits(stats.ordered ? stats.average.toFixed(1) : '0').replace('.', '\u066b')));
         card.appendChild(statsLine('عملاء جداد الشهر ده', arabicCount(stats.fresh)));
         card.appendChild(statsLine('عملاء طلبوا الشهر ده', arabicCount(stats.thisMonth)));
         var note = document.getElementById('stats-note');
@@ -1344,7 +1344,12 @@ function customerCardEl(customer) {
         if (!bits.length) bits.push(customer.phone);
         main.appendChild(S.el('p', { class: 'crow-meta', text: bits.join(' · ') }));
         var tags = [];
-        if (customer.priorityReason) tags.push(customer.priorityReason);
+        /* The state is already on the pill next to the name; its own wording
+           ("مؤجل", "مش عايز يتعامل") must not show a second time as a tag. */
+        var stateLabel = customer.classification ? CUSTOMER_STATE_META[customer.classification].label : '';
+        var reason = customer.priorityReason || '';
+        if (stateLabel && reason.indexOf(stateLabel) === 0) reason = '';
+        if (reason) tags.push(reason);
         if (customer.notes.length) tags.push('● ملاحظة');
         if (tags.length) {
             var tagRow = S.el('div', { class: 'crow-tag' });
@@ -3560,7 +3565,9 @@ function areaRowEl(name) {
         top.appendChild(label);
         top.appendChild(S.el('span', { class: 'mini', text: '✎' }));
         var del = S.el('button', { type: 'button', class: 'frow-del', text: 'حذف' });
-        del.addEventListener('click', function () { removeArea(name); });
+        del.addEventListener('click', function () {
+            S.confirmDestructive('تحذف منطقة ' + name + '؟\nالعملاء اللي عليها هيفضلوا زي ما هم، بس المنطقة هتختفي من القايمة.', function () { removeArea(name); }, 'احذف المنطقة');
+        });
         top.appendChild(del);
         row.appendChild(top);
         enableAreaDrag(handle, row);

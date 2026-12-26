@@ -1459,7 +1459,7 @@ function dayStartedLabel() {
    app, and repaints once a minute on the minute boundary: one timeout that
    re-arms itself, never a per-second timer. Coming back to the app repaints
    straight away, so it is never showing the minute he left. */
-function clockLabel() {
+function headerClockLabel() {
     var when = new Date();
     var hours = when.getHours();
     var hour12 = hours % 12 === 0 ? 12 : hours % 12;
@@ -1488,7 +1488,7 @@ function elapsedLabel() {
 function paintClock() {
     var el = document.getElementById('m-clock-t');
     if (!el) return;
-    var text = clockLabel();
+    var text = headerClockLabel();
     if (el.textContent !== text) el.textContent = text;
 }
 
