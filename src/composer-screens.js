@@ -737,11 +737,12 @@ function buildCustomers() {
                 if (!orderDays[day]) orderDays[day] = { sales: 0, visits: 0 };
                 if (meta.kind === 'sales') orderDays[day].sales += 1;
                 else if (meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE) orderDays[day].visits += 1;
+                else if (meta.kind === 'recipient' && item.counted !== 'no') orderDays[day].recipients = (orderDays[day].recipients || 0) + 1;
             });
             customer.reportCount = 0;
             Object.keys(orderDays).forEach(function (day) {
                 var row = orderDays[day];
-                customer.reportCount += row.sales + row.visits;
+                customer.reportCount += row.sales + row.visits + (row.recipients || 0);
             });
             /* One number and one date, both from the same place. The log keeps 30
                days, so the per-day order count is written onto the customer record
@@ -761,13 +762,13 @@ function buildCustomers() {
             });
             Object.keys(orderDays).forEach(function (day) {
                 var row = orderDays[day];
-                var count = row.sales + Math.max(0, row.visits - row.sales);
+                var count = row.sales + Math.max(0, row.visits - row.sales) + (row.recipients || 0);
                 var latestAt = '';
                 customer.history.forEach(function (item) {
                     if (item.cancelled) return;
                     if (String(item.at || '').slice(0, 10) !== day) return;
                     var meta = S.entryMeta(item);
-                    if (!(meta.kind === 'sales' || meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE)) return;
+                    if (!(meta.kind === 'sales' || meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE || (meta.kind === 'recipient' && item.counted !== 'no'))) return;
                     if (!latestAt || new Date(item.at) > new Date(latestAt)) latestAt = item.at;
                 });
                 ledger[day] = { n: count, at: latestAt || (ledger[day] ? ledger[day].at : day + 'T12:00:00.000Z') };
@@ -846,7 +847,7 @@ function customerDateAr(iso) { return easternDigits(customerDate(iso)); }
 
 /* ---------- his own fields ---------- */
 
-var LOG_KIND_LABELS = { sales: 'بيع', visit: 'زيارة', tele: 'تليفون', followup: 'متابعة', note: 'ملاحظة', order: 'أوردر' };
+var LOG_KIND_LABELS = { sales: 'بيع', visit: 'زيارة', tele: 'تليفون', followup: 'متابعة', note: 'ملاحظة', order: 'أوردر', recipient: 'تغير المستلم' };
 var FIELDS_KEY = 'sendgo-customer-fields.v1';
 
 var VALUES_KEY = 'sendgo-customer-values.v1';
@@ -1420,6 +1421,7 @@ function renderCustomerDetail(customer, host) {
             var quick = S.el('div', {class:'cust-actions customer-compose-actions',role:'group','aria-label':'ابدأ رسالة للعميل'});
             quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ زيارة',onclick:function () { S.startFromCustomer('visit',composerCustomerCard(customer)); }}));
             quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ بيع',onclick:function () { S.startFromCustomer('sales',composerCustomerCard(customer)); }}));
+            quick.appendChild(S.el('button', {type:'button',class:'btn',text:'تغير المستلم',onclick:function () { S.startFromCustomer('recipient',composerCustomerCard(customer)); }}));
             host.appendChild(quick);
         }
         var foot = S.el('p', { class: 'cust-foot' });
@@ -2669,6 +2671,7 @@ function reportCounts() {
             if (meta.kind === 'visit') counts.visits += 1;
             if (meta.outcome === ORDER_APP) { counts.orders += 1; counts.app += 1; }
             if (meta.outcome === ORDER_TELE) { counts.orders += 1; counts.tele += 1; }
+            if (meta.kind === 'recipient' && item.counted !== 'no') counts.orders += 1;
             if (meta.state) counts.states[meta.state] = (counts.states[meta.state] || 0) + 1;
         });
         return counts;

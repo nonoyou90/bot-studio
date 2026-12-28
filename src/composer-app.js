@@ -16,6 +16,7 @@ var KINDS = [
         { value: 'visit', label: 'Visit' },
         { value: 'telesales', label: 'Telesales' },
         { value: 'postpone', label: 'تأجيل' },
+        { value: 'recipient', label: 'تغير المستلم' },
         { value: 'account-close', label: 'اغلاق حساب عميل' }
     ];
 
@@ -255,7 +256,7 @@ log = log.filter(function (item) {
         return item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.at === 'string';
     }).map(normalizeLogItem);
 
-var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل', 'account-close': 'اغلاق حساب عميل' };
+var KIND_LABEL = { sales: 'sales', visit: 'Visit', telesales: 'Telesales', postpone: 'تأجيل', 'account-close': 'اغلاق حساب عميل', recipient: 'تغير المستلم' };
 
 function pruneLog() {
         // Never drop the only recoverable copy if localStorage refused the customer write.
@@ -272,6 +273,7 @@ function currentPhone() {
         if (state.kind === 'visit') return state.visit.phone;
         if (state.kind === 'telesales') return state.telesales.phone;
         if (state.kind === 'account-close') return state.accountClose.closed;
+        if (state.kind === 'recipient') return state.recipient.phone;
         return '';
     }
 
@@ -282,6 +284,7 @@ function addLogEntry(text, orderNumber, delivery) {
             delivery: delivery === 'opened' ? 'opened' : 'copied',
             kind: state.kind,
             label: KIND_LABEL[state.kind] || state.kind,
+            counted: state.kind === 'recipient' && state.recipient.counted === 'no' ? 'no' : undefined,
             order: orderNumber || '',
             phone: currentPhone(),
             state: state.kind === 'sales' ? (state.sales.state || '') : '',
@@ -323,6 +326,7 @@ function parseLogText(item) {
             else if (label === 'Telesales') kind = 'telesales';
             else if (label === 'sales') kind = 'sales';
             else if (label === 'تأجيل') kind = 'postpone';
+            else if (label === 'تغير المستلم') kind = 'recipient';
             else if (label === 'اغلاق حساب عميل') kind = 'account-close';
             else if (label === 'تقرير اليوم') kind = 'report';
         }
@@ -366,6 +370,7 @@ function normalizeLogItem(item) {
             state: meta.state,
             channel: meta.channel,
             outcome: meta.outcome,
+            counted: item.counted === 'no' ? 'no' : (item.counted === 'yes' ? 'yes' : undefined),
             delivery: typeof item.delivery === 'string' ? item.delivery : '',
             cancelled: item.cancelled === true ? true : undefined,
             text: item.text
@@ -589,6 +594,7 @@ var state = {
         telesales: { phone: '', contact: '', code: '', contactShown: 'no' },
         postpone: { order: '', place: '' },
         accountClose: { closed: '', actual: '', market: '' },
+        recipient: { phone: '', receiver: '', order: '', market: '', area: '', counted: 'yes' },
         copy: 'idle'
     };
 
@@ -711,6 +717,20 @@ function compose() {
             if (!state.postpone.place) missing.push('الموقع');
             rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
             rows.push({ text: 'الموقع ' + (state.postpone.place || GAP), dim: !state.postpone.place });
+        } else if (state.kind === 'recipient') {
+            if (!state.recipient.phone) missing.push('رقم العميل');
+            if (!state.recipient.receiver) missing.push('رقم المستلم');
+            if (!state.recipient.order) missing.push('رقم الطلب');
+            rows.push({ text: 'رقم العميل ' + (state.recipient.phone || GAP), dim: !state.recipient.phone });
+            rows.push({ text: 'رقم المستلم ' + (state.recipient.receiver || GAP), dim: !state.recipient.receiver });
+            rows.push({ text: 'رقم الطلب ' + (state.recipient.order || GAP), dim: !state.recipient.order });
+            /* The shop and the area are two fields on the form and one line in
+               the message. Neither is required, and the line is left out whole
+               when both are empty. */
+            var place = [state.recipient.market, state.recipient.area].map(function (part) {
+                return String(part || '').trim();
+            }).filter(function (part) { return !!part; }).join(' ');
+            if (place) rows.push({ text: place, dim: false });
         } else {
             if (!state.accountClose.closed) missing.push('رقم الحساب المغلق');
             if (!state.accountClose.actual) missing.push('رقم الحساب الفعلي');
@@ -773,7 +793,8 @@ function markProduced(delivery) {
             produced = result.text;
         }
         if (numbered) savedComposerDrafts[state.kind] = JSON.stringify(state[state.kind]);
-        addLogEntry(result.text, usedRaw, delivery);
+        var logOrder = numbered ? usedRaw : (state.kind === 'recipient' ? state.recipient.order : '');
+        addLogEntry(result.text, logOrder, delivery);
         refresh();
     }
 
@@ -793,6 +814,7 @@ function resetFields() {
         else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
         else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
         else if (state.kind === 'postpone') state.postpone = { order: '', place: '' };
+        else if (state.kind === 'recipient') state.recipient = { phone: '', receiver: '', order: '', market: '', area: '', counted: 'yes' };
         else state.accountClose = { closed: '', actual: '', market: '' };
         produced = '';
         state.copy = 'idle';
@@ -870,17 +892,27 @@ function numberField(labelText, value, onInput) {
     }
 
 function startFromCustomer(kind, customer) {
-        if (kind !== 'sales' && kind !== 'visit') return;
+        if (kind !== 'sales' && kind !== 'visit' && kind !== 'recipient') return;
         var draft = state[kind], phone = customer.phone;
-        var hasDraft = Object.keys(draft).some(function (key) { return !!draft[key]; });
+        var hasDraft = Object.keys(draft).some(function (key) { return key !== 'counted' && !!draft[key]; });
         var unsent = hasDraft && savedComposerDrafts[kind] !== JSON.stringify(draft);
         var continueDraft = unsent && draft.phone === phone;
         function open() {
             if (!continueDraft) {
-                state[kind] = kind === 'sales' ? {order:'', phone:'', state:'', channel:'', deadYear:''} : {number:'', phone:'', outcome:''};
+                state[kind] = kind === 'sales' ? {order:'', phone:'', state:'', channel:'', deadYear:''}
+                    : kind === 'visit' ? {number:'', phone:'', outcome:''}
+                    : {phone:'', receiver:'', order:'', market:'', area:'', counted:'yes'};
                 delete savedComposerDrafts[kind];
             }
             state[kind].phone = phone;
+            /* The card already knows the shop and the address: the two optional
+               fields come in filled and stay editable. A draft in progress keeps
+               whatever he already typed. */
+            if (kind === 'recipient') {
+                var saved = customerRecords[normalizeDigits(phone)] || {};
+                if (!state.recipient.market) state.recipient.market = customer.shop || saved.shop || '';
+                if (!state.recipient.area) state.recipient.area = saved.address || saved.area || customer.address || customer.area || '';
+            }
             pickedCustomers[kind] = customer;
             lastPickedCustomer = phone;
             setScreen('messages');
@@ -1082,6 +1114,32 @@ function renderForm() {
         } else if (state.kind === 'postpone') {
             host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
             host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));
+        } else if (state.kind === 'recipient') {
+            var counted = state.recipient.counted !== 'no';
+            var countBlock = el('div', { class: 'count-block' });
+            var countRow = el('div', { class: 'count-row' });
+            countRow.appendChild(el('span', { class: 'count-label', text: 'يتحسب أوردر في التقرير' }));
+            var countSwitch = el('button', {
+                type: 'button', class: 'sw',
+                'aria-pressed': counted ? 'true' : 'false',
+                'aria-label': 'يتحسب أوردر في التقرير',
+                onclick: function () {
+                    state.recipient.counted = counted ? 'no' : 'yes';
+                    renderForm();
+                    refresh();
+                }
+            });
+            countSwitch.appendChild(el('span', { class: 'swbox', 'aria-hidden': 'true' }));
+            countRow.appendChild(countSwitch);
+            countBlock.appendChild(countRow);
+            if (!counted) countBlock.appendChild(el('p', { class: 'count-hint', text: 'مش هيتحسب في التقرير ولا في الأرقام.' }));
+            host.appendChild(countBlock);
+            host.appendChild(customerPhoneField('recipient'));
+            host.appendChild(el('div', { class: 'phone-notes' }));
+            host.appendChild(numberField('رقم المستلم', state.recipient.receiver, function (value) { state.recipient.receiver = value; }));
+            host.appendChild(numberField('رقم الطلب', state.recipient.order, function (value) { state.recipient.order = value; }));
+            host.appendChild(textField('اسم الماركت (اختياري)', state.recipient.market, function (value) { state.recipient.market = value; }));
+            host.appendChild(textField('المنطقة (اختياري)', state.recipient.area, function (value) { state.recipient.area = value; }));
         } else {
             host.appendChild(numberField('رقم الحساب المغلق', state.accountClose.closed, function (value) { state.accountClose.closed = value; var box=document.querySelector('.phone-notes[data-customer-slot="closed"]'); if(box) box.setAttribute('data-customer-phone',value); renderPhoneNotes(); }));
             host.appendChild(numberField('رقم الحساب الفعلي', state.accountClose.actual, function (value) { state.accountClose.actual = value; var box=document.querySelector('.phone-notes[data-customer-slot="actual"]'); if(box) box.setAttribute('data-customer-phone',value); renderPhoneNotes(); }));
@@ -1158,7 +1216,7 @@ function refresh() {
         copyRow.appendChild(el('button', { type: 'button', class: 'btn ghost', text: 'رسالة جديدة', onclick: resetFields }));
         var emptyBox = document.getElementById('msg-empty');
         if (emptyBox) {
-            var needsCustomer = state.kind === 'sales' || state.kind === 'visit' || state.kind === 'telesales';
+            var needsCustomer = state.kind === 'sales' || state.kind === 'visit' || state.kind === 'telesales' || state.kind === 'recipient';
             var picked = !!pickedCustomers[state.kind] || !!(state[state.kind] && state[state.kind].phone);
             emptyBox.hidden = !needsCustomer || picked;
         }
@@ -1416,6 +1474,7 @@ function orderCount(list) {
     list.forEach(function (item) {
         var kind = String(item.kind || item.label || '');
         if (/sales/i.test(kind) && !/tele/i.test(kind)) total += 1;
+        else if (/recipient/i.test(kind) && item.counted !== 'no') total += 1;
     });
     return total;
 }
