@@ -574,7 +574,7 @@ function closeOverlays() {
 
 function setScreen(name) {
     closeOverlays();
-    var panels = { home: 'screen-home', messages: 'screen-messages', customers: 'screen-customers', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
+    var panels = { home: 'screen-home', messages: 'screen-messages', customers: 'screen-customers', appointments: 'screen-appointments', report: 'screen-report', notes: 'screen-notes', log: 'screen-log', shortages: 'screen-shortages' };
     var tabs = { messages: 'tab-messages', customers: 'tab-customers', report: 'tab-report', notes: 'tab-notes', log: 'tab-log', shortages: 'tab-shortages' };
     Object.keys(panels).forEach(function (key) {
         var panel = document.getElementById(panels[key]);
@@ -1420,6 +1420,7 @@ var SECS = [
     { k: 'messages', n: 'الرسائل', g: 'work' },
     { k: 'shortages', n: 'النواقص', g: 'work' },
     { k: 'customers', n: 'العملاء', g: 'work' },
+    { k: 'appointments', n: 'المواعيد', g: 'work', tag: 'جديد' },
     { k: 'log', n: 'سجل اليوم', g: 'work' },
     { k: 'notes', n: 'ملاحظاتي', g: 'data' },
     { k: 'report', n: 'التقرير', g: 'data' },
@@ -1431,6 +1432,7 @@ var SICO = {
     messages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H9.5L4 20.5z"/></svg>',
     shortages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20H2z"/><path d="M12 9.5v4.5"/><path d="M12 17h.01"/></svg>',
     customers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M18 20c0-2.3-.9-4.3-2.3-5.6"/></svg>',
+    appointments: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17"/><path d="M8 3.5V6"/><path d="M16 3.5V6"/><path d="M8 13.5h.01"/><path d="M12 13.5h.01"/><path d="M16 13.5h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/></svg>',
     log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h4.5"/><path d="M9 12h7"/><path d="M9 15.5h5"/></svg>',
     report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8.5 20v-6"/><path d="M13 20V8"/><path d="M17.5 20v-9"/></svg>',
@@ -1597,7 +1599,7 @@ function startTickers() {
 /* ---------- the drawer ---------- */
 function drawerRow(sec) {
     return '<button type="button" class="mi" data-sec="' + sec.k + '" data-name="' + sec.n + '">'
-        + '<span class="ico">' + SICO[sec.k] + '</span><span class="lab">' + sec.n + '</span>'
+        + '<span class="ico">' + SICO[sec.k] + '</span><span class="lab">' + sec.n + (sec.tag ? ' <span class="tag">' + sec.tag + '</span>' : '') + '</span>'
         + '<span class="cnt" data-cnt="' + sec.k + '" hidden></span></button>';
 }
 

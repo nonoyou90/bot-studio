@@ -469,11 +469,13 @@ var accountPair = S.accountPair;
 
 var CUSTOMER_CSS = "    /* ---- customers ---- */\n    .cust { display: flex; flex-direction: column; gap: 14px; }\n    .cust-top { display: flex; align-items: center; gap: 10px; }\n    .cust-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }\n    .cust-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }\n    .icon-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; line-height: 1; padding: 0; }\n    .icon-btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .cust-sections { display: flex; gap: 8px; }\n    .cust-sections .btn { flex: 1 1 0; min-width: 0; min-height: 40px; }\n    .cust-sections .btn[aria-selected=\"true\"] { background: var(--teal); border-color: var(--teal); color: #fff; }\n    .cust-search { position: relative; display: block; margin: 0; }\n    .cust-search input { width: 100%; height: 46px; padding: 0 14px; font: inherit; font-size: 14.5px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; color: var(--ink); }\n    .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }\n    .chiprow::-webkit-scrollbar { display: none; }\n    .chiprow .btn { flex: 0 0 auto; }\n    .chiprow .btn { min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 13px; gap: 5px; }\n    .chiprow .btn[aria-pressed=\"true\"] { background: var(--ink); border-color: var(--ink); color: #fff; }\n    .chiprow .btn .n { font-size: 13px; opacity: 1; font-weight: 600; }\n    .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .cust-count { font-size: 12.5px; color: var(--ink-2); }\n    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }\n    .customer-list { display: flex; flex-direction: column; gap: 9px; }\n    .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }\n    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }\n    .avatar img { width: 100%; height: 100%; object-fit: cover; }\n    .crow-main { flex: 1; min-width: 0; }\n    .crow-title { display: flex; align-items: center; gap: 7px; }\n    .crow-name { font-size: 15.5px; font-weight: 600; line-height: 1.3; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }\n    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }\n    .pill.state-actual { background: #dcefe4; color: #236046; }\n    .pill.state-self { background: #e2ebf7; color: #2a4d75; }\n    .pill.state-deferred { background: #f8ead0; color: #7a4e06; }\n    .pill.state-refuse { background: #f6dedb; color: #8a2a24; }\n    .pill.state-unset { background: #edeae8; color: #63524f; }\n    .crow-meta { margin: 1px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }\n    .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }\n    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }\n    .wa-btn svg { width: 22px; height: 22px; }\n    .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }\n    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }\n    .cust-actions { display: flex; gap: 8px; }\n    .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }\n        .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }\n    .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); }\n    .kv:last-child { border-bottom: 0; }\n    .kv .k { font-size: 12.5px; color: var(--ink-2); flex: 0 0 auto; }\n    .kv .v { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }\n    .kv .v.num { direction: ltr; }\n    .cust-head { display: flex; align-items: center; gap: 10px; }\n    .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }\n    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }\n    .cust-note .txt { margin: 0; font-size: 14px; }\n    .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }\n    .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }\n    .actrow:last-child { border-bottom: 0; }\n    .actrow .d { color: var(--ink-2); font-size: 12px; flex: 0 0 auto; }\n    .actrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n    .actrow .k { font-weight: 600; font-size: 12px; }\n    .frow { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }\n    .frow.dragging { opacity: 0.55; }\n    .frow-top { display: flex; align-items: center; gap: 9px; }\n    .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }\n    .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }\n    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }\n    .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }\n    .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }\n    .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }\n    .swbox { width: 34px; height: 20px; border-radius: 999px; background: #e4e0de; position: relative; display: inline-block; }\n    .swbox:after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }\n    .sw[aria-pressed=\"true\"] .swbox { background: var(--teal); }\n    .sw[aria-pressed=\"true\"] .swbox:after { inset-inline-start: 16px; }\n    .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }\n    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }\n    .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }\n    .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }\n    .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }\n    .form-error { margin: 0; font-size: 13px; color: #8a2a24; }\n    .field select { height: 48px; width: 100%; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); }\n    #screen-customer-fields[hidden], #customer-detail[hidden], #customer-editor[hidden], #customer-list[hidden], #leads-pane[hidden], #customers-pane[hidden], #lead-detail[hidden], #lead-form[hidden], #field-add-form[hidden], #toast[hidden], #customer-foot[hidden] { display: none !important; }\n    .log { display: flex; flex-direction: column; gap: 22px; margin-top: 12px; }\n    .log-day { display: flex; flex-direction: column; gap: 10px; }\n    .log-day-title { margin: 0; font-size: 13px; color: var(--ink-2); }\n    .log-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .log-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }\n    .log-kind { font-weight: 500; color: var(--ink); }\n    .log-phone { margin: 0; font-size: 13px; color: var(--ink-2); direction: ltr; text-align: start; }\n    .log-text { margin: 0; font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }\n    .report-preview { display: block; margin: 0; font: inherit; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }\n    .date-row { display: flex; gap: 8px; align-items: stretch; }\n    .date-row .field { flex: 1 1 auto; }\n    .date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .report-modes { margin-bottom: 4px; }\n    .report-modes .btn { flex: 1 1 0; }\n    #report-auto .btn { margin-top: 12px; }\n    .quiet { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }\n    .log-modes { margin-bottom: 12px; }\n    .log-modes .btn { flex: 1 1 0; }\n    .log-date-row { margin-bottom: 2px; }\n    .log-date-row .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }\n    .cust-listtools { display: flex; align-items: center; gap: 14px; }\n    .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n    .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }\n    .fchip .x { font-size: 14px; line-height: 1; opacity: 0.8; }\n    .fclear { border: 0; background: none; font: inherit; font-size: 12.5px; color: #8a2a24; padding: 6px 2px; }\n    .linkbtn[aria-expanded=\"true\"] { color: var(--ink); font-weight: 600; }\n    /* ---- backup sheet ---- */\n    .sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgb(77 53 51 / 0.4); }\n    .sheet[hidden] { display: none !important; }\n    .sheet-body { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--page); border-radius: 16px 16px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }\n    .sheet-head { display: flex; align-items: center; gap: 10px; }\n    .sheet-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 700; }\n    .sheet-x { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1; }\n    .sheet-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }\n    .sheet-card { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 2px 12px; }\n    .sheet-card .kv { padding: 8px 0; }\n    .sheet-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(194 69 63 / 0.08); border: 1px solid rgb(194 69 63 / 0.25); font-size: 12.5px; line-height: 1.6; color: #8f2c27; }\n    .sheet-safety { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgb(201 130 27 / 0.1); border: 1px solid rgb(201 130 27 / 0.3); }\n    .sheet-safety p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.5; color: #7a4e06; }\n    .sheet-safety .btn { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }\n    .btn.danger { background: #8a2a24; border-color: #8a2a24; color: #fff; }\n    .sheet .cust-actions .btn { min-height: 48px; }\n    /* ---- settings ---- */\n    .settings { position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: var(--page); }\n    .settings[hidden] { display: none !important; }\n    .settings-inner { max-width: 640px; margin: 0 auto; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }\n    .settings-top { display: flex; align-items: center; gap: 10px; }\n    .settings-title { margin: 0; font-size: 21px; font-weight: 700; }\n    .settings-group { display: flex; flex-direction: column; gap: 8px; }\n    .settings-group-title { margin: 0; font-size: 12.5px; color: var(--ink-2); }\n    .settings-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; text-align: start; font: inherit; color: inherit; }\n    .settings-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n    .settings-row-title { font-size: 15px; font-weight: 600; }\n    .settings-row-sub { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }\n    .settings-row.is-due { border-color: rgb(201 130 27 / 0.4); background: rgb(201 130 27 / 0.06); }\n    .settings-row.is-due .settings-row-sub { color: #8a5909; }\n    .settings-row-arrow { color: var(--ink-4); font-size: 20px; line-height: 1; }\n    .settings-field { display: flex; flex-direction: column; gap: 4px; padding: 9px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }\n    .settings-field input { height: 38px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); outline: none; }\n    .settings-note { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }\n    .area-add { margin-top: 6px; min-height: 36px; padding: 4px 12px; font-size: 13px; align-self: flex-start; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }\n    .settings-row.static { cursor: default; }\n    .log-delivery { font-size: 11px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 1px 7px; }\n    .log-delivery.is-off { color: #8a2a24; background: rgb(194 69 63 / 0.12); }\n    .log-item .linkbtn { align-self: flex-start; }\n    /* ---- area picker ---- */\n    .area-pick { width: 100%; height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font: inherit; font-size: 16px; border: 1px solid var(--hairline); border-radius: var(--control); background: #fff; color: var(--ink); text-align: start; }\n    .area-pick .caret { color: rgb(77 53 51 / 0.4); font-size: 13px; }\n    .area-pick.is-empty { color: var(--ink-3); }\n    .area-warn { margin: 0; font-size: 12.5px; line-height: 1.6; color: #8a5909; }\n    .area-opts { display: flex; flex-direction: column; gap: 5px; }\n    .area-opt { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 10px; background: #fff; font: inherit; font-size: 15.5px; color: var(--ink); text-align: start; }\n    .area-opt[aria-pressed=\"true\"] { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }\n    .area-opt .tick { margin-inline-start: auto; color: var(--teal); font-size: 15px; font-weight: 700; }\n    .linkbtn.strong { font-weight: 600; }\n    .paste-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }\n    .paste-phone { min-height: 36px; padding: 4px 12px; font-size: 13px; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }\n    .paste-hint { margin: 0; font-size: 12px; line-height: 1.5; color: #8a5909; }\n    /* The state pill sits under the name, never beside it, so the name always\n       gets the whole column at every width. */\n    .crow-title { flex-direction: column; align-items: flex-start; gap: 3px; }\n    .crow-title .pill { align-self: flex-start; }\n";
 
+var APPT_CSS = "    /* ---- المواعيد ---- */\n    #screen-appointments { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 24px; margin: -12px -24px 0; animation: sg-screen-in var(--dur) var(--ease) both; }\n    #screen-appointments[hidden] { display: none !important; }\n    .appts { display: flex; flex-direction: column; gap: 12px; }\n    .appts .card { background: var(--s-surface); border: 1px solid var(--s-line); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 14px; display: flex; flex-direction: column; gap: 10px; }\n    .appts .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n    .appts .card-title { font-size: 14px; font-weight: 600; color: var(--ink); }\n    .appts .count { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }\n    .appts .fld { display: flex; flex-direction: column; gap: 5px; }\n    .appts .fld-l { font-size: 12px; color: var(--ink-3); font-weight: 500; }\n    .appts .fld input { height: 46px; width: 100%; padding: 0 14px; border: 1px solid var(--s-line-2); border-radius: 12px; background: var(--s-surface); color: var(--s-primary); font: inherit; font-size: 15.5px; outline: none; }\n    .appts .fld input:focus { border-color: var(--s-accent); }\n    .appts .fld input::placeholder { color: var(--ink-4); }\n    .appts .fld input.ltr { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }\n    html[data-theme=\"dark\"] .appts .fld input { background: var(--s-surface-2) !important; border-color: var(--s-line-2) !important; color: var(--s-primary) !important; }\n    .appts .loc { display: flex; align-items: center; gap: 10px; }\n    .appts .loc .st { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }\n    .appts .loc .pin { display: inline-flex; flex: 0 0 auto; }\n    .appts .loc .pin svg { width: 15px; height: 15px; color: var(--s-accent); }\n    .appts .loc .btn { min-height: 40px; font-size: 13px; padding: 0 14px; border-radius: 12px; flex: 0 0 auto; }\n    .appts .when { display: flex; gap: 10px; }\n    .appts .when .fld { flex: 1 1 0; min-width: 0; }\n    .appts .save { width: 100%; min-height: 48px; border-radius: 14px; font-size: 16px; margin-top: 2px; }\n    .appts .hintline { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ink-3); }\n    .appts .footnote { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); padding: 0 4px; }\n    .appts .appt-seg .count { font-size: 12px; font-weight: 700; color: inherit; opacity: .85; }\n    .appts .appt-edit-actions { margin-top: 2px; }\n    .appts .btn.danger-text { color: var(--s-danger); border-color: var(--s-line-2); }\n    html[data-theme=\"dark\"] .appts .btn.danger-text { color: var(--s-danger) !important; }\n    .appts .cal { display: flex; flex-direction: column; gap: 9px; }\n    .appts .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n    .appts .cal-month { font-size: 14.5px; font-weight: 700; color: var(--s-primary); }\n    .appts .cal-nav { display: flex; gap: 6px; }\n    .appts .cal-nav button { width: 34px; height: 34px; border: 1px solid var(--s-line); border-radius: 999px; background: var(--s-surface-2); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }\n    .appts .cal-nav button:active { background: var(--s-accent-soft); }\n    .appts .cal-nav svg { width: 15px; height: 15px; }\n    .appts .cal-dow, .appts .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }\n    .appts .cal-dow span { font-size: 10.5px; color: var(--ink-3); text-align: center; font-weight: 600; }\n    .appts .d { position: relative; height: 42px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--s-primary); font: inherit; font-size: 13.5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; }\n    .appts .d.out { color: var(--ink-4); }\n    .appts .d.has { background: var(--s-accent-soft); border-color: var(--s-accent-line); color: var(--s-accent-ink); font-weight: 700; }\n    .appts .d.today { box-shadow: inset 0 0 0 1px var(--s-line-2); }\n    .appts .d.sel { background: var(--s-primary-btn); border-color: var(--s-primary-btn); color: var(--s-on-primary-btn); font-weight: 700; box-shadow: none; }\n    .appts .d .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .6; }\n    .appts .d.sel .dot { opacity: .9; }\n    .appts .dayhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n    .appts .dayhead b { font-size: 13.5px; font-weight: 700; color: var(--s-primary); }\n    .appts .list, .appt-list { display: flex; flex-direction: column; gap: 8px; }\n    .appts .appt-empty { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-3); }\n    .appt { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); }\n    .appt .t { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--s-accent-ink); background: var(--s-accent-soft); border: 1px solid var(--s-accent-line); border-radius: 999px; padding: 5px 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }\n    .appt .t.bare { color: var(--ink-3); background: var(--s-surface-2); border-color: var(--s-line); font-weight: 600; }\n    .appt .m { flex: 1 1 auto; min-width: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }\n    .appt .n { display: block; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--s-primary); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .appt .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; margin-top: 2px; }\n    .appt .s { min-width: 0; max-width: 100%; font-size: 12px; color: var(--ink-3); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n    .appts .appt-seg .count[hidden] { display: none !important; }\n    .appt .acts { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }\n    .appt .ib { flex: 0 0 auto; width: 34px; height: 34px; border: 1px solid var(--s-line); border-radius: 10px; background: var(--s-surface-2); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; padding: 0; text-decoration: none; cursor: pointer; }\n    .appt .ib svg { width: 17px; height: 17px; }\n    .appt .ib.bell { color: var(--s-accent-ink); }\n    @media (min-width: 360px) { .appts .d { height: 44px; } }\n    @media (max-width: 359px) {\n        .appt { gap: 8px; padding: 10px; }\n        .appt .acts { flex-direction: column; gap: 4px; }\n        .appt .ib { width: 30px; height: 30px; }\n        .appt .ib svg { width: 15px; height: 15px; }\n        .appt .t { font-size: 11.5px; padding: 4px 7px; }\n    }\n    .pill.appt-today { background: var(--s-accent-soft); color: var(--s-accent-ink); }\n    .pill.appt-late { background: var(--s-danger-soft); color: var(--s-danger); }\n    .pill.appt-soon { background: var(--s-surface-2); color: var(--ink-2); }";
+
 function injectCustomerStyles() {
         if (document.getElementById('sendgo-customer-css')) return;
         var style = document.createElement('style');
         style.id = 'sendgo-customer-css';
-        style.textContent = CUSTOMER_CSS;
+        style.textContent = CUSTOMER_CSS + '\n' + APPT_CSS;
         document.head.appendChild(style);
     }
 
@@ -1417,6 +1419,17 @@ function renderCustomerDetail(customer, host) {
         host.appendChild(actions);
         var returnNote = returnNoteFor(customer.phone);
         if (returnNote) host.appendChild(returnLineEl(returnNote));
+        /* An appointment he took at this customer's shop shows here and nowhere
+           else on the card: it never sets the status, never adds an order and
+           never adds a visit. */
+        var apptList = customerAppointments(customer);
+        if (apptList.length) {
+            host.appendChild(S.el('p', { class: 'label', text: 'المواعيد' }));
+            var apptBox = S.el('div', { class: 'appt-list' });
+            apptList.forEach(function (appt) { apptBox.appendChild(apptCardRow(appt)); });
+            host.appendChild(apptBox);
+            host.appendChild(S.el('p', { class: 'hint', text: 'المواعيد مش بتغيّر حالة العميل، ومش بتتحسب أوردر ولا زيارة.' }));
+        }
         if (S.startFromCustomer) {
             var quick = S.el('div', {class:'cust-actions customer-compose-actions',role:'group','aria-label':'ابدأ رسالة للعميل'});
             quick.appendChild(S.el('button', {type:'button',class:'btn',text:'ابدأ زيارة',onclick:function () { S.startFromCustomer('visit',composerCustomerCard(customer)); }}));
@@ -4060,7 +4073,7 @@ function closeExportSheet() {
     }
 
 function summarizeBackup(payload) {
-        var counts = { customers: 0, leads: 0, notes: 0, log: 0, fields: 0, photos: 0, keys: 0, day: false };
+        var counts = { customers: 0, leads: 0, notes: 0, log: 0, fields: 0, photos: 0, keys: 0, appointments: 0, day: false };
         if (payload.storage && typeof payload.storage === 'object') {
             var storage = payload.storage;
             var parse = function (key) { try { return JSON.parse(storage[key]); } catch (error) { return null; } };
@@ -4070,6 +4083,8 @@ function summarizeBackup(payload) {
             if (Array.isArray(leads)) counts.leads = leads.length;
             var notes = parse('sendgo-notes.v1');
             if (Array.isArray(notes)) counts.notes = notes.length;
+            var appts = parse('sendgo-appointments.v1');
+            if (Array.isArray(appts)) counts.appointments = appts.length;
             var log = parse('sendgo-log.v1');
             if (Array.isArray(log)) counts.log = log.length;
             var fields = parse('sendgo-customer-fields.v1');
@@ -4083,6 +4098,7 @@ function summarizeBackup(payload) {
             counts.notes = Array.isArray(payload.notes) ? payload.notes.length : 0;
             counts.log = Array.isArray(payload.log) ? payload.log.length : 0;
             counts.fields = Array.isArray(payload.customerFields) ? payload.customerFields.length : 0;
+            counts.appointments = Array.isArray(payload.appointments) ? payload.appointments.length : 0;
             counts.day = !!(payload.day && payload.day.date);
             counts.keys = 0;
         }
@@ -4113,6 +4129,7 @@ function renderBackupSheet(view, message) {
             card.appendChild(backupSheetLine('العملاء', String(counts.customers)));
             card.appendChild(backupSheetLine('مهتمين', String(counts.leads)));
             card.appendChild(backupSheetLine('ملاحظات', String(counts.notes)));
+            card.appendChild(backupSheetLine('مواعيد', String(counts.appointments)));
             card.appendChild(backupSheetLine('رسايل السجل', String(counts.log)));
             card.appendChild(backupSheetLine('حقول العميل', String(counts.fields)));
             card.appendChild(backupSheetLine('صور', String(counts.photos)));
@@ -4134,11 +4151,11 @@ function renderBackupSheet(view, message) {
         var meta = backupMeta();
         var last = typeof meta.lastExportAt === 'string' ? backupDateLabel(meta.lastExportAt) : '';
         var ageText = typeof meta.lastExportAt === 'string' ? backupAgeLabel(meta.lastExportAt) : '';
-        host.appendChild(S.el('p', { class: 'sheet-lead', text: 'ملف واحد فيه كل حاجة: العملاء وحالاتهم والمهتمين والملاحظات والسجل والحقول اللي عملتها وصور العملاء. بيتحفظ على جهازك أو تبعته لنفسك، ومش بيطلع على أي سيرفر.' }));
+        host.appendChild(S.el('p', { class: 'sheet-lead', text: 'ملف واحد فيه كل حاجة: العملاء وحالاتهم والمهتمين والملاحظات والمواعيد والسجل والحقول اللي عملتها وصور العملاء. بيتحفظ على جهازك أو تبعته لنفسك، ومش بيطلع على أي سيرفر.' }));
 
         var current = S.el('div', { class: 'sheet-card' });
         current.appendChild(backupSheetLine('آخر نسخة', last ? last + (ageText ? ' · ' + ageText : '') : 'لسه ما عملتش نسخة'));
-        current.appendChild(backupSheetLine('على الجهاز', hisCustomers().length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + S.log.length + ' في السجل'));
+        current.appendChild(backupSheetLine('على الجهاز', hisCustomers().length + ' عميل · ' + customerLeads.length + ' مهتم · ' + S.notes.length + ' ملاحظة · ' + appointments.length + ' موعد · ' + S.log.length + ' في السجل'));
         host.appendChild(current);
 
         if (message) host.appendChild(S.el('p', { class: 'sheet-warn', text: message }));
@@ -5248,11 +5265,637 @@ function bindShortages() {
         buildShortageSheets();
     }
 
+/* ---------- المواعيد: the appointment he takes at the shop door ----------
+   The owner says "مقفول النهاردة" and gives him a day. He writes it down on the
+   spot — a name, a number, the pin and the date — without adding a customer and
+   without adding a lead. Nothing here writes a customer state, a log entry, an
+   order or a report number: an appointment is its own record, and it rides in
+   the backup because its key starts with sendgo-. */
+
+var APPT_KEY = 'sendgo-appointments.v1';
+
+var APPT_STATE = {
+    late: { label: 'متأخر', cls: 'appt-late' },
+    today: { label: 'النهاردة', cls: 'appt-today' },
+    soon: { label: 'جاي', cls: 'appt-soon' }
+};
+
+var APPT_DOW = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
+
+var PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6.2 6.5-11A6.5 6.5 0 0 0 5.5 10c0 4.8 6.5 11 6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+var BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5z"/><path d="M10 18.5a2.2 2.2 0 0 0 4 0"/></svg>';
+var CHEV_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
+var CHEV_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>';
+
+function apptId() {
+    return 'ap' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function apptDateOk(value) {
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(value || ''))) return '';
+    var parts = String(value).split('-').map(Number);
+    var probe = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (probe.getFullYear() !== parts[0] || probe.getMonth() !== parts[1] - 1 || probe.getDate() !== parts[2]) return '';
+    return String(value);
+}
+
+function apptTimeOk(value) {
+    return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(value || '')) ? String(value) : '';
+}
+
+function apptDateAt(dateKey) {
+    var parts = String(dateKey).split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function apptClean(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var date = apptDateOk(raw.date);
+    if (!date) return null;
+    var loc = raw.location;
+    var hasLoc = loc && isFinite(Number(loc.lat)) && isFinite(Number(loc.lng));
+    return {
+        id: typeof raw.id === 'string' && raw.id ? raw.id : apptId(),
+        name: typeof raw.name === 'string' ? raw.name.trim() : '',
+        phone: S.normalizeDigits(String(raw.phone || '')),
+        location: hasLoc ? { lat: Number(loc.lat), lng: Number(loc.lng) } : null,
+        date: date,
+        time: apptTimeOk(raw.time),
+        at: typeof raw.at === 'string' ? raw.at : '',
+        editedAt: typeof raw.editedAt === 'string' ? raw.editedAt : ''
+    };
+}
+
+var appointments = (function () {
+    var stored = S.store.get(APPT_KEY, []);
+    if (!Array.isArray(stored)) return [];
+    return stored.map(apptClean).filter(Boolean);
+})();
+
+function saveAppointments() {
+    S.store.set(APPT_KEY, appointments);
+}
+
+function apptMinutes(appt) {
+    var parts = String(appt.time || '').split(':');
+    if (parts.length !== 2) return 24 * 60;
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+function apptSort(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return apptMinutes(a) - apptMinutes(b);
+}
+
+function sortedAppointments() {
+    return appointments.slice().sort(apptSort);
+}
+
+function apptTitle(appt) {
+    return appt.name || appt.phone || 'موعد من غير اسم';
+}
+
+function apptSub(appt) {
+    var bits = [];
+    if (appt.name && appt.phone) bits.push(appt.phone);
+    if (!appt.phone && !appt.location) bits.push('من غير رقم ولا لوكيشن');
+    else if (!appt.phone) bits.push('من غير رقم');
+    else if (!appt.location) bits.push('من غير لوكيشن');
+    return bits.join(' · ');
+}
+
+function apptState(appt) {
+    var today = S.todayKey();
+    if (appt.date < today) return 'late';
+    if (appt.date > today) return 'soon';
+    if (!appt.time) return 'today';
+    var now = new Date();
+    return apptMinutes(appt) < now.getHours() * 60 + now.getMinutes() ? 'late' : 'today';
+}
+
+function apptTimeText(value) {
+    return S.clockLabel(value) || '';
+}
+
+function apptLongDay(dateKey) {
+    var when = apptDateAt(dateKey);
+    var weekday = '';
+    try {
+        weekday = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(when);
+    } catch (error) { weekday = ''; }
+    var label = S.dayLabel(dateKey);
+    if (when.getFullYear() !== new Date().getFullYear()) label += ' ' + arabicCount(when.getFullYear());
+    return (weekday ? weekday + '، ' : '') + label;
+}
+
+function apptShortDate(dateKey) {
+    var parts = String(dateKey).split('-');
+    var out = arabicCount(parts[2]) + '/' + arabicCount(parts[1]);
+    if (Number(parts[0]) !== new Date().getFullYear()) out += '/' + arabicCount(parts[0]);
+    return out;
+}
+
+function apptReminderText(appt) {
+    var parts = String(appt.date).split('-');
+    var when = arabicCount(parts[2]) + '/' + arabicCount(parts[1]) + '/' + arabicCount(parts[0]);
+    if (appt.time) when += ' ' + apptTimeText(appt.time);
+    return 'تذكير: موعد ' + apptTitle(appt) + ' — ' + when;
+}
+
+function apptsOn(dateKey) {
+    return sortedAppointments().filter(function (appt) { return appt.date === dateKey; });
+}
+
+function upcomingAppointments() {
+    return sortedAppointments().filter(function (appt) { return apptState(appt) !== 'late'; });
+}
+
+function apptDaysInMonth() {
+    var seen = {};
+    var list = [];
+    appointments.forEach(function (appt) {
+        var parts = appt.date.split('-').map(Number);
+        if (parts[0] !== apptMonth.y || parts[1] - 1 !== apptMonth.m) return;
+        if (seen[appt.date]) return;
+        seen[appt.date] = true;
+        list.push(appt.date);
+    });
+    return list.sort();
+}
+
+function samePhone(a, b) {
+    var left = S.normalizeDigits(String(a || ''));
+    var right = S.normalizeDigits(String(b || ''));
+    if (!left || !right) return false;
+    if (left === right) return true;
+    return left.length >= 9 && right.length >= 9 && left.slice(-9) === right.slice(-9);
+}
+
+function customerAppointments(customer) {
+    if (!customer) return [];
+    var phones = [customer.phone].concat(customer.previousPhones || []);
+    return sortedAppointments().filter(function (appt) {
+        if (!appt.phone) return false;
+        return phones.some(function (phone) { return samePhone(appt.phone, phone); });
+    });
+}
+
+/* ---------- the screen ---------- */
+
+var apptView = 'new';
+var apptEditing = '';
+var apptDraft = null;
+var apptMonth = null;
+var apptSelected = '';
+
+function apptEnsureMonth() {
+    if (!apptMonth) {
+        var now = new Date();
+        apptMonth = { y: now.getFullYear(), m: now.getMonth() };
+    }
+    if (!apptSelected) apptSelected = S.todayKey();
+}
+
+function apptDraftValue() {
+    if (apptDraft) return apptDraft;
+    var source = apptEditing ? appointments.filter(function (item) { return item.id === apptEditing; })[0] : null;
+    apptDraft = {
+        name: source ? source.name : '',
+        phone: source ? source.phone : '',
+        location: source && source.location ? { lat: source.location.lat, lng: source.location.lng } : null,
+        date: source ? source.date : '',
+        time: source ? source.time : ''
+    };
+    return apptDraft;
+}
+
+function apptMapsUrl(location) {
+    return 'https://maps.google.com/?q=' + encodeURIComponent(location.lat + ',' + location.lng);
+}
+
+function apptBadge(appt) {
+    var state = APPT_STATE[apptState(appt)];
+    return S.el('span', { class: 'pill ' + state.cls, text: state.label });
+}
+
+function apptRemindButton(appt) {
+    var button = S.el('button', { type: 'button', class: 'ib bell', 'aria-label': 'تذكير', title: 'تذكير' });
+    button.innerHTML = BELL_SVG;
+    button.addEventListener('click', function (event) {
+        event.stopPropagation();
+        sendApptReminder(appt.id);
+    });
+    return button;
+}
+
+function apptMapButton(appt) {
+    var link = S.el('a', { class: 'ib map', href: apptMapsUrl(appt.location), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'الخريطة' });
+    link.innerHTML = PIN_SVG;
+    return link;
+}
+
+/* one row in the day list: the hour, the name, the number, then the two
+   buttons he reaches for — a reminder line and the pin on the map */
+/* the two buttons stay in one column so the name keeps its width on a 320 */
+function apptActions(appt) {
+    var box = S.el('div', { class: 'acts' });
+    box.appendChild(apptRemindButton(appt));
+    if (appt.location) box.appendChild(apptMapButton(appt));
+    return box;
+}
+
+function apptRow(appt) {
+    var row = S.el('div', { class: 'appt' });
+    row.appendChild(S.el('span', { class: 't' + (appt.time ? '' : ' bare'), text: appt.time ? apptTimeText(appt.time) : 'من غير وقت' }));
+    var main = S.el('button', { type: 'button', class: 'm', 'aria-label': 'تعديل موعد ' + apptTitle(appt) });
+    main.appendChild(S.el('span', { class: 'n', text: apptTitle(appt) }));
+    var meta = S.el('span', { class: 'meta' });
+    meta.appendChild(apptBadge(appt));
+    var sub = apptSub(appt);
+    if (sub) meta.appendChild(S.el('span', { class: 's', text: sub }));
+    main.appendChild(meta);
+    main.addEventListener('click', function () { editAppointment(appt.id); });
+    row.appendChild(main);
+    row.appendChild(apptActions(appt));
+    return row;
+}
+
+/* the same appointment on the customer's card: the date on the chip, the hour
+   on the line, and the badge — the customer's own name is already above it */
+function apptCardRow(appt) {
+    var row = S.el('div', { class: 'appt' });
+    row.appendChild(S.el('span', { class: 't', text: apptShortDate(appt.date) }));
+    var main = S.el('button', { type: 'button', class: 'm', 'aria-label': 'افتح موعد ' + apptShortDate(appt.date) });
+    main.appendChild(S.el('span', { class: 'n', text: appt.time ? apptTimeText(appt.time) : 'من غير وقت' }));
+    var meta = S.el('span', { class: 'meta' });
+    meta.appendChild(apptBadge(appt));
+    if (appt.name) meta.appendChild(S.el('span', { class: 's', text: appt.name }));
+    main.appendChild(meta);
+    main.addEventListener('click', function () { gotoAppointment(appt.id); });
+    row.appendChild(main);
+    row.appendChild(apptActions(appt));
+    return row;
+}
+
+function apptSegment() {
+    var bar = S.el('div', { class: 'cust-sections appt-seg', role: 'tablist', 'aria-label': 'المواعيد' });
+    var fresh = S.el('button', {
+        type: 'button', class: 'btn', role: 'tab',
+        'aria-selected': apptView === 'new' ? 'true' : 'false', text: apptEditing ? 'تعديل موعد' : 'موعد جديد'
+    });
+    fresh.addEventListener('click', function () {
+        if (apptEditing) { apptEditing = ''; apptDraft = null; }
+        apptView = 'new';
+        renderAppointments();
+    });
+    var list = S.el('button', {
+        type: 'button', class: 'btn', role: 'tab',
+        'aria-selected': apptView === 'list' ? 'true' : 'false'
+    });
+    list.appendChild(S.el('span', { text: 'المواعيد' }));
+    var pill = S.el('span', { class: 'count', text: arabicCount(appointments.length) });
+    pill.hidden = !appointments.length;
+    list.appendChild(pill);
+    list.addEventListener('click', function () {
+        apptView = 'list';
+        apptEditing = '';
+        apptDraft = null;
+        renderAppointments();
+    });
+    bar.appendChild(fresh);
+    bar.appendChild(list);
+    return bar;
+}
+
+function apptField(label, input) {
+    var wrap = S.el('div', { class: 'fld' });
+    wrap.appendChild(S.el('span', { class: 'fld-l', text: label }));
+    wrap.appendChild(input);
+    return wrap;
+}
+
+function apptFormCard() {
+    var draft = apptDraftValue();
+    var card = S.el('section', { class: 'card' });
+    var head = S.el('div', { class: 'card-head' });
+    head.appendChild(S.el('span', { class: 'card-title', text: apptEditing ? 'تعديل الموعد' : 'موعد جديد' }));
+    card.appendChild(head);
+
+    var nameInput = S.el('input', { type: 'text', autocomplete: 'off', placeholder: 'اسم صاحب المحل', value: draft.name });
+    nameInput.addEventListener('input', function () { draft.name = nameInput.value; });
+    card.appendChild(apptField('الاسم', nameInput));
+
+    var phoneInput = S.el('input', { class: 'ltr', type: 'tel', inputmode: 'tel', dir: 'ltr', autocomplete: 'off', placeholder: '01xxxxxxxxx', value: draft.phone });
+    phoneInput.addEventListener('input', function () {
+        draft.phone = S.onlyDigits(phoneInput.value);
+        if (phoneInput.value !== draft.phone) phoneInput.value = draft.phone;
+    });
+    card.appendChild(apptField('الرقم', phoneInput));
+
+    var locWrap = S.el('div', { class: 'fld' });
+    locWrap.appendChild(S.el('span', { class: 'fld-l', text: 'اللوكيشن' }));
+    var locRow = S.el('div', { class: 'loc' });
+    var status = S.el('span', { class: 'st' });
+    var locButton = S.el('button', { type: 'button', class: 'btn' });
+    function paintLocation() {
+        status.textContent = '';
+        var icon = S.el('span', { class: 'pin' });
+        icon.innerHTML = PIN_SVG;
+        status.appendChild(icon);
+        status.appendChild(S.el('span', { text: draft.location ? 'مسجل على الخريطة' : 'الموقع مش متسجل' }));
+        locButton.textContent = draft.location ? 'الخريطة' : 'خد اللوكيشن';
+    }
+    locButton.addEventListener('click', function () {
+        if (draft.location) {
+            window.open(apptMapsUrl(draft.location), '_blank', 'noopener');
+            return;
+        }
+        if (!navigator.geolocation) { S.toast('الموقع مش متاح على الجهاز ده.'); return; }
+        locButton.disabled = true;
+        locButton.textContent = 'بجيب اللوكيشن…';
+        navigator.geolocation.getCurrentPosition(function (position) {
+            draft.location = { lat: position.coords.latitude, lng: position.coords.longitude };
+            locButton.disabled = false;
+            paintLocation();
+            S.toast('اللوكيشن اتسجل.');
+        }, function () {
+            locButton.disabled = false;
+            paintLocation();
+            S.toast('ماقدرتش أجيب اللوكيشن. جرّب تاني وانت سامح للموقع.');
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    });
+    paintLocation();
+    locRow.appendChild(status);
+    locRow.appendChild(locButton);
+    locWrap.appendChild(locRow);
+    card.appendChild(locWrap);
+
+    var whenRow = S.el('div', { class: 'when' });
+    var dateInput = S.el('input', { type: 'date', dir: 'ltr', lang: 'ar-EG', value: draft.date });
+    var timeInput = S.el('input', { type: 'time', dir: 'ltr', lang: 'ar-EG', value: draft.time });
+    whenRow.appendChild(apptField('التاريخ', dateInput));
+    whenRow.appendChild(apptField('الوقت', timeInput));
+    card.appendChild(apptField('الميعاد', whenRow));
+
+    var save = S.el('button', { type: 'button', class: 'btn primary save', text: apptEditing ? 'حفظ التعديل' : 'حفظ الموعد' });
+    function paintSave() { save.disabled = !draft.date; }
+    dateInput.addEventListener('input', function () {
+        draft.date = apptDateOk(dateInput.value);
+        paintSave();
+    });
+    dateInput.addEventListener('change', function () {
+        draft.date = apptDateOk(dateInput.value);
+        paintSave();
+    });
+    timeInput.addEventListener('input', function () { draft.time = apptTimeOk(timeInput.value); });
+    timeInput.addEventListener('change', function () { draft.time = apptTimeOk(timeInput.value); });
+    paintSave();
+    save.addEventListener('click', saveAppointment);
+    card.appendChild(save);
+    card.appendChild(S.el('p', { class: 'hintline', text: 'التاريخ لوحده يكفي. الاسم والرقم واللوكيشن اختياريين.' }));
+
+    if (apptEditing) {
+        var actions = S.el('div', { class: 'cust-actions appt-edit-actions' });
+        var remove = S.el('button', { type: 'button', class: 'btn danger-text', text: 'حذف الموعد' });
+        remove.addEventListener('click', function () { deleteAppointment(apptEditing); });
+        var back = S.el('button', { type: 'button', class: 'btn', text: 'إلغاء' });
+        back.addEventListener('click', function () {
+            apptEditing = '';
+            apptDraft = null;
+            apptView = 'list';
+            renderAppointments();
+        });
+        actions.appendChild(remove);
+        actions.appendChild(back);
+        card.appendChild(actions);
+    }
+    return card;
+}
+
+function apptFootNote() {
+    if (!appointments.length) return null;
+    var next = upcomingAppointments()[0];
+    var text = arWord(appointments.length, 'موعد محفوظ', 'موعدين محفوظين', 'مواعيد محفوظة');
+    if (next) text += '. أقربها ' + apptLongDay(next.date) + (next.time ? ' ' + apptTimeText(next.time) : '') + '.';
+    else text += '، ومفيش موعد جاي.';
+    return S.el('p', { class: 'footnote', text: text });
+}
+
+function apptMonthEl() {
+    var box = S.el('div', { class: 'cal' });
+    var top = S.el('div', { class: 'cal-top' });
+    top.appendChild(S.el('span', { class: 'cal-month', text: S.MONTHS[apptMonth.m] + ' ' + arabicCount(apptMonth.y) }));
+    var nav = S.el('div', { class: 'cal-nav' });
+    var prev = S.el('button', { type: 'button', 'aria-label': 'الشهر اللي فات' });
+    prev.innerHTML = CHEV_PREV;
+    prev.addEventListener('click', function () { stepMonth(-1); });
+    var next = S.el('button', { type: 'button', 'aria-label': 'الشهر الجاي' });
+    next.innerHTML = CHEV_NEXT;
+    next.addEventListener('click', function () { stepMonth(1); });
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    top.appendChild(nav);
+    box.appendChild(top);
+
+    var dow = S.el('div', { class: 'cal-dow' });
+    APPT_DOW.forEach(function (letter) { dow.appendChild(S.el('span', { text: letter })); });
+    box.appendChild(dow);
+
+    var grid = S.el('div', { class: 'cal-grid' });
+    var first = new Date(apptMonth.y, apptMonth.m, 1);
+    var lead = (first.getDay() + 1) % 7;
+    var days = new Date(apptMonth.y, apptMonth.m + 1, 0).getDate();
+    var before = new Date(apptMonth.y, apptMonth.m, 0).getDate();
+    var today = S.todayKey();
+    var cells = [];
+    for (var i = 0; i < lead; i += 1) cells.push({ day: before - lead + 1 + i, out: true });
+    for (var d = 1; d <= days; d += 1) cells.push({ day: d, out: false });
+    while (cells.length % 7) cells.push({ day: cells.length - lead - days + 1, out: true });
+
+    cells.forEach(function (cell) {
+        if (cell.out) {
+            grid.appendChild(S.el('span', { class: 'd out', text: arabicCount(cell.day) }));
+            return;
+        }
+        var key = apptMonth.y + '-' + S.pad2(apptMonth.m + 1) + '-' + S.pad2(cell.day);
+        var count = apptsOn(key).length;
+        var cls = 'd';
+        if (count) cls += ' has';
+        if (key === today) cls += ' today';
+        if (key === apptSelected) cls += ' sel';
+        var button = S.el('button', { type: 'button', class: cls, 'aria-label': apptLongDay(key) });
+        button.appendChild(S.el('span', { text: arabicCount(cell.day) }));
+        if (count) button.appendChild(S.el('span', { class: 'dot' }));
+        if (key === apptSelected) button.setAttribute('aria-current', 'date');
+        button.addEventListener('click', function () {
+            apptSelected = key;
+            renderAppointments();
+        });
+        grid.appendChild(button);
+    });
+    box.appendChild(grid);
+    return box;
+}
+
+function apptDayListEl() {
+    var box = S.el('div', { class: 'day-list' });
+    var head = S.el('div', { class: 'dayhead' });
+    head.appendChild(S.el('b', { text: apptLongDay(apptSelected) }));
+    var list = apptsOn(apptSelected);
+    head.appendChild(S.el('span', { class: 'count', text: list.length ? arWord(list.length, 'موعد', 'موعدين', 'مواعيد') : 'مفيش مواعيد' }));
+    box.appendChild(head);
+    if (!list.length) {
+        box.appendChild(S.el('p', {
+            class: 'appt-empty',
+            text: appointments.length ? 'مفيش مواعيد في اليوم ده.' : 'مفيش مواعيد محفوظة لسه. سجّل أول موعد من «موعد جديد».'
+        }));
+        return box;
+    }
+    var rows = S.el('div', { class: 'list' });
+    list.forEach(function (appt) { rows.appendChild(apptRow(appt)); });
+    box.appendChild(rows);
+    return box;
+}
+
+function apptCalendarCard() {
+    var card = S.el('section', { class: 'card' });
+    var head = S.el('div', { class: 'card-head' });
+    head.appendChild(S.el('span', { class: 'card-title', text: 'التقويم' }));
+    var days = apptDaysInMonth().length;
+    head.appendChild(S.el('span', {
+        class: 'count',
+        text: days ? arWord(days, 'يوم فيه مواعيد', 'يومين فيهم مواعيد', 'أيام فيها مواعيد') : 'مفيش مواعيد الشهر ده'
+    }));
+    card.appendChild(head);
+    card.appendChild(apptMonthEl());
+    card.appendChild(apptDayListEl());
+    return card;
+}
+
+function renderAppointments() {
+    var host = document.getElementById('screen-appointments');
+    if (!host) return;
+    apptEnsureMonth();
+    if (apptEditing && !appointments.some(function (item) { return item.id === apptEditing; })) {
+        apptEditing = '';
+        apptDraft = null;
+        apptView = 'list';
+    }
+    host.textContent = '';
+    var wrap = S.el('div', { class: 'appts' });
+    wrap.appendChild(apptSegment());
+    if (apptView === 'new') {
+        wrap.appendChild(apptFormCard());
+        var foot = apptFootNote();
+        if (foot) wrap.appendChild(foot);
+    } else {
+        wrap.appendChild(apptCalendarCard());
+    }
+    host.appendChild(wrap);
+}
+
+function stepMonth(direction) {
+    var month = apptMonth.m + direction;
+    var year = apptMonth.y;
+    if (month < 0) { month = 11; year -= 1; }
+    if (month > 11) { month = 0; year += 1; }
+    apptMonth = { y: year, m: month };
+    var parts = S.todayKey().split('-').map(Number);
+    apptSelected = (parts[0] === year && parts[1] - 1 === month) ? S.todayKey() : year + '-' + S.pad2(month + 1) + '-01';
+    renderAppointments();
+}
+
+function editAppointment(id) {
+    var found = appointments.filter(function (item) { return item.id === id; })[0];
+    if (!found) return;
+    apptEditing = id;
+    apptDraft = null;
+    apptView = 'new';
+    apptSelected = found.date;
+    var when = apptDateAt(found.date);
+    apptMonth = { y: when.getFullYear(), m: when.getMonth() };
+    renderAppointments();
+}
+
+function gotoAppointment(id) {
+    editAppointment(id);
+    S.setScreen('appointments');
+}
+
+function saveAppointment() {
+    var draft = apptDraftValue();
+    var date = apptDateOk(draft.date);
+    if (!date) return;
+    var now = new Date().toISOString();
+    var wasEdit = !!apptEditing;
+    if (wasEdit) {
+        appointments = appointments.map(function (item) {
+            if (item.id !== apptEditing) return item;
+            return {
+                id: item.id,
+                name: String(draft.name || '').trim(),
+                phone: S.normalizeDigits(draft.phone),
+                location: draft.location ? { lat: draft.location.lat, lng: draft.location.lng } : null,
+                date: date,
+                time: apptTimeOk(draft.time),
+                at: item.at || now,
+                editedAt: now
+            };
+        });
+    } else {
+        appointments.push({
+            id: apptId(),
+            name: String(draft.name || '').trim(),
+            phone: S.normalizeDigits(draft.phone),
+            location: draft.location ? { lat: draft.location.lat, lng: draft.location.lng } : null,
+            date: date,
+            time: apptTimeOk(draft.time),
+            at: now,
+            editedAt: ''
+        });
+    }
+    saveAppointments();
+    apptSelected = date;
+    var when = apptDateAt(date);
+    apptMonth = { y: when.getFullYear(), m: when.getMonth() };
+    apptEditing = '';
+    apptDraft = null;
+    apptView = 'list';
+    renderAppointments();
+    S.toast(wasEdit ? 'اتعدل الموعد.' : 'الموعد اتسجل.');
+}
+
+function deleteAppointment(id) {
+    var appt = appointments.filter(function (item) { return item.id === id; })[0];
+    if (!appt) return;
+    var when = apptLongDay(appt.date) + (appt.time ? ' الساعة ' + apptTimeText(appt.time) : '');
+    S.confirmDestructive('تحذف موعد ' + apptTitle(appt) + ' — ' + when + '؟', function () {
+        appointments = appointments.filter(function (item) { return item.id !== id; });
+        saveAppointments();
+        apptEditing = '';
+        apptDraft = null;
+        apptView = 'list';
+        renderAppointments();
+        S.toast('الموعد اتشال.');
+    }, 'احذف الموعد');
+}
+
+function sendApptReminder(id) {
+    var appt = appointments.filter(function (item) { return item.id === id; })[0];
+    if (!appt) return;
+    S.copyText(apptReminderText(appt)).then(function () {
+        S.toast('اتنسخ. الصقه في انستنتك.');
+    }, function () {
+        S.toast('ماقدرتش أنسخ. جرّب تاني.');
+    });
+}
+
 function openScreen(name) {
     var done = S.screenInitialized;
     if (name === 'report') { if(!done.report){renderReport();renderReportModes();done.report=true;}else if(S.reportDirty)renderReport();refreshReport(); }
     if (name === 'notes') { if(!done.notes||S.notesDirty)renderNotes();done.notes=true; }
     if (name === 'customers') { if(!done.customers||S.customersDirty){customerSort='priority';updateCustomerSectionTabs();renderCustomers();}done.customers=true; }
+    if (name === 'appointments') { renderAppointments(); done.appointments = true; }
     if (name === 'log') { if(!done.log||S.logDirty)renderLog();done.log=true; }
     if (name === 'shortages') { bindShortages(); renderShortages(); done.shortages=true; }
 }
