@@ -229,6 +229,7 @@
     .appt .ib.bell { color: var(--s-accent-ink); }
     @media (min-width: 360px) { .appts .d { height: 44px; } }
     @media (max-width: 359px) {
+        .appts .fld input { padding: 0 10px; font-size: 14px; }
         .appt { gap: 8px; padding: 10px; }
         .appt .acts { flex-direction: column; gap: 4px; }
         .appt .ib { width: 30px; height: 30px; }
