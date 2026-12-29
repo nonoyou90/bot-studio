@@ -198,9 +198,10 @@
     .appts .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .appts .cal-month { font-size: 14.5px; font-weight: 700; color: var(--s-primary); }
     .appts .cal-nav { display: flex; gap: 6px; }
-    .appts .cal-nav button { width: 34px; height: 34px; border: 1px solid var(--s-line); border-radius: 999px; background: var(--s-surface-2); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+    .appts .cal-nav button { position: relative; width: 40px; height: 40px; border: 1px solid var(--s-line); border-radius: 999px; background: var(--s-surface-2); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
     .appts .cal-nav button:active { background: var(--s-accent-soft); }
     .appts .cal-nav svg { width: 15px; height: 15px; }
+    .appts .cal-nav button:after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; height: 100%; min-width: 46px; min-height: 46px; }
     .appts .cal-dow, .appts .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .appts .cal-dow span { font-size: 10.5px; color: var(--ink-3); text-align: center; font-weight: 600; }
     .appts .d { position: relative; height: 42px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--s-primary); font: inherit; font-size: 13.5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
