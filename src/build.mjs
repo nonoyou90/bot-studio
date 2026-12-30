@@ -57,6 +57,16 @@ if (html.includes('<meta name="color-scheme" content="light dark">')) {
 } else {
   html = html.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n${buildMeta}`);
 }
+/* Every script URL carries the build number. The page and the files it loads
+   can never be two different builds then: a cached page asking for its own
+   version can only get that version, or nothing. */
+html = html.replace('<link rel="preload" href="composer-app.js" as="script">',
+  () => `<link rel="preload" href="composer-app.js?v=${version}" as="script">`);
+html = html.replace('<script defer src="composer-app.js"></script>',
+  () => `<script defer src="composer-app.js?v=${version}"></script>`);
+html = html.replace('<script defer src="sw-register.js"></script>',
+  () => `<script defer src="sw-register.js?v=${version}"></script>`);
+
 if (inlineCore) {
   html = html.replace('<link rel="preload" href="composer-app.js" as="script">\n', '');
   html = html.replace('<script defer src="composer-app.js"></script>', () => `<script>${appJs}</script>`);

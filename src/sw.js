@@ -61,13 +61,17 @@ self.addEventListener('fetch', function (event) {
         event.respondWith(
             caches.match(PAGE, { ignoreSearch: true }).then(function (hit) {
                 var fresh = fetch(request).then(function (response) {
-                    if (response && response.ok) {
-                        var copy = response.clone();
-                        caches.open(CACHE_NAME).then(function (cache) {
-                            cache.put(PAGE, copy);
-                        });
-                    }
-                    return response;
+                    if (!response || !response.ok) return response;
+                    /* Only a page of this same version may replace the cached
+                       one. A newer page is left to the new worker and its own
+                       cache, so a page and the scripts it asks for are always
+                       the same build. */
+                    return response.clone().text().then(function (body) {
+                        if (body.indexOf('content="' + CACHE_VERSION + '"') === -1) return response;
+                        return caches.open(CACHE_NAME).then(function (cache) {
+                            return cache.put(PAGE, new Response(body, { headers: response.headers }));
+                        }).then(function () { return response; });
+                    }).catch(function () { return response; });
                 }).catch(function () { return null; });
                 if (hit) return hit;
                 return fresh.then(function (response) { return response || Response.error(); });

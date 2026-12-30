@@ -3657,6 +3657,8 @@ function renderSettings() {
         ownerRow.appendChild(ownerMain);
         rightsGroup.appendChild(ownerRow);
         rightsGroup.appendChild(S.el('p', { class: 'settings-note', dir: 'ltr', style: 'text-align:end', text: '© 2026 Mohamed Sami. All rights reserved.' }));
+        var buildTag = document.querySelector('meta[name="sendgo-build"]');
+        rightsGroup.appendChild(S.el('p', { class: 'settings-note', dir: 'ltr', style: 'text-align:end', text: buildTag ? 'build ' + buildTag.content : '' }));
         body.appendChild(settingsBlock('حقوق الملكية', rightsGroup));
         if (scroller) scroller.scrollTop = keepScroll;
     }

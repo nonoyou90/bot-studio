@@ -783,7 +783,21 @@ function compose() {
         return { rows: rows, missing: missing, text: rows.map(function (row) { return row.text; }).join('\n') };
     }
 
+/* Copying, in the order that holds up on his phone: the async clipboard
+   first (Android Chrome and the installed app allow it inside a tap), then the
+   old textarea + execCommand path when that is refused or slow. */
 function copyText(text) {
+        var legacy = function () { return legacyCopyText(text); };
+        if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+            return Promise.race([
+                navigator.clipboard.writeText(text),
+                new Promise(function (_, reject) { setTimeout(function () { reject(new Error('copy slow')); }, 1500); })
+            ]).then(function () { return undefined; }, legacy);
+        }
+        return legacy();
+    }
+
+function legacyCopyText(text) {
         var area = document.createElement('textarea');
         area.value = text;
         area.setAttribute('readonly', '');
@@ -1251,14 +1265,14 @@ function refresh() {
         copyButton.addEventListener('click', function () {
             if (!ready) return;
             copyText(result.text).then(function () {
-                state.copy = 'copied';
-                refresh();
-                setTimeout(function () { if (state.copy === 'copied') { state.copy = 'idle'; refresh(); } }, 2400);
                 markProduced('copied');
+                state.copy = 'copied';
+                safeRefresh();
+                setTimeout(function () { if (state.copy === 'copied') { state.copy = 'idle'; safeRefresh(); } }, 2400);
             }, function () {
                 state.copy = 'failed';
-                refresh();
-                setTimeout(function () { if (state.copy === 'failed') { state.copy = 'idle'; refresh(); } }, 2400);
+                safeRefresh();
+                setTimeout(function () { if (state.copy === 'failed') { state.copy = 'idle'; safeRefresh(); } }, 2400);
             });
         });
         copyRow.appendChild(copyButton);
@@ -1272,6 +1286,12 @@ function refresh() {
         renderVisitCard(state.kind === 'sales' && ready);
         renderPhoneNotes();
         sendToLine();
+    }
+
+/* A render error must never cost him the copy: the log entry is written
+   first, and the redraw is allowed to fail quietly. */
+function safeRefresh() {
+        try { refresh(); } catch (error) { }
     }
 
 /* ---- the visit that rides along with a sale ---- */
@@ -1305,14 +1325,14 @@ function copyVisitFromSale() {
         var visit = composeVisitFromSale();
         if (visit.missing.length) return;
         copyText(visit.text).then(function () {
-            state.visitCopy = 'copied';
             logVisitFromSale(visit);
-            refresh();
-            setTimeout(function () { if (state.visitCopy === 'copied') { state.visitCopy = 'idle'; refresh(); } }, 2400);
+            state.visitCopy = 'copied';
+            safeRefresh();
+            setTimeout(function () { if (state.visitCopy === 'copied') { state.visitCopy = 'idle'; safeRefresh(); } }, 2400);
         }, function () {
             state.visitCopy = 'failed';
-            refresh();
-            setTimeout(function () { if (state.visitCopy === 'failed') { state.visitCopy = 'idle'; refresh(); } }, 2400);
+            safeRefresh();
+            setTimeout(function () { if (state.visitCopy === 'failed') { state.visitCopy = 'idle'; safeRefresh(); } }, 2400);
         });
     }
 
