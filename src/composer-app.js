@@ -1747,12 +1747,14 @@ function renderHome() {
     var nextReturn = rem.upcoming.filter(function (row) { return row.isReturn && shown.indexOf(row) < 0; })[0];
     if (nextReturn) { reminders += homeReminderLine(nextReturn, 'next'); shown.push(nextReturn); }
     if (rem.past.length) reminders += homeReminderLine(rem.past[0], 'past');
+    // The due appointments get their own card under the day card now, so the
+    // reminders card stays about notes and does not say the same count twice.
     var dueAppts = dueAppointmentsCount();
-    if (dueAppts) {
-        reminders = '<button type="button" class="rem rem-due" data-go="appointments"><span class="rem-when now">مستني منك</span>'
-            + '<span class="rem-text">' + arWord(dueAppts, 'موعد', 'موعدين', 'مواعيد') + ' النهاردة أو فاتوا</span></button>' + reminders;
-        remTotal += dueAppts;
-    }
+    // two unbreakable halves, so a narrow phone wraps between them instead of
+    // dropping «فاتوا» alone on a line.
+    var apptLine = dueAppts
+        ? '<span>' + arWord(dueAppts, 'موعد', 'موعدين', 'مواعيد') + ' مستنياك</span> · <span>النهاردة أو فاتوا</span>'
+        : 'مفيش مواعيد مستنياك';
     if (!remTotal) reminders = '<p class="dash-empty">مفيش تذكيرات دلوقتي.</p>';
 
     host.innerHTML = ''
@@ -1762,6 +1764,13 @@ function renderHome() {
         +   '</p>'
         +   '<p class="muted">' + arNum(orders) + ' أوردر · ' + arNum(visits) + ' زيارة النهاردة</p>'
         +   '<button type="button" class="btn primary" id="home-day">' + (day ? 'أنهِ اليوم' : 'ابدأ يوم') + '</button>'
+        + '</section>'
+        + '<section class="card home-appt">'
+        +   '<button type="button" class="apx" data-go="appointments">'
+        +     '<span class="apx-ico" aria-hidden="true">' + SICO.appointments + '</span>'
+        +     '<span class="apx-main"><span class="apx-t">المواعيد</span><span class="apx-s">' + apptLine + '</span></span>'
+        +     '<span class="apx-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>'
+        +   '</button>'
         + '</section>'
         + '<section class="card">'
         +   '<div class="card-head"><span class="card-title">ابدأ رسالة</span></div>'
