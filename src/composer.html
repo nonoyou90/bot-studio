@@ -638,8 +638,9 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
 #screen-home .btn.ghost{background:var(--s-surface-2)!important;border-color:transparent!important;color:var(--ink-2)!important}
 #screen-home .btn.wide{width:100%}
 #screen-home .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#screen-home .chip{height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--s-line-2);background:var(--s-surface);color:var(--ink-2);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;transition:background 170ms var(--ease),color 170ms var(--ease),border-color 170ms var(--ease),transform 170ms var(--ease)}
+#screen-home .chip{min-height:44px;padding:0 16px;line-height:1.15;text-align:center;border-radius:999px;border:1px solid var(--s-line-2);background:var(--s-surface);color:var(--ink-2);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;transition:background 170ms var(--ease),color 170ms var(--ease),border-color 170ms var(--ease),transform 170ms var(--ease)}
 #screen-home .chip:active{transform:scale(.97)}
+    @media (max-width:359px){#screen-home .chip{font-size:13px;padding:0 9px}}
 #screen-home .chip[aria-pressed="true"]{background:var(--s-accent-soft);border-color:var(--s-accent-line);color:var(--s-accent-ink);font-weight:600}
 #screen-home .row{display:flex;gap:8px}
 #screen-home .row > *{flex:1 1 0;min-width:0}
