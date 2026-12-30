@@ -6175,12 +6175,353 @@ function sendApptReminder(id) {
     });
 }
 
+
+/* ---------- الخريطة: عملاء المنطقة بالترتيب من أقرب واحد ----------
+   كل حاجة على الجهاز: العملاء من الذاكرة، الترتيب بحساب المسافة، والصور
+   بتتجاب من OpenStreetMap (مجاني ومن غير مفتاح). لو مفيش إنترنت، الصور
+   بتتشال واللستة بتفضل شغالة بمسافاتها. */
+var mapState = { area: '', pos: null, asking: false };
+
+function arDigits(v) {
+    return String(v == null ? '' : v).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
+}
+
+function mapMeters(a, b) {
+    if (!a || !b) return null;
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var la1 = a.lat * rad, la2 = b.lat * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function mapDistText(m) {
+    if (m == null) return '';
+    if (m < 950) return arDigits(Math.max(10, Math.round(m / 10) * 10)) + ' م';
+    return arDigits((Math.round(m / 100) / 10).toFixed(1)) + ' كم';
+}
+
+/* آخر مرة وقف قدام المحل: زيارة أو بيعة */
+function mapLastVisit(c) {
+    var best = '';
+    (c.history || []).forEach(function (item) {
+        if (item.kind !== 'visit' && item.kind !== 'sales') return;
+        if (!best || new Date(item.at) > new Date(best)) best = item.at;
+    });
+    return best;
+}
+
+function mapRows() {
+    return hisCustomers().map(function (c) {
+        return {
+            c: c, phone: c.phone, name: c.name || c.shop || c.phone, shop: c.shop || '',
+            area: c.area || '', loc: c.location || null, last: mapLastVisit(c), dist: null
+        };
+    });
+}
+
+function mapAreaList(rows) {
+    var counts = {}, order = [];
+    rows.forEach(function (row) {
+        var key = row.area || 'من غير منطقة';
+        if (!counts[key]) { counts[key] = 0; order.push(key); }
+        counts[key] += 1;
+    });
+    order.sort(function (a, b) { return counts[b] - counts[a]; });
+    if (counts['سمالوط'] && order[0] !== 'سمالوط') { order.splice(order.indexOf('سمالوط'), 1); order.unshift('سمالوط'); }
+    return order.map(function (key) { return { area: key, n: counts[key] }; });
+}
+
+function mapLonX(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
+function mapLatY(lat, z) { var r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); }
+
+function mapOfflineLine(text) {
+    return S.el('div', { class: 'map-off', text: text || 'الخريطة محتاجة إنترنت — اللستة تحت شغالة بمسافاتها عادي.' });
+}
+
+/* الصور: بلاطات OpenStreetMap حوالين نقاط المنطقة، من غير أي مفتاح */
+function mapCanvasEl(stops, me, W, H) {
+    var box = S.el('div', { class: 'map-canvas' });
+    var pts = stops.map(function (s) { return s.loc; });
+    if (me) pts.push(me);
+    if (!pts.length) return box;
+    var lats = pts.map(function (p) { return p.lat; }), lngs = pts.map(function (p) { return p.lng; });
+    var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+    var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+    var z = 16;
+    for (; z > 9; z -= 1) {
+        var wpx = (mapLonX(maxLng, z) - mapLonX(minLng, z)) * 256;
+        var hpx = (mapLatY(minLat, z) - mapLatY(maxLat, z)) * 256;
+        if (wpx <= W - 60 && hpx <= H - 44) break;
+    }
+    var cx = (mapLonX(minLng, z) + mapLonX(maxLng, z)) / 2 * 256;
+    var cy = (mapLatY(minLat, z) + mapLatY(maxLat, z)) / 2 * 256;
+    var ox = cx - W / 2, oy = cy - H / 2;
+    var n = Math.pow(2, z), failed = 0;
+    for (var tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx += 1) {
+        for (var ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty += 1) {
+            if (ty < 0 || ty >= n) continue;
+            var img = document.createElement('img');
+            img.className = 't';
+            img.alt = '';
+            img.referrerPolicy = 'no-referrer';
+            img.src = 'https://tile.openstreetmap.org/' + z + '/' + (((tx % n) + n) % n) + '/' + ty + '.png';
+            img.style.left = Math.round(tx * 256 - ox) + 'px';
+            img.style.top = Math.round(ty * 256 - oy) + 'px';
+            img.addEventListener('error', function () {
+                failed += 1;
+                if (failed >= 2 && box.isConnected) {
+                    box.textContent = '';
+                    box.appendChild(mapOfflineLine('الخريطة مش راضية تحمل — يمكن مفيش نت. اللستة تحت شغالة بمسافاتها.'));
+                }
+            });
+            box.appendChild(img);
+        }
+    }
+    function px(loc) {
+        return { x: mapLonX(loc.lng, z) * 256 - ox, y: mapLatY(loc.lat, z) * 256 - oy };
+    }
+    if (stops.length > 1 || me) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'map-route');
+        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        var line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        var chain = (me ? [me] : []).concat(stops.map(function (s) { return s.loc; }));
+        line.setAttribute('points', chain.map(function (loc) { var p = px(loc); return Math.round(p.x) + ',' + Math.round(p.y); }).join(' '));
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', 'rgba(63,127,111,.85)');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '5 4');
+        line.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(line);
+        box.appendChild(svg);
+    }
+    if (me) {
+        var dot = S.el('span', { class: 'map-me' });
+        var mp = px(me);
+        dot.style.left = Math.round(mp.x) + 'px';
+        dot.style.top = Math.round(mp.y) + 'px';
+        box.appendChild(dot);
+    }
+    stops.forEach(function (s, i) {
+        var pin = S.el('span', { class: 'map-pin', text: arDigits(i + 1) });
+        var p = px(s.loc);
+        pin.style.left = Math.round(p.x) + 'px';
+        pin.style.top = Math.round(p.y) + 'px';
+        box.appendChild(pin);
+    });
+    box.appendChild(S.el('span', { class: 'map-attr', text: '© OpenStreetMap' }));
+    return box;
+}
+
+function mapDirectionsUrl(stops, me) {
+    var pts = stops.map(function (s) { return s.loc.lat + ',' + s.loc.lng; });
+    if (!pts.length) return '';
+    var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving';
+    if (me) url += '&origin=' + encodeURIComponent(me.lat + ',' + me.lng);
+    url += '&destination=' + encodeURIComponent(pts[pts.length - 1]);
+    var way = pts.slice(0, -1).slice(0, 9);
+    if (way.length) url += '&waypoints=' + encodeURIComponent(way.join('|'));
+    return url;
+}
+
+function saveCustomerLocation(phone, loc) {
+    var key = S.normalizeDigits(phone);
+    var rec = S.customerRecords[key];
+    if (!rec) return false;
+    rec.location = { lat: loc.lat, lng: loc.lng };
+    rec.updatedAt = new Date().toISOString();
+    saveCustomerRecords();
+    S.invalidateCustomers();
+    return true;
+}
+
+function openLocationCapture(rows) {
+    var host = document.getElementById('map-cap');
+    if (!host) {
+        host = S.el('div', { id: 'map-cap', class: 'map-cap' });
+        document.body.appendChild(host);
+    }
+    host.hidden = false;
+    var idx = 0, saved = 0;
+    function close() { host.hidden = true; renderMap(false); }
+    function paint() {
+        host.textContent = '';
+        var body = S.el('div', { class: 'map-cap-body' });
+        var head = S.el('div', { class: 'map-cap-head' });
+        head.appendChild(S.el('h2', { text: 'حدد لوكيشنهم' }));
+        var x = S.el('button', { type: 'button', class: 'sheet-x', text: '✕', 'aria-label': 'إغلاق' });
+        x.addEventListener('click', close);
+        head.appendChild(x);
+        body.appendChild(head);
+        if (idx >= rows.length) {
+            body.appendChild(S.el('p', { class: 'map-cap-sub', text: saved ? ('اتسجل ' + arDigits(saved) + ' لوكيشن. الخريطة اتحدثت.') : 'ما اتسجلش ولا لوكيشن.' }));
+            var done = S.el('button', { type: 'button', class: 'btn primary', text: 'تمام' });
+            done.addEventListener('click', close);
+            body.appendChild(done);
+            host.appendChild(body);
+            return;
+        }
+        var row = rows[idx];
+        body.appendChild(S.el('p', { class: 'map-cap-prog', text: arDigits(idx + 1) + ' من ' + arDigits(rows.length) }));
+        var card = S.el('div', { class: 'map-cap-card' });
+        card.appendChild(S.el('p', { class: 'map-cap-name', text: row.name }));
+        card.appendChild(S.el('p', { class: 'map-cap-sub', text: [row.shop, row.phone].filter(function (v) { return !!v; }).join(' · ') }));
+        body.appendChild(card);
+        var msg = S.el('p', { class: 'map-cap-sub' });
+        var get = S.el('button', { type: 'button', class: 'btn primary', text: 'خد اللوكيشن' });
+        var skip = S.el('button', { type: 'button', class: 'btn', text: 'تخطى' });
+        get.addEventListener('click', function () {
+            if (!navigator.geolocation) { msg.textContent = 'اللوكيشن مش متاح على الجهاز ده.'; return; }
+            get.disabled = true;
+            get.textContent = 'بجيب اللوكيشن…';
+            navigator.geolocation.getCurrentPosition(function (p) {
+                saveCustomerLocation(row.phone, { lat: p.coords.latitude, lng: p.coords.longitude });
+                saved += 1;
+                idx += 1;
+                paint();
+            }, function () {
+                get.disabled = false;
+                get.textContent = 'خد اللوكيشن';
+                msg.textContent = 'ماقدرتش أجيب اللوكيشن. جرّب تاني وانت سامح للموقع.';
+            }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+        });
+        skip.addEventListener('click', function () { idx += 1; paint(); });
+        var acts = S.el('div', { class: 'map-foot' });
+        acts.appendChild(skip);
+        acts.appendChild(get);
+        body.appendChild(acts);
+        body.appendChild(msg);
+        host.appendChild(body);
+    }
+    host.onclick = function (ev) { if (ev.target === host) close(); };
+    paint();
+}
+
+function paintMap() {
+    var host = document.getElementById('screen-map');
+    if (!host) return;
+    host.textContent = '';
+    var rows = mapRows();
+    var areas = mapAreaList(rows);
+    if (!mapState.area || !areas.some(function (a) { return a.area === mapState.area; })) {
+        mapState.area = areas.length ? areas[0].area : '';
+    }
+    var chips = S.el('div', { class: 'map-areas' });
+    areas.forEach(function (a) {
+        var chip = S.el('button', { type: 'button', class: 'map-chip' + (a.area === mapState.area ? ' on' : ''), 'aria-pressed': a.area === mapState.area ? 'true' : 'false' });
+        chip.appendChild(document.createTextNode(a.area));
+        chip.appendChild(S.el('span', { class: 'n', text: arDigits(a.n) }));
+        chip.addEventListener('click', function () { mapState.area = a.area; paintMap(); });
+        chips.appendChild(chip);
+    });
+    if (areas.length) host.appendChild(chips);
+
+    var inArea = rows.filter(function (r) { return (r.area || 'من غير منطقة') === mapState.area; });
+    var me = mapState.pos;
+    inArea.forEach(function (r) { r.dist = mapMeters(me, r.loc); });
+    var located = inArea.filter(function (r) { return !!r.loc; });
+    var missing = inArea.filter(function (r) { return !r.loc; });
+    located.sort(function (a, b) {
+        if (me && a.dist != null && b.dist != null) return a.dist - b.dist;
+        return new Date(a.last || 0) - new Date(b.last || 0);
+    });
+    missing.sort(function (a, b) { return new Date(a.last || 0) - new Date(b.last || 0); });
+
+    if (!inArea.length) {
+        host.appendChild(S.el('p', { class: 'map-empty', text: 'مفيش عملاء في المنطقة دي لسه.' }));
+        return;
+    }
+
+    var online = navigator.onLine !== false;
+    if (online) {
+        host.appendChild(mapCanvasEl(located, me, Math.max(260, (host.clientWidth || 390) - 28), 186));
+        host.appendChild(S.el('p', { class: 'map-hint', text: me ? 'الترتيب من أقرب واحد ليك، والنقطة الزرقا انت.' : 'من غير لوكيشن ليك دلوقتي — الترتيب على آخر زيارة. اسمح للموقع عشان يرتب من الأقرب.' }));
+    } else {
+        host.appendChild(mapOfflineLine('مفيش نت دلوقتي، فالخريطة مقفولة. اللستة تحت شغالة بمسافاتها وآخر زيارة.'));
+        host.appendChild(S.el('p', { class: 'map-hint', text: me ? 'الترتيب من أقرب واحد ليك.' : 'الترتيب على آخر زيارة.' }));
+    }
+
+    var list = S.el('div', { class: 'map-list' });
+    function rowEl(row, index) {
+        var btn = S.el('button', { type: 'button', class: 'map-row' });
+        btn.appendChild(S.el('span', { class: 'map-num' + (index ? '' : ' off'), text: index ? arDigits(index) : '·' }));
+        var main = S.el('span', { class: 'map-main' });
+        main.appendChild(S.el('span', { class: 'map-name', text: row.name }));
+        var bits = [];
+        if (row.shop && row.shop !== row.name) bits.push(row.shop);
+        bits.push(row.last ? 'آخر زيارة ' + customerDate(row.last) : 'ما اتزارش قبل كده');
+        main.appendChild(S.el('span', { class: 'map-meta', text: bits.join(' · ') }));
+        btn.appendChild(main);
+        if (row.dist != null) btn.appendChild(S.el('span', { class: 'map-dist', text: mapDistText(row.dist) }));
+        else if (!row.loc) btn.appendChild(S.el('span', { class: 'map-dist', text: 'من غير لوكيشن' }));
+        btn.addEventListener('click', function () {
+            if (S.navigate) S.navigate('customers');
+            openCustomerCard(row.phone);
+        });
+        return btn;
+    }
+    located.forEach(function (row, i) { list.appendChild(rowEl(row, i + 1)); });
+    host.appendChild(list);
+
+    if (missing.length) {
+        var box = S.el('div', { class: 'map-noloc' });
+        box.appendChild(S.el('p', { text: arDigits(missing.length) + ' من ' + arDigits(inArea.length) + ' من غير لوكيشن — مش هيظهروا على الخريطة' }));
+        var cap = S.el('button', { type: 'button', text: 'حدد لوكيشنهم' });
+        cap.addEventListener('click', function () { openLocationCapture(missing); });
+        box.appendChild(cap);
+        host.appendChild(box);
+        var rest = S.el('div', { class: 'map-list' });
+        missing.forEach(function (row) { rest.appendChild(rowEl(row, 0)); });
+        host.appendChild(rest);
+    }
+
+    var foot = S.el('div', { class: 'map-foot' });
+    var open = S.el('button', { type: 'button', class: 'btn', text: 'افتح في الخرائط' });
+    var url = mapDirectionsUrl(located, me);
+    if (!url) { open.disabled = true; }
+    open.addEventListener('click', function () { if (url) window.open(url, '_blank', 'noopener'); });
+    foot.appendChild(open);
+    var first = located[0] || missing[0];
+    var start = S.el('button', { type: 'button', class: 'btn primary', text: 'ابدأ الزيارة' });
+    if (!first) start.disabled = true;
+    start.addEventListener('click', function () {
+        if (!first) return;
+        if (S.startFromCustomer) S.startFromCustomer('visit', composerCustomerCard(first.c));
+    });
+    foot.appendChild(start);
+    host.appendChild(foot);
+}
+
+function renderMap(refresh) {
+    if (!document.getElementById('screen-map')) return;
+    if (refresh !== false && !mapState.asking) {
+        mapState.asking = true;
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function (p) {
+                mapState.pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+                mapState.asking = false;
+                paintMap();
+            }, function () {
+                mapState.asking = false;
+                mapState.pos = null;
+                paintMap();
+            }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+        } else {
+            mapState.asking = false;
+        }
+    }
+    paintMap();
+}
+
 function openScreen(name) {
     var done = S.screenInitialized;
     if (name === 'report') { if(!done.report){renderReport();renderReportModes();done.report=true;}else if(S.reportDirty)renderReport();refreshReport(); }
     if (name === 'notes') { if(!done.notes||S.notesDirty)renderNotes();done.notes=true; }
     if (name === 'customers') { if(!done.customers||S.customersDirty){customerSort='priority';updateCustomerSectionTabs();renderCustomers();}done.customers=true; }
     if (name === 'appointments') { renderAppointments(); done.appointments = true; }
+    if (name === 'map') { renderMap(); done.map = true; }
     if (name === 'log') { if(!done.log||S.logDirty)renderLog();done.log=true; }
     if (name === 'shortages') { bindShortages(); renderShortages(); done.shortages=true; }
 }
@@ -6254,6 +6595,7 @@ return {
     customerProfileRecord: customerProfileRecord,
     getCustomers: getCustomers,
     drawerSearch: drawerSearch,
+    renderMap: renderMap,
     openCustomerCard: openCustomerCard,
     openLeadCard: openLeadCard,
     getLeads: function () { return customerLeads; },
