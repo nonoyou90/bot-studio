@@ -3,16 +3,17 @@
    derivative work without his written permission. See LICENSE. */
 /* Version this cache on every publish: bump CACHE_VERSION so a new build
    replaces the old one instead of being served from the stale cache.
-   The version is filled in by build.mjs. */
+   The version is filled in by build.mjs, and it also lands in the asset URLs
+   so a page of one build can only ever load the scripts of that same build. */
 var CACHE_VERSION = '__VERSION__';
 var CACHE_NAME = CACHE_VERSION;
 var PAGE = './composer.html';
 var ASSETS = [
     './composer.html',
-    './composer-app.js',
-    './composer-screens.js',
+    './composer-app.js?v=__VERSION__',
+    './composer-screens.js?v=__VERSION__',
     './xlsx.js',
-    './sw-register.js',
+    './sw-register.js?v=__VERSION__',
     './manifest.webmanifest',
     './icon-192.png',
     './icon-512.png',
@@ -26,9 +27,16 @@ self.addEventListener('install', function (event) {
                 return new Request(url, { cache: 'reload' });
             }));
         }).then(function () {
+            /* Take over at once. A worker left waiting behind a page that has
+               no «حدّث» bar would never activate, and the phone would stay on
+               the old build for good. */
             return self.skipWaiting();
         })
     );
+});
+
+self.addEventListener('message', function (event) {
+    if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
@@ -52,42 +60,48 @@ self.addEventListener('fetch', function (event) {
     var isAppPage = /\/composer\.html$/.test(path);
 
     if (request.mode === 'navigate') {
-        // Only the app page is served from the cache. Any other page in this
-        // folder goes to the network, so opening one can never be stored as
-        // the app and take its place on the next open.
+        // Only the app page is handled here. Any other page in this folder goes
+        // to the network, so opening one can never be stored as the app.
         if (!isAppPage) return;
-        // Open from the cache straight away and refresh it in the background,
-        // so a warm start costs nothing on the network.
+        /* The page comes from the network first, so opening the app online
+           always shows the newest build, and the cache answers when there is
+           no network. Only a page of this same version is stored: the page and
+           the scripts it asks for stay one build, and offline keeps working. */
         event.respondWith(
-            caches.match(PAGE, { ignoreSearch: true }).then(function (hit) {
-                var fresh = fetch(request).then(function (response) {
+            Promise.race([
+                fetch(request).then(function (response) {
                     if (!response || !response.ok) return response;
-                    /* Only a page of this same version may replace the cached
-                       one. A newer page is left to the new worker and its own
-                       cache, so a page and the scripts it asks for are always
-                       the same build. */
                     return response.clone().text().then(function (body) {
                         if (body.indexOf('content="' + CACHE_VERSION + '"') === -1) return response;
                         return caches.open(CACHE_NAME).then(function (cache) {
                             return cache.put(PAGE, new Response(body, { headers: response.headers }));
                         }).then(function () { return response; });
                     }).catch(function () { return response; });
-                }).catch(function () { return null; });
-                if (hit) return hit;
-                return fresh.then(function (response) { return response || Response.error(); });
+                }),
+                new Promise(function (_, reject) {
+                    setTimeout(function () { reject(new Error('slow')); }, 3500);
+                })
+            ]).catch(function () {
+                return caches.match(PAGE, { ignoreSearch: true }).then(function (hit) {
+                    return hit || Response.error();
+                });
             })
         );
         return;
     }
 
+    /* Assets match their exact URL, version query included: a page of one
+       build can never pick up a script of another build from the cache. */
     event.respondWith(
-        caches.match(request, { ignoreSearch: true }).then(function (hit) {
+        caches.match(request).then(function (hit) {
             if (hit) return hit;
             return fetch(request).then(function (response) {
-                var copy = response.clone();
-                caches.open(CACHE_NAME).then(function (cache) {
-                    cache.put(request, copy);
-                });
+                if (response && response.ok && request.url.indexOf(self.location.origin) === 0) {
+                    var copy = response.clone();
+                    caches.open(CACHE_NAME).then(function (cache) {
+                        cache.put(request, copy);
+                    });
+                }
                 return response;
             });
         })

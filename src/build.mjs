@@ -38,7 +38,7 @@ const registerJs = await minifyJs('sw-register.js');
 const xlsxJs = await minifyJs('xlsx.js');
 // The core ships inside composer.html, so it is not a separate precached file.
 let swSource = await readFile(join(here, 'sw.js'), 'utf8');
-if (inlineCore) swSource = swSource.replace(/\s*'\.\/composer-app\.js',/, '');
+if (inlineCore) swSource = swSource.replace(/\s*'\.\/composer-app\.js[^']*',/, '');
 const swJs = (await esbuild.transform(swSource, { minify: true, charset: 'utf8', target: 'es2017', legalComments: 'none' }))
   .code.replaceAll('__VERSION__', version);
 

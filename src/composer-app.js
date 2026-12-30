@@ -179,6 +179,29 @@ function noteState(note) {
 
 var confirmActionCallback=null;
 
+/* If anything in the app throws, he sees it instead of a screen where the
+   buttons do nothing. The bar carries the build number so a screenshot says
+   which build it was. */
+function showErrorBar(message) {
+        try {
+            var bar = document.getElementById('error-bar');
+            if (!bar) return;
+            var text = document.getElementById('error-bar-text');
+            if (text) {
+                var meta = document.querySelector('meta[name="sendgo-build"]');
+                text.textContent = 'مشكلة في التطبيق' + (meta ? ' (' + meta.content + ')' : '') + ': ' + message;
+            }
+            bar.hidden = false;
+        } catch (error) { }
+    }
+window.addEventListener('error', function (event) {
+        showErrorBar(event && event.message ? event.message : 'خطأ');
+    });
+window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        showErrorBar(reason && reason.message ? reason.message : String(reason || 'خطأ'));
+    });
+
 
 var toastTimer=null;
 
@@ -783,21 +806,11 @@ function compose() {
         return { rows: rows, missing: missing, text: rows.map(function (row) { return row.text; }).join('\n') };
     }
 
-/* Copying, in the order that holds up on his phone: the async clipboard
-   first (Android Chrome and the installed app allow it inside a tap), then the
-   old textarea + execCommand path when that is refused or slow. */
+/* Copying: the textarea + execCommand path first, because that is the one
+   that has always worked on his phone and inside the app, and the async
+   clipboard as the fallback. Whichever answers first wins, and a copy that
+   succeeds is written in the log before anything is redrawn. */
 function copyText(text) {
-        var legacy = function () { return legacyCopyText(text); };
-        if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
-            return Promise.race([
-                navigator.clipboard.writeText(text),
-                new Promise(function (_, reject) { setTimeout(function () { reject(new Error('copy slow')); }, 1500); })
-            ]).then(function () { return undefined; }, legacy);
-        }
-        return legacy();
-    }
-
-function legacyCopyText(text) {
         var area = document.createElement('textarea');
         area.value = text;
         area.setAttribute('readonly', '');
@@ -1261,9 +1274,10 @@ function refresh() {
         copyRow.textContent = '';
         var copyLabel = state.copy === 'copied' ? 'اتنسخت' : state.copy === 'failed' ? 'النسخ اتحجب' : 'انسخ الرسالة';
         var copyButton = el('button', { type: 'button', class: 'btn', text: copyLabel });
-        copyButton.disabled = !ready;
         copyButton.addEventListener('click', function () {
-            if (!ready) return;
+            /* A dead button says nothing. If the message is not complete yet,
+               say what is missing instead of swallowing the tap. */
+            if (!ready) { showToast(notReadyReason(result)); return; }
             copyText(result.text).then(function () {
                 markProduced('copied');
                 state.copy = 'copied';
@@ -1286,6 +1300,11 @@ function refresh() {
         renderVisitCard(state.kind === 'sales' && ready);
         renderPhoneNotes();
         sendToLine();
+    }
+
+function notReadyReason(result) {
+        if (!day && (state.kind === 'sales' || state.kind === 'visit')) return 'ابدأ يوم الأول عشان الرسالة تاخد رقم.';
+        return 'كمّل: ' + result.missing.join('، ');
     }
 
 /* A render error must never cost him the copy: the log entry is written
@@ -1316,8 +1335,10 @@ function renderVisitCard(saleReady) {
         row.textContent = '';
         var label = state.visitCopy === 'copied' ? 'اتنسخت' : state.visitCopy === 'failed' ? 'النسخ اتحجب' : 'انسخ رسالة الزيارة';
         var button = el('button', { type: 'button', class: 'btn', text: label });
-        button.disabled = visit.missing.length > 0;
-        button.addEventListener('click', function () { copyVisitFromSale(); });
+        button.addEventListener('click', function () {
+            if (visit.missing.length) { showToast('كمّل: ' + visit.missing.join('، ')); return; }
+            copyVisitFromSale();
+        });
         row.appendChild(button);
     }
 
