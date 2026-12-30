@@ -1445,7 +1445,7 @@ var SICO = {
 };
 
 function arNum(value) {
-    return String(value).replace(/[0-9]/g, function (digit) { return EASTERN[Number(digit)]; });
+    return String(value);
 }
 
 // one word for one, two for two, the plural for the rest — never "١ أوردرات"
@@ -1976,7 +1976,7 @@ document.addEventListener('keydown', function (event) {
     var timer = 0;
     var ICONS = { customer: 'ع', lead: 'م', appointment: 'و', note: 'ن', log: 'س' };
     var AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    function arNum(n) { return String(Number(n) || 0).replace(/[0-9]/g, function (d) { return AR_DIGITS[Number(d)]; }); }
+    function arNum(n) { return String(Number(n) || 0); }
 
     function navItems() { return nav.querySelectorAll('.mi'); }
 
