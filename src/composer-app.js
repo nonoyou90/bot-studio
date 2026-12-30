@@ -1520,8 +1520,9 @@ function waitingNoteCount() {
 }
 
 function todayLine() {
+    /* أرقام لاتينية: ar-EG بترجّع أرقام عربية-هندية والخمسة فيها بتتقري صفر */
     try {
-        return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+        return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
     } catch (error) { return dayLabel(todayKey()); }
 }
 
