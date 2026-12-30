@@ -277,19 +277,23 @@ function currentPhone() {
         return '';
     }
 
-function addLogEntry(text, orderNumber, delivery) {
+function addLogEntry(text, orderNumber, delivery, overrides) {
+        var extra = overrides || {};
+        var kind = extra.kind || state.kind;
+        var outcome = extra.outcome !== undefined ? extra.outcome : (state.kind === 'visit' ? (state.visit.outcome || '') : '');
+        var phone = extra.phone !== undefined ? extra.phone : currentPhone();
         log.unshift({
             id: newNoteId(),
             at: new Date().toISOString(),
             delivery: delivery === 'opened' ? 'opened' : 'copied',
-            kind: state.kind,
-            label: KIND_LABEL[state.kind] || state.kind,
-            counted: state.kind === 'recipient' && state.recipient.counted === 'no' ? 'no' : undefined,
+            kind: kind,
+            label: extra.label || KIND_LABEL[kind] || kind,
+            counted: kind === 'recipient' && state.recipient.counted === 'no' ? 'no' : undefined,
             order: orderNumber || '',
-            phone: currentPhone(),
-            state: state.kind === 'sales' ? (state.sales.state || '') : '',
-            channel: state.kind === 'sales' ? (state.sales.channel || '') : '',
-            outcome: state.kind === 'visit' ? (state.visit.outcome || '') : '',
+            phone: phone,
+            state: kind === 'sales' ? (state.sales.state || '') : '',
+            channel: kind === 'sales' ? (state.sales.channel || '') : '',
+            outcome: kind === 'visit' ? outcome : '',
             text: text
         });
         migrateLogCustomers([log[0]]);
@@ -589,13 +593,14 @@ function setScreen(name) {
 
 var state = {
         kind: 'sales',
-        sales: { order: '', phone: '', state: '', channel: '', deadYear: '' },
+        sales: { order: '', visit: '', phone: '', state: '', channel: '', deadYear: '' },
         visit: { number: '', phone: '', outcome: '' },
         telesales: { phone: '', contact: '', code: '', contactShown: 'no' },
         postpone: { order: '', place: '' },
         accountClose: { closed: '', actual: '', market: '' },
         recipient: { phone: '', receiver: '', order: '', market: '', area: '', counted: 'yes' },
-        copy: 'idle'
+        copy: 'idle',
+        visitCopy: 'idle'
     };
 
 var produced = '';
@@ -634,6 +639,42 @@ function salesOrder() {
 
 function visitNumber() {
         return day && autoNumber && state.visit.number === '' ? String(numbers.visit) : state.visit.number;
+    }
+
+/* The visit that goes with a sale: its number comes from the visit counter
+   (or from the field on the sale when he types one), and its outcome from the
+   order channel. Same Visit format as the visit type, never a new one. */
+function salesVisitNumber() {
+        return day && autoNumber && state.sales.visit === '' ? String(numbers.visit) : state.sales.visit;
+    }
+
+function saleVisitOutcome() {
+        if (state.sales.channel === 'App') return 'نجحت تم الطلب app';
+        if (state.sales.channel === 'tele') return 'نجحت تم الطلب tele';
+        return '';
+    }
+
+function composeVisitFromSale() {
+        var number = salesVisitNumber();
+        var outcome = saleVisitOutcome();
+        var phone = state.sales.phone;
+        var missing = [];
+        if (!number) missing.push('رقم الزيارة');
+        if (!phone) missing.push('رقم العميل');
+        if (!outcome) missing.push('طريقة الطلب');
+        var rows = [
+            { text: 'Visit ' + (number || GAP), dim: !number },
+            { text: phone || GAP, dim: !phone },
+            { text: outcome || GAP, dim: !outcome }
+        ];
+        return {
+            rows: rows,
+            missing: missing,
+            number: number,
+            outcome: outcome,
+            phone: phone,
+            text: rows.map(function (row) { return row.text; }).join('\n')
+        };
     }
 
 function todayKey() {
@@ -811,7 +852,7 @@ function setKind(kind) {
 function resetFields() {
         delete pickedCustomers[state.kind];
         delete savedComposerDrafts[state.kind];
-        if (state.kind === 'sales') state.sales = { order: '', phone: '', state: '', channel: '', deadYear: '' };
+        if (state.kind === 'sales') state.sales = { order: '', visit: '', phone: '', state: '', channel: '', deadYear: '' };
         else if (state.kind === 'visit') state.visit = { number: '', phone: '', outcome: '' };
         else if (state.kind === 'telesales') state.telesales = { phone: '', contact: '', code: '', contactShown: 'no' };
         else if (state.kind === 'postpone') state.postpone = { order: '', place: '' };
@@ -819,6 +860,7 @@ function resetFields() {
         else state.accountClose = { closed: '', actual: '', market: '' };
         produced = '';
         state.copy = 'idle';
+        state.visitCopy = 'idle';
         renderForm();
         refresh();
     }
@@ -1086,6 +1128,10 @@ function renderForm() {
             if (day && autoNumber) orderWrap.appendChild(el('p', { class: 'next', text: 'الأوردر الجاي: ' + numbers.sales }));
             orderWrap.appendChild(numberField('رقم الأوردر', salesOrder(), function (value) { state.sales.order = value; }));
             host.appendChild(orderWrap);
+            var visitWrap = el('div', { class: 'field' });
+            if (day && autoNumber) visitWrap.appendChild(el('p', { class: 'next next-visit', text: 'الزيارة الجاية: ' + numbers.visit }));
+            visitWrap.appendChild(numberField('رقم الزيارة', salesVisitNumber(), function (value) { state.sales.visit = value; }));
+            host.appendChild(visitWrap);
             host.appendChild(customerPhoneField('sales'));
             host.appendChild(el('div', { class: 'phone-notes' }));
             host.appendChild(chipRow('حالة العميل', STATES, state.sales.state, function (value) { state.sales.state = value; }));
@@ -1160,6 +1206,8 @@ function refresh() {
                 ? 'الأوردر الجاي: ' + numbers.sales
                 : 'الزيارة الجاية: ' + numbers.visit;
         }
+        var nextVisitNote = document.querySelector('.next-visit');
+        if (nextVisitNote) nextVisitNote.textContent = 'الزيارة الجاية: ' + numbers.visit;
 
         document.getElementById('hint').textContent = !day && (state.kind === 'sales' || state.kind === 'visit')
             ? 'ابدأ يوم الأول عشان الرسالة تاخد رقم.'
@@ -1221,8 +1269,75 @@ function refresh() {
             var picked = !!pickedCustomers[state.kind] || !!(state[state.kind] && state[state.kind].phone);
             emptyBox.hidden = !needsCustomer || picked;
         }
+        renderVisitCard(state.kind === 'sales' && ready);
         renderPhoneNotes();
         sendToLine();
+    }
+
+/* ---- the visit that rides along with a sale ---- */
+function renderVisitCard(saleReady) {
+        var card = document.getElementById('visit-card');
+        if (!card) return;
+        card.hidden = !saleReady;
+        if (!saleReady) return;
+        var visit = composeVisitFromSale();
+        var preview = document.getElementById('visit-preview');
+        preview.textContent = '';
+        visit.rows.forEach(function (row) {
+            preview.appendChild(el('div', { class: row.dim ? 'line dim' : 'line', dir: 'auto', text: row.text }));
+        });
+        var hint = document.getElementById('visit-hint');
+        if (hint) {
+            hint.textContent = visit.missing.length
+                ? 'كمّل: ' + visit.missing.join('، ')
+                : 'جاهزة من نفس الأوردر، ورقم الزيارة من عداد الزيارات لوحده.';
+        }
+        var row = document.getElementById('visit-copy-row');
+        row.textContent = '';
+        var label = state.visitCopy === 'copied' ? 'اتنسخت' : state.visitCopy === 'failed' ? 'النسخ اتحجب' : 'انسخ رسالة الزيارة';
+        var button = el('button', { type: 'button', class: 'btn', text: label });
+        button.disabled = visit.missing.length > 0;
+        button.addEventListener('click', function () { copyVisitFromSale(); });
+        row.appendChild(button);
+    }
+
+function copyVisitFromSale() {
+        var visit = composeVisitFromSale();
+        if (visit.missing.length) return;
+        copyText(visit.text).then(function () {
+            state.visitCopy = 'copied';
+            logVisitFromSale(visit);
+            refresh();
+            setTimeout(function () { if (state.visitCopy === 'copied') { state.visitCopy = 'idle'; refresh(); } }, 2400);
+        }, function () {
+            state.visitCopy = 'failed';
+            refresh();
+            setTimeout(function () { if (state.visitCopy === 'failed') { state.visitCopy = 'idle'; refresh(); } }, 2400);
+        });
+    }
+
+/* Copying the visit writes it in the log as a visit with its own number, and
+   moves the visit counter past that number, so a typed bigger number carries
+   the counter with it. One order still counts once: the report and the
+   customer card fold a visit and a sale of the same day into one order. */
+function logVisitFromSale(visit) {
+        var used = Number(visit.number);
+        if (!visit.number || !isFinite(used) || used < 0) return;
+        var now = Date.now();
+        var already = log.some(function (item) {
+            return item && item.text === visit.text && item.kind === 'visit' &&
+                !item.cancelled && (now - Date.parse(item.at)) < 10 * 60 * 1000;
+        });
+        if (already) return;
+        if (state.sales.visit === '') state.sales.visit = visit.number;
+        numbers.visit = Math.max(numbers.visit, used + 1);
+        store.set(NUMBERS_KEY, numbers);
+        addLogEntry(visit.text, visit.number, 'copied', {
+            kind: 'visit',
+            label: KIND_LABEL.visit,
+            phone: visit.phone,
+            outcome: visit.outcome
+        });
     }
 
 /* ---- the other screens (customers, leads, report, log, notes) ----
