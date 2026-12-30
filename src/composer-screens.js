@@ -6201,6 +6201,13 @@ function mapDistText(m) {
     return arDigits((Math.round(m / 100) / 10).toFixed(1)) + ' كم';
 }
 
+function mapShortDay(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return arDigits(d.getDate()) + '/' + arDigits(d.getMonth() + 1);
+}
+
 /* آخر مرة وقف قدام المحل: زيارة أو بيعة */
 function mapLastVisit(c) {
     var best = '';
@@ -6451,7 +6458,7 @@ function paintMap() {
         main.appendChild(S.el('span', { class: 'map-name', text: row.name }));
         var bits = [];
         if (row.shop && row.shop !== row.name) bits.push(row.shop);
-        bits.push(row.last ? 'آخر زيارة ' + customerDate(row.last) : 'ما اتزارش قبل كده');
+        bits.push(row.last ? 'آخر زيارة ' + mapShortDay(row.last) : 'ما اتزارش قبل كده');
         main.appendChild(S.el('span', { class: 'map-meta', text: bits.join(' · ') }));
         btn.appendChild(main);
         if (row.dist != null) btn.appendChild(S.el('span', { class: 'map-dist', text: mapDistText(row.dist) }));
