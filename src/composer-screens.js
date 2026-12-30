@@ -2678,17 +2678,41 @@ function setLogCancelled(id, value) {
         if (S.screenInitialized.report) { renderReportModes(); refreshReport(); }
     }
 
+/* A sales message is a visit and an order by itself. A visit that ended in an
+   order and a sales message for the same customer on the same day are the same
+   order and the same visit, so the larger of the two counts — never both. Two
+   sales messages for one customer are two orders. APP and Tele still come from
+   the visit outcome only, and «تغير المستلم» counts as it always did. */
 function reportCounts() {
         var entries = todayLogEntries();
         var counts = { total: entries.length, visits: 0, orders: 0, app: 0, tele: 0, states: {} };
+        var perCustomer = {};
+        var loose = { sales: 0, visits: 0, visitsWithOrder: 0 };
         entries.forEach(function (item) {
             var meta = S.entryMeta(item);
-            if (meta.kind === 'visit') counts.visits += 1;
-            if (meta.outcome === ORDER_APP) { counts.orders += 1; counts.app += 1; }
-            if (meta.outcome === ORDER_TELE) { counts.orders += 1; counts.tele += 1; }
+            var withOrder = meta.outcome === ORDER_APP || meta.outcome === ORDER_TELE;
+            var bucket = loose;
+            if (meta.kind === 'sales' || meta.kind === 'visit') {
+                var numbers = S.customerNumbersIn(item);
+                var key = numbers[0] || '';
+                if (key) bucket = perCustomer[key] || (perCustomer[key] = { sales: 0, visits: 0, visitsWithOrder: 0 });
+            }
+            if (meta.kind === 'sales') bucket.sales += 1;
+            if (meta.kind === 'visit') {
+                bucket.visits += 1;
+                if (withOrder) bucket.visitsWithOrder += 1;
+            }
+            if (meta.outcome === ORDER_APP) counts.app += 1;
+            if (meta.outcome === ORDER_TELE) counts.tele += 1;
             if (meta.kind === 'recipient' && item.counted !== 'no') counts.orders += 1;
             if (meta.state) counts.states[meta.state] = (counts.states[meta.state] || 0) + 1;
         });
+        var tally = function (bucket) {
+            counts.orders += Math.max(bucket.sales, bucket.visitsWithOrder);
+            counts.visits += Math.max(bucket.sales, bucket.visits);
+        };
+        Object.keys(perCustomer).forEach(function (key) { tally(perCustomer[key]); });
+        tally(loose);
         return counts;
     }
 
