@@ -1741,6 +1741,9 @@ function renderHome() {
     var kinds = KINDS.filter(function (kind) { return kind.value !== 'account-close'; }).map(function (kind) {
         return '<button type="button" class="chip" aria-pressed="' + (kind.value === activeKind ? 'true' : 'false') + '" data-kind="' + kind.value + '">' + kind.label + '</button>';
     }).join('');
+    /* Six buttons, three rows of two, all the same size: اغلاق حساب عميل takes
+       the empty cell next to تغير المستلم instead of a row of its own. */
+    kinds += '<button type="button" class="chip" id="home-close-account">اغلاق حساب عميل</button>';
     var reminders = '';
     var shown = [];
     if (rem.upcoming.length) { reminders += homeReminderLine(rem.upcoming[0], 'next'); shown.push(rem.upcoming[0]); }
@@ -1775,7 +1778,6 @@ function renderHome() {
         + '<section class="card">'
         +   '<div class="card-head"><span class="card-title">ابدأ رسالة</span></div>'
         +   '<div class="chips">' + kinds + '</div>'
-        +   '<button type="button" class="btn ghost wide" id="home-close-account">اغلاق حساب عميل</button>'
         + '</section>'
         + '<section class="card">'
         +   '<div class="card-head"><span class="card-title">العملاء</span><span class="count">' + arNum(customers) + '</span></div>'
@@ -1808,7 +1810,7 @@ function renderHome() {
         renderHome();
         fillDrawer();
     });
-    Array.prototype.forEach.call(host.querySelectorAll('.chip'), function (button) {
+    Array.prototype.forEach.call(host.querySelectorAll('.chip[data-kind]'), function (button) {
         button.addEventListener('click', function () {
             setKind(button.getAttribute('data-kind'));
             setScreen('messages');
