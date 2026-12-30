@@ -107,7 +107,7 @@
     #screen-customers .cust-listhead { flex-wrap: nowrap; }
     #screen-customers .cust-listtools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     #screen-customers .cust-listtools::-webkit-scrollbar { display: none; }
-    @media (max-width:359px){#screen-customers .cust-listtools{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to left,#000 calc(100% - 16px),transparent 100%)}}
+    @media (max-width:359px){#screen-customers .cust-listhead{gap:6px}#screen-customers .cust-count{display:none}#screen-customers .cust-listtools{gap:4px;font-size:12px;letter-spacing:-.2px}#screen-customers .cust-listtools .linkbtn{font-size:12px;padding:6px 0}}
     #screen-customers .cust-listtools .linkbtn { flex: 0 0 auto; white-space: nowrap; }
     .activefilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid rgb(115 168 154 / 0.55); background: rgb(115 168 154 / 0.14); color: #2f6455; font: inherit; font-size: 12.5px; }
