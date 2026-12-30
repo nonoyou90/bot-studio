@@ -6456,10 +6456,10 @@ function paintMap() {
         btn.appendChild(S.el('span', { class: 'map-num' + (index ? '' : ' off'), text: index ? arDigits(index) : '·' }));
         var main = S.el('span', { class: 'map-main' });
         main.appendChild(S.el('span', { class: 'map-name', text: row.name }));
-        var bits = [];
-        if (row.shop && row.shop !== row.name) bits.push(row.shop);
-        bits.push(row.last ? 'آخر زيارة ' + mapShortDay(row.last) : 'ما اتزارش قبل كده');
-        main.appendChild(S.el('span', { class: 'map-meta', text: bits.join(' · ') }));
+        var meta = S.el('span', { class: 'map-meta' });
+        if (row.shop && row.shop !== row.name) meta.appendChild(S.el('span', { class: 'map-shop', text: row.shop + ' · ' }));
+        meta.appendChild(S.el('span', { class: 'map-when', text: row.last ? 'آخر زيارة ' + mapShortDay(row.last) : 'ما اتزارش قبل كده' }));
+        main.appendChild(meta);
         btn.appendChild(main);
         if (row.dist != null) btn.appendChild(S.el('span', { class: 'map-dist', text: mapDistText(row.dist) }));
         else if (!row.loc) btn.appendChild(S.el('span', { class: 'map-dist', text: 'من غير لوكيشن' }));
@@ -6472,9 +6472,10 @@ function paintMap() {
     located.forEach(function (row, i) { list.appendChild(rowEl(row, i + 1)); });
     host.appendChild(list);
 
+    /* اللي من غير لوكيشن بعد الترتيب، تحت عنوان صغير — مش جزء من المشوار */
     if (missing.length) {
         var box = S.el('div', { class: 'map-noloc' });
-        box.appendChild(S.el('p', { text: arDigits(missing.length) + ' من ' + arDigits(inArea.length) + ' من غير لوكيشن — مش هيظهروا على الخريطة' }));
+        box.appendChild(S.el('p', { text: arDigits(missing.length) + ' من ' + arDigits(inArea.length) + ' من غير لوكيشن — مش على الخريطة' }));
         var cap = S.el('button', { type: 'button', text: 'حدد لوكيشنهم' });
         cap.addEventListener('click', function () { openLocationCapture(missing); });
         box.appendChild(cap);

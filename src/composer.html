@@ -686,9 +686,9 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
     .map-name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .map-meta{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .map-dist{font-size:12px;color:var(--ink-2);flex:0 0 auto;font-variant-numeric:tabular-nums}
-    .map-noloc{margin-top:2px;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:#c9821b1a;border:1px solid rgba(201,130,27,.3)}
-    .map-noloc p{margin:0;flex:1;font-size:11.5px;line-height:1.45;color:#8a5909}
-    .map-noloc button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,130,27,.45);background:var(--s-surface);color:#8a5909;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+    .map-noloc{margin:10px 2px 0;display:flex;align-items:center;gap:8px;padding:9px 0;background:none;border-radius:0;border-top:1px dashed rgba(201,130,27,.55);border-bottom:1px dashed rgba(201,130,27,.35)}
+    .map-noloc p{margin:0;flex:1;font-size:11.5px;line-height:1.45;color:#8a5909;font-weight:600}
+    .map-noloc button{flex:0 0 auto;min-height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(201,130,27,.45);background:var(--s-surface);color:#8a5909;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
     .map-foot{display:flex;gap:8px;margin-top:auto;padding-top:6px}
     .map-foot .btn{flex:1}
     .map-empty{padding:18px 16px;text-align:center;border:1px dashed var(--s-line-2);border-radius:16px;font-size:13px;color:var(--ink-2);line-height:1.6}
@@ -701,8 +701,9 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
     .map-cap-name{font-size:16px;font-weight:700;margin:0}
     .map-cap-sub{font-size:12px;color:var(--ink-3);margin:0}
     .map-cap-prog{font-size:11.5px;color:var(--ink-3);margin:0}
+    @media (max-width:359px){#screen-map .map-shop{display:none}#screen-map .map-meta{white-space:normal;line-height:1.35}}
     html[data-theme="dark"] .map-canvas img.t{filter:invert(1) hue-rotate(180deg) brightness(.92) saturate(.62) contrast(.9)}
-    html[data-theme="dark"] .map-noloc{background:#241d14;border-color:#c9821b57}
+    html[data-theme="dark"] .map-noloc{background:none;border-top-color:#c9821b8a;border-bottom-color:#c9821b4d}
     html[data-theme="dark"] .map-noloc p,html[data-theme="dark"] .map-noloc button{color:#e8c489}
     html[data-theme="dark"] .map-noloc button{background:#2a2114;border-color:#c9821b59}
 #screen-home button.rem{width:100%;border:0;border-top:1px solid var(--s-line);background:transparent;font:inherit;color:inherit;text-align:start;cursor:pointer;padding:8px 0}
