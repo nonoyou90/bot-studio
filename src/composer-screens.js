@@ -6198,7 +6198,12 @@ function mapMeters(a, b) {
 function mapDistText(m) {
     if (m == null) return '';
     if (m < 950) return arDigits(Math.max(10, Math.round(m / 10) * 10)) + ' م';
-    return arDigits((Math.round(m / 100) / 10).toFixed(1)) + ' كم';
+    /* بالكيلو من غير فاصلة: «٣ كم و٥٠٠ م» — أوضح من «٣٫٥» اللي الخمسة فيها بتتشبه بالنقطة */
+    var km = Math.floor(m / 1000);
+    var rest = Math.round((m - km * 1000) / 100) * 100;
+    if (rest >= 1000) { km += 1; rest = 0; }
+    if (!km) return arDigits(rest) + ' م';
+    return arDigits(km) + ' كم' + (rest ? ' و' + arDigits(rest) + ' م' : '');
 }
 
 function mapWalkShort(sec) {
