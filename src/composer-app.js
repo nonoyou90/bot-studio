@@ -1634,7 +1634,7 @@ function buildDrawer() {
         + '<button type="button" class="mdaybtn" id="mdaybtn">ابدأ يوم</button></div>'
         + '<div class="msearch" id="msearch"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span>'
         + '<input id="msearchinput" type="search" dir="auto" autocomplete="off" placeholder="دوّر على قسم"><button type="button" class="clr" id="mclear">✕</button></div>'
-        + '</div><div class="md-nav" id="mdnav">' + nav + '</div>'
+        + '</div><div class="md-nav" id="mdnav"><div class="msres" id="msres" hidden></div>' + nav + '</div>'
         + '<div class="md-foot"><button type="button" class="mi" id="themerow" aria-pressed="false"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg></span><span class="lab">الوضع الليلي</span><span class="tsw" aria-hidden="true"></span></button><button type="button" class="mi" data-sec="settings" data-name="الإعدادات"><span class="ico">' + SICO.settings + '</span><span class="lab">الإعدادات</span></button></div>'
         + '</aside>';
     document.body.appendChild(wrap);
@@ -1951,19 +1951,26 @@ document.addEventListener('keydown', function (event) {
     var box = document.getElementById('msearch');
     var none = document.getElementById('mnone');
     var clear = document.getElementById('mclear');
-    if (!input) return;
-    input.addEventListener('input', function () {
-        var query = input.value.trim();
-        box.classList.toggle('has', !!query);
+    var nav = document.getElementById('mdnav');
+    var res = document.getElementById('msres');
+    if (!input || !nav || !res) return;
+    var timer = 0;
+    var ICONS = { customer: 'ع', lead: 'م', appointment: 'و', note: 'ن', log: 'س' };
+    var AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    function arNum(n) { return String(Number(n) || 0).replace(/[0-9]/g, function (d) { return AR_DIGITS[Number(d)]; }); }
+
+    function navItems() { return nav.querySelectorAll('.mi'); }
+
+    function filterNav(query) {
         var shown = 0;
-        var items = document.querySelectorAll('.md-nav .mi');
+        var items = navItems();
         for (var i = 0; i < items.length; i += 1) {
             var name = items[i].getAttribute('data-name') || '';
             var hit = query.length < 2 || name.indexOf(query) > -1;
             items[i].hidden = !hit;
             if (hit) shown += 1;
         }
-        var groups = document.querySelectorAll('.mgrp');
+        var groups = nav.querySelectorAll('.mgrp');
         for (var g = 0; g < groups.length; g += 1) {
             var next = groups[g].nextElementSibling, any = false;
             while (next && !next.classList.contains('mgrp')) {
@@ -1973,6 +1980,95 @@ document.addEventListener('keydown', function (event) {
             groups[g].hidden = !any;
         }
         if (none) none.hidden = shown > 0;
+    }
+
+    function showList() {
+        nav.classList.remove('searching');
+        res.hidden = true;
+        res.textContent = '';
+        var items = navItems();
+        for (var i = 0; i < items.length; i += 1) items[i].hidden = false;
+        var groups = nav.querySelectorAll('.mgrp');
+        for (var g = 0; g < groups.length; g += 1) groups[g].hidden = false;
+        if (none) none.hidden = true;
+    }
+
+    function openRow(row) {
+        var kind = row.getAttribute('data-kind'), ref = row.getAttribute('data-ref');
+        input.value = '';
+        box.classList.remove('has');
+        showList();
+        closeDrawer();
+        if (kind === 'customer') { goTo('customers'); ensureScreens(function (mod) { if (mod.openCustomerCard) mod.openCustomerCard(ref); }); return; }
+        if (kind === 'lead') { goTo('customers'); ensureScreens(function (mod) { if (mod.openLeadCard) mod.openLeadCard(ref); }); return; }
+        if (kind === 'appointment') { goTo('appointments'); return; }
+        if (kind === 'note') { goTo('notes'); return; }
+        goTo('log');
+    }
+
+    function rowEl(item, label) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'msres-row';
+        row.setAttribute('data-kind', item.kind);
+        row.setAttribute('data-ref', item.ref || '');
+        var ico = document.createElement('span');
+        ico.className = 'msres-ico';
+        ico.textContent = ICONS[item.kind] || '·';
+        row.appendChild(ico);
+        var main = document.createElement('span');
+        main.className = 'msres-main';
+        var t = document.createElement('span');
+        t.className = 'msres-t';
+        t.textContent = item.title || '';
+        main.appendChild(t);
+        if (item.meta) {
+            var m = document.createElement('span');
+            m.className = 'msres-m';
+            m.textContent = item.meta;
+            main.appendChild(m);
+        }
+        row.appendChild(main);
+        row.addEventListener('click', function () { openRow(row); });
+        return row;
+    }
+
+    function paint(query) {
+        if (!screensModule || !screensModule.drawerSearch) {
+            ensureScreens(function () { paint(query); });
+            return;
+        }
+        var out = screensModule.drawerSearch(query);
+        res.textContent = '';
+        nav.classList.add('searching');
+        res.hidden = false;
+        var sum = document.createElement('p');
+        sum.className = 'msres-sum';
+        sum.textContent = out.total ? (out.total === 1 ? 'نتيجة واحدة' : (out.total === 2 ? 'نتيجتين' : arNum(out.total) + ' نتايج')) : 'مفيش حاجة بالاسم ده.';
+        res.appendChild(sum);
+        out.groups.forEach(function (group) {
+            var head = document.createElement('p');
+            head.className = 'mgrp';
+            head.textContent = group.label + ' · ' + arNum(group.items.length + group.more);
+            res.appendChild(head);
+            group.items.forEach(function (item) { res.appendChild(rowEl(item, group.label)); });
+            if (group.more) {
+                var more = document.createElement('p');
+                more.className = 'msres-more';
+                more.textContent = 'وفيه ' + arNum(group.more) + ' كمان — ضيّق البحث';
+                res.appendChild(more);
+            }
+        });
+        if (none) none.hidden = true;
+    }
+
+    input.addEventListener('input', function () {
+        var query = input.value.trim();
+        box.classList.toggle('has', !!query);
+        if (!query) { clearTimeout(timer); showList(); return; }
+        if (query.length < 2) { clearTimeout(timer); nav.classList.remove('searching'); res.hidden = true; filterNav(query); return; }
+        clearTimeout(timer);
+        timer = setTimeout(function () { paint(query); }, 140);
     });
     clear.addEventListener('click', function () {
         input.value = '';

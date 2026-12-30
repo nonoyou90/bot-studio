@@ -1153,6 +1153,75 @@ function clearCustomerFilters() {
         renderCustomers();
     }
 
+
+/* ---------- one search over everything ----------
+   The drawer search reads what is already on the phone: customers, leads,
+   appointments, notes and the log. No network, no index to build, nothing
+   written. It walks the arrays in memory and returns plain rows; the drawer
+   draws them and opens whatever he taps. */
+function drawerSearch(query) {
+    var raw = String(query || '').trim();
+    if (raw.length < 2) return { query: raw, total: 0, groups: [] };
+    var q = raw.toLowerCase().replace(/\s+/g, ' ');
+    var qd = S.normalizeDigits(raw);
+    function has(text) { return !!text && String(text).toLowerCase().indexOf(q) > -1; }
+    function hasNum(phone) { return !!qd && S.normalizeDigits(phone).indexOf(qd) > -1; }
+    function line(bits) { return bits.filter(function (b) { return !!b; }).join(' · '); }
+    var groups = [];
+    var customers = [];
+    getCustomers().forEach(function (c) {
+        if (!(has(c.name) || has(c.shop) || has(c.area) || has(c.address) || hasNum(c.phone))) return;
+        customers.push({ kind: 'customer', ref: c.phone, title: c.name || c.phone, meta: line([c.name ? c.phone : '', c.shop, c.area]) });
+    });
+    if (customers.length) groups.push({ key: 'customers', label: 'العملاء', items: customers.slice(0, 8), more: Math.max(0, customers.length - 8) });
+    var leads = [];
+    customerLeads.forEach(function (l) {
+        if (!(has(l.name) || has(l.shop) || hasNum(l.phone))) return;
+        leads.push({ kind: 'lead', ref: l.id, title: l.name || l.phone, meta: line([l.phone, l.shop]) });
+    });
+    if (leads.length) groups.push({ key: 'leads', label: 'المهتمين', items: leads.slice(0, 8), more: Math.max(0, leads.length - 8) });
+    var appts = [];
+    sortedAppointments().forEach(function (a) {
+        if (!(has(a.name) || hasNum(a.phone))) return;
+        appts.push({ kind: 'appointment', ref: a.id, title: apptTitle(a), meta: line([apptShortDate(a.date), a.time ? apptTimeText(a.time) : 'من غير وقت']) });
+    });
+    if (appts.length) groups.push({ key: 'appointments', label: 'المواعيد', items: appts.slice(0, 8), more: Math.max(0, appts.length - 8) });
+    var notes = [];
+    S.notes.forEach(function (n) {
+        if (!has(n.text)) return;
+        var t = String(n.text || '').replace(/\s+/g, ' ').trim();
+        notes.push({ kind: 'note', ref: n.id, title: t.length > 70 ? t.slice(0, 70) + '…' : t, meta: n.at ? customerDate(n.at) : '' });
+    });
+    if (notes.length) groups.push({ key: 'notes', label: 'الملاحظات', items: notes.slice(0, 8), more: Math.max(0, notes.length - 8) });
+    var logs = [];
+    for (var i = 0; i < S.log.length; i += 1) {
+        var item = S.log[i];
+        if (!(has(item.text) || hasNum(item.phone))) continue;
+        var body = String(item.text || '').replace(/\s+/g, ' ').trim();
+        logs.push({ kind: 'log', ref: item.id, title: (LOG_KIND_LABELS[item.kind] || item.label || item.kind) + ' · ' + (body.length > 60 ? body.slice(0, 60) + '…' : body), meta: line([item.phone, customerDate(item.at)]) });
+        if (logs.length >= 40) break;
+    }
+    if (logs.length) groups.push({ key: 'log', label: 'السجل', items: logs.slice(0, 8), more: Math.max(0, logs.length - 8) });
+    var total = groups.reduce(function (sum, g) { return sum + g.items.length + g.more; }, 0);
+    return { query: raw, total: total, groups: groups };
+}
+
+/* Opening a row lands on the thing itself: the customer's card, the lead's
+   card, the appointment, or the section that holds the note or the log line. */
+function openCustomerCard(phone) {
+    showCustomerSection('customers');
+    activeCustomerSection = 'customers';
+    selectedCustomer = phone || '';
+    renderCustomers();
+}
+
+function openLeadCard(id) {
+    showCustomerSection('leads');
+    activeCustomerSection = 'leads';
+    selectedLeadId = id || '';
+    renderCustomers();
+}
+
 function renderCustomers() {
         S.customersDirty = false;
         var list = document.getElementById('customer-list');
@@ -6184,6 +6253,10 @@ return {
     saveCustomerRecord: saveCustomerRecord,
     customerProfileRecord: customerProfileRecord,
     getCustomers: getCustomers,
+    drawerSearch: drawerSearch,
+    openCustomerCard: openCustomerCard,
+    openLeadCard: openLeadCard,
+    getLeads: function () { return customerLeads; },
     composerCustomerMatches: composerCustomerMatches,
     buildCustomers: buildCustomers,
     westernDigits: westernDigits,
