@@ -818,7 +818,9 @@ function buildCustomers() {
 
 function westernDigits(value) { return String(value).replace(/[٠-٩۰-۹]/g,function(digit){var all='٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';var at=all.indexOf(digit);return at<10?String(at):String(at-10);}); }
 
-function arabicCount(n) { return String(n).replace(/[0-9]/g, function (digit) { return '٠١٢٣٤٥٦٧٨٩'[Number(digit)]; }); }
+/* العدادات بأرقام لاتينية: الخمسة العربية «٥» بتترسم دايرة صغيرة وبتتقري صفر
+   على أحجام الشيبس الصغيرة، وده اللي خلّى «الكل ٥» تبان «الكل ٠». */
+function arabicCount(n) { return String(n); }
 function arWord(n, one, two, many) { n = Number(n) || 0; return arabicCount(n) + ' ' + (n === 1 ? one : n === 2 ? two : many); }
 
 function relativeOrderAge(iso) {
@@ -1247,7 +1249,8 @@ function renderCustomers() {
         var customers = hisCustomers();
         var summary = document.getElementById('customer-summary');
         var needsVisit = customers.filter(function (c) { return !c.classification; }).length;
-        if (summary) summary.textContent = customers.length ? (customersLabel(customers.length) + ' · ' + (needsVisit ? arabicCount(needsVisit) + ' محتاج زيارة' : 'مفيش حد محتاج زيارة')) : 'مفيش عملاء لسه';
+        /* العدد بيظهر مرة واحدة تحت، فوق لسطر الحالة بس — عشان مفيش رقمين لنفس الحاجة */
+        if (summary) summary.textContent = customers.length ? (needsVisit ? arabicCount(needsVisit) + (needsVisit === 1 ? ' محتاج زيارة' : ' محتاجين زيارة') : 'مفيش حد محتاج زيارة') : 'مفيش عملاء لسه';
         if (selectedCustomer) {
             if (selectionMode) { selectionMode = false; selectedPhones = {}; }
             renderSelectionBar([]);
