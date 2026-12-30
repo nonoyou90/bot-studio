@@ -31,7 +31,7 @@
     .crow-main { flex: 1; min-width: 0; }
     .crow-title { display: flex; align-items: center; gap: 7px; }
     .crow-name { font-size: 15.5px; font-weight: 600; line-height: 1.3; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-    .pill { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+    .pill { flex: 0 0 auto; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
     .pill.state-actual { background: #dcefe4; color: #236046; }
     .pill.state-self { background: #e2ebf7; color: #2a4d75; }
     .pill.state-deferred { background: #f8ead0; color: #7a4e06; }
@@ -39,7 +39,7 @@
     .pill.state-unset { background: #edeae8; color: #63524f; }
     .crow-meta { margin: 1px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
     .crow-tag { margin: 5px 0 0; display: flex; gap: 6px; align-items: center; min-width: 0; }
-    .tag { font-size: 11.5px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tag { font-size: 12px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }
     .wa-btn svg { width: 22px; height: 22px; }
     .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }
@@ -54,7 +54,7 @@
     .kv .v.num { direction: ltr; }
     .cust-head { display: flex; align-items: center; gap: 10px; }
     .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }
-    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #356e60; }
+    .cust-note .when { margin: 0 0 3px; font-size: 12px; color: #356e60; }
     .cust-note .txt { margin: 0; font-size: 14px; }
     .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }
     .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }
@@ -67,7 +67,7 @@
     .frow-top { display: flex; align-items: center; gap: 9px; }
     .handle { color: rgb(77 53 51 / 0.32); font-size: 17px; padding: 6px; touch-action: none; cursor: grab; background: none; border: 0; }
     .frow-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; border: 0; background: none; font-family: inherit; color: inherit; text-align: start; padding: 0; }
-    .ftype { font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }
+    .ftype { font-size: 12px; font-weight: 500; color: var(--ink-2); background: var(--raised); border-radius: 5px; padding: 1px 6px; }
     .mini { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
     .frow-toggles { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-inline-start: 30px; flex-wrap: wrap; }
     .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); border: 0; background: none; font-family: inherit; padding: 4px 0; }
@@ -150,7 +150,7 @@
     .settings-note { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }
     .area-add { margin-top: 6px; min-height: 36px; padding: 4px 12px; font-size: 13px; align-self: flex-start; border-color: rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.1); color: #2f6455; }
     .settings-row.static { cursor: default; }
-    .log-delivery { font-size: 11px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 1px 7px; }
+    .log-delivery { font-size: 12px; color: #2f6455; background: rgb(115 168 154 / 0.16); border-radius: 6px; padding: 1px 7px; }
     .log-delivery.is-off { color: #8a2a24; background: rgb(194 69 63 / 0.12); }
     .log-item .linkbtn { align-self: flex-start; }
     /* ---- area picker ---- */
