@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- sendgo - (c) 2026 Mohamed Sami. All rights reserved.
+     One page that exists only to pull the app onto the newest build when the
+     phone is stuck on an old one: it drops the old worker and its caches, then
+     opens the app fresh. His data is not touched: nothing here reads or clears
+     localStorage. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحديث sendgo</title>
+<style>
+    :root { --page:#f8f5f2; --ink:#2c211f; --ink2:#5f4e4a; --line:rgba(60,42,40,.12); --accent:#356e60; }
+    html,body { margin:0; background:var(--page); color:var(--ink);
+        font-family: system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic","Geeza Pro",sans-serif; }
+    .wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; }
+    .card { width:100%; max-width:420px; background:#fffefd; border:1px solid var(--line); border-radius:18px;
+        padding:24px; box-shadow:0 1px 2px rgba(45,33,31,.04), 0 6px 18px rgba(45,33,31,.05); }
+    h1 { font-size:20px; margin:0 0 8px; }
+    p { margin:0; font-size:14px; line-height:1.7; color:var(--ink2); }
+    .bar { margin-top:18px; height:6px; border-radius:99px; background:var(--line); overflow:hidden; }
+    .bar i { display:block; height:100%; width:40%; background:var(--accent); border-radius:99px;
+        animation: run 1.1s ease-in-out infinite alternate; }
+    @keyframes run { from { transform: translateX(-40%); } to { transform: translateX(160%); } }
+    a.btn { display:block; margin-top:18px; text-align:center; text-decoration:none; min-height:48px;
+        line-height:48px; border-radius:14px; background:#43302d; color:#fdfbf9; font-size:16px; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="card">
+        <h1>بيتم تحديث sendgo</h1>
+        <p id="s">بنشيل النسخة القديمة من الكاش، وبعدها بنفتح التطبيق على آخر نسخة. بياناتك زي ما هي.</p>
+        <div class="bar" id="bar"><i></i></div>
+        <a class="btn" id="go" href="./composer.html" hidden>افتح sendgo</a>
+    </div>
+</div>
+<script>
+(function () {
+    var line = document.getElementById('s');
+    var bar = document.getElementById('bar');
+    var go = document.getElementById('go');
+    function open() { location.replace('./composer.html?fresh=' + Date.now()); }
+    function done(note) {
+        line.textContent = note || 'خلص. بنفتح التطبيق...';
+        if (bar) bar.hidden = true;
+        if (go) go.hidden = false;
+        setTimeout(open, 800);
+    }
+    (async function () {
+        try {
+            if ('serviceWorker' in navigator) {
+                var regs = await navigator.serviceWorker.getRegistrations();
+                for (var i = 0; i < regs.length; i++) { try { await regs[i].unregister(); } catch (e) {} }
+            }
+            if (window.caches && caches.keys) {
+                var keys = await caches.keys();
+                await Promise.all(keys.map(function (key) { return caches.delete(key); }));
+            }
+            done('خلص. بنفتح التطبيق على آخر نسخة...');
+        } catch (error) {
+            done('مش عارف أمسح الكاش من هنا: ' + (error && error.message ? error.message : error) + '. دوس الزرار تحت.');
+        }
+    })();
+})();
+</script>
+</body>
+</html>
