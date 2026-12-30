@@ -685,7 +685,10 @@ html[data-theme="dark"] #screen-home .card{border-color:rgba(255,255,255,.06)}
     .map-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
     .map-name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .map-meta{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .map-dist{font-size:12px;color:var(--ink-2);flex:0 0 auto;font-variant-numeric:tabular-nums}
+    .map-dist{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:0 0 auto;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+    .map-dist .m2{font-size:10px;font-weight:600;color:var(--ink-3)}
+    .map-here{margin:0;font-size:11.5px;color:var(--ink-2);line-height:1.5;display:flex;align-items:center;gap:5px}
+    .map-here::before{content:"";width:6px;height:6px;border-radius:50%;background:#2f6fe0;flex:0 0 auto}
     .map-noloc{margin:10px 2px 0;display:flex;align-items:center;gap:8px;padding:9px 0;background:none;border-radius:0;border-top:1px dashed rgba(201,130,27,.55);border-bottom:1px dashed rgba(201,130,27,.35)}
     .map-noloc p{margin:0;flex:1;font-size:11.5px;line-height:1.45;color:#8a5909;font-weight:600}
     .map-noloc button{flex:0 0 auto;min-height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(201,130,27,.45);background:var(--s-surface);color:#8a5909;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}

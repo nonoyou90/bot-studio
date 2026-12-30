@@ -6180,7 +6180,7 @@ function sendApptReminder(id) {
    كل حاجة على الجهاز: العملاء من الذاكرة، الترتيب بحساب المسافة، والصور
    بتتجاب من OpenStreetMap (مجاني ومن غير مفتاح). لو مفيش إنترنت، الصور
    بتتشال واللستة بتفضل شغالة بمسافاتها. */
-var mapState = { area: '', pos: null, asking: false };
+var mapState = { area: '', pos: null, asking: false, road: null, roadKey: '', roadBusy: false, roadOff: {}, here: '', hereKey: '' };
 
 function arDigits(v) {
     return String(v == null ? '' : v).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
@@ -6199,6 +6199,142 @@ function mapDistText(m) {
     if (m == null) return '';
     if (m < 950) return arDigits(Math.max(10, Math.round(m / 10) * 10)) + ' م';
     return arDigits((Math.round(m / 100) / 10).toFixed(1)) + ' كم';
+}
+
+function mapWalkShort(sec) {
+    if (sec == null) return '';
+    return arDigits(Math.max(1, Math.round(sec / 60))) + ' د';
+}
+
+function mapWalkText(sec) {
+    if (sec == null) return '';
+    if (sec < 60) return 'أقل من دقيقة مشي';
+    return arDigits(Math.max(1, Math.round(sec / 60))) + ' دقيقة مشي';
+}
+
+/* ---------- الطريق الحقيقي: OSRM العام (مجاني، من غير مفتاح) ---------- */
+var MAP_FOOT = 'https://routing.openstreetmap.de/routed-foot';
+var MAP_CAR = 'https://router.project-osrm.org';
+
+function mapRoadKey(me, located) {
+    if (!me) return '';
+    return mapState.area + '|' + me.lat.toFixed(5) + ',' + me.lng.toFixed(5) + '|' +
+        located.map(function (r) { return r.phone + '@' + r.loc.lat.toFixed(5) + ',' + r.loc.lng.toFixed(5); }).sort().join(';');
+}
+
+function mapRoadFor(me, located) {
+    if (!me || !located.length) return null;
+    return (mapState.road && mapState.roadKey === mapRoadKey(me, located)) ? mapState.road : null;
+}
+
+function mapRoadFailed(me, located) {
+    var key = mapRoadKey(me, located);
+    return !!key && !!mapState.roadOff[key];
+}
+
+function mapFetchJson(url, ms) {
+    return new Promise(function (resolve, reject) {
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var timer = setTimeout(function () {
+            if (ctl) { try { ctl.abort(); } catch (e) {} }
+            reject(new Error('timeout'));
+        }, ms || 9000);
+        var opts = { mode: 'cors', cache: 'no-store' };
+        if (ctl) opts.signal = ctl.signal;
+        fetch(url, opts).then(function (r) {
+            if (!r.ok) throw new Error('http ' + r.status);
+            return r.json();
+        }).then(function (j) { clearTimeout(timer); resolve(j); })
+          .catch(function (e) { clearTimeout(timer); reject(e); });
+    });
+}
+
+function mapCoords(pts) {
+    return pts.map(function (p) { return p.lng.toFixed(5) + ',' + p.lat.toFixed(5); }).join(';');
+}
+
+/* مسافات الطريق الحقيقي والترتيب: نداء table واحد، بعدها نداء route للخط */
+function loadRoad(me, located) {
+    if (!me || !located.length) return;
+    var key = mapRoadKey(me, located);
+    if (mapState.roadKey === key || mapState.roadBusy || mapState.roadOff[key]) return;
+    mapState.roadKey = key;
+    mapState.roadBusy = true;
+    var started = Date.now();
+    var base = key.split('|')[0];
+    var coords = mapCoords([me].concat(located.map(function (r) { return r.loc; })));
+    mapFetchJson(MAP_FOOT + '/table/v1/foot/' + coords + '?annotations=distance,duration', 9000).then(function (j) {
+        if (j.code !== 'Ok' || !j.distances || !j.durations) throw new Error('osrm ' + (j.code || ''));
+        var left = [], i;
+        for (i = 1; i <= located.length; i += 1) left.push(i);
+        var cur = 0, order = [];
+        while (left.length) {
+            var best = -1, bd = Infinity;
+            for (var k = 0; k < left.length; k += 1) {
+                var row = j.distances[cur] || [];
+                var d = row[left[k]];
+                if (d != null && d < bd) { bd = d; best = left[k]; }
+            }
+            if (best < 0) break;
+            order.push(best);
+            left.splice(left.indexOf(best), 1);
+            cur = best;
+        }
+        var road = { order: order.map(function (idx) { return located[idx - 1].phone; }), distTo: {}, durTo: {}, geometry: null, totalDist: null, totalDur: null, walking: true };
+        located.forEach(function (r, idx) {
+            road.distTo[r.phone] = (j.distances[0] || [])[idx + 1];
+            road.durTo[r.phone] = (j.durations[0] || [])[idx + 1];
+        });
+        if (mapState.roadKey !== key) { mapState.roadBusy = false; return; }
+        mapState.road = road;
+        paintMap();
+        var wait = Math.max(0, 1100 - (Date.now() - started));
+        setTimeout(function () { loadRoadGeometry(key, me, road, located); }, wait);
+    }).catch(function () {
+        mapState.roadBusy = false;
+        if (mapState.roadKey === key) { mapState.roadKey = ''; mapState.road = null; }
+        mapState.roadOff[key] = true;
+        paintMap();
+    });
+}
+
+function loadRoadGeometry(key, me, road, located) {
+    var ordered = road.order.map(function (phone) {
+        for (var i = 0; i < located.length; i += 1) if (located[i].phone === phone) return located[i];
+        return null;
+    }).filter(function (r) { return !!r; });
+    if (!ordered.length) { mapState.roadBusy = false; return; }
+    var coords = mapCoords([me].concat(ordered.map(function (r) { return r.loc; })));
+    mapFetchJson(MAP_FOOT + '/route/v1/foot/' + coords + '?overview=full&geometries=geojson&steps=false', 9000).then(function (j) {
+        mapState.roadBusy = false;
+        if (mapState.roadKey !== key) { paintMap(); return; }
+        if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('osrm');
+        var r = j.routes[0];
+        road.geometry = (r.geometry && r.geometry.coordinates) || null;
+        road.totalDist = r.distance;
+        road.totalDur = r.duration;
+        paintMap();
+    }).catch(function () {
+        mapState.roadBusy = false;
+        if (mapState.roadKey === key) paintMap();
+    });
+}
+
+/* اسم الشارع اللي هو واقف فيه — Nominatim العكسي، مرة واحدة */
+function loadHere(me) {
+    if (!me) return;
+    var key = me.lat.toFixed(4) + ',' + me.lng.toFixed(4);
+    if (mapState.hereKey === key) return;
+    mapState.hereKey = key;
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + me.lat.toFixed(6) + '&lon=' + me.lng.toFixed(6) + '&accept-language=ar&zoom=18';
+    mapFetchJson(url, 8000).then(function (j) {
+        var a = (j && j.address) || {};
+        var name = a.road || a.pedestrian || a.neighbourhood || a.suburb || a.quarter || j.name || '';
+        var town = a.town || a.city || a.village || a.suburb || '';
+        if (!name) return;
+        mapState.here = (town && town !== name) ? name + '، ' + town : name;
+        if (mapState.hereKey === key) paintMap();
+    }).catch(function () {});
 }
 
 function mapShortDay(iso) {
@@ -6247,10 +6383,11 @@ function mapOfflineLine(text) {
 }
 
 /* الصور: بلاطات OpenStreetMap حوالين نقاط المنطقة، من غير أي مفتاح */
-function mapCanvasEl(stops, me, W, H) {
+function mapCanvasEl(stops, me, W, H, path) {
     var box = S.el('div', { class: 'map-canvas' });
     var pts = stops.map(function (s) { return s.loc; });
     if (me) pts.push(me);
+    if (path && path.length) path.forEach(function (c) { pts.push({ lat: c[1], lng: c[0] }); });
     if (!pts.length) return box;
     var lats = pts.map(function (p) { return p.lat; }), lngs = pts.map(function (p) { return p.lng; });
     var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
@@ -6293,15 +6430,39 @@ function mapCanvasEl(stops, me, W, H) {
         svg.setAttribute('class', 'map-route');
         svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
         svg.setAttribute('preserveAspectRatio', 'none');
-        var line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-        var chain = (me ? [me] : []).concat(stops.map(function (s) { return s.loc; }));
-        line.setAttribute('points', chain.map(function (loc) { var p = px(loc); return Math.round(p.x) + ',' + Math.round(p.y); }).join(' '));
-        line.setAttribute('fill', 'none');
-        line.setAttribute('stroke', 'rgba(63,127,111,.85)');
-        line.setAttribute('stroke-width', '2');
-        line.setAttribute('stroke-dasharray', '5 4');
-        line.setAttribute('stroke-linecap', 'round');
-        svg.appendChild(line);
+        if (path && path.length > 1) {
+            /* الطريق الحقيقي مرسوم: خط متصل، وتحته خط فاتح للتباين */
+            var d = path.map(function (c, i) {
+                var p = px({ lat: c[1], lng: c[0] });
+                return (i ? 'L' : 'M') + Math.round(p.x) + ' ' + Math.round(p.y);
+            }).join(' ');
+            var casing = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            casing.setAttribute('d', d);
+            casing.setAttribute('fill', 'none');
+            casing.setAttribute('stroke', 'rgba(255,255,255,.85)');
+            casing.setAttribute('stroke-width', '6');
+            casing.setAttribute('stroke-linejoin', 'round');
+            casing.setAttribute('stroke-linecap', 'round');
+            svg.appendChild(casing);
+            var road = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            road.setAttribute('d', d);
+            road.setAttribute('fill', 'none');
+            road.setAttribute('stroke', 'rgba(47,111,224,.95)');
+            road.setAttribute('stroke-width', '3.5');
+            road.setAttribute('stroke-linejoin', 'round');
+            road.setAttribute('stroke-linecap', 'round');
+            svg.appendChild(road);
+        } else {
+            var line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+            var chain = (me ? [me] : []).concat(stops.map(function (s) { return s.loc; }));
+            line.setAttribute('points', chain.map(function (loc) { var p = px(loc); return Math.round(p.x) + ',' + Math.round(p.y); }).join(' '));
+            line.setAttribute('fill', 'none');
+            line.setAttribute('stroke', 'rgba(63,127,111,.85)');
+            line.setAttribute('stroke-width', '2');
+            line.setAttribute('stroke-dasharray', '5 4');
+            line.setAttribute('stroke-linecap', 'round');
+            svg.appendChild(line);
+        }
         box.appendChild(svg);
     }
     if (me) {
@@ -6430,10 +6591,22 @@ function paintMap() {
     inArea.forEach(function (r) { r.dist = mapMeters(me, r.loc); });
     var located = inArea.filter(function (r) { return !!r.loc; });
     var missing = inArea.filter(function (r) { return !r.loc; });
-    located.sort(function (a, b) {
-        if (me && a.dist != null && b.dist != null) return a.dist - b.dist;
-        return new Date(a.last || 0) - new Date(b.last || 0);
-    });
+    var road = mapRoadFor(me, located);
+    if (road) {
+        located.sort(function (a, b) {
+            var ia = road.order.indexOf(a.phone), ib = road.order.indexOf(b.phone);
+            return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+        });
+        located.forEach(function (r) {
+            if (road.distTo[r.phone] != null) r.dist = road.distTo[r.phone];
+            r.walk = road.durTo[r.phone];
+        });
+    } else {
+        located.sort(function (a, b) {
+            if (me && a.dist != null && b.dist != null) return a.dist - b.dist;
+            return new Date(a.last || 0) - new Date(b.last || 0);
+        });
+    }
     missing.sort(function (a, b) { return new Date(a.last || 0) - new Date(b.last || 0); });
 
     if (!inArea.length) {
@@ -6443,8 +6616,17 @@ function paintMap() {
 
     var online = navigator.onLine !== false;
     if (online) {
-        host.appendChild(mapCanvasEl(located, me, Math.max(260, (host.clientWidth || 390) - 28), 186));
-        host.appendChild(S.el('p', { class: 'map-hint', text: me ? 'الترتيب من أقرب واحد ليك، والنقطة الزرقا انت.' : 'من غير لوكيشن ليك دلوقتي — الترتيب على آخر زيارة. اسمح للموقع عشان يرتب من الأقرب.' }));
+        host.appendChild(mapCanvasEl(located, me, Math.max(260, (host.clientWidth || 390) - 28), 186, road && road.geometry));
+        if (me && mapState.here) host.appendChild(S.el('p', { class: 'map-here', text: 'انت في ' + mapState.here }));
+        var hint;
+        if (!me) hint = 'من غير لوكيشن ليك دلوقتي — الترتيب على آخر زيارة. اسمح للموقع عشان يرتب من الأقرب.';
+        else if (road && road.totalDist != null) hint = 'الطريق كله ' + mapDistText(road.totalDist) + ' · ' + mapWalkText(road.totalDur);
+        else if (road) hint = 'المسافات على الطريق الحقيقي.';
+        else if (mapRoadFailed(me, located)) hint = 'الطريق مش متاح دلوقتي — المسافات مباشرة واللستة شغالة عادي.';
+        else hint = 'بجيب الطريق…';
+        host.appendChild(S.el('p', { class: 'map-hint', text: hint }));
+        loadRoad(me, located);
+        loadHere(me);
     } else {
         host.appendChild(mapOfflineLine('مفيش نت دلوقتي، فالخريطة مقفولة. اللستة تحت شغالة بمسافاتها وآخر زيارة.'));
         host.appendChild(S.el('p', { class: 'map-hint', text: me ? 'الترتيب من أقرب واحد ليك.' : 'الترتيب على آخر زيارة.' }));
@@ -6461,8 +6643,12 @@ function paintMap() {
         meta.appendChild(S.el('span', { class: 'map-when', text: row.last ? 'آخر زيارة ' + mapShortDay(row.last) : 'ما اتزارش قبل كده' }));
         main.appendChild(meta);
         btn.appendChild(main);
-        if (row.dist != null) btn.appendChild(S.el('span', { class: 'map-dist', text: mapDistText(row.dist) }));
-        else if (!row.loc) btn.appendChild(S.el('span', { class: 'map-dist', text: 'من غير لوكيشن' }));
+        if (row.dist != null) {
+            var dEl = S.el('span', { class: 'map-dist' });
+            dEl.appendChild(S.el('span', { class: 'm1', text: mapDistText(row.dist) }));
+            if (row.walk != null) dEl.appendChild(S.el('span', { class: 'm2', text: mapWalkShort(row.walk) }));
+            btn.appendChild(dEl);
+        } else if (!row.loc) btn.appendChild(S.el('span', { class: 'map-dist', text: 'من غير لوكيشن' }));
         btn.addEventListener('click', function () {
             if (S.navigate) S.navigate('customers');
             openCustomerCard(row.phone);
