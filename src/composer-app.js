@@ -713,9 +713,9 @@ function compose() {
             if (contactShown) rows.push({ text: 'رقم التواصل ' + (state.telesales.contact || GAP), dim: !state.telesales.contact });
             rows.push({ text: 'كود العميل ' + (state.telesales.code || GAP), dim: !state.telesales.code });
         } else if (state.kind === 'postpone') {
-            if (!state.postpone.order) missing.push('رقم الطلب');
+            if (!state.postpone.order) missing.push('رقم الأوردر');
             if (!state.postpone.place) missing.push('الموقع');
-            rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
+            rows.push({ text: 'رقم الأوردر ' + (state.postpone.order || GAP), dim: !state.postpone.order });
             /* المكان من غير كلمة «الموقع» في النص المنسوخ، ولو فاضي السطر مايظهرش */
             if (state.postpone.place) rows.push({ text: state.postpone.place, dim: false });
         } else if (state.kind === 'recipient') {
@@ -1113,7 +1113,7 @@ function renderForm() {
             }
             host.appendChild(textField('كود العميل', state.telesales.code, function (value) { state.telesales.code = value; }));
         } else if (state.kind === 'postpone') {
-            host.appendChild(numberField('رقم الطلب', state.postpone.order, function (value) { state.postpone.order = value; }));
+            host.appendChild(numberField('رقم الأوردر', state.postpone.order, function (value) { state.postpone.order = value; }));
             host.appendChild(textField('الموقع', state.postpone.place, function (value) { state.postpone.place = value; }));
         } else if (state.kind === 'recipient') {
             var counted = state.recipient.counted !== 'no';
