@@ -716,7 +716,8 @@ function compose() {
             if (!state.postpone.order) missing.push('رقم الطلب');
             if (!state.postpone.place) missing.push('الموقع');
             rows.push({ text: 'رقم الطلب ' + (state.postpone.order || GAP), dim: !state.postpone.order });
-            rows.push({ text: 'الموقع ' + (state.postpone.place || GAP), dim: !state.postpone.place });
+            /* المكان من غير كلمة «الموقع» في النص المنسوخ، ولو فاضي السطر مايظهرش */
+            if (state.postpone.place) rows.push({ text: state.postpone.place, dim: false });
         } else if (state.kind === 'recipient') {
             if (!state.recipient.phone) missing.push('رقم العميل');
             if (!state.recipient.receiver) missing.push('رقم المستلم');
