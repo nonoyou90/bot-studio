@@ -1495,6 +1495,19 @@ function openShortageCount() {
     return app + ours;
 }
 
+/* المواعيد due: today's and the ones that already passed and are still there.
+   The core only counts them, straight from the same key the section keeps. */
+function dueAppointmentsCount() {
+    var list = store.get('sendgo-appointments.v1', []);
+    if (!Array.isArray(list)) return 0;
+    var today = todayKey();
+    var total = 0;
+    list.forEach(function (item) {
+        if (item && typeof item.date === 'string' && item.date && item.date <= today) total += 1;
+    });
+    return total;
+}
+
 function waitingNoteCount() {
     var total = 0;
     (notes || []).forEach(function (note) {
@@ -1664,6 +1677,7 @@ function fillDrawer() {
     setCount('notes', waitingNoteCount());
     setCount('log', entries.length);
     setCount('customers', ownedCustomerCount());
+    setCount('appointments', dueAppointmentsCount());
     markActive(currentScreen);
 }
 
@@ -1733,6 +1747,12 @@ function renderHome() {
     var nextReturn = rem.upcoming.filter(function (row) { return row.isReturn && shown.indexOf(row) < 0; })[0];
     if (nextReturn) { reminders += homeReminderLine(nextReturn, 'next'); shown.push(nextReturn); }
     if (rem.past.length) reminders += homeReminderLine(rem.past[0], 'past');
+    var dueAppts = dueAppointmentsCount();
+    if (dueAppts) {
+        reminders = '<button type="button" class="rem rem-due" data-go="appointments"><span class="rem-when now">مستني منك</span>'
+            + '<span class="rem-text">' + arWord(dueAppts, 'موعد', 'موعدين', 'مواعيد') + ' النهاردة أو فاتوا</span></button>' + reminders;
+        remTotal += dueAppts;
+    }
     if (!remTotal) reminders = '<p class="dash-empty">مفيش تذكيرات دلوقتي.</p>';
 
     host.innerHTML = ''

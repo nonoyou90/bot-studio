@@ -5727,6 +5727,30 @@ function apptCardRow(appt) {
     return row;
 }
 
+function dueAppointments() {
+    var today = S.todayKey();
+    return sortedAppointments().filter(function (appt) { return appt.date <= today; })
+        .sort(function (a, b) { return a.date === b.date ? apptMinutes(a) - apptMinutes(b) : (a.date < b.date ? -1 : 1); });
+}
+
+/* What is waiting on him: today's appointments and the ones that already
+   passed and are still sitting there. It reads the list already in memory, so
+   it costs nothing on open and blocks nothing. */
+function apptDueCard() {
+    var due = dueAppointments();
+    if (!due.length) return null;
+    var card = S.el('section', { class: 'card due-card' });
+    var head = S.el('div', { class: 'card-head' });
+    head.appendChild(S.el('span', { class: 'card-title', text: 'مستني منك' }));
+    head.appendChild(S.el('span', { class: 'count', text: arWord(due.length, 'موعد', 'موعدين', 'مواعيد') }));
+    card.appendChild(head);
+    var list = S.el('div', { class: 'list' });
+    due.slice(0, 4).forEach(function (appt) { list.appendChild(apptCardRow(appt)); });
+    card.appendChild(list);
+    if (due.length > 4) card.appendChild(S.el('p', { class: 'hintline', text: 'وفيه ' + arWord(due.length - 4, 'موعد كمان', 'موعدين كمان', 'مواعيد كمان') + ' تحت في التقويم.' }));
+    return card;
+}
+
 function apptSegment() {
     var bar = S.el('div', { class: 'cust-sections appt-seg', role: 'tablist', 'aria-label': 'المواعيد' });
     var fresh = S.el('button', {
@@ -5973,6 +5997,8 @@ function renderAppointments() {
     }
     host.textContent = '';
     var wrap = S.el('div', { class: 'appts' });
+    var due = apptDueCard();
+    if (due) wrap.appendChild(due);
     wrap.appendChild(apptSegment());
     if (apptView === 'new') {
         wrap.appendChild(apptFormCard());
