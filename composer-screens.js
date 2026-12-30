@@ -22,11 +22,11 @@
     .chiprow .btn .n { font-size: 13px; opacity: 1; font-weight: 600; }
     .cust-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .cust-count { font-size: 12.5px; color: var(--ink-2); }
-    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #3f7d6d; padding: 6px 0; }
+    .linkbtn { border: 0; background: none; font: inherit; font-size: 13px; color: #356e60; padding: 6px 0; }
     .customer-list { display: flex; flex-direction: column; gap: 9px; }
     .crow { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: #fff; }
     .crow-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 0; }
-    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #3f7d6d; overflow: hidden; }
+    .avatar { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px; background: var(--raised); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #356e60; overflow: hidden; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
     .crow-main { flex: 1; min-width: 0; }
     .crow-title { display: flex; align-items: center; gap: 7px; }
@@ -43,7 +43,7 @@
     .wa-btn { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(115 168 154 / 0.45); background: rgb(115 168 154 / 0.14); color: #2f6455; display: inline-flex; align-items: center; justify-content: center; }
     .wa-btn svg { width: 22px; height: 22px; }
     .cust-foot { margin: 0; font-size: 12px; color: var(--ink-2); text-align: center; }
-    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #3f7d6d; }
+    .cust-foot button { border: 0; background: none; font: inherit; font-size: 12px; color: #356e60; }
     .cust-actions { display: flex; gap: 8px; }
     .cust-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 14px; }
         .fieldcard { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 4px 14px; }
@@ -54,7 +54,7 @@
     .kv .v.num { direction: ltr; }
     .cust-head { display: flex; align-items: center; gap: 10px; }
     .cust-note { border: 1px solid rgb(115 168 154 / 0.3); background: rgb(115 168 154 / 0.09); border-radius: 10px; padding: 9px 12px; margin: 0; }
-    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #3f7d6d; }
+    .cust-note .when { margin: 0 0 3px; font-size: 11.5px; color: #356e60; }
     .cust-note .txt { margin: 0; font-size: 14px; }
     .actrows { background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius); padding: 0 12px; }
     .actrow { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid rgb(77 53 51 / 0.07); font-size: 13px; }
@@ -76,7 +76,7 @@
     .sw[aria-pressed="true"] .swbox { background: var(--teal); }
     .sw[aria-pressed="true"] .swbox:after { inset-inline-start: 16px; }
     .frow-del { margin-inline-start: auto; border: 0; background: none; font: inherit; font-size: 12px; color: #8a2a24; padding: 4px 0; }
-    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #3f7d6d; }
+    .addfield { min-height: 48px; border: 1.5px dashed rgb(77 53 51 / 0.22); border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #356e60; }
     .frow-rename { width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink); }
     .toast { position: fixed; inset-inline: 12px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #3f2b23; color: #fff; font-size: 13.5px; }
     .toast button { margin-inline-start: auto; border: 0; background: none; color: #9ed3c4; font: inherit; font-size: 13.5px; font-weight: 600; padding: 4px 2px; }
